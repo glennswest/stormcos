@@ -1,0 +1,56 @@
+# stormcos node manifest — the single declarative node config.
+# Delivered by CloudID at provision time; updated per pool by
+# platform-version-operator / stormos. Lives at /state/config/stormcos.toml.
+#
+# Schema: crates/stormcos-manifest. Unknown keys are a parse error.
+
+[node]
+hostname = "k8s-worker-07"
+edition = "kubernetes"          # one edition ships; roles activate via sections below
+pool = "workers"                # rollout pool for coordinated upgrades
+
+[node.labels]
+"topology.kubernetes.io/zone" = "dc1-rack4"
+
+[boot]
+mode = "netboot"                # local: rspacefs layer swap
+                                # netboot: root-on-stormblock COW clone;
+                                #   upgrade = clone-swap-reboot, rollback = snapshot
+keep_releases = 2               # rollback depth (layers or snapshots)
+overlay = "local-scratch"       # netboot writable overlay: local-scratch | stormblock-volume
+
+[network]
+interface = "eth0"
+mode = "dhcp"                   # dhcp | static (static requires address)
+
+[update]
+channel = "stable"
+auto_reboot = true              # control-plane pools typically set false
+
+# --- kubernetes node stack ---
+
+[kubelet]
+max_pods = 250
+
+[kubelet.node_labels]
+"node-role.stormcos.io/worker" = ""
+
+[crio]
+# pause_image and mirrors are pinned by the release payload; override here
+# only for disconnected sites.
+registry_mirrors = ["registry.dc1.internal:5000"]
+
+# --- device bindings (GPU passthrough / storage-role NVMe, SAS) ---
+
+[[vfio]]
+pci_address = "0000:65:00.0"    # GPU handed to KubeVirt/stormfork guests
+driver = "vfio-pci"
+
+# --- fork-host role ---
+# [stormfork]
+# template_cache_gib = 64
+# max_clones = 512
+
+# --- storage role (requires boot.mode = "local": cold-start rule) ---
+# [stormblock]
+# server = true

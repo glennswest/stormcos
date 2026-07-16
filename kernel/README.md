@@ -1,0 +1,49 @@
+# Kernel: RHEL-kABI lineage (issue #10)
+
+stormcos ships a RHEL-kABI-compatible kernel from a rebuild project — the
+stable-kABI contract is what lets vendor kmod RPMs built for RHEL (NVIDIA
+precompiled, Mellanox/Broadcom NIC, HBA, DPU) load unmodified. We consume
+vendor-published and rebuild-project packages only; no Red Hat-built binaries
+are redistributed.
+
+## Source selection (decision pending)
+
+| Candidate | kABI fidelity | Update latency | Notes |
+|---|---|---|---|
+| **AlmaLinux** | kABI-tracking (post-2024 it targets ABI compatibility, not 1:1) | Fast — often first with z-streams and CVE picks | Also ships extra hardware enablement (`kernel-modules-extra` divergences) |
+| **Rocky Linux** | 1:1 bug-for-bug RHEL rebuild | Slower — waits on Stream/RHEL srpm publication | Closest to "RHEL kABI exactly" |
+| **CentOS Stream** | Leads RHEL — kABI not yet frozen for the next minor | Immediate | Good for early driver-layer CI, wrong for release pinning |
+
+Working position: **pin releases on Rocky** (strict kABI = vendor kmod
+guarantee), **track CentOS Stream in CI** to see kABI breaks before they reach
+a release. Revisit once the driver-layer CI gate (issue #8) has data.
+
+## Config requirements (review against the rebuild kernel's shipped config)
+
+Must be enabled in the RHEL 10-era line we pin:
+
+- KVM + vhost (compute role: Cloud Hypervisor / Firecracker)
+- vsock (guest control channels)
+- **ublk** (`BLK_DEV_UBLK`, needs `IO_URING_CMD`; 6.0+ — verify the rebuild
+  line carries it; RHEL 10 kernels are 6.12-based, so present unless distro-disabled)
+- nvme-tcp initiator (root-on-stormblock netboot)
+- eBPF: JIT, BTF/CO-RE (`DEBUG_INFO_BTF`), XDP, cgroup programs (Cilium, stormnet)
+- dm-verity + squashfs (immutable base)
+- CRIU prerequisites (`CHECKPOINT_RESTORE`, userfaultfd, PROC_CHILDREN)
+- Kernel lockdown + module signature enforcement (`MODULE_SIG_FORCE` stays
+  off — vendor kmods carry vendor/MOK signatures, not our build key; lockdown
+  requires *a* valid signature, satisfied via MOK enrollment)
+- seccomp, userns, cgroup v2
+
+We do **not** rebuild the kernel with a custom config in the normal path —
+that would break the kABI guarantee's point. The rebuild project's binary
+kernel package is consumed as-is by the driver-layer dev container and the
+image composer; a config knob missing from the distro build is an upstream
+conversation or a documented feature cut, not a fork.
+
+## Pinning
+
+- One kernel version pinned per stormcos release (recorded in the release
+  payload; `[kernel] version` in the edition TOML is a dev override only).
+- Kernel bump ⇒ CI rebuilds **all** driver layers against the new kver and
+  fails the release if any vendor kmod breaks kABI expectations (issue #8).

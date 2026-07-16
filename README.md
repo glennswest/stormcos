@@ -74,9 +74,4 @@ Planning: `kubespecs/platform-gap-analysis.md` §1.1. Donor repos: **stormbase**
 
 ## Editions
 
-| Edition | Boot | Adds |
-|---|---|---|
-| **storage** | local (self-hosting) | stormblock server, StormFS |
-| **compute** | netboot | stormfork host, KVM/VMMs, guest template cache |
-| **kubernetes** | control plane local / workers netboot | kubelet, CRI-O, Cilium, Multus, stormvisor |
-| **edge** | local | compact single-node composition (SNO/MicroShift-class) |
+One edition ships: **kubernetes** (control plane/storage nodes boot local per the cold-start rule; workers netboot). Single-node vs multi-node is a deployment choice, not a separate image. Node roles (stormblock server, stormfork host) are selected per node via the TOML manifest, not via separate editions. The edition system remains in the build tooling, so a future role is a new TOML — not a new build system.

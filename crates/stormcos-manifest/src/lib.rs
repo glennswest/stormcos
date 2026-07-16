@@ -1,0 +1,368 @@
+//! Node manifest: the single declarative node config for stormcos nodes.
+//!
+//! This is the MachineConfig equivalent (gap analysis §1.1: MCO collapses into
+//! "TOML manifest + rspacefs layer-swap / stormblock clone-swap-reboot per pool").
+//! One file per node, delivered by CloudID at provision time and updated by
+//! platform-version-operator / stormos pool rollouts. Loaded from
+//! `/state/config/stormcos.toml` on the node.
+//!
+//! Schema rules:
+//! - Unknown keys are rejected (`deny_unknown_fields`): a typo in declarative
+//!   node config must fail loudly at parse time, not silently no-op.
+//! - Every section other than `[node]` has defaults; the minimal valid
+//!   manifest is `[node]` with `hostname` and `edition`.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+pub const DEFAULT_PATH: &str = "/state/config/stormcos.toml";
+
+#[derive(Debug, thiserror::Error)]
+pub enum ManifestError {
+    #[error("failed to read manifest: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("failed to parse manifest: {0}")]
+    Parse(#[from] toml::de::Error),
+    #[error("invalid manifest: {0}")]
+    Invalid(String),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NodeManifest {
+    pub node: Node,
+    #[serde(default)]
+    pub boot: Boot,
+    #[serde(default)]
+    pub network: Network,
+    #[serde(default)]
+    pub update: Update,
+    /// Kubernetes edition: kubelet settings surfaced through the manifest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kubelet: Option<Kubelet>,
+    /// Kubernetes edition: CRI-O settings (version-locked to the K8s rebase).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crio: Option<Crio>,
+    /// Fork-host role: stormfork sizing knobs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stormfork: Option<Stormfork>,
+    /// Storage role: stormblock server; other nodes: client-side hints.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stormblock: Option<Stormblock>,
+    /// Device bindings (storage-role NVMe/SAS, GPU passthrough nodes).
+    #[serde(default, rename = "vfio", skip_serializing_if = "Vec::is_empty")]
+    pub vfio: Vec<VfioBinding>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Node {
+    pub hostname: String,
+    /// Edition this node boots (one ships: kubernetes).
+    pub edition: Edition,
+    /// Rollout pool; platform-version-operator drives upgrades per pool.
+    #[serde(default = "default_pool")]
+    pub pool: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<String, String>,
+}
+
+fn default_pool() -> String {
+    "default".into()
+}
+
+/// One edition ships: kubernetes. Node roles (stormblock server, stormfork
+/// host) are activated by manifest sections, not separate editions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Edition {
+    Kubernetes,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Boot {
+    /// local: rspacefs layer swap on disk. netboot: root-on-stormblock,
+    /// upgrade = clone-swap-reboot, rollback = retained snapshot.
+    #[serde(default)]
+    pub mode: BootMode,
+    /// Rollback depth: releases kept as rspacefs layers (local) or
+    /// stormblock snapshots (netboot). Minimum 1 — never GC the fallback.
+    #[serde(default = "default_keep_releases")]
+    pub keep_releases: u32,
+    /// Netboot: where the per-node writable overlay lives (issue #3).
+    #[serde(default)]
+    pub overlay: OverlayPlacement,
+}
+
+impl Default for Boot {
+    fn default() -> Self {
+        Self {
+            mode: BootMode::default(),
+            keep_releases: default_keep_releases(),
+            overlay: OverlayPlacement::default(),
+        }
+    }
+}
+
+fn default_keep_releases() -> u32 {
+    2
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BootMode {
+    #[default]
+    Local,
+    Netboot,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OverlayPlacement {
+    /// Local scratch media (default when present).
+    #[default]
+    LocalScratch,
+    /// Small dedicated stormblock volume (fully diskless nodes).
+    StormblockVolume,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Network {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interface: Option<String>,
+    #[serde(default)]
+    pub mode: NetworkMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gateway: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dns: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum NetworkMode {
+    #[default]
+    Dhcp,
+    Static,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Update {
+    /// Release channel followed by this node's pool.
+    #[serde(default = "default_channel")]
+    pub channel: String,
+    /// Whether the version operator may reboot this node without an operator
+    /// ack (control-plane pools typically set false).
+    #[serde(default = "default_true")]
+    pub auto_reboot: bool,
+}
+
+impl Default for Update {
+    fn default() -> Self {
+        Self {
+            channel: default_channel(),
+            auto_reboot: true,
+        }
+    }
+}
+
+fn default_channel() -> String {
+    "stable".into()
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Kubelet {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub node_labels: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_pods: Option<u32>,
+    /// Escape hatch; prefer first-class fields as they grow.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_args: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Crio {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pause_image: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub registry_mirrors: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stormfork {
+    /// Guest template cache budget (rspacefs), GiB.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template_cache_gib: Option<u64>,
+    /// Clone density limit for this host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_clones: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stormblock {
+    /// Storage role: run the stormblock server on this node.
+    #[serde(default)]
+    pub server: bool,
+    /// nvme-tcp portal addresses (client discovery override; CloudID
+    /// normally supplies these).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub portals: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VfioBinding {
+    /// PCI address, e.g. "0000:03:00.0".
+    pub pci_address: String,
+    #[serde(default = "default_vfio_driver")]
+    pub driver: String,
+}
+
+fn default_vfio_driver() -> String {
+    "vfio-pci".into()
+}
+
+impl NodeManifest {
+    pub fn parse(s: &str) -> Result<Self, ManifestError> {
+        let manifest: Self = toml::from_str(s)?;
+        manifest.validate()?;
+        Ok(manifest)
+    }
+
+    pub fn load(path: impl AsRef<Path>) -> Result<Self, ManifestError> {
+        Self::parse(&std::fs::read_to_string(path)?)
+    }
+
+    fn validate(&self) -> Result<(), ManifestError> {
+        if self.node.hostname.is_empty() {
+            return Err(ManifestError::Invalid("node.hostname is empty".into()));
+        }
+        if self.boot.keep_releases < 1 {
+            return Err(ManifestError::Invalid(
+                "boot.keep_releases must be >= 1 (rollback target must survive GC)".into(),
+            ));
+        }
+        // Cold-start rule (issue #4): the cluster must self-host before
+        // netboot exists — stormblock server nodes cannot depend on
+        // stormblock to boot.
+        if self.stormblock.as_ref().is_some_and(|s| s.server) && self.boot.mode == BootMode::Netboot
+        {
+            return Err(ManifestError::Invalid(
+                "stormblock server role requires boot.mode = \"local\" (cold-start self-hosting rule)"
+                    .into(),
+            ));
+        }
+        if self.network.mode == NetworkMode::Static && self.network.address.is_none() {
+            return Err(ManifestError::Invalid(
+                "network.mode = \"static\" requires network.address".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn example() -> String {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../config/stormcos.example.toml"
+        );
+        std::fs::read_to_string(path).expect("example manifest exists")
+    }
+
+    #[test]
+    fn parses_example_manifest() {
+        let m = NodeManifest::parse(&example()).unwrap();
+        assert_eq!(m.node.edition, Edition::Kubernetes);
+        assert_eq!(m.boot.mode, BootMode::Netboot);
+        assert!(m.kubelet.is_some());
+    }
+
+    #[test]
+    fn minimal_manifest() {
+        let m = NodeManifest::parse(
+            r#"
+            [node]
+            hostname = "n1"
+            edition = "kubernetes"
+            "#,
+        )
+        .unwrap();
+        assert_eq!(m.node.pool, "default");
+        assert_eq!(m.boot.keep_releases, 2);
+        assert_eq!(m.boot.mode, BootMode::Local);
+    }
+
+    #[test]
+    fn rejects_unknown_keys() {
+        let err = NodeManifest::parse(
+            r#"
+            [node]
+            hostname = "n1"
+            edition = "kubernetes"
+            hostnme_typo = "oops"
+            "#,
+        )
+        .unwrap_err();
+        assert!(matches!(err, ManifestError::Parse(_)));
+    }
+
+    #[test]
+    fn rejects_netboot_stormblock_server() {
+        let err = NodeManifest::parse(
+            r#"
+            [node]
+            hostname = "s1"
+            edition = "kubernetes"
+            [boot]
+            mode = "netboot"
+            [stormblock]
+            server = true
+            "#,
+        )
+        .unwrap_err();
+        assert!(matches!(err, ManifestError::Invalid(_)));
+    }
+
+    #[test]
+    fn rejects_zero_keep_releases() {
+        let err = NodeManifest::parse(
+            r#"
+            [node]
+            hostname = "n1"
+            edition = "kubernetes"
+            [boot]
+            keep_releases = 0
+            "#,
+        )
+        .unwrap_err();
+        assert!(matches!(err, ManifestError::Invalid(_)));
+    }
+
+    #[test]
+    fn manifest_roundtrips() {
+        let m = NodeManifest::parse(&example()).unwrap();
+        let s = toml::to_string(&m).unwrap();
+        let m2 = NodeManifest::parse(&s).unwrap();
+        assert_eq!(m.node.hostname, m2.node.hostname);
+        assert_eq!(m.vfio.len(), m2.vfio.len());
+    }
+}

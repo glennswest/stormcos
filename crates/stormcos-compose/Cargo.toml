@@ -1,0 +1,16 @@
+[package]
+name = "stormcos-compose"
+description = "Edition image composer: base + driver layers + edition layer as rspacefs layers over a dm-verity base"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

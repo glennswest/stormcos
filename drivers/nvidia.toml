@@ -1,0 +1,11 @@
+# Driver layer: NVIDIA GPU (GPU worker pools only — composed via pool layer
+# overrides, not in the base kubernetes image).
+
+[layer]
+name = "nvidia"
+description = "NVIDIA precompiled-for-RHEL kmod + GPU firmware"
+
+[[rpm]]
+name = "kmod-nvidia" # precompiled driver-branch stream matched to ${KVER}; DKMS variants are forbidden
+repo = "cuda"
+precompiled_for_kver = true

@@ -1,0 +1,15 @@
+# Driver layer: core NIC drivers + firmware (in-base for all nodes).
+
+[layer]
+name = "net-core"
+description = "Mellanox/Broadcom NIC kmods + NIC firmware"
+
+# Vendor/rebuild-project packages only — no Red Hat binaries.
+[[rpm]]
+name = "kmod-mlnx-ofa" # Mellanox OFED kmod (DOCA repo)
+repo = "doca"
+
+[[rpm]]
+name = "linux-firmware" # rebuild-project firmware package
+repo = "baseos"
+firmware_only = true

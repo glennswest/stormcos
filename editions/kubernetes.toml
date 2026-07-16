@@ -1,0 +1,92 @@
+# kubernetes edition — the platform's one node image (issue #5).
+# Control-plane/storage-role nodes boot local (cold-start self-hosting rule,
+# issue #4); workers netboot. Single-node vs multi-node is deployment config.
+# Node roles (stormblock server, stormfork host) are activated per node by the
+# TOML manifest — the image carries all role components.
+# Runtime-only userland: everything ships as binaries + precompiled CO-RE
+# eBPF. No toolchains, ever.
+
+[edition]
+name = "kubernetes"
+description = "K8s node: upstream kubelet, CRI-O (version-locked), Cilium CO-RE, Multus, stormvisor shim; stormblock/stormfork roles via manifest"
+boot = "mixed"
+
+[kernel]
+lineage = "rhel-kabi"
+
+[layers]
+driver = ["net-core", "storage-hba"]
+# GPU worker pools add "nvidia" via the pool's layer overrides.
+
+# --- Kubernetes node stack ---
+
+[[component]]
+name = "kubelet"
+kind = "binary"
+source = "upstream:kubernetes"
+version = "1.36"
+
+[[component]]
+name = "crio"
+kind = "binary"
+source = "upstream:cri-o"
+version = "1.36"            # version-locked to the K8s rebase
+
+[[component]]
+name = "cilium-agent"
+kind = "container"
+source = "upstream:cilium"  # precompiled CO-RE eBPF — no on-node compilation
+
+[[component]]
+name = "multus"
+kind = "container"
+source = "upstream:multus"
+
+[[component]]
+name = "stormvisor-shim"
+kind = "binary"
+source = "repo:stormvisor"  # RuntimeClass for sandboxed pods (parallel track)
+
+# --- storm-native base ---
+
+[[component]]
+name = "stormd"
+kind = "binary"
+source = "repo:stormd"
+
+# --- storage role (manifest: [stormblock] server = true; local boot) ---
+
+[[component]]
+name = "stormblock-server"
+kind = "binary"
+source = "repo:stormblock"
+
+[[component]]
+name = "stormfs"
+kind = "binary"
+source = "repo:stormblock"
+
+# --- fork-host role (manifest: [stormfork]) ---
+
+[[component]]
+name = "stormfork-host"
+kind = "binary"
+source = "repo:stormfork"
+
+[[component]]
+name = "cloud-hypervisor"
+kind = "binary"
+source = "upstream:cloud-hypervisor"
+
+[[component]]
+name = "firecracker"
+kind = "binary"
+source = "upstream:firecracker"
+
+[[component]]
+name = "criu"
+kind = "binary"
+source = "upstream:criu"
+
+# Guest images come from stormvisor-guest as runtime-pulled templates cached
+# under the rspacefs template cache — never baked into the host image.

@@ -1,0 +1,30 @@
+# Driver devkit: the dev container where driver layers are built (issue #8).
+# This is the ONLY place rpm/dnf touches stormcos artifacts — nodes never
+# carry a package manager. Runs in CI and developer machines, never on nodes.
+#
+# Build arg KVER pins the exact kernel the layer targets; a layer built
+# against the wrong kver must be impossible.
+
+FROM almalinux:10
+
+ARG KVER
+RUN test -n "${KVER}" || { echo "KVER build arg required (pinned per release)"; exit 1; }
+
+# Target kernel + module tooling. kernel-devel provides the kABI symvers the
+# weak-modules resolution step checks vendor kmods against.
+RUN dnf -y install \
+        kernel-core-${KVER} \
+        kernel-modules-${KVER} \
+        kernel-modules-extra-${KVER} \
+        kernel-devel-${KVER} \
+        kmod \
+        mokutil \
+        openssl \
+        zstd \
+    && dnf clean all
+
+# Vendor repos (NVIDIA CUDA repo, Mellanox DOCA, etc.) are added per
+# driver-layer definition at build time by stormcos-compose driver-layer —
+# not baked here, so one devkit image serves every layer.
+
+WORKDIR /work

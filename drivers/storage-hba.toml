@@ -1,0 +1,10 @@
+# Driver layer: HBA/RAID + NVMe vendor extras (in-base for all nodes).
+
+[layer]
+name = "storage-hba"
+description = "megaraid/mpt3sas/smartpqi HBA kmods + storage firmware"
+
+# The RHEL-lineage kernel carries these in kernel-modules; this layer exists
+# for vendor kmod updates that outrun the distro kernel (e.g. Broadcom
+# mpt3sas async releases). Empty rpm list = layer is a distro-modules
+# re-slice, still built through the same pipeline for uniform signing.

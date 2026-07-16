@@ -1,0 +1,80 @@
+//! stormcos-compose: builds edition images as rspacefs layers over a
+//! dm-verity base (issue #1). Runs in dev containers only — never on nodes.
+//!
+//! Donor lineage: stormbase build/ (squashfs + verity + A/B image assembly)
+//! and rspaced compose_rspaced (OCI artifact store + provenance). The
+//! layer-store and provenance engines land as rspaced-oci / rspaced-pack /
+//! rspacefs-verity dependencies as those crates are consumed.
+
+mod edition;
+
+use clap::{Parser, Subcommand};
+use edition::EditionSpec;
+use std::path::PathBuf;
+
+#[derive(Parser)]
+#[command(name = "stormcos-compose", version, about)]
+struct Cli {
+    /// Directory containing edition definitions.
+    #[arg(long, default_value = "editions")]
+    editions_dir: PathBuf,
+    /// Output directory for image artifacts (gitignored).
+    #[arg(long, default_value = "build")]
+    out_dir: PathBuf,
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Resolve and print an edition's composition plan as JSON.
+    Plan { edition: String },
+    /// Compose an edition image (base + driver layers + edition layer).
+    Edition {
+        edition: String,
+        #[arg(long, default_value = "x86_64")]
+        arch: String,
+    },
+    /// Build a driver layer from vendor RPMs against the pinned kernel.
+    DriverLayer { name: String },
+    /// Re-verify the artifact store against provenance.
+    Verify,
+}
+
+fn main() -> anyhow::Result<()> {
+    tracing_subscriber::fmt().with_target(false).init();
+    let cli = Cli::parse();
+
+    match cli.command {
+        Command::Plan { edition } => {
+            let spec = load_edition(&cli.editions_dir, &edition)?;
+            println!("{}", serde_json::to_string_pretty(&spec.plan())?);
+            Ok(())
+        }
+        Command::Edition { edition, arch } => {
+            let spec = load_edition(&cli.editions_dir, &edition)?;
+            let plan = spec.plan();
+            anyhow::bail!(
+                "not yet implemented: composing {} for {arch} ({} layers planned) — issue #1",
+                plan.edition,
+                plan.layers.len(),
+            );
+        }
+        Command::DriverLayer { name } => {
+            anyhow::bail!("not yet implemented: driver layer {name:?} — issue #8");
+        }
+        Command::Verify => {
+            anyhow::bail!("not yet implemented: store verification — issue #1");
+        }
+    }
+}
+
+fn load_edition(dir: &std::path::Path, name: &str) -> anyhow::Result<EditionSpec> {
+    let path = dir.join(format!("{name}.toml"));
+    anyhow::ensure!(
+        path.exists(),
+        "no such edition {name:?} (looked for {})",
+        path.display()
+    );
+    EditionSpec::load(path)
+}

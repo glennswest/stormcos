@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --all-targets
+
+  # Runtime-only userland gate (README rule 1): no compiler/toolchain binary
+  # may ever land in a node image. Today this lints the edition definitions;
+  # once stormcos-compose emits real rootfs trees, it scans those instead.
+  runtime-only-userland:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: forbid toolchain components in editions
+        run: |
+          set -euo pipefail
+          FORBIDDEN='gcc|g\+\+|clang|rustc|cargo|make|cmake|ld\.|binutils|dkms|perl|python-devel|kernel-devel|dnf|rpm-build'
+          if grep -RInE "name *= *\"(${FORBIDDEN})\"" editions/; then
+            echo "::error::toolchain component in an edition definition — nodes are runtime-only"
+            exit 1
+          fi
+          echo "editions are runtime-only"
