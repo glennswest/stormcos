@@ -24,6 +24,14 @@ Planning: `kubespecs/platform-gap-analysis.md` §1.1. Donor repos: **stormbase**
 | cosign verification, kernel lockdown, seccomp/AppArmor/userns | Host security posture |
 | Air-gap image bundles, multi-arch (x86_64/aarch64), <5s boot | Operational envelope |
 
+### Kernel & drivers
+
+| Component | Role |
+|---|---|
+| **Kernel: RHEL-kABI lineage** (CentOS Stream / AlmaLinux / Rocky builds) | The stable-kABI contract is what makes the **entire RHEL driver ecosystem work unmodified**: vendor kmod RPMs (NVIDIA precompiled-for-RHEL, Mellanox/Broadcom NIC, HBA, DPU) load as-is. Consume vendor-published + rebuild-project packages only — no Red Hat binaries redistributed |
+| **Driver-layer pipeline** (build-time) | RPM is a build-time format only: dev container installs kmod/firmware RPMs against the target kernel → depmod/weak-modules → **MOK-sign modules** (secure boot/lockdown) → extract `/lib/modules` + `/lib/firmware` → emit as an rspacefs **driver layer**, composed per edition. No rpm/dnf on nodes, ever |
+| Source-only drivers | Built in the same dev container (our driver-toolkit equivalent) in CI; `.ko` output joins the driver layer |
+
 ### Filesystem & updates (the FCOS-class part)
 
 | Component | Role |
