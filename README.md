@@ -1,0 +1,74 @@
+# stormcos
+
+**Storm CoreOS — the platform's one operating system.** A rebuild of stormbase into an FCOS-class immutable image OS, storm-native from first boot: stormblock, stormfork, and rspacefs aren't add-ons, they're the reason the OS exists. Editions cover every node role; Talos/FCOS/RHCOS are not used anywhere in the platform.
+
+Planning: `kubespecs/platform-gap-analysis.md` §1.1. Donor repos: **stormbase** (foundation), **rspaced/compose_rspaced** (boot services + build tool concepts), **zeroboot** (netboot-root concept).
+
+## Rules
+
+1. **Runtime-only userland.** Nodes ship runtime binaries: kubelet, CRI-O, Cilium agent (precompiled CO-RE eBPF), drivers/firmware. **No compilers, no build toolchains — ever.** All build-time tooling runs in dev containers.
+2. **Everything we originate is Rust.**
+3. **Immutable + verified**: read-only root, dm-verity, cosign-verified images, no package manager, no interactive shell in production editions.
+
+## Components
+
+### Foundation (from stormbase)
+
+| Component | Role |
+|---|---|
+| Immutable root (squashfs + dm-verity) | Verified, read-only OS image |
+| **TOML manifest** | Single declarative node config (the MachineConfig equivalent) |
+| **Edition system** | Purpose-built images per role from one build system |
+| **CloudID** | EC2-compatible metadata: per-node identity, SSH keys, Ignition/Kickstart templates |
+| stormd / stormctl / stormpull / stormreg / tinysystemd | Rust userspace: init, control, image pull, registry, supervision |
+| cosign verification, kernel lockdown, seccomp/AppArmor/userns | Host security posture |
+| Air-gap image bundles, multi-arch (x86_64/aarch64), <5s boot | Operational envelope |
+
+### Filesystem & updates (the FCOS-class part)
+
+| Component | Role |
+|---|---|
+| **rspacefs** | Pure-Rust userspace OverlayFS + dm-verity, CoW — the image layering + **atomic update/rollback** mechanism (ostree/composefs role, no bootc) |
+| Update flow | OS images are **platform-release payload artifacts**; netboot nodes: upgrade = stormblock **clone-swap-reboot**, rollback = the snapshot that's still there; local-boot nodes: rspacefs layer swap. Orchestrated per pool by **platform-version-operator** + stormos |
+
+### Storage & boot
+
+| Component | Role |
+|---|---|
+| **stormblock client** | nvme-tcp initiator + ublk; **root-on-stormblock netboot**: diskless nodes, root = COW clone of the release image volume — provision is O(1) |
+| PXE path | **pxemanager** + **baremetalservices** (hardware discovery) → CloudID → attach root clone |
+| Cold-start rule | **Storage-edition and control-plane nodes keep local boot media** — the cluster must self-host before netboot exists. Bootstrap order: storage nodes → control plane → diskless fleet |
+
+### Virtualization & fork hosting
+
+| Component | Role |
+|---|---|
+| KVM + **Cloud Hypervisor / Firecracker** | microVM substrate |
+| **stormfork host** | Fork daemon baked into compute edition: whole-VM CoW fork (memory `MAP_PRIVATE` × rspacefs/stormblock disk), hibernate/resume, per-clone eBPF NAT shim |
+| CRIU | Container checkpoint/restore tier (stormbase heritage) |
+| Guest images | From **stormvisor-guest** (stripped Linux now, Asterinas hardened later) — pulled as templates, not part of the host image |
+
+### Kubernetes node stack (kubernetes edition)
+
+| Component | Role |
+|---|---|
+| **kubelet** (upstream) → **rustkube-node** (as totrust boundaries go green) | Conformance-honest now, Rust long-term |
+| **CRI-O** | CRI (version-locked to the K8s rebase) |
+| **Cilium agent** (CO-RE) + Multus | CNI (decided) + secondary networks for VMs |
+| **stormvisor** shim | RuntimeClass for sandboxed pods (parallel track) |
+
+### Networking & observability
+
+| Component | Role |
+|---|---|
+| **stormnet** | eBPF dataplane for storm-native (non-K8s) deployments and future full-VM fork identity |
+| Node metrics | cadvisor (Rust) + node exporters → ironprom/Prometheus stack |
+
+## Editions
+
+| Edition | Boot | Adds |
+|---|---|---|
+| **storage** | local (self-hosting) | stormblock server, StormFS |
+| **compute** | netboot | stormfork host, KVM/VMMs, guest template cache |
+| **kubernetes** | control plane local / workers netboot | kubelet, CRI-O, Cilium, Multus, stormvisor |
+| **edge** | local | compact single-node composition (SNO/MicroShift-class) |
