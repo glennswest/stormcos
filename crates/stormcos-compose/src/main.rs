@@ -8,6 +8,7 @@
 
 mod edition;
 mod imagevol;
+mod provision;
 
 use clap::{Parser, Subcommand};
 use edition::EditionSpec;
@@ -51,6 +52,20 @@ enum Command {
         /// Backing capacity in bytes (default: rootfs + 20% + 64 MiB).
         #[arg(long)]
         capacity: Option<u64>,
+    },
+    /// Provision a machine from an artifact's release template: COW
+    /// snapshot + ublk-root kernel cmdline + initramfs boot.toml.
+    Provision {
+        /// Artifact directory (contains root.slab, meta/, image-volume.json).
+        #[arg(long)]
+        dir: PathBuf,
+        /// Machine identifier (volume becomes boot-<machine-id>).
+        #[arg(long)]
+        machine_id: String,
+        /// stormblock endpoint for the booting node; "local" = the node's
+        /// own media (installed / ISO boot).
+        #[arg(long, default_value = "local")]
+        server: String,
     },
     /// Verify an image-volume artifact the way a booting node consumes it:
     /// attach the existing slab, restore metadata, read the template volume.
@@ -101,6 +116,15 @@ async fn main() -> anyhow::Result<()> {
                 capacity,
             };
             let report = imagevol::build_image_volume(&spec).await?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            Ok(())
+        }
+        Command::Provision {
+            dir,
+            machine_id,
+            server,
+        } => {
+            let report = provision::provision_machine(&dir, &machine_id, &server).await?;
             println!("{}", serde_json::to_string_pretty(&report)?);
             Ok(())
         }

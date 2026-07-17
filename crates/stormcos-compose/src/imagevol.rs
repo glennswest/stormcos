@@ -166,17 +166,15 @@ pub struct VerifyArtifactReport {
     pub matches_rootfs: Option<bool>,
 }
 
-/// Consume an artifact the way the initramfs will: attach the existing
-/// slab (open_backing_device — no reformat), restore volume metadata, and
-/// read the template volume end to end. With `rootfs`, byte-compare
-/// against the original image.
-pub async fn verify_artifact(
+/// Attach an artifact directory the way the initramfs will: open the
+/// existing slab (open_backing_device — no reformat) and restore volume
+/// metadata. Resolves files by convention (root.slab, meta/), not by the
+/// build machine's absolute paths.
+pub(crate) async fn attach_artifact(
     dir: &Path,
-    rootfs: Option<&Path>,
-) -> anyhow::Result<VerifyArtifactReport> {
+) -> anyhow::Result<(VolumeManager, ImageVolumeReport)> {
     let manifest: ImageVolumeReport =
         serde_json::from_slice(&std::fs::read(dir.join("image-volume.json"))?)?;
-    // Resolve by convention, not by the build machine's absolute paths.
     let slab_path = dir.join("root.slab");
     let meta_dir = dir.join("meta");
     let array_id = RaidArrayId(Uuid::parse_str(&manifest.array_id)?);
@@ -194,6 +192,16 @@ pub async fn verify_artifact(
         .await
         .map_err(|e| anyhow::anyhow!("attach slab: {e}"))?;
     vm.restore().await?;
+    Ok((vm, manifest))
+}
+
+/// Consume an artifact end to end: attach, find the template volume, read
+/// it fully. With `rootfs`, byte-compare against the original image.
+pub async fn verify_artifact(
+    dir: &Path,
+    rootfs: Option<&Path>,
+) -> anyhow::Result<VerifyArtifactReport> {
+    let (vm, manifest) = attach_artifact(dir).await?;
 
     let (volume_id, _, virtual_size, _) = vm
         .list_volumes()

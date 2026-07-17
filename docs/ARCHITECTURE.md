@@ -49,9 +49,22 @@ containers; stormfork bypasses the PVC path and drives stormblock directly.
 
 ### rspace_registry (`../rspace_registry`, qregistry pattern) — node registry
 
-OCI Distribution v1.1 head over rspacefs storage. On stormcos nodes it
-serves the preloaded image-store volume; pull-through writes store-native
-layers (see "Container image store").
+**The platform's registry** (decision 2026-07-17). OCI Distribution v1.1
+head over rspacefs storage; v0.2 already ships the two mechanisms stormcos
+needs:
+
+- **MultiStore**: N storage partitions — reads fall through in order,
+  writes go to a fixed primary, background reconciler copies primary →
+  secondaries. Maps directly onto our boot model: the preloaded
+  image-store volume is a read-only fall-through partition, node-local
+  writable storage is the primary, and the active-partition pivot is
+  explicitly an external component's job (stormd's, during flow-over).
+- **RepoRouter**: per-repo storage roots via longest-prefix glob — lets
+  platform images, workload images, and agent guest templates live in
+  distinct store areas under one head.
+
+On stormcos nodes it serves the preloaded image-store volume;
+pull-through writes store-native layers (see "Container image store").
 
 ### stormbase (`../stormbase`) — the foundation, proven
 
@@ -174,6 +187,12 @@ Distribution v1.1 head, per-repo rspacefs storage) as the node's registry:
   the pull completes, the image mounts with zero unpacking.
 - Layer verity roots chain into the release provenance (rspaced-pack
   heritage), so image integrity is verified at mount, not just at pull.
+- Partition layout (rspace_registry MultiStore): the preloaded
+  image-store snapshot is a **read-only fall-through partition**; the
+  node-local writable area is the **primary** (pull-through lands there).
+  On upgrade, the new release's store snapshot replaces the read-only
+  partition — stormd performs the pivot (active-partition changes are
+  external to the registry by design).
 
 ### Workload tiers — don't conflate them
 
