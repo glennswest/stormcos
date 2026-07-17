@@ -22,12 +22,24 @@ pub fn machine_volume_name(machine_id: &str) -> String {
     format!("boot-{machine_id}")
 }
 
+/// Per-machine image-store snapshot (our convention — the image store is a
+/// stormcos concept, not a BootManager one). Writable on the node only as
+/// far as rspacefs metadata goes; rspace_registry's writable primary
+/// partition lives elsewhere.
+pub fn machine_store_volume_name(machine_id: &str) -> String {
+    format!("image-store-{machine_id}")
+}
+
 #[derive(Debug, Serialize)]
 pub struct ProvisionReport {
     pub machine_id: String,
     pub volume_id: String,
     pub volume_name: String,
     pub template: String,
+    /// Machine snapshot of the image-store template, when the artifact
+    /// carries one.
+    pub image_store_volume_id: Option<String>,
+    pub image_store_volume_name: Option<String>,
     /// Kernel cmdline for ublk root (stormblock BootManager format).
     pub kernel_cmdline: String,
     /// Dropped into /etc/stormblock/boot.toml in the initramfs.
@@ -84,6 +96,30 @@ pub(crate) async fn provision(
         .await
         .map_err(|e| anyhow::anyhow!("snapshot template: {e}"))?;
 
+    // Image-store template gets its own machine snapshot — the node's
+    // registry serves it, and upgrade swaps it with the same clone-swap
+    // mechanics as root.
+    let store_snap = match &manifest.image_store {
+        None => None,
+        Some(info) => {
+            let (store_tpl_id, ..) = volumes
+                .iter()
+                .find(|(_, name, _, _)| *name == info.volume_name)
+                .ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "image-store template {:?} not in artifact",
+                        info.volume_name
+                    )
+                })?;
+            let store_snap_name = machine_store_volume_name(machine_id);
+            let store_snap_id = vm
+                .create_snapshot(*store_tpl_id, &store_snap_name)
+                .await
+                .map_err(|e| anyhow::anyhow!("snapshot image store: {e}"))?;
+            Some((store_snap_id, store_snap_name))
+        }
+    };
+
     // Re-persist metadata with every volume (upstream persist() is a stub;
     // same workaround as the builder).
     let array_id = RaidArrayId(Uuid::parse_str(&manifest.array_id)?);
@@ -107,16 +143,24 @@ pub(crate) async fn provision(
         volumes: records,
     })?;
 
-    // BootManager's handoff format (stormblock src/boot.rs).
+    // BootManager's handoff format (stormblock src/boot.rs); the
+    // [image_store] section is stormcos's — stormd attaches that volume
+    // after switch_root for rspace_registry / CRI-O.
+    let mut initramfs_config = format!("[boot]\nvolume = \"{snap_id}\"\nserver = \"{server}\"\n");
+    if let Some((store_id, _)) = &store_snap {
+        initramfs_config.push_str(&format!("\n[image_store]\nvolume = \"{store_id}\"\n"));
+    }
     let report = ProvisionReport {
         machine_id: machine_id.to_string(),
         volume_id: snap_id.to_string(),
         volume_name: snap_name,
         template: manifest.volume_name.clone(),
+        image_store_volume_id: store_snap.as_ref().map(|(id, _)| id.to_string()),
+        image_store_volume_name: store_snap.map(|(_, name)| name),
         kernel_cmdline: format!(
             "root=/dev/ublkb0 stormblock.volume={snap_id} stormblock.server={server}"
         ),
-        initramfs_config: format!("[boot]\nvolume = \"{snap_id}\"\nserver = \"{server}\"\n"),
+        initramfs_config,
     };
     Ok((vm, manifest, report))
 }
@@ -150,6 +194,7 @@ mod tests {
         let out = dir.path().join("out");
         build_image_volume(&ImageVolumeSpec {
             rootfs,
+            image_store: None,
             out_dir: out.clone(),
             release: "prov".into(),
             capacity: None,
@@ -204,6 +249,57 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn image_store_volume_full_lifecycle() {
+        let dir = tempfile::tempdir().unwrap();
+        let rootfs = dir.path().join("rootfs.img");
+        let store_img = dir.path().join("store.img");
+        let root_content = patterned(2 * 1024 * 1024);
+        // Distinct pattern so a volume mix-up can't pass the compare.
+        let store_content: Vec<u8> = (0..3 * 1024 * 1024 + 137)
+            .map(|i| ((i * 7) % 253) as u8)
+            .collect();
+        std::fs::write(&rootfs, &root_content).unwrap();
+        std::fs::write(&store_img, &store_content).unwrap();
+
+        let out = dir.path().join("out");
+        let report = build_image_volume(&ImageVolumeSpec {
+            rootfs: rootfs.clone(),
+            image_store: Some(store_img),
+            out_dir: out.clone(),
+            release: "store".into(),
+            capacity: None,
+        })
+        .await
+        .unwrap();
+        let info = report.image_store.expect("image store in report");
+        assert_eq!(info.volume_name, "image-store-stormcos-store");
+        assert_eq!(info.virtual_size, store_content.len() as u64);
+
+        // Consumer path verifies both volumes.
+        let vr = crate::imagevol::verify_artifact(&out, Some(&rootfs))
+            .await
+            .unwrap();
+        assert_eq!(vr.image_store_bytes_read, Some(store_content.len() as u64));
+
+        // Provision snapshots both templates; store snapshot content matches.
+        let (vm, _, preport) = provision(&out, "machine-s", "local").await.unwrap();
+        assert_eq!(
+            preport.image_store_volume_name.as_deref(),
+            Some("image-store-machine-s")
+        );
+        assert!(preport.initramfs_config.contains("[image_store]"));
+        let volumes = vm.list_volumes().await;
+        assert_eq!(volumes.len(), 4, "2 templates + 2 machine snapshots");
+        let (snap_id, ..) = volumes
+            .iter()
+            .find(|(_, n, _, _)| n == "image-store-machine-s")
+            .unwrap();
+        let snap = vm.get_volume(snap_id).unwrap();
+        let got = read_full(snap.as_ref(), store_content.len()).await;
+        assert_eq!(got, store_content);
+    }
+
+    #[tokio::test]
     async fn duplicate_machine_id_rejected() {
         let dir = tempfile::tempdir().unwrap();
         let rootfs = dir.path().join("rootfs.img");
@@ -211,6 +307,7 @@ mod tests {
         let out = dir.path().join("out");
         build_image_volume(&ImageVolumeSpec {
             rootfs,
+            image_store: None,
             out_dir: out.clone(),
             release: "dup".into(),
             capacity: None,

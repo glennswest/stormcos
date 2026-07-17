@@ -45,11 +45,15 @@ enum Command {
         /// Rootfs filesystem image (ext4/erofs) from the edition step.
         #[arg(long)]
         rootfs: PathBuf,
+        /// Preloaded rspacefs image-store filesystem image; becomes the
+        /// artifact's second volume (image-store-stormcos-<release>).
+        #[arg(long)]
+        image_store: Option<PathBuf>,
         /// Release identifier (template volume becomes
         /// boot-template-stormcos-<release>).
         #[arg(long)]
         release: String,
-        /// Backing capacity in bytes (default: rootfs + 20% + 64 MiB).
+        /// Backing capacity in bytes (default: payload + 20% + 64 MiB).
         #[arg(long)]
         capacity: Option<u64>,
     },
@@ -106,11 +110,13 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::ImageVolume {
             rootfs,
+            image_store,
             release,
             capacity,
         } => {
             let spec = imagevol::ImageVolumeSpec {
                 rootfs,
+                image_store,
                 out_dir: cli.out_dir.join(format!("image-volume-{release}")),
                 release,
                 capacity,

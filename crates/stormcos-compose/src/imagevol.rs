@@ -25,16 +25,33 @@ pub fn template_volume_name(release: &str) -> String {
     format!("boot-template-stormcos-{release}")
 }
 
+/// The artifact's second volume: the preloaded rspacefs layer store that
+/// rspace_registry serves as its read-only fall-through partition
+/// (ARCHITECTURE.md "Container image store").
+pub fn image_store_volume_name(release: &str) -> String {
+    format!("image-store-stormcos-{release}")
+}
+
 pub struct ImageVolumeSpec {
     /// Filesystem image (ext4/erofs) produced by the edition rootfs step.
     pub rootfs: PathBuf,
+    /// Optional image-store filesystem image (the preloaded rspacefs layer
+    /// store from the edition step). Becomes the artifact's second volume.
+    pub image_store: Option<PathBuf>,
     /// Artifact directory; must not already contain an image volume.
     pub out_dir: PathBuf,
     /// Release identifier (becomes the template volume name).
     pub release: String,
-    /// Backing device capacity override; defaults to rootfs size + 20% + 64 MiB
-    /// (slab metadata + snapshot headroom).
+    /// Backing device capacity override; defaults to payload size + 20% +
+    /// 64 MiB (slab metadata + snapshot headroom).
     pub capacity: Option<u64>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ImageStoreInfo {
+    pub volume_id: String,
+    pub volume_name: String,
+    pub virtual_size: u64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -49,6 +66,9 @@ pub struct ImageVolumeReport {
     pub slot_size: u64,
     pub slab_path: PathBuf,
     pub meta_dir: PathBuf,
+    /// Present when the artifact carries a preloaded image store.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_store: Option<ImageStoreInfo>,
 }
 
 const CHUNK: usize = 1024 * 1024;
@@ -71,12 +91,24 @@ pub(crate) async fn build(
         .len();
     anyhow::ensure!(rootfs_len > 0, "rootfs image is empty");
 
+    let store_len = match &spec.image_store {
+        None => 0,
+        Some(path) => {
+            let len = std::fs::metadata(path)
+                .map_err(|e| anyhow::anyhow!("image store {}: {e}", path.display()))?
+                .len();
+            anyhow::ensure!(len > 0, "image store image is empty");
+            len
+        }
+    };
+
+    let payload = rootfs_len + store_len;
     let capacity = spec
         .capacity
-        .unwrap_or(rootfs_len + rootfs_len / 5 + 64 * 1024 * 1024);
+        .unwrap_or(payload + payload / 5 + 64 * 1024 * 1024);
     anyhow::ensure!(
-        capacity > rootfs_len,
-        "capacity {capacity} does not fit rootfs {rootfs_len}"
+        capacity > payload,
+        "capacity {capacity} does not fit payload {payload}"
     );
 
     std::fs::create_dir_all(&spec.out_dir)?;
@@ -117,10 +149,36 @@ pub(crate) async fn build(
     vol.flush()
         .await
         .map_err(|e| anyhow::anyhow!("flush: {e}"))?;
+
+    // Second volume: the preloaded rspacefs image store (rspace_registry's
+    // read-only fall-through partition on the node).
+    let image_store = match &spec.image_store {
+        None => None,
+        Some(path) => {
+            let store_name = image_store_volume_name(&spec.release);
+            let store_id = vm
+                .create_volume(&store_name, store_len, array_id)
+                .await
+                .map_err(|e| anyhow::anyhow!("create image-store volume: {e}"))?;
+            let store_vol = vm
+                .get_volume(&store_id)
+                .ok_or_else(|| anyhow::anyhow!("volume vanished after create"))?;
+            copy_into_volume(path, store_vol.as_ref()).await?;
+            store_vol
+                .flush()
+                .await
+                .map_err(|e| anyhow::anyhow!("flush image store: {e}"))?;
+            Some(ImageStoreInfo {
+                volume_id: store_id.to_string(),
+                volume_name: store_name,
+                virtual_size: store_len,
+            })
+        }
+    };
     vm.persist().await;
 
     // stormblock's VolumeManager::persist() is a V1 TODO stub, but the node
-    // needs volumes.dat to restore the template volume by name. Write it
+    // needs volumes.dat to restore the template volumes by name. Write it
     // through stormblock's own MetadataStore (extent_map stays empty —
     // restore() rebuilds the GEM from the slab slot tables, not from here).
     // Drop this block once persist() is implemented upstream.
@@ -129,19 +187,23 @@ pub(crate) async fn build(
             ArrayRecord, MetadataStore, VolumeMetadata, VolumeRecord,
         };
         let store = MetadataStore::new(meta_dir.clone())?;
+        let mut records = Vec::new();
+        for (id, name, virtual_size, _) in vm.list_volumes().await {
+            records.push(VolumeRecord {
+                id,
+                name,
+                virtual_size,
+                array_id,
+                extent_map: Default::default(),
+            });
+        }
         store.save(&VolumeMetadata {
             extent_size: DEFAULT_SLOT_SIZE,
             arrays: vec![ArrayRecord {
                 array_id,
                 total_capacity: capacity,
             }],
-            volumes: vec![VolumeRecord {
-                id: volume_id,
-                name: volume_name.clone(),
-                virtual_size: rootfs_len,
-                array_id,
-                extent_map: Default::default(),
-            }],
+            volumes: records,
         })?;
     }
 
@@ -154,6 +216,7 @@ pub(crate) async fn build(
         slot_size: DEFAULT_SLOT_SIZE,
         slab_path,
         meta_dir,
+        image_store,
     };
     Ok((vm, volume_id, report))
 }
@@ -164,6 +227,8 @@ pub struct VerifyArtifactReport {
     pub bytes_read: u64,
     /// Present when a rootfs image was supplied for comparison.
     pub matches_rootfs: Option<bool>,
+    /// Bytes read from the image-store volume, when the artifact has one.
+    pub image_store_bytes_read: Option<u64>,
 }
 
 /// Attach an artifact directory the way the initramfs will: open the
@@ -220,20 +285,33 @@ pub async fn verify_artifact(
         manifest.virtual_size
     );
 
-    let vol = vm
-        .get_volume(&volume_id)
-        .ok_or_else(|| anyhow::anyhow!("restored volume has no handle"))?;
-    let mut got = vec![0u8; virtual_size as usize];
-    let mut off = 0usize;
-    while off < got.len() {
-        let end = got.len();
-        let n = vol
-            .read(off as u64, &mut got[off..end])
-            .await
-            .map_err(|e| anyhow::anyhow!("read at offset {off}: {e}"))?;
-        anyhow::ensure!(n > 0, "read returned 0 at offset {off}");
-        off += n;
-    }
+    let got = read_full_volume(&vm, &volume_id, virtual_size).await?;
+
+    // The image store must restore alongside root — the node's registry
+    // depends on it being present before kubelet starts.
+    let image_store_bytes_read = match &manifest.image_store {
+        None => None,
+        Some(info) => {
+            let (store_id, _, store_size, _) = vm
+                .list_volumes()
+                .await
+                .into_iter()
+                .find(|(_, name, _, _)| *name == info.volume_name)
+                .ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "image store {:?} not restored from artifact",
+                        info.volume_name
+                    )
+                })?;
+            anyhow::ensure!(
+                store_size == info.virtual_size,
+                "restored image-store size {store_size} != manifest size {}",
+                info.virtual_size
+            );
+            read_full_volume(&vm, &store_id, store_size).await?;
+            Some(store_size)
+        }
+    };
 
     let matches_rootfs = match rootfs {
         None => None,
@@ -252,7 +330,30 @@ pub async fn verify_artifact(
         volume_name: manifest.volume_name,
         bytes_read: virtual_size,
         matches_rootfs,
+        image_store_bytes_read,
     })
+}
+
+async fn read_full_volume(
+    vm: &VolumeManager,
+    volume_id: &VolumeId,
+    virtual_size: u64,
+) -> anyhow::Result<Vec<u8>> {
+    let vol = vm
+        .get_volume(volume_id)
+        .ok_or_else(|| anyhow::anyhow!("restored volume has no handle"))?;
+    let mut got = vec![0u8; virtual_size as usize];
+    let mut off = 0usize;
+    while off < got.len() {
+        let end = got.len();
+        let n = vol
+            .read(off as u64, &mut got[off..end])
+            .await
+            .map_err(|e| anyhow::anyhow!("read at offset {off}: {e}"))?;
+        anyhow::ensure!(n > 0, "read returned 0 at offset {off}");
+        off += n;
+    }
+    Ok(got)
 }
 
 async fn copy_into_volume(rootfs: &Path, vol: &dyn BlockDevice) -> anyhow::Result<()> {
@@ -297,6 +398,7 @@ mod tests {
 
         let spec = ImageVolumeSpec {
             rootfs,
+            image_store: None,
             out_dir: dir.path().join("out"),
             release: "0.1.0-test".into(),
             capacity: None,
@@ -337,6 +439,7 @@ mod tests {
         let out = dir.path().join("out");
         let spec = ImageVolumeSpec {
             rootfs: rootfs.clone(),
+            image_store: None,
             out_dir: out.clone(),
             release: "rt".into(),
             capacity: None,
@@ -374,6 +477,7 @@ mod tests {
 
         let spec = ImageVolumeSpec {
             rootfs,
+            image_store: None,
             out_dir: out,
             release: "x".into(),
             capacity: None,
