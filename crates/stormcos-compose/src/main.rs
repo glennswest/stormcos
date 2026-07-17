@@ -6,7 +6,9 @@
 //! layer-store and provenance engines land as rspaced-oci / rspaced-pack /
 //! rspacefs-verity dependencies as those crates are consumed.
 
+mod compose;
 mod edition;
+mod erofs;
 mod imagestore;
 mod imagevol;
 mod packstore;
@@ -33,11 +35,17 @@ struct Cli {
 enum Command {
     /// Resolve and print an edition's composition plan as JSON.
     Plan { edition: String },
-    /// Compose an edition image (base + driver layers + edition layer).
+    /// Compose an edition image: flatten the layer stack (base + driver
+    /// layers + edition layer) into a single erofs rootfs — the `--rootfs`
+    /// input to `image-volume`.
     Edition {
         edition: String,
         #[arg(long, default_value = "x86_64")]
         arch: String,
+        /// Source directory for layer content, resolved by plan name
+        /// (layers/base, layers/driver/<n>, layers/edition/<n>).
+        #[arg(long, default_value = "layers")]
+        layers_dir: PathBuf,
     },
     /// Build a driver layer from vendor RPMs against the pinned kernel.
     DriverLayer { name: String },
@@ -121,14 +129,20 @@ async fn main() -> anyhow::Result<()> {
             println!("{}", serde_json::to_string_pretty(&spec.plan())?);
             Ok(())
         }
-        Command::Edition { edition, arch } => {
+        Command::Edition {
+            edition,
+            arch,
+            layers_dir,
+        } => {
             let spec = load_edition(&cli.editions_dir, &edition)?;
-            let plan = spec.plan();
-            anyhow::bail!(
-                "not yet implemented: composing {} for {arch} ({} layers planned) — issue #1",
-                plan.edition,
-                plan.layers.len(),
-            );
+            let build = compose::EditionBuildSpec {
+                arch,
+                layers_dir,
+                out_dir: cli.out_dir.join(format!("edition-{edition}")),
+            };
+            let report = compose::compose_edition(&spec, &build)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            Ok(())
         }
         Command::DriverLayer { name } => {
             anyhow::bail!("not yet implemented: driver layer {name:?} — issue #8");
