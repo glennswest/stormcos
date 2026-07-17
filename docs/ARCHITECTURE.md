@@ -39,6 +39,20 @@ zeroboot @0.2.0). "Proven" = validated end-to-end in the donor repo.
   URING_CMD) — the image/layer store. 246 tests pass on macOS (FileDevice
   backend), so build-time artifact tooling can drive it portably.
 
+### stormblock-csi (`../stormblock-csi`) — kube-level stormblock control
+
+CSI driver (controller + node plugins) + wandering-RAID1 operator: PVC →
+stormblock volume (nvme-tcp / ublk attach), snapshots/clones via
+`VolumeSnapshot`/`dataSource`, master local to the pod with a prestaged
+slave on another worker. Ships in the kubernetes edition's image store as
+containers; stormfork bypasses the PVC path and drives stormblock directly.
+
+### rspace_registry (`../rspace_registry`, qregistry pattern) — node registry
+
+OCI Distribution v1.1 head over rspacefs storage. On stormcos nodes it
+serves the preloaded image-store volume; pull-through writes store-native
+layers (see "Container image store").
+
 ### stormbase (`../stormbase`) — the foundation, proven
 
 - **Image pipeline shape**: mksquashfs rootfs → `veritysetup format` →
@@ -115,6 +129,51 @@ member forever.
 - install   = RAID1 flow-over while running
 - upgrade   = new release template → clone-swap-reboot
 - rollback  = the previous snapshot that's still there (keep_releases)
+
+**Upgrade headroom rule**: a node's slab must always have room to pull the
+*next* release's boot image while the current one runs — local media is
+sized for at least `(keep_releases + 1) × release image size` plus
+image-store growth. Upgrade staging is a background pull of release N+1
+volumes into the local slab; the swap itself is just a reboot into the new
+COW snapshot.
+
+**CoW verified in stormblock** (`volume/snapshot.rs`): `create_snapshot`
+clones the extent map in the GEM and ref-counts shared slab slots; writes
+to source *or* snapshot copy-on-write (`ThinVolumeHandle::cow_write`).
+Snapshots are independent, writable clones — VM cloning uses the same
+primitive. Caveat: `inc_ref` hits disk per allocated slot, so a clone is
+O(allocated extents), not O(1) — fine for node provisioning; stormfork's
+sub-ms fork budget will want batched/lazy refcount updates (upstream
+stormblock work item).
+
+## Container image store: preloaded rspacefs + node registry
+
+Goal: **the node never pulls to boot, and a pulled image is ready for
+immediate use** — no unpack step anywhere.
+
+The release artifact carries a second stormblock volume next to root:
+
+| Volume | Contents |
+|---|---|
+| `boot-template-stormcos-<release>` | OS rootfs |
+| `image-store-stormcos-<release>` | **rspacefs layer store**, preloaded at build time with every `kind = "container"` edition component (Cilium, Multus, pause, …) as extracted layer dirs + verity manifests |
+
+Both volumes get per-machine COW snapshots and both flow over to local
+media with the same RAID1 mechanism — when kubelet starts, every image the
+edition needs is already local, mountable in place.
+
+On top of that store runs **rspace_registry** (the qregistry pattern: OCI
+Distribution v1.1 head, per-repo rspacefs storage) as the node's registry:
+
+- CRI-O's storage uses `rspacefs-mount` as mount_program; its registry
+  config points at the local head.
+- Image already in the store → "pull" is a metadata operation, instant.
+- Image not in the store → the head pull-throughs from configured upstream
+  mirrors and writes **store-native form directly** (rspaced-pack style:
+  extract to layer dirs, verity manifest, content-addressed) — the moment
+  the pull completes, the image mounts with zero unpacking.
+- Layer verity roots chain into the release provenance (rspaced-pack
+  heritage), so image integrity is verified at mount, not just at pull.
 
 The layer/image store is **stormblock volumes + templates + COW snapshots —
 already built, not recreated here**. rspacefs plays the *build-time* layer

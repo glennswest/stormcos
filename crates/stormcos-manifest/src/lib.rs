@@ -44,6 +44,11 @@ pub struct NodeManifest {
     /// Kubernetes edition: CRI-O settings (version-locked to the K8s rebase).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crio: Option<Crio>,
+    /// Node registry head (rspace_registry over the preloaded image-store
+    /// volume). Defaults apply when the section is absent — every node
+    /// runs the head; images in the store never need a network pull.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registry: Option<Registry>,
     /// Fork-host role: stormfork sizing knobs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stormfork: Option<Stormfork>,
@@ -196,6 +201,31 @@ pub struct Crio {
     pub pause_image: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub registry_mirrors: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Registry {
+    /// Where the node registry head listens (CRI-O points here).
+    #[serde(default = "default_registry_listen")]
+    pub listen: String,
+    /// Upstream mirrors for pull-through; a miss lands in the store as
+    /// extracted rspacefs layers + verity manifests — ready to mount.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mirrors: Vec<String>,
+}
+
+impl Default for Registry {
+    fn default() -> Self {
+        Self {
+            listen: default_registry_listen(),
+            mirrors: Vec::new(),
+        }
+    }
+}
+
+fn default_registry_listen() -> String {
+    "127.0.0.1:5000".into()
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

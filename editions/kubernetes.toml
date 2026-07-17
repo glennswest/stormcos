@@ -47,6 +47,23 @@ name = "stormvisor-shim"
 kind = "binary"
 source = "repo:stormvisor"  # RuntimeClass for sandboxed pods (parallel track)
 
+[[component]]
+name = "stormblock-csi"
+kind = "container"
+source = "repo:stormblock-csi" # CSI driver + wandering-RAID1 operator: kube-level control of stormblock
+
+# --- image store + node registry (no pulls at boot; pulls land store-native) ---
+
+[[component]]
+name = "rspacefs-mount"
+kind = "binary"
+source = "repo:rspacefs"    # CRI-O mount_program over the preloaded image store
+
+[[component]]
+name = "rspace-registry"
+kind = "binary"
+source = "repo:rspace_registry" # node registry head; pull-through writes rspacefs-native layers
+
 # --- storm-native base ---
 
 [[component]]

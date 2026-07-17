@@ -120,10 +120,34 @@ impl EditionSpec {
             name: format!("edition/{}", self.edition.name),
             kind: LayerKind::Edition,
         });
+
+        // The release artifact carries two stormblock volumes: the OS root
+        // (composed from `layers`) and the preloaded rspacefs image store
+        // holding every container component — nodes never pull to boot.
+        let preloaded = self
+            .components
+            .iter()
+            .filter(|c| c.kind == ComponentKind::Container)
+            .map(|c| c.name.clone())
+            .collect();
+        let volumes = vec![
+            PlannedVolume {
+                name: "root".into(),
+                kind: VolumeKind::Root,
+                preloaded_images: Vec::new(),
+            },
+            PlannedVolume {
+                name: "image-store".into(),
+                kind: VolumeKind::ImageStore,
+                preloaded_images: preloaded,
+            },
+        ];
+
         Plan {
             edition: self.edition.name.clone(),
             boot: self.edition.boot,
             layers,
+            volumes,
         }
     }
 }
@@ -133,6 +157,26 @@ pub struct Plan {
     pub edition: String,
     pub boot: BootSupport,
     pub layers: Vec<PlannedLayer>,
+    pub volumes: Vec<PlannedVolume>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PlannedVolume {
+    pub name: String,
+    pub kind: VolumeKind,
+    /// Container images baked into the store at build time (rspacefs
+    /// layer dirs + verity manifests, mountable in place).
+    pub preloaded_images: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum VolumeKind {
+    /// OS rootfs (boot-template-stormcos-<release>).
+    Root,
+    /// Preloaded rspacefs layer store served by the node registry head
+    /// (image-store-stormcos-<release>).
+    ImageStore,
 }
 
 #[derive(Debug, Serialize)]
@@ -188,5 +232,20 @@ mod tests {
                 .iter()
                 .any(|c| c.name == "stormblock-server")
         );
+    }
+
+    #[test]
+    fn plan_preloads_all_containers_into_image_store() {
+        let spec = EditionSpec::load(editions_dir().join("kubernetes.toml")).unwrap();
+        let plan = spec.plan();
+        assert_eq!(plan.volumes.len(), 2, "root + image-store");
+        let store = &plan.volumes[1];
+        assert_eq!(store.name, "image-store");
+        for img in ["cilium-agent", "multus", "stormblock-csi"] {
+            assert!(
+                store.preloaded_images.iter().any(|i| i == img),
+                "{img} must be preloaded — nodes never pull to boot"
+            );
+        }
     }
 }

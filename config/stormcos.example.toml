@@ -42,6 +42,15 @@ max_pods = 250
 # only for disconnected sites.
 registry_mirrors = ["registry.dc1.internal:5000"]
 
+# --- node registry head (rspace_registry over the image-store volume) ---
+# Every image the edition ships is preloaded in the store: no pulls at boot.
+# A pull-through miss lands store-native (extracted + verity) — ready to
+# mount the moment the pull completes.
+
+[registry]
+listen = "127.0.0.1:5000"
+mirrors = ["registry.dc1.internal:5000"]
+
 # --- device bindings (GPU passthrough / storage-role NVMe, SAS) ---
 
 [[vfio]]

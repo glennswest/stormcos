@@ -37,6 +37,7 @@ Planning: `kubespecs/platform-gap-analysis.md` §1.1. Donor repos: **stormbase**
 | Component | Role |
 |---|---|
 | **rspacefs** | Pure-Rust userspace OverlayFS + dm-verity, CoW — build-time edition layer composition + runtime container-image storage (loopbackfs replacement lineage; qregistry runs on it) |
+| **Image store + node registry** | Preloaded rspacefs layer store ships **inside the boot image** as a second stormblock volume and flows to the RAID1'd disk with root — nodes never pull to boot. **rspace_registry** head serves the store on-node: a pull that's present is metadata-only; a network pull lands store-native (extracted + verity) — **a pulled image is ready for immediate use** |
 | Update flow | OS images are **platform-release payload artifacts**: release image volumes in **stormblock format**. All nodes: upgrade = stormblock **clone-swap-reboot**, rollback = the snapshot that's still there. Install = boot from source (ISO/remote) and **RAID1 flow-over** to local disk while running. Orchestrated per pool by **platform-version-operator** + stormos |
 
 ### Storage & boot
@@ -64,6 +65,7 @@ Planning: `kubespecs/platform-gap-analysis.md` §1.1. Donor repos: **stormbase**
 | **CRI-O** | CRI (version-locked to the K8s rebase) |
 | **Cilium agent** (CO-RE) + Multus | CNI (decided) + secondary networks for VMs |
 | **stormvisor** shim | RuntimeClass for sandboxed pods (parallel track) |
+| **stormblock-csi** | CSI driver + wandering-RAID1 operator — kube-level control of stormblock (default StorageClass); stormfork bypasses PVC and hits stormblock directly |
 
 ### Networking & observability
 
