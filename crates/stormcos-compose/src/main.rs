@@ -9,6 +9,7 @@
 mod edition;
 mod imagestore;
 mod imagevol;
+mod packstore;
 mod provision;
 
 use clap::{Parser, Subcommand};
@@ -51,6 +52,17 @@ enum Command {
         /// Extra images to preload, as name=reference (repeatable).
         #[arg(long = "image")]
         images: Vec<String>,
+    },
+    /// Pack an image-store root into the read-only erofs image that
+    /// `image-volume --image-store` embeds. Uses native mkfs.erofs when
+    /// present, else podman/docker with containers/store-packer.
+    PackStore {
+        /// Image-store root (from `image-store`; contains image-store.json).
+        #[arg(long)]
+        store: PathBuf,
+        /// Output image path (default: <store>.erofs next to the store root).
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     /// Turn a rootfs filesystem image into a stormblock-format release
     /// image volume (the boot artifact payload).
@@ -143,6 +155,12 @@ async fn main() -> anyhow::Result<()> {
                 skipped,
             )
             .await?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            Ok(())
+        }
+        Command::PackStore { store, out } => {
+            let out = out.unwrap_or_else(|| store.with_extension("erofs"));
+            let report = packstore::pack_store(&store, &out)?;
             println!("{}", serde_json::to_string_pretty(&report)?);
             Ok(())
         }

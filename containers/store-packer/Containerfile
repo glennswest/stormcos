@@ -1,0 +1,13 @@
+# store-packer: turns an image-store root (extracted rspacefs layer dirs +
+# provenance, produced by `stormcos-compose image-store`) into the read-only
+# erofs filesystem image that `image-volume --image-store` embeds in the
+# release artifact. Build-time only — never on nodes; nodes just mount the
+# result.
+#
+# erofs because the store partition is read-only by design: mounts in
+# milliseconds, reads on demand, transparent per-page decompression — no
+# unpack step ever runs on a node.
+
+FROM docker.io/library/alpine:3.21
+RUN apk add --no-cache erofs-utils
+WORKDIR /work
