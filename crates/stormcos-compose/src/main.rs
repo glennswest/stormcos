@@ -7,6 +7,7 @@
 //! rspacefs-verity dependencies as those crates are consumed.
 
 mod edition;
+mod imagevol;
 
 use clap::{Parser, Subcommand};
 use edition::EditionSpec;
@@ -37,11 +38,26 @@ enum Command {
     },
     /// Build a driver layer from vendor RPMs against the pinned kernel.
     DriverLayer { name: String },
+    /// Turn a rootfs filesystem image into a stormblock-format release
+    /// image volume (the boot artifact payload).
+    ImageVolume {
+        /// Rootfs filesystem image (ext4/erofs) from the edition step.
+        #[arg(long)]
+        rootfs: PathBuf,
+        /// Release identifier (template volume becomes
+        /// boot-template-stormcos-<release>).
+        #[arg(long)]
+        release: String,
+        /// Backing capacity in bytes (default: rootfs + 20% + 64 MiB).
+        #[arg(long)]
+        capacity: Option<u64>,
+    },
     /// Re-verify the artifact store against provenance.
     Verify,
 }
 
-fn main() -> anyhow::Result<()> {
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().with_target(false).init();
     let cli = Cli::parse();
 
@@ -62,6 +78,21 @@ fn main() -> anyhow::Result<()> {
         }
         Command::DriverLayer { name } => {
             anyhow::bail!("not yet implemented: driver layer {name:?} — issue #8");
+        }
+        Command::ImageVolume {
+            rootfs,
+            release,
+            capacity,
+        } => {
+            let spec = imagevol::ImageVolumeSpec {
+                rootfs,
+                out_dir: cli.out_dir.join(format!("image-volume-{release}")),
+                release,
+                capacity,
+            };
+            let report = imagevol::build_image_volume(&spec).await?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            Ok(())
         }
         Command::Verify => {
             anyhow::bail!("not yet implemented: store verification — issue #1");
