@@ -1694,7 +1694,7 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 [[package]]
 name = "stormblock"
 version = "6.0.0"
-source = "git+https://github.com/glennswest/stormblock?rev=0c5cc95fc324c7f251e6bb5251daae720c5177e9#0c5cc95fc324c7f251e6bb5251daae720c5177e9"
+source = "git+https://github.com/glennswest/stormblock?rev=41f7f97#41f7f979ddc3d516263741c89e69718bec9a7031"
 dependencies = [
  "anyhow",
  "async-trait",

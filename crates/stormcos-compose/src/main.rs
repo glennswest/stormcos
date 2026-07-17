@@ -52,6 +52,16 @@ enum Command {
         #[arg(long)]
         capacity: Option<u64>,
     },
+    /// Verify an image-volume artifact the way a booting node consumes it:
+    /// attach the existing slab, restore metadata, read the template volume.
+    VerifyArtifact {
+        /// Artifact directory (contains root.slab, meta/, image-volume.json).
+        #[arg(long)]
+        dir: PathBuf,
+        /// Optional original rootfs image to byte-compare against.
+        #[arg(long)]
+        rootfs: Option<PathBuf>,
+    },
     /// Re-verify the artifact store against provenance.
     Verify,
 }
@@ -91,6 +101,11 @@ async fn main() -> anyhow::Result<()> {
                 capacity,
             };
             let report = imagevol::build_image_volume(&spec).await?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            Ok(())
+        }
+        Command::VerifyArtifact { dir, rootfs } => {
+            let report = imagevol::verify_artifact(&dir, rootfs.as_deref()).await?;
             println!("{}", serde_json::to_string_pretty(&report)?);
             Ok(())
         }

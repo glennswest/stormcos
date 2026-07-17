@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use stormblock::drive::BlockDevice;
 use stormblock::drive::filedev::FileDevice;
 use stormblock::drive::slab::DEFAULT_SLOT_SIZE;
@@ -37,12 +37,16 @@ pub struct ImageVolumeSpec {
     pub capacity: Option<u64>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct ImageVolumeReport {
     pub volume_id: String,
     pub volume_name: String,
     pub virtual_size: u64,
     pub capacity: u64,
+    /// Array id the slab is registered under — the consumer passes this to
+    /// stormblock's open_backing_device when attaching the artifact.
+    pub array_id: String,
+    pub slot_size: u64,
     pub slab_path: PathBuf,
     pub meta_dir: PathBuf,
 }
@@ -146,10 +150,101 @@ pub(crate) async fn build(
         volume_name,
         virtual_size: rootfs_len,
         capacity,
+        array_id: array_id.0.to_string(),
+        slot_size: DEFAULT_SLOT_SIZE,
         slab_path,
         meta_dir,
     };
     Ok((vm, volume_id, report))
+}
+
+#[derive(Debug, Serialize)]
+pub struct VerifyArtifactReport {
+    pub volume_name: String,
+    pub bytes_read: u64,
+    /// Present when a rootfs image was supplied for comparison.
+    pub matches_rootfs: Option<bool>,
+}
+
+/// Consume an artifact the way the initramfs will: attach the existing
+/// slab (open_backing_device — no reformat), restore volume metadata, and
+/// read the template volume end to end. With `rootfs`, byte-compare
+/// against the original image.
+pub async fn verify_artifact(
+    dir: &Path,
+    rootfs: Option<&Path>,
+) -> anyhow::Result<VerifyArtifactReport> {
+    let manifest: ImageVolumeReport =
+        serde_json::from_slice(&std::fs::read(dir.join("image-volume.json"))?)?;
+    // Resolve by convention, not by the build machine's absolute paths.
+    let slab_path = dir.join("root.slab");
+    let meta_dir = dir.join("meta");
+    let array_id = RaidArrayId(Uuid::parse_str(&manifest.array_id)?);
+
+    let dev = FileDevice::open(
+        slab_path
+            .to_str()
+            .ok_or_else(|| anyhow::anyhow!("non-UTF8 path"))?,
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!("open slab: {e}"))?;
+
+    let mut vm = VolumeManager::with_data_dir(manifest.slot_size, meta_dir)?;
+    vm.open_backing_device(array_id, Arc::new(dev))
+        .await
+        .map_err(|e| anyhow::anyhow!("attach slab: {e}"))?;
+    vm.restore().await?;
+
+    let (volume_id, _, virtual_size, _) = vm
+        .list_volumes()
+        .await
+        .into_iter()
+        .find(|(_, name, _, _)| *name == manifest.volume_name)
+        .ok_or_else(|| {
+            anyhow::anyhow!(
+                "volume {:?} not restored from artifact",
+                manifest.volume_name
+            )
+        })?;
+    anyhow::ensure!(
+        virtual_size == manifest.virtual_size,
+        "restored size {virtual_size} != manifest size {}",
+        manifest.virtual_size
+    );
+
+    let vol = vm
+        .get_volume(&volume_id)
+        .ok_or_else(|| anyhow::anyhow!("restored volume has no handle"))?;
+    let mut got = vec![0u8; virtual_size as usize];
+    let mut off = 0usize;
+    while off < got.len() {
+        let end = got.len();
+        let n = vol
+            .read(off as u64, &mut got[off..end])
+            .await
+            .map_err(|e| anyhow::anyhow!("read at offset {off}: {e}"))?;
+        anyhow::ensure!(n > 0, "read returned 0 at offset {off}");
+        off += n;
+    }
+
+    let matches_rootfs = match rootfs {
+        None => None,
+        Some(path) => {
+            let want = std::fs::read(path)?;
+            anyhow::ensure!(
+                want == got,
+                "artifact volume content differs from {}",
+                path.display()
+            );
+            Some(true)
+        }
+    };
+
+    Ok(VerifyArtifactReport {
+        volume_name: manifest.volume_name,
+        bytes_read: virtual_size,
+        matches_rootfs,
+    })
 }
 
 async fn copy_into_volume(rootfs: &Path, vol: &dyn BlockDevice) -> anyhow::Result<()> {
@@ -222,6 +317,42 @@ mod tests {
             off += n;
         }
         assert_eq!(got, content, "volume content differs from rootfs image");
+    }
+
+    #[tokio::test]
+    async fn artifact_round_trips_through_consumer_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let rootfs = dir.path().join("rootfs.img");
+        let content = patterned(2 * 1024 * 1024 + 89);
+        std::fs::write(&rootfs, &content).unwrap();
+
+        let out = dir.path().join("out");
+        let spec = ImageVolumeSpec {
+            rootfs: rootfs.clone(),
+            out_dir: out.clone(),
+            release: "rt".into(),
+            capacity: None,
+        };
+        build_image_volume(&spec).await.unwrap();
+
+        // Consumer path: attach without reformat, restore, byte-compare.
+        let report = verify_artifact(&out, Some(&rootfs)).await.unwrap();
+        assert_eq!(report.bytes_read, content.len() as u64);
+        assert_eq!(report.matches_rootfs, Some(true));
+
+        // Corrupt one byte inside the volume's actual data (locate the
+        // pattern in the slab file — most of the slab is unallocated).
+        let slab = out.join("root.slab");
+        let mut bytes = std::fs::read(&slab).unwrap();
+        let needle = &content[..64];
+        let pos = bytes
+            .windows(needle.len())
+            .position(|w| w == needle)
+            .expect("rootfs data present in slab file");
+        bytes[pos + 32] ^= 0xFF;
+        std::fs::write(&slab, &bytes).unwrap();
+        let err = verify_artifact(&out, Some(&rootfs)).await;
+        assert!(err.is_err(), "corrupted artifact must not verify");
     }
 
     #[tokio::test]

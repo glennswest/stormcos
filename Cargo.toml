@@ -26,7 +26,7 @@ tracing-subscriber = "0.3"
 uuid = { version = "1", features = ["v4"] }
 # The root-device + image store (templates, COW snapshots, slab format).
 # Pinned per stormcos release; bump deliberately.
-stormblock = { git = "https://github.com/glennswest/stormblock", rev = "0c5cc95fc324c7f251e6bb5251daae720c5177e9", default-features = false, features = ["iscsi"] }
+stormblock = { git = "https://github.com/glennswest/stormblock", rev = "41f7f97", default-features = false, features = ["iscsi"] }
 
 [profile.release]
 lto = true
