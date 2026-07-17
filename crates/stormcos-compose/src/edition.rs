@@ -67,6 +67,12 @@ pub struct Component {
     pub source: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    /// Pinned OCI reference (container components only) — what the
+    /// image-store builder pulls and packs store-native. Container
+    /// components without one (repo images not yet published) are skipped
+    /// with a warning at store-build time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,6 +109,14 @@ impl EditionSpec {
             "edition {}: no components",
             self.edition.name
         );
+        for c in &self.components {
+            anyhow::ensure!(
+                c.kind == ComponentKind::Container || c.image.is_none(),
+                "edition {}: component {:?} is not a container but pins an image",
+                self.edition.name,
+                c.name,
+            );
+        }
         Ok(())
     }
 

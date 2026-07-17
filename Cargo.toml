@@ -27,6 +27,10 @@ uuid = { version = "1", features = ["v4"] }
 # The root-device + image store (templates, COW snapshots, slab format).
 # Pinned per stormcos release; bump deliberately.
 stormblock = { git = "https://github.com/glennswest/stormblock", rev = "41f7f97", default-features = false, features = ["iscsi"] }
+# OCI pull + store-native packing (extracted layer dirs + verity +
+# provenance) for preloading the image-store volume. Pinned per release.
+rspaced-oci = { git = "https://github.com/glennswest/rspaced", rev = "1a2ab9a" }
+rspaced-pack = { git = "https://github.com/glennswest/rspaced", rev = "1a2ab9a" }
 
 [profile.release]
 lto = true

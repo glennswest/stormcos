@@ -1,0 +1,184 @@
+//! Image-store builder: pull the edition's pinned container images and pack
+//! them store-native (rspaced-pack): digest-verified blobs, extracted
+//! rspacefs layer dirs, verity manifests, provenance chain. The resulting
+//! store root is what a "pulled image ready for immediate use" looks like on
+//! disk — the same form rspace_registry serves and CRI-O mounts.
+//!
+//! Turning the store root into a filesystem image for `image-volume
+//! --image-store` (mkfs.erofs over the directory) is a Linux dev-container
+//! step; this builder produces the directory + manifest portably.
+
+use std::path::{Path, PathBuf};
+
+use rspaced_oci::{Client, Reference};
+use rspaced_pack::pack_image;
+use serde::Serialize;
+
+use crate::edition::{ComponentKind, EditionSpec};
+
+pub struct ImageStoreSpec {
+    /// (component name, OCI reference) pairs to preload.
+    pub images: Vec<(String, String)>,
+    pub arch: String,
+    pub out_dir: PathBuf,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PreloadedImage {
+    pub name: String,
+    pub reference: String,
+    /// Per-image anchor of the provenance chain.
+    pub manifest_digest: String,
+    /// LayerFS lower dirs in priority order (index 0 topmost), relative to
+    /// the store root so the manifest stays valid inside the volume.
+    pub layers: Vec<PathBuf>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ImageStoreReport {
+    pub store_root: PathBuf,
+    pub arch: String,
+    pub images: Vec<PreloadedImage>,
+    /// Container components with no pinned image (skipped; repo images not
+    /// yet published). Non-empty means the store is incomplete.
+    pub skipped: Vec<String>,
+}
+
+/// The edition's pull list: every container component with a pinned image,
+/// plus the names of those without one (reported as skipped).
+pub fn edition_pull_list(spec: &EditionSpec) -> (Vec<(String, String)>, Vec<String>) {
+    let mut images = Vec::new();
+    let mut skipped = Vec::new();
+    for c in &spec.components {
+        if c.kind != ComponentKind::Container {
+            continue;
+        }
+        match &c.image {
+            Some(reference) => images.push((c.name.clone(), reference.clone())),
+            None => skipped.push(c.name.clone()),
+        }
+    }
+    (images, skipped)
+}
+
+/// Pull + pack every image into `out_dir` (the store root). rspaced-pack is
+/// idempotent per layer, so re-running resumes rather than re-extracting.
+pub async fn build_image_store(
+    spec: ImageStoreSpec,
+    skipped: Vec<String>,
+) -> anyhow::Result<ImageStoreReport> {
+    anyhow::ensure!(!spec.images.is_empty(), "no pinned images to preload");
+    std::fs::create_dir_all(&spec.out_dir)?;
+
+    let mut images = Vec::new();
+    for (name, reference) in spec.images {
+        tracing::info!("packing {name} ({reference})");
+        let store_root = spec.out_dir.clone();
+        let arch = spec.arch.clone();
+        let refr = reference.clone();
+        // rspaced's client is blocking (reqwest::blocking) — keep it off the
+        // async runtime.
+        let packed = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
+            let client = Client::new()?;
+            let parsed = Reference::parse(&refr)?;
+            pack_image(&client, &parsed, &arch, "linux", &store_root)
+        })
+        .await?
+        .map_err(|e| anyhow::anyhow!("packing {reference}: {e}"))?;
+
+        images.push(PreloadedImage {
+            name,
+            reference,
+            manifest_digest: packed.manifest_digest.to_string(),
+            layers: packed
+                .layer_dirs
+                .iter()
+                .map(|d| relative_to(d, &spec.out_dir))
+                .collect::<anyhow::Result<_>>()?,
+        });
+    }
+
+    for name in &skipped {
+        tracing::warn!("skipping {name}: container component has no pinned image");
+    }
+
+    let report = ImageStoreReport {
+        store_root: spec.out_dir.clone(),
+        arch: spec.arch,
+        images,
+        skipped,
+    };
+    std::fs::write(
+        spec.out_dir.join("image-store.json"),
+        serde_json::to_vec_pretty(&report)?,
+    )?;
+    Ok(report)
+}
+
+fn relative_to(path: &Path, root: &Path) -> anyhow::Result<PathBuf> {
+    path.strip_prefix(root)
+        .map(Path::to_path_buf)
+        .map_err(|_| anyhow::anyhow!("{} not under store root {}", path.display(), root.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn editions_dir() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../editions")
+    }
+
+    #[test]
+    fn kubernetes_pull_list_pins_upstream_and_skips_unpublished() {
+        let spec = EditionSpec::load(editions_dir().join("kubernetes.toml")).unwrap();
+        let (images, skipped) = edition_pull_list(&spec);
+        let names: Vec<_> = images.iter().map(|(n, _)| n.as_str()).collect();
+        assert!(names.contains(&"pause"));
+        assert!(names.contains(&"cilium-agent"));
+        assert!(names.contains(&"multus"));
+        // Not published yet — must surface as skipped, not vanish silently.
+        assert!(skipped.iter().any(|n| n == "stormblock-csi"));
+        for (_, reference) in &images {
+            Reference::parse(reference).expect("pinned reference must parse");
+        }
+    }
+
+    #[tokio::test]
+    async fn empty_pull_list_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let spec = ImageStoreSpec {
+            images: Vec::new(),
+            arch: "amd64".into(),
+            out_dir: dir.path().join("store"),
+        };
+        assert!(build_image_store(spec, Vec::new()).await.is_err());
+    }
+
+    /// Network test: pulls registry.k8s.io/pause (tiny) and checks the
+    /// store-native layout. Run with `cargo test -- --ignored`.
+    #[tokio::test]
+    #[ignore = "network"]
+    async fn packs_pause_store_native() {
+        let dir = tempfile::tempdir().unwrap();
+        let spec = ImageStoreSpec {
+            images: vec![("pause".into(), "registry.k8s.io/pause:3.10".into())],
+            arch: "amd64".into(),
+            out_dir: dir.path().join("store"),
+        };
+        let report = build_image_store(spec, Vec::new()).await.unwrap();
+        assert_eq!(report.images.len(), 1);
+        let img = &report.images[0];
+        assert!(img.manifest_digest.starts_with("sha256:"));
+        assert!(!img.layers.is_empty());
+        for layer in &img.layers {
+            assert!(
+                report.store_root.join(layer).is_dir(),
+                "extracted layer dir"
+            );
+        }
+        assert!(report.store_root.join("blobs/sha256").is_dir());
+        assert!(report.store_root.join("provenance/layers").is_dir());
+        assert!(report.store_root.join("image-store.json").is_file());
+    }
+}

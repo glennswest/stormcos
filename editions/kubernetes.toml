@@ -33,14 +33,22 @@ source = "upstream:cri-o"
 version = "1.36"            # version-locked to the K8s rebase
 
 [[component]]
+name = "pause"
+kind = "container"
+source = "upstream:kubernetes"
+image = "registry.k8s.io/pause:3.10"
+
+[[component]]
 name = "cilium-agent"
 kind = "container"
 source = "upstream:cilium"  # precompiled CO-RE eBPF — no on-node compilation
+image = "quay.io/cilium/cilium:v1.16.5"
 
 [[component]]
 name = "multus"
 kind = "container"
 source = "upstream:multus"
+image = "ghcr.io/k8snetworkplumbingwg/multus-cni:v4.0.2"
 
 [[component]]
 name = "stormvisor-shim"

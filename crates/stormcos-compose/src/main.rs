@@ -7,6 +7,7 @@
 //! rspacefs-verity dependencies as those crates are consumed.
 
 mod edition;
+mod imagestore;
 mod imagevol;
 mod provision;
 
@@ -39,6 +40,18 @@ enum Command {
     },
     /// Build a driver layer from vendor RPMs against the pinned kernel.
     DriverLayer { name: String },
+    /// Pull an edition's pinned container images and pack them store-native
+    /// (rspacefs layer dirs + verity + provenance) into the image-store
+    /// root — the preload content for the artifact's second volume.
+    ImageStore {
+        /// Edition whose container components define the pull list.
+        edition: String,
+        #[arg(long, default_value = "amd64")]
+        arch: String,
+        /// Extra images to preload, as name=reference (repeatable).
+        #[arg(long = "image")]
+        images: Vec<String>,
+    },
     /// Turn a rootfs filesystem image into a stormblock-format release
     /// image volume (the boot artifact payload).
     ImageVolume {
@@ -107,6 +120,31 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::DriverLayer { name } => {
             anyhow::bail!("not yet implemented: driver layer {name:?} — issue #8");
+        }
+        Command::ImageStore {
+            edition,
+            arch,
+            images,
+        } => {
+            let spec = load_edition(&cli.editions_dir, &edition)?;
+            let (mut pull_list, skipped) = imagestore::edition_pull_list(&spec);
+            for extra in images {
+                let (name, reference) = extra
+                    .split_once('=')
+                    .ok_or_else(|| anyhow::anyhow!("--image expects name=reference: {extra:?}"))?;
+                pull_list.push((name.to_string(), reference.to_string()));
+            }
+            let report = imagestore::build_image_store(
+                imagestore::ImageStoreSpec {
+                    images: pull_list,
+                    arch,
+                    out_dir: cli.out_dir.join(format!("image-store-{edition}")),
+                },
+                skipped,
+            )
+            .await?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            Ok(())
         }
         Command::ImageVolume {
             rootfs,
