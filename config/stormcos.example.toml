@@ -13,11 +13,13 @@ pool = "workers"                # rollout pool for coordinated upgrades
 "topology.kubernetes.io/zone" = "dc1-rack4"
 
 [boot]
-mode = "netboot"                # local: rspacefs layer swap
-                                # netboot: root-on-stormblock COW clone;
-                                #   upgrade = clone-swap-reboot, rollback = snapshot
-keep_releases = 2               # rollback depth (layers or snapshots)
-overlay = "local-scratch"       # netboot writable overlay: local-scratch | stormblock-volume
+# Every node roots on a stormblock volume via ublk — a COW snapshot of the
+# release image volume. upgrade = clone-swap-reboot, rollback = snapshot.
+mode = "netboot"                # local: root volume on this node's media
+                                # netboot: root volume on a remote stormblock server
+keep_releases = 2               # rollback depth (retained snapshots)
+flow_to_local = true            # mode=local install: boot from ISO/remote source,
+                                # RAID1 flow-over to local disk while running
 
 [network]
 interface = "eth0"

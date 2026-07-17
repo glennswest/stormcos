@@ -80,20 +80,27 @@ pub enum Edition {
     Kubernetes,
 }
 
+/// Every node roots on a stormblock volume via ublk (`root=/dev/ublkb0`):
+/// a per-machine COW snapshot of the release image volume. `mode` is the
+/// steady-state *backing* of that volume; upgrade = clone-swap-reboot and
+/// rollback = retained snapshot in both modes.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Boot {
-    /// local: rspacefs layer swap on disk. netboot: root-on-stormblock,
-    /// upgrade = clone-swap-reboot, rollback = retained snapshot.
+    /// local: root volume lives on this node's slab-formatted media.
+    /// netboot: root volume stays on a remote stormblock server (diskless).
     #[serde(default)]
     pub mode: BootMode,
-    /// Rollback depth: releases kept as rspacefs layers (local) or
-    /// stormblock snapshots (netboot). Minimum 1 — never GC the fallback.
+    /// Rollback depth: stormblock snapshots retained per node.
+    /// Minimum 1 — never GC the fallback.
     #[serde(default = "default_keep_releases")]
     pub keep_releases: u32,
-    /// Netboot: where the per-node writable overlay lives (issue #3).
-    #[serde(default)]
-    pub overlay: OverlayPlacement,
+    /// RAID1 flow-over (mode = local only): first boot runs from the
+    /// ISO/remote source immediately, while the local disk is slab-formatted
+    /// and added as a RAID1 member syncing in the background — the node is
+    /// installed without ever blocking on a copy.
+    #[serde(default = "default_true")]
+    pub flow_to_local: bool,
 }
 
 impl Default for Boot {
@@ -101,7 +108,7 @@ impl Default for Boot {
         Self {
             mode: BootMode::default(),
             keep_releases: default_keep_releases(),
-            overlay: OverlayPlacement::default(),
+            flow_to_local: true,
         }
     }
 }
@@ -116,16 +123,6 @@ pub enum BootMode {
     #[default]
     Local,
     Netboot,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum OverlayPlacement {
-    /// Local scratch media (default when present).
-    #[default]
-    LocalScratch,
-    /// Small dedicated stormblock volume (fully diskless nodes).
-    StormblockVolume,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

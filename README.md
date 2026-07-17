@@ -36,14 +36,14 @@ Planning: `kubespecs/platform-gap-analysis.md` §1.1. Donor repos: **stormbase**
 
 | Component | Role |
 |---|---|
-| **rspacefs** | Pure-Rust userspace OverlayFS + dm-verity, CoW — the image layering + **atomic update/rollback** mechanism (ostree/composefs role, no bootc) |
-| Update flow | OS images are **platform-release payload artifacts**; netboot nodes: upgrade = stormblock **clone-swap-reboot**, rollback = the snapshot that's still there; local-boot nodes: rspacefs layer swap. Orchestrated per pool by **platform-version-operator** + stormos |
+| **rspacefs** | Pure-Rust userspace OverlayFS + dm-verity, CoW — build-time edition layer composition + runtime container-image storage (loopbackfs replacement lineage; qregistry runs on it) |
+| Update flow | OS images are **platform-release payload artifacts**: release image volumes in **stormblock format**. All nodes: upgrade = stormblock **clone-swap-reboot**, rollback = the snapshot that's still there. Install = boot from source (ISO/remote) and **RAID1 flow-over** to local disk while running. Orchestrated per pool by **platform-version-operator** + stormos |
 
 ### Storage & boot
 
 | Component | Role |
 |---|---|
-| **stormblock client** | nvme-tcp initiator + ublk; **root-on-stormblock netboot**: diskless nodes, root = COW clone of the release image volume — provision is O(1) |
+| **stormblock client** | nvme-tcp/iSCSI initiator + ublk; **root-on-stormblock for every node**: root = COW clone of the release image volume (provision O(1)), boot immediately from ISO/remote source, then **RAID1 flow-over** to local media in the background — kubernetes is up before the install finishes |
 | PXE path | **pxemanager** + **baremetalservices** (hardware discovery) → CloudID → attach root clone |
 | Cold-start rule | **Storage-edition and control-plane nodes keep local boot media** — the cluster must self-host before netboot exists. Bootstrap order: storage nodes → control plane → diskless fleet |
 

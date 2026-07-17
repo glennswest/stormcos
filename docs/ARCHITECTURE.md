@@ -23,13 +23,30 @@ components.
 Surveyed 2026-07-16 (stormbase @0.3.0, rspacefs @0.2.0, rspaced @0.1.0,
 zeroboot @0.2.0). "Proven" = validated end-to-end in the donor repo.
 
+### stormblock (`../stormblock`) — the root-device + image store, proven
+
+- `src/boot.rs` `BootManager`: release templates (golden image volumes) +
+  per-machine COW snapshots; emits `root=/dev/ublkb0
+  stormblock.volume=<id> stormblock.server=<addr>` cmdline + initramfs
+  `boot.toml`.
+- `src/migrate.rs` `migrate_to_local`: remote → local via RAID1
+  add/rebuild/remove — the "flow over while running" primitive.
+- `src/boot_iscsi.rs`: attach remote target as BlockDevice → slab-format →
+  multi-volume partitioned disk (ESP/boot/root/swap/home) → per-partition
+  ublk export → live-migrate to local disk. The stormcos install flow is
+  this pattern generalized (nvme-tcp preferred transport).
+- Slab extent store + thin volumes + COW snapshots + ublk server (6.0+,
+  URING_CMD) — the image/layer store. 246 tests pass on macOS (FileDevice
+  backend), so build-time artifact tooling can drive it portably.
+
 ### stormbase (`../stormbase`) — the foundation, proven
 
 - **Image pipeline shape**: mksquashfs rootfs → `veritysetup format` →
   busybox initramfs (DHCP → verity root → `switch_root` → stormd PID 1) →
   GPT image with ESP / Root-A / Root-B / State / Data, systemd-boot with A/B
-  fallback entries. stormcos-compose reimplements this in Rust with rspacefs
-  layers replacing the monolithic squashfs-per-edition.
+  fallback entries. stormcos-compose keeps the rootfs-assembly + ISO ideas
+  but the emitted root artifact becomes a **stormblock-format release
+  volume** (A/B partition slots are replaced by stormblock snapshots).
 - **Runtime userland**: stormd (init/supervisor), stormctl, stormpull,
   stormreg, stormbundle (air-gap), storm-installer, cosign verification
   (`stormd/src/cosign.rs`), CloudID client (`stormd/src/cloud.rs`).
@@ -44,9 +61,10 @@ zeroboot @0.2.0). "Proven" = validated end-to-end in the donor repo.
   `rspacefs-fuse` mount daemon (FUSE_PASSTHROUGH on ≥6.9), `rspacefs-pvc`
   (`capture_layer` → tar+zstd content-addressed revision; `pivot_upper`
   atomic upper swap).
-- **Gap stormcos owns**: there is **no deployment/slot manager** — atomic OS
-  update/rollback (issue #2) is built here on top of pinned-verity mounts +
-  `pivot_upper`/`capture_layer` primitives.
+- **Role in stormcos**: build-time edition layer composition + runtime
+  container-image storage (CRI-O mount_program) — qregistry already runs a
+  registry on it in production style. It is **not** the root-device or OS
+  update mechanism; that's stormblock snapshots (clone-swap-reboot).
 
 ### rspaced (`../rspaced`) — build-tool + boot-services donor
 
@@ -69,26 +87,47 @@ snapshot) — the mental model for O(1) provisioning. **No netboot/PXE/nvme-tcp
 code exists there**; root-on-stormblock netboot is built fresh in stormcos +
 stormblock. (The fork engine itself is stormfork's concern, not ours.)
 
-## The two boot/update paths
+## Boot model: root-on-stormblock everywhere, RAID1 flow-over
+
+Foundational flow (design decision 2026-07-16): the boot artifact is a disk
+image/ISO = kernel + initramfs + **release image volume in stormblock
+format**. There is one root mechanism for every node:
 
 ```
-local boot (control-plane / stormblock-server nodes):
-  ESP → kernel+initramfs → dm-verity base → rspacefs layer set (release N)
-  upgrade  = stage release N+1 layers, atomic switch on reboot (issue #2)
-  rollback = boot the retained N-1 layer set (keep_releases)
-
-netboot (workers):
-  PXE (pxemanager) → discovery (baremetalservices) → CloudID identity
-  → initramfs nvme-tcp attach → root = stormblock COW clone of the
-    release image volume (issue #3)
-  provision = clone (O(1)) · upgrade = clone-swap-reboot · rollback = snapshot
+boot (ISO, PXE, or installed disk)
+  → kernel + initramfs (stormblock client inside)
+  → attach source volume: ISO payload | remote stormblock (nvme-tcp/iSCSI)
+                          | local slab (already installed)
+  → per-machine COW snapshot of the release template (BootManager)
+  → export root via ublk (root=/dev/ublkb0) → switch_root
+  → kubelet up as fast as possible — no install step blocks boot
 ```
 
-Cold-start rule (issue #4): netboot depends on stormblock, so stormblock
-server + control-plane nodes keep local boot media. Power-on order: storage
-nodes → stormblock quorum → control plane → diskless fleet. Enforced in the
-manifest: `stormblock.server = true` + `boot.mode = "netboot"` is a parse
-error.
+**The clone is a RAID1 concept** ("flowing over"): when a node boots from a
+remote/ISO source and has local media, the initramfs/stormd background path
+slab-formats the destination disk and adds it as a RAID1 member of the root
+volume (`stormblock migrate_to_local`). Content syncs live behind the
+running system; once synced, the local member is primary and the node is
+installed — it never stopped running. Diskless nodes simply keep the remote
+member forever.
+
+- provision = COW snapshot (O(1))
+- install   = RAID1 flow-over while running
+- upgrade   = new release template → clone-swap-reboot
+- rollback  = the previous snapshot that's still there (keep_releases)
+
+The layer/image store is **stormblock volumes + templates + COW snapshots —
+already built, not recreated here**. rspacefs plays the *build-time* layer
+composition role (edition rootfs assembly) and the *runtime* container-image
+storage role (CRI-O mount_program), not the root-device role. stormfs (the
+loopbackfs-replacement lineage: POSIX files directly on stormblock volumes)
+serves file-plane needs like shared storage; not in the boot path.
+
+Cold-start rule (issue #4): remote-rooted boot depends on stormblock, so
+stormblock server + control-plane nodes keep local boot media. Power-on
+order: storage nodes → stormblock quorum → control plane → diskless fleet.
+Enforced in the manifest: `stormblock.server = true` + `boot.mode =
+"netboot"` is a parse error.
 
 ## Build flow (all build-time work in dev containers — README rule 1)
 
@@ -101,8 +140,9 @@ kernel pin (issue #10: Rocky for releases, Stream tracked in CI)
    │    → rspacefs driver layer                    (issue #8)
    │
 stormcos-compose edition kubernetes --arch <a>     (issue #1)
-   base (squashfs+verity) + driver layers + edition layer + config
-   → bootable image (local) + netboot image volume artifact
+   base + driver layers + edition layer + config  (rspacefs composition)
+   → rootfs → release image volume in stormblock format
+   → ISO/PXE artifact (kernel + initramfs + payload volume)
    → platform-release payload (cosign-signed)
 CI gate: fail if any toolchain binary lands in an image;
          kernel bump ⇒ rebuild all driver layers or fail release
@@ -119,8 +159,8 @@ pools. No separate MCO — the manifest + swap mechanics collapse it.
 | Issue | Deliverable | Repo home |
 |---|---|---|
 | #1 | compose pipeline | `crates/stormcos-compose` |
-| #2 | atomic update/rollback (deployment manager over rspacefs) | new crate `stormcos-deploy` (planned) |
-| #3 | netboot root path (initramfs nvme-tcp + CloudID) | new crate `stormcos-initramfs` (planned) + stormblock |
+| #2 | atomic update/rollback = clone-swap-reboot over stormblock snapshots | stormblock BootManager + version-operator wiring |
+| #3 | boot path: initramfs stormblock attach → ublk root → RAID1 flow-over | new crate `stormcos-initramfs` (planned) + stormblock |
 | #4 | cold-start order | manifest validation (done, v0) + bootstrap drill docs |
 | #5 | kubernetes edition | `editions/kubernetes.toml` (v0 done) |
 | #6, #7 | compute/storage roles | folded into kubernetes edition as manifest-activated roles |
