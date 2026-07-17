@@ -105,5 +105,11 @@ name = "criu"
 kind = "binary"
 source = "upstream:criu"
 
-# Guest images come from stormvisor-guest as runtime-pulled templates cached
-# under the rspacefs template cache — never baked into the host image.
+# AI-agent tier only (containers = kubelet/CRI-O above; full VMs = KubeVirt):
+# agent-microVM templates come from stormvisor-guest through the node
+# registry into the rspacefs image store: rootfs = read-only rspacefs layers
+# (page-cache-shared across clones; stormfork's in-process virtio-blk serves
+# them) plus the direct-boot guest kernel artifact. Durable agent data =
+# stormblock direct API — a PVC round-trip costs seconds, agent forks get
+# milliseconds. Budgeted by [stormfork] template_cache_gib in the manifest —
+# never baked into the host image.

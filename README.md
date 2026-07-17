@@ -55,7 +55,7 @@ Planning: `kubespecs/platform-gap-analysis.md` §1.1. Donor repos: **stormbase**
 | KVM + **Cloud Hypervisor / Firecracker** | microVM substrate |
 | **stormfork host** | Fork daemon baked into compute edition: whole-VM CoW fork (memory `MAP_PRIVATE` × rspacefs/stormblock disk), hibernate/resume, per-clone eBPF NAT shim |
 | CRIU | Container checkpoint/restore tier (stormbase heritage) |
-| Guest images | From **stormvisor-guest** (stripped Linux now, Asterinas hardened later) — pulled as templates, not part of the host image |
+| Agent-microVM guest images | From **stormvisor-guest** — **AI-agent tier only** (containers = kubelet/CRI-O; full VMs = KubeVirt; agents = stormfork microVMs at ms budgets). Guest rootfs = **rspacefs template layers** in the node image store (page-cache-shared across clones, ephemeral upper per clone, served by stormfork's in-process virtio-blk backend); durable agent data = stormblock direct API (no PVC round-trip); guest kernel = direct-boot artifact (compat Linux bridge; **Asterinas adopted** as destination) |
 
 ### Kubernetes node stack (kubernetes edition)
 

@@ -175,6 +175,40 @@ Distribution v1.1 head, per-repo rspacefs storage) as the node's registry:
 - Layer verity roots chain into the release provenance (rspaced-pack
   heritage), so image integrity is verified at mount, not just at pull.
 
+### Workload tiers — don't conflate them
+
+| Tier | Runtime path | Storage |
+|---|---|---|
+| **Containers** | kubelet + CRI-O (rustkube-node lineage) | image store (rspacefs) + PVCs via stormblock-csi |
+| **Full VMs** | **KubeVirt** — the standard virtualization story | PVCs via stormblock-csi (wandering RAID1) |
+| **AI-agent microVMs** | **stormfork + stormvisor-guest** — new functionality for agents; fork/boot budgets are **milliseconds**, so nothing on this path may touch the K8s API or a volume object per sandbox | two-plane model below |
+
+### Agent microVM plane (stormfork + stormvisor-guest, decided 2026-07-16)
+
+Fork-host nodes serve **agent microVMs** with a two-plane storage model
+(stormvisor-guest PLAN.md decision 2) — this tier exists because a PVC
+round-trip costs seconds and agent forks get milliseconds:
+
+- **Rootfs plane = rspacefs**: guest templates are read-only rspacefs
+  layers (base: agent + minimal userland; tools layer) — shared in host
+  page cache across every clone on the node, with a small ephemeral
+  writable upper per clone. Served to the guest as plain virtio-blk by an
+  **in-process backend inside the VMM** (stormfork#8) — no FUSE mount, no
+  loop device, no network, no per-sandbox volume object.
+- **Data plane = stormblock**: durable volumes (RAID1, wandering,
+  NVMe-oF), attached on request via the direct API (not PVC) for data
+  whose lifetime exceeds its VM.
+
+What this means for the stormcos image: guest template layers and the
+**guest kernel** (direct kernel boot — the kernel is the only other
+host-side boot artifact; guests have no initramfs, no bootloader) are
+artifacts in the **same rspacefs image store**, distributed through the
+node registry like any image. `[stormfork] template_cache_gib` in the
+manifest budgets that store area. The guest sees only virtio-blk on both
+planes — rspacefs and stormblock are host-side machinery. Guest kernel:
+compat Linux (microVM config) as the M1 bridge; **Asterinas adopted as
+the destination** (hardened mode gate).
+
 The layer/image store is **stormblock volumes + templates + COW snapshots —
 already built, not recreated here**. rspacefs plays the *build-time* layer
 composition role (edition rootfs assembly) and the *runtime* container-image
