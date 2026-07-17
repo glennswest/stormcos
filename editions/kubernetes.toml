@@ -59,10 +59,14 @@ name = "rspacefs-mount"
 kind = "binary"
 source = "repo:rspacefs"    # CRI-O mount_program over the preloaded image store
 
+# The node registry head runs as a kubelet static pod (system-registry).
+# kind = "container" preloads it into the image-store volume like every
+# other edition container — the registry is never pulled through itself;
+# the static pod manifest lands in /etc/kubernetes/manifests at build.
 [[component]]
-name = "rspace-registry"
-kind = "binary"
-source = "repo:rspace_registry" # node registry head; pull-through writes rspacefs-native layers
+name = "system-registry"
+kind = "container"
+source = "repo:stormcos"    # containers/system-registry — rspace_registry head + static pod spec
 
 # --- storm-native base ---
 

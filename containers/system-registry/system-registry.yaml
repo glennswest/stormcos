@@ -1,0 +1,76 @@
+# system-registry — kubelet static pod, kubernetes edition.
+# Installed at /etc/kubernetes/manifests/system-registry.yaml by the
+# edition build; runs on every node before the API server exists.
+#
+# Partition layout per ARCHITECTURE.md "Container image store":
+#   local   — node-local writable area, the MultiStore primary
+#             (pull-through lands here)
+#   release — the preloaded image-store snapshot, read-only fall-through
+# The reconciler is disabled: the release partition is immutable by
+# design, and the active-partition pivot on upgrade is stormd's job,
+# external to the registry.
+#
+# CRI-O's registry config points at 127.0.0.1:5000. The pod image comes
+# from the preloaded store (imagePullPolicy: Never) — the registry is
+# never pulled through itself.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: system-registry
+  namespace: kube-system
+  labels:
+    app: system-registry
+    tier: node
+spec:
+  hostNetwork: true
+  priorityClassName: system-node-critical
+  containers:
+    - name: registry
+      # Release pipeline pins the per-release tag/digest at edition build.
+      image: localhost/stormcos/system-registry:latest
+      imagePullPolicy: Never
+      args:
+        - --listen
+        - 127.0.0.1:5000
+        - --partition
+        - local=/store/local
+        - --partition
+        - release=/store/release
+        - --primary
+        - local
+        - --replicate-interval
+        - "0"
+      volumeMounts:
+        - name: store-local
+          mountPath: /store/local
+        - name: store-release
+          mountPath: /store/release
+          readOnly: true
+      readinessProbe:
+        httpGet:
+          host: 127.0.0.1
+          port: 5000
+          path: /v2/
+        initialDelaySeconds: 1
+        periodSeconds: 5
+      livenessProbe:
+        httpGet:
+          host: 127.0.0.1
+          port: 5000
+          path: /v2/
+        periodSeconds: 30
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+  volumes:
+    - name: store-local
+      hostPath:
+        path: /var/lib/stormcos/image-store/local
+        type: Directory
+    - name: store-release
+      hostPath:
+        path: /var/lib/stormcos/image-store/release
+        type: Directory

@@ -176,7 +176,11 @@ media with the same RAID1 mechanism — when kubelet starts, every image the
 edition needs is already local, mountable in place.
 
 On top of that store runs **rspace_registry** (the qregistry pattern: OCI
-Distribution v1.1 head, per-repo rspacefs storage) as the node's registry:
+Distribution v1.1 head, per-repo rspacefs storage) as the node's registry —
+delivered as the **system-registry static pod**
+(`containers/system-registry/`): a FROM-scratch image preloaded in the
+image-store volume, run by kubelet from `/etc/kubernetes/manifests` on
+`127.0.0.1:5000`, so it is never pulled through itself:
 
 - CRI-O's storage uses `rspacefs-mount` as mount_program; its registry
   config points at the local head.

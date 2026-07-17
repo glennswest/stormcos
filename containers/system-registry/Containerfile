@@ -1,0 +1,26 @@
+# system-registry: rspace_registry packaged as the node registry head.
+# Runs as a kubelet static pod in the kubernetes edition (see
+# system-registry.yaml next to this file and ARCHITECTURE.md "Container
+# image store"). Serves the preloaded rspacefs image store; pull-through
+# writes store-native layers.
+#
+# Built in CI (forcicd) or a dev container — never on nodes. The result
+# is a static musl binary in a FROM scratch image: no shell, no libc,
+# nothing but the head. The image itself ships preloaded in the
+# image-store volume — the registry is never pulled through itself.
+#
+# REF pins the rspace_registry tag/branch; releases must pin a tag.
+
+FROM docker.io/library/rust:1-alpine AS build
+RUN apk add --no-cache git musl-dev
+ARG REPO=https://github.com/glennswest/rspace_registry.git
+ARG REF=main
+WORKDIR /src
+RUN git clone --depth 1 --branch "${REF}" "${REPO}" . \
+    && cargo build --release -p rspace-registry \
+    && strip target/release/rspace-registry
+
+FROM scratch
+COPY --from=build /src/target/release/rspace-registry /rspace-registry
+# Store partitions are bind-mounted by the pod spec; no state in the image.
+ENTRYPOINT ["/rspace-registry"]
