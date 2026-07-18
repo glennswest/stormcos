@@ -18,6 +18,32 @@ Working position: **pin releases on Rocky** (strict kABI = vendor kmod
 guarantee), **track CentOS Stream in CI** to see kABI breaks before they reach
 a release. Revisit once the driver-layer CI gate (issue #8) has data.
 
+## Validated pin (2026-07-18)
+
+Rocky 10 stock kernel **`6.12.0-211.34.1.el10_2.x86_64`** (BaseOS
+`kernel-core` + `kernel-modules-core` + `kernel-modules`) validated against
+the full requirement checklist — **every option is present with zero custom
+config**, confirming the consume-as-is strategy holds for RHEL 10:
+
+| Requirement | Setting | | Requirement | Setting |
+|---|---|---|---|---|
+| `BLK_DEV_UBLK` | `=m` | | `FUSE_FS` / `FUSE_PASSTHROUGH` | `=m` / **`=y`** |
+| `IO_URING` | `=y` | | `OVERLAY_FS` | `=m` |
+| `NVME_TCP` | `=m` | | `DEBUG_INFO_BTF` / `BPF_SYSCALL` | `=y` / `=y` |
+| `EROFS_FS` / `SQUASHFS` | `=m` / `=m` | | `XDP_SOCKETS` | `=y` |
+| `DM_VERITY` / `FS_VERITY` | `=m` / `=y` | | `KVM` / `VHOST` / `VHOST_VSOCK` | `=m` |
+| `VSOCKETS` / `VIRTIO_BLK` | `=m` / `=m` | | `CHECKPOINT_RESTORE` / `USERFAULTFD` | `=y` / `=y` |
+| `MODULE_SIG` | `=y` | | | |
+
+`FUSE_PASSTHROUGH=y` matters specifically: rspacefs needs it (≥6.9) and 6.12
+carries it. `vmlinuz` (16 MB) + `ublk_drv.ko.xz`, `erofs.ko.xz`,
+`nvme-tcp.ko.xz`, `kvm.ko.xz` all present in the modules RPMs — the boot
+kernel artifact + initramfs modules are covered. `MODULE_SIG=y` (not
+`_FORCE`) matches the MOK-enrollment posture below.
+
+Rocky publishes 6.12.0-211 z-streams (…16.1 → …34.1 as of this pin); track
+the newest and re-run the checklist on each bump.
+
 ## Config requirements (review against the rebuild kernel's shipped config)
 
 Must be enabled in the RHEL 10-era line we pin:
