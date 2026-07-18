@@ -1,14 +1,19 @@
 # kubernetes edition — the platform's one node image (issue #5).
 # Control-plane/storage-role nodes boot local (cold-start self-hosting rule,
 # issue #4); workers netboot. Single-node vs multi-node is deployment config.
-# Node roles (stormblock server, stormfork host) are activated per node by the
-# TOML manifest — the image carries all role components.
+# Node roles (control plane, stormblock server, stormfork host) are activated
+# per node by the TOML manifest — the image carries all role components.
 # Runtime-only userland: everything ships as binaries + precompiled CO-RE
 # eBPF. No toolchains, ever.
+#
+# `run` records how each component is launched (audit 2026-07-18):
+#   binaries -> init | systemd-unit | mount-program | static-pod (node level)
+#   containers -> daemonset | deployment | statefulset (K8s workloads)
+# All storm-native binaries build clean (verified 2026-07-18 on Fedora).
 
 [edition]
 name = "kubernetes"
-description = "K8s node: upstream kubelet, CRI-O (version-locked), Cilium CO-RE, Multus, stormvisor shim; stormblock/stormfork roles via manifest"
+description = "K8s node: Rust control plane (rustkube) + node agents (rustkube-node) over CRI-O, Cilium CNI, storm-native storage/observability; roles via manifest"
 boot = "mixed"
 
 [kernel]
@@ -18,47 +23,83 @@ lineage = "rhel-kabi"
 driver = ["net-core", "storage-hba"]
 # GPU worker pools add "nvidia" via the pool's layer overrides.
 
-# --- Kubernetes node stack ---
+# --- control plane (manifest: control-plane role; static pods) ---
+# rustkube is a drop-in Rust control plane; talks etcd v3 to fastetcd.
+
+[[component]]
+name = "kube-apiserver"
+kind = "binary"
+source = "repo:rustkube"
+run = "static-pod"
+
+[[component]]
+name = "kube-controller-manager"
+kind = "binary"
+source = "repo:rustkube"
+run = "static-pod"
+
+[[component]]
+name = "kube-scheduler"
+kind = "binary"
+source = "repo:rustkube"
+run = "static-pod"
+
+[[component]]
+name = "fastetcd"
+kind = "binary"
+source = "repo:fastetcd"     # etcd v3 wire datastore for the API server
+run = "static-pod"
+
+# --- node agents (every node) ---
+# rustkube-node kubelet speaks CRI v1 to CRI-O; ships its own systemd units.
 
 [[component]]
 name = "kubelet"
 kind = "binary"
-source = "upstream:kubernetes"
-version = "1.36"
+source = "repo:rustkube-node"  # totrust Rust kubelet (was upstream; now the target)
+run = "systemd-unit"
+
+[[component]]
+name = "kube-proxy"
+kind = "binary"
+source = "repo:rustkube-node"
+run = "systemd-unit"
 
 [[component]]
 name = "crio"
 kind = "binary"
-source = "upstream:cri-o"
-version = "1.36"            # version-locked to the K8s rebase
+source = "upstream:cri-o"    # CRI runtime kubelet talks to (version-locked)
+version = "1.36"
+run = "systemd-unit"
+
+[[component]]
+name = "cadvisor"
+kind = "binary"
+source = "repo:cadvisor"    # cadvisor-rs node metrics for the rustkube stack
+run = "systemd-unit"
+
+# --- CNI (decided: Cilium; integration owned by rustkube-node) ---
 
 [[component]]
 name = "pause"
 kind = "container"
 source = "upstream:kubernetes"
 image = "registry.k8s.io/pause:3.10"
+run = "static-pod"          # sandbox infra image, not a workload of its own
 
 [[component]]
 name = "cilium-agent"
 kind = "container"
-source = "upstream:cilium"  # precompiled CO-RE eBPF — no on-node compilation
+source = "upstream:cilium"  # precompiled CO-RE eBPF also baked into the rootfs
 image = "quay.io/cilium/cilium:v1.16.5"
+run = "daemonset"
 
 [[component]]
 name = "multus"
 kind = "container"
-source = "upstream:multus"
+source = "upstream:multus"  # secondary networks for VMs
 image = "ghcr.io/k8snetworkplumbingwg/multus-cni:v4.0.2"
-
-[[component]]
-name = "stormvisor-shim"
-kind = "binary"
-source = "repo:stormvisor"  # RuntimeClass for sandboxed pods (parallel track)
-
-[[component]]
-name = "stormblock-csi"
-kind = "container"
-source = "repo:stormblock-csi" # CSI driver + wandering-RAID1 operator: kube-level control of stormblock
+run = "daemonset"
 
 # --- image store + node registry (no pulls at boot; pulls land store-native) ---
 
@@ -66,56 +107,101 @@ source = "repo:stormblock-csi" # CSI driver + wandering-RAID1 operator: kube-lev
 name = "rspacefs-mount"
 kind = "binary"
 source = "repo:rspacefs"    # CRI-O mount_program over the preloaded image store
+run = "mount-program"
 
-# The node registry head runs as a kubelet static pod (system-registry).
-# kind = "container" preloads it into the image-store volume like every
-# other edition container — the registry is never pulled through itself;
-# the static pod manifest lands in /etc/kubernetes/manifests at build.
 [[component]]
-name = "system-registry"
-kind = "container"
-source = "repo:stormcos"    # containers/system-registry — rspace_registry head + static pod spec
+name = "rspace-registry"
+kind = "binary"
+source = "repo:rspace_registry" # node registry head; static pod in stormcos
+run = "static-pod"
 
 # --- storm-native base ---
 
 [[component]]
 name = "stormd"
 kind = "binary"
-source = "repo:stormd"
+source = "repo:stormd"      # PID1 init/supervisor
+run = "init"
 
 # --- storage role (manifest: [stormblock] server = true; local boot) ---
+# stormblock is one binary; ublk export + network target server.
+# NOTE: target-server systemd unit is missing upstream (stormblock#11).
 
 [[component]]
 name = "stormblock-server"
 kind = "binary"
 source = "repo:stormblock"
+run = "systemd-unit"
 
 [[component]]
 name = "stormfs"
 kind = "binary"
 source = "repo:stormblock"
+run = "systemd-unit"
+
+# --- default StorageClass: stormblock-csi (kube-level stormblock control) ---
+
+[[component]]
+name = "stormblock-csi"
+kind = "container"
+source = "repo:stormblock-csi"
+image = "ghcr.io/glennswest/stormblock-csi:latest"
+run = "daemonset"           # node plugin DaemonSet + controller Deployment
+
+[[component]]
+name = "stormblock-operator"
+kind = "container"
+source = "repo:stormblock-csi"
+image = "ghcr.io/glennswest/stormblock-operator:latest"
+run = "deployment"          # leader-elected wandering-RAID1 operator
+
+[[component]]
+name = "rspacefs-csi"
+kind = "container"
+source = "repo:rspacefs"    # semi-portable data PVCs; image not yet published
+run = "daemonset"           # (rspacefs#29) — skipped at store-build until published
+
+# --- observability: ironprom (Prometheus-stack replacement) ---
+
+[[component]]
+name = "ironprom"
+kind = "container"
+source = "repo:ironprom"
+image = "ghcr.io/glennswest/ironprom:latest"
+run = "statefulset"         # scrape + TSDB + PromQL + rules -> external Alertmanager
 
 # --- fork-host role (manifest: [stormfork]) ---
+# NOTE: stormfork-host run definition is missing upstream (stormfork#9).
 
 [[component]]
 name = "stormfork-host"
 kind = "binary"
 source = "repo:stormfork"
+run = "systemd-unit"
+
+[[component]]
+name = "stormvisor-shim"
+kind = "binary"
+source = "repo:stormvisor"  # RuntimeClass handler, exec'd by CRI-O per pod
+run = "on-demand"
 
 [[component]]
 name = "cloud-hypervisor"
 kind = "binary"
-source = "upstream:cloud-hypervisor"
+source = "upstream:cloud-hypervisor"  # VMM, invoked per microVM
+run = "on-demand"
 
 [[component]]
 name = "firecracker"
 kind = "binary"
-source = "upstream:firecracker"
+source = "upstream:firecracker"  # VMM, invoked per microVM
+run = "on-demand"
 
 [[component]]
 name = "criu"
 kind = "binary"
-source = "upstream:criu"
+source = "upstream:criu"    # checkpoint/restore; invoked, not a daemon
+run = "on-demand"
 
 # AI-agent tier only (containers = kubelet/CRI-O above; full VMs = KubeVirt):
 # agent-microVM templates come from stormvisor-guest through the node

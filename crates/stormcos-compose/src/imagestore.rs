@@ -134,11 +134,11 @@ mod tests {
         let spec = EditionSpec::load(editions_dir().join("kubernetes.toml")).unwrap();
         let (images, skipped) = edition_pull_list(&spec);
         let names: Vec<_> = images.iter().map(|(n, _)| n.as_str()).collect();
-        assert!(names.contains(&"pause"));
-        assert!(names.contains(&"cilium-agent"));
-        assert!(names.contains(&"multus"));
-        // Not published yet — must surface as skipped, not vanish silently.
-        assert!(skipped.iter().any(|n| n == "stormblock-csi"));
+        for pinned in ["pause", "cilium-agent", "multus", "stormblock-csi", "ironprom"] {
+            assert!(names.contains(&pinned), "{pinned} must be pinned + pulled");
+        }
+        // Image not published yet — must surface as skipped, not vanish silently.
+        assert!(skipped.iter().any(|n| n == "rspacefs-csi"));
         for (_, reference) in &images {
             Reference::parse(reference).expect("pinned reference must parse");
         }

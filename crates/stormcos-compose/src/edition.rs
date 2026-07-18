@@ -73,6 +73,10 @@ pub struct Component {
     /// with a warning at store-build time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+    /// How the component is launched on/into the cluster. Recorded so the
+    /// node image ships every component's run definition (audit 2026-07-18).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<RunMechanism>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,6 +86,45 @@ pub enum ComponentKind {
     Binary,
     /// OCI image preloaded into the node-local store.
     Container,
+}
+
+/// How a component runs. Binaries run at the node level (init / systemd unit
+/// / on-demand exec / kubelet static pod); containers run as Kubernetes
+/// workloads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RunMechanism {
+    /// PID1 init/supervisor (stormd).
+    Init,
+    /// systemd unit in the rootfs.
+    SystemdUnit,
+    /// CRI-O `mount_program`, exec'd on demand — no long-lived daemon.
+    MountProgram,
+    /// Helper binary invoked per-operation (VMM per microVM, criu per
+    /// checkpoint, a CRI runtime handler) — not a standing daemon.
+    OnDemand,
+    /// kubelet static pod (manifest in the static-pod dir).
+    StaticPod,
+    /// Kubernetes DaemonSet (one per node).
+    Daemonset,
+    /// Kubernetes Deployment.
+    Deployment,
+    /// Kubernetes StatefulSet.
+    Statefulset,
+}
+
+impl RunMechanism {
+    /// Node-level run mechanisms (a Binary is launched this way).
+    fn is_node_level(self) -> bool {
+        matches!(
+            self,
+            RunMechanism::Init
+                | RunMechanism::SystemdUnit
+                | RunMechanism::MountProgram
+                | RunMechanism::OnDemand
+                | RunMechanism::StaticPod
+        )
+    }
 }
 
 impl EditionSpec {
@@ -116,6 +159,24 @@ impl EditionSpec {
                 self.edition.name,
                 c.name,
             );
+            // A binary runs at the node level; a container runs as a workload
+            // (a static pod is the one shape a binary can also take).
+            if let Some(run) = c.run {
+                let ok = match c.kind {
+                    ComponentKind::Binary => run.is_node_level(),
+                    ComponentKind::Container => {
+                        !run.is_node_level() || run == RunMechanism::StaticPod
+                    }
+                };
+                anyhow::ensure!(
+                    ok,
+                    "edition {}: component {:?} ({:?}) has an incompatible run mechanism {:?}",
+                    self.edition.name,
+                    c.name,
+                    c.kind,
+                    run,
+                );
+            }
         }
         Ok(())
     }
@@ -255,11 +316,41 @@ mod tests {
         assert_eq!(plan.volumes.len(), 2, "root + image-store");
         let store = &plan.volumes[1];
         assert_eq!(store.name, "image-store");
-        for img in ["cilium-agent", "multus", "stormblock-csi"] {
+        for img in ["cilium-agent", "multus", "stormblock-csi", "ironprom"] {
             assert!(
                 store.preloaded_images.iter().any(|i| i == img),
                 "{img} must be preloaded — nodes never pull to boot"
             );
+        }
+    }
+
+    #[test]
+    fn control_plane_and_node_agents_are_rust_binaries() {
+        let spec = EditionSpec::load(editions_dir().join("kubernetes.toml")).unwrap();
+        let by = |n: &str| spec.components.iter().find(|c| c.name == n).cloned();
+        // Node agents come from rustkube-node, control plane from rustkube.
+        for (name, src, run) in [
+            ("kubelet", "repo:rustkube-node", RunMechanism::SystemdUnit),
+            (
+                "kube-proxy",
+                "repo:rustkube-node",
+                RunMechanism::SystemdUnit,
+            ),
+            ("kube-apiserver", "repo:rustkube", RunMechanism::StaticPod),
+            ("fastetcd", "repo:fastetcd", RunMechanism::StaticPod),
+        ] {
+            let c = by(name).unwrap_or_else(|| panic!("{name} missing"));
+            assert_eq!(c.kind, ComponentKind::Binary);
+            assert_eq!(c.source, src, "{name} source");
+            assert_eq!(c.run, Some(run), "{name} run");
+        }
+    }
+
+    #[test]
+    fn every_component_declares_a_run_mechanism() {
+        let spec = EditionSpec::load(editions_dir().join("kubernetes.toml")).unwrap();
+        for c in &spec.components {
+            assert!(c.run.is_some(), "{} has no run mechanism", c.name);
         }
     }
 }
