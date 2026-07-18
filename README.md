@@ -19,8 +19,8 @@ Planning: `kubespecs/platform-gap-analysis.md` §1.1. Donor repos: **stormbase**
 | Immutable root (squashfs + dm-verity) | Verified, read-only OS image |
 | **TOML manifest** | Single declarative node config (the MachineConfig equivalent) |
 | **Edition system** | Purpose-built images per role from one build system |
-| **CloudID** | EC2-compatible metadata: per-node identity, SSH keys, Ignition/Kickstart templates |
-| stormd / stormctl / stormpull / stormreg / tinysystemd | Rust userspace: init, control, image pull, registry, supervision |
+| **CloudID** | EC2-compatible metadata: per-node identity, SSH keys, Ignition/Kickstart templates (first-boot config, the OpenShift Ignition equivalent) |
+| **PID1 = systemd** (OpenShift/RHCOS model) | Data-center node init; components run as systemd units. Reused Rust tools: stormctl, stormpull, stormreg (control, image pull, registry). *stormd is not used on nodes — it's an appliance init* |
 | cosign verification, kernel lockdown, seccomp/AppArmor/userns | Host security posture |
 | Air-gap image bundles, multi-arch (x86_64/aarch64), <5s boot | Operational envelope |
 

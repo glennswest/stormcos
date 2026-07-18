@@ -115,13 +115,14 @@ kind = "binary"
 source = "repo:rspace_registry" # node registry head; static pod in stormcos
 run = "static-pod"
 
-# --- storm-native base ---
-
-[[component]]
-name = "stormd"
-kind = "binary"
-source = "repo:stormd"      # PID1 init/supervisor
-run = "init"
+# --- init / provisioning: the OpenShift/RHCOS model, not an appliance init ---
+# PID1 is systemd, supplied by the base layer (Rocky 10). First-boot config is
+# the CloudID metadata + TOML manifest (our Ignition/MachineConfig equivalent).
+# Immutability/upgrade = stormblock clone-swap (our rpm-ostree equivalent).
+# stormd is intentionally NOT used here — it's an appliance/scratch-container
+# init; a data-center node uses systemd + units + operators. Node-level
+# orchestration (flow-over pivot, registry active-partition pivot) runs as
+# systemd units driving stormblock / rspace_registry.
 
 # --- storage role (manifest: [stormblock] server = true; local boot) ---
 # stormblock is one binary; ublk export + network target server.

@@ -58,7 +58,8 @@ needs:
   secondaries. Maps directly onto our boot model: the preloaded
   image-store volume is a read-only fall-through partition, node-local
   writable storage is the primary, and the active-partition pivot is
-  explicitly an external component's job (stormd's, during flow-over).
+  explicitly an external component's job (a systemd unit driving the
+  registry, during flow-over — see "init model" below).
 - **RepoRouter**: per-repo storage roots via longest-prefix glob — lets
   platform images, workload images, and agent guest templates live in
   distinct store areas under one head.
@@ -69,14 +70,15 @@ pull-through writes store-native layers (see "Container image store").
 ### stormbase (`../stormbase`) — the foundation, proven
 
 - **Image pipeline shape**: mksquashfs rootfs → `veritysetup format` →
-  busybox initramfs (DHCP → verity root → `switch_root` → stormd PID 1) →
-  GPT image with ESP / Root-A / Root-B / State / Data, systemd-boot with A/B
-  fallback entries. stormcos-compose keeps the rootfs-assembly + ISO ideas
-  but the emitted root artifact becomes a **stormblock-format release
-  volume** (A/B partition slots are replaced by stormblock snapshots).
-- **Runtime userland**: stormd (init/supervisor), stormctl, stormpull,
-  stormreg, stormbundle (air-gap), storm-installer, cosign verification
-  (`stormd/src/cosign.rs`), CloudID client (`stormd/src/cloud.rs`).
+  busybox initramfs → root → GPT image with ESP / Root-A / Root-B / State /
+  Data, systemd-boot with A/B fallback entries. stormcos-compose keeps the
+  rootfs-assembly + ISO ideas but the emitted root artifact becomes a
+  **stormblock-format release volume** (A/B partition slots are replaced by
+  stormblock snapshots). NB: stormbase's `switch_root → stormd PID 1` is an
+  **appliance** init; stormcos does not follow it (see "init model").
+- **Reused from stormbase**: stormctl, stormpull, stormreg, stormbundle
+  (air-gap), storm-installer, cosign verification, CloudID client. stormd
+  itself is **not** used on stormcos nodes.
 - **Manifest heritage**: `storm-common/src/config.rs` NodeConfig — our
   stormcos-manifest is its successor (edition/pool/boot-mode aware).
 - **Edition system heritage**: `editions/*.toml` + `storm-installer/src/edition.rs`.
@@ -114,6 +116,26 @@ snapshot) — the mental model for O(1) provisioning. **No netboot/PXE/nvme-tcp
 code exists there**; root-on-stormblock netboot is built fresh in stormcos +
 stormblock. (The fork engine itself is stormfork's concern, not ours.)
 
+## Init model: the OpenShift/RHCOS stack, not an appliance init
+
+Decision 2026-07-18: stormcos is a **data-center** product, so it follows the
+OpenShift/RHCOS node model rather than a bespoke init.
+
+- **PID1 = systemd**, supplied by the base layer (Rocky 10, RHEL10 kABI).
+  Every node component runs as a real systemd unit (the `.service` files the
+  component repos ship — rustkube, rustkube-node, cadvisor, stormblock — are
+  used as-is), a kubelet static pod (control plane), a CRI-O `mount_program`
+  (rspacefs), or a per-op helper (VMMs, criu).
+- **First-boot config = CloudID metadata + the TOML manifest** — our
+  Ignition/MachineConfig equivalent.
+- **Immutability + upgrade = stormblock clone-swap** — our rpm-ostree
+  equivalent (A/B slots replaced by COW snapshots).
+- **Node orchestration = systemd units + operators**: the flow-over pivot and
+  the registry active-partition pivot are systemd units driving stormblock /
+  rspace_registry, not a monolithic init daemon.
+- **stormd is not used on nodes** — it was designed for appliances / minimal
+  scratch containers; it belongs (if anywhere) to the agent-guest tier.
+
 ## Boot model: root-on-stormblock everywhere, RAID1 flow-over
 
 Foundational flow (design decision 2026-07-16): the boot artifact is a disk
@@ -131,12 +153,12 @@ boot (ISO, PXE, or installed disk)
 ```
 
 **The clone is a RAID1 concept** ("flowing over"): when a node boots from a
-remote/ISO source and has local media, the initramfs/stormd background path
-slab-formats the destination disk and adds it as a RAID1 member of the root
-volume (`stormblock migrate_to_local`). Content syncs live behind the
-running system; once synced, the local member is primary and the node is
-installed — it never stopped running. Diskless nodes simply keep the remote
-member forever.
+remote/ISO source and has local media, a background path (a systemd unit on
+the running system, post-switch_root) slab-formats the destination disk and
+adds it as a RAID1 member of the root volume (`stormblock migrate_to_local`).
+Content syncs live behind the running system; once synced, the local member
+is primary and the node is installed — it never stopped running. Diskless
+nodes simply keep the remote member forever.
 
 - provision = COW snapshot (O(1))
 - install   = RAID1 flow-over while running
@@ -195,8 +217,8 @@ image-store volume, run by kubelet from `/etc/kubernetes/manifests` on
   image-store snapshot is a **read-only fall-through partition**; the
   node-local writable area is the **primary** (pull-through lands there).
   On upgrade, the new release's store snapshot replaces the read-only
-  partition — stormd performs the pivot (active-partition changes are
-  external to the registry by design).
+  partition — a systemd unit performs the pivot (active-partition changes
+  are external to the registry by design).
 
 ### Workload tiers — don't conflate them
 
