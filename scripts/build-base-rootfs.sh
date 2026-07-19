@@ -42,15 +42,6 @@ dnf -y --installroot="$(realpath "$BASE")" --releasever="$RELEASEVER" --forcearc
 chroot "$BASE" systemctl set-default multi-user.target 2>/dev/null || \
     ln -sf /usr/lib/systemd/system/multi-user.target "$BASE/etc/systemd/system/default.target"
 
-# DEBUG (dev builds): root autologin on the serial console, so there is always
-# a shell even if cloud-init/network/SSH aren't up. Gate for production later.
-mkdir -p "$BASE/etc/systemd/system/serial-getty@ttyS0.service.d"
-cat > "$BASE/etc/systemd/system/serial-getty@ttyS0.service.d/autologin.conf" <<'GETTY'
-[Service]
-ExecStart=
-ExecStart=-/sbin/agetty --autologin root --keep-baud 115200,57600,38400,9600 - $TERM
-GETTY
-
 # cloud-init = first-boot config (SSH keys, users, network). CloudID is
 # EC2-compatible metadata, so this is the mechanism that consumes it; the
 # NoCloud datasource also reads Proxmox's config drive for the test loop.
@@ -69,6 +60,40 @@ if [ -n "$KMOD_DIR" ] && [ -d "$KMOD_DIR" ]; then
     echo "Copying kernel modules from $KMOD_DIR ..."
     mkdir -p "$BASE/lib/modules"
     cp -a "$KMOD_DIR" "$BASE/lib/modules/"
+    # CRITICAL: without modules.dep, udev/modprobe can't load ANY module by
+    # alias — virtio_net never loads and the node has no network. The RPM's
+    # depmod output doesn't survive the extract, so regenerate it here.
+    KVER="$(basename "$KMOD_DIR")"
+    depmod -b "$BASE" "$KVER"
+fi
+
+# DEBUG builds (STORMCOS_DEBUG=1): serial root autologin, SSH keys, and an
+# empty root password, so there is always a way in even before cloud-init.
+# NEVER set for production images.
+if [ -n "${STORMCOS_DEBUG:-}" ]; then
+    echo "STORMCOS_DEBUG: adding serial autologin + SSH keys + open root"
+    # Autologin must edit the unit itself — a serial-getty@ttyS0.service.d
+    # drop-in silently did not apply under this generator/overlay setup.
+    sed -i "s#^ExecStart=-/sbin/agetty #ExecStart=-/sbin/agetty --autologin root #" \
+        "$BASE/usr/lib/systemd/system/serial-getty@.service"
+    # Empty root password (pam_unix nullok) — console login with just Enter.
+    python3 - "$BASE/etc/shadow" <<'PY'
+import sys
+p=sys.argv[1]; ls=open(p).read().splitlines()
+for i,l in enumerate(ls):
+    f=l.split(":")
+    if f and f[0]=="root": f[1]=""; ls[i]=":".join(f)
+open(p,"w").write("\n".join(ls)+"\n")
+PY
+    # SSH authorized_keys from $STORMCOS_DEBUG_SSH_KEYS (newline-separated).
+    if [ -n "${STORMCOS_DEBUG_SSH_KEYS:-}" ]; then
+        mkdir -p "$BASE/root/.ssh"; chmod 700 "$BASE/root/.ssh"
+        printf '%s\n' "$STORMCOS_DEBUG_SSH_KEYS" > "$BASE/root/.ssh/authorized_keys"
+        chmod 600 "$BASE/root/.ssh/authorized_keys"
+        mkdir -p "$BASE/etc/ssh/sshd_config.d"
+        printf 'PermitRootLogin prohibit-password\n' \
+            > "$BASE/etc/ssh/sshd_config.d/10-stormcos-debug.conf"
+    fi
 fi
 
 echo "Done: $(du -sh "$BASE" | cut -f1)  (init -> $(readlink "$BASE/sbin/init" 2>/dev/null || echo '?'))"
