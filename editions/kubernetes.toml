@@ -23,31 +23,36 @@ lineage = "rhel-kabi"
 driver = ["net-core", "storage-hba"]
 # GPU worker pools add "nvidia" via the pool's layer overrides.
 
-# --- control plane (manifest: control-plane role; static pods) ---
-# rustkube is a drop-in Rust control plane; talks etcd v3 to fastetcd.
+# --- control plane: kubelet-managed static pods (OpenShift model) ---
+# OpenShift runs kube-apiserver/controller-manager/scheduler + etcd as static
+# pods, not host daemons. So the rustkube + fastetcd binaries are containerized
+# into images (preloaded in the image store) and run from static-pod manifests
+# in the kubelet manifest dir on control-plane nodes. Images are built from the
+# binaries (no image published yet -> skipped at store-build until then, like
+# rspacefs-csi); kubelet manages them once present.
 
 [[component]]
 name = "kube-apiserver"
-kind = "binary"
+kind = "container"
 source = "repo:rustkube"
 run = "static-pod"
 
 [[component]]
 name = "kube-controller-manager"
-kind = "binary"
+kind = "container"
 source = "repo:rustkube"
 run = "static-pod"
 
 [[component]]
 name = "kube-scheduler"
-kind = "binary"
+kind = "container"
 source = "repo:rustkube"
 run = "static-pod"
 
 [[component]]
-name = "fastetcd"
-kind = "binary"
-source = "repo:fastetcd"     # etcd v3 wire datastore for the API server
+name = "etcd"
+kind = "container"
+source = "repo:fastetcd"    # etcd v3 wire datastore, static pod (cluster-etcd-operator shape)
 run = "static-pod"
 
 # --- node agents (every node) ---

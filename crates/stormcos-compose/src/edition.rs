@@ -325,22 +325,20 @@ mod tests {
     }
 
     #[test]
-    fn control_plane_and_node_agents_are_rust_binaries() {
+    fn openshift_shape_node_agents_systemd_control_plane_static_pods() {
+        // OpenShift shape always wins: kubelet/kube-proxy are systemd-unit
+        // node binaries; control plane + etcd are kubelet-managed static-pod
+        // containers (containerized rustkube/fastetcd).
         let spec = EditionSpec::load(editions_dir().join("kubernetes.toml")).unwrap();
         let by = |n: &str| spec.components.iter().find(|c| c.name == n).cloned();
-        // Node agents come from rustkube-node, control plane from rustkube.
-        for (name, src, run) in [
-            ("kubelet", "repo:rustkube-node", RunMechanism::SystemdUnit),
-            (
-                "kube-proxy",
-                "repo:rustkube-node",
-                RunMechanism::SystemdUnit,
-            ),
-            ("kube-apiserver", "repo:rustkube", RunMechanism::StaticPod),
-            ("fastetcd", "repo:fastetcd", RunMechanism::StaticPod),
+        for (name, src, kind, run) in [
+            ("kubelet", "repo:rustkube-node", ComponentKind::Binary, RunMechanism::SystemdUnit),
+            ("kube-proxy", "repo:rustkube-node", ComponentKind::Binary, RunMechanism::SystemdUnit),
+            ("kube-apiserver", "repo:rustkube", ComponentKind::Container, RunMechanism::StaticPod),
+            ("etcd", "repo:fastetcd", ComponentKind::Container, RunMechanism::StaticPod),
         ] {
             let c = by(name).unwrap_or_else(|| panic!("{name} missing"));
-            assert_eq!(c.kind, ComponentKind::Binary);
+            assert_eq!(c.kind, kind, "{name} kind");
             assert_eq!(c.source, src, "{name} source");
             assert_eq!(c.run, Some(run), "{name} run");
         }

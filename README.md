@@ -6,9 +6,10 @@ Planning: `kubespecs/platform-gap-analysis.md` §1.1. Donor repos: **stormbase**
 
 ## Rules
 
-1. **Runtime-only userland.** Nodes ship runtime binaries: kubelet, CRI-O, Cilium agent (precompiled CO-RE eBPF), drivers/firmware. **No compilers, no build toolchains — ever.** All build-time tooling runs in dev containers.
-2. **Everything we originate is Rust.**
-3. **Immutable + verified**: read-only root, dm-verity, cosign-verified images, no package manager, no interactive shell in production editions.
+1. **OpenShift shape always wins.** This is a data-center product. When there's a fork in how something is structured or run — PID1, control-plane topology, provisioning, storage, networking — follow the OpenShift/RHCOS convention (systemd PID1, control plane as kubelet-managed static pods, Ignition/MachineConfig-style first-boot, operators for orchestration). Storm-native pieces (stormblock, rspacefs, rustkube) replace *implementations* behind that shape, they don't change it.
+2. **Runtime-only userland.** Nodes ship runtime binaries: kubelet, CRI-O, Cilium agent (precompiled CO-RE eBPF), drivers/firmware. **No compilers, no build toolchains — ever.** All build-time tooling runs in dev containers.
+3. **Everything we originate is Rust.**
+4. **Immutable + verified**: read-only root, dm-verity, cosign-verified images, no package manager, no interactive shell in production editions.
 
 ## Components
 

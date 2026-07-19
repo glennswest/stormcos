@@ -116,9 +116,20 @@ snapshot) — the mental model for O(1) provisioning. **No netboot/PXE/nvme-tcp
 code exists there**; root-on-stormblock netboot is built fresh in stormcos +
 stormblock. (The fork engine itself is stormfork's concern, not ours.)
 
+## Governing principle: OpenShift shape always wins
+
+Decision 2026-07-19: stormcos is a **data-center** product. Whenever there is
+a fork in how something is structured or run, **follow the OpenShift/RHCOS
+convention** — systemd PID1, control plane as kubelet-managed static pods,
+Ignition/MachineConfig-style first-boot, operators for orchestration, CSI for
+storage, CNI for networking. The storm-native projects (stormblock, rspacefs,
+rustkube, ironprom, …) replace the *implementations* behind that shape; they
+do not change the shape the cluster presents. When in doubt, do what OpenShift
+does.
+
 ## Init model: the OpenShift/RHCOS stack, not an appliance init
 
-Decision 2026-07-18: stormcos is a **data-center** product, so it follows the
+Following the principle above (data-center product), stormcos uses the
 OpenShift/RHCOS node model rather than a bespoke init.
 
 - **PID1 = systemd**, supplied by the base layer (Rocky 10, RHEL10 kABI).
