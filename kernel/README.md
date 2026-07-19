@@ -67,6 +67,26 @@ kernel package is consumed as-is by the driver-layer dev container and the
 image composer; a config knob missing from the distro build is an upstream
 conversation or a documented feature cut, not a fork.
 
+## Runtime gotchas found booting a real node (2026-07-19)
+
+Two things the stock RHEL10 kernel gets right in config but wrong at runtime
+for our boot path — both bit us on the first real boot:
+
+- **`kernel.io_uring_disabled=2`** — RHEL10/Rocky10 ship io_uring *fully
+  disabled* as a hardening default even though `CONFIG_IO_URING=y`. ublk is an
+  io_uring interface, so the root export fails with `EPERM`
+  (`io_uring create failed: Operation not permitted`). The initramfs sets it to
+  0 before starting stormblock; nodes need the same via `/etc/sysctl.d/` since
+  the ublk server keeps running after `switch_root`.
+- **Storage + fs drivers are modules, not builtin**: `SCSI_VIRTIO=m`,
+  `BLK_DEV_SD=m`, `EROFS_FS=m`. An initramfs carrying only `ublk_drv` never
+  sees the disk (and couldn't mount the erofs root anyway). Ship
+  `virtio_scsi`, `sd_mod`, `erofs` and `ublk_drv` **decompressed** — busybox
+  has no `xzcat`, so `.ko.xz` silently fails to load.
+
+Also note the kernel prints `TECH PREVIEW: ublk may not be fully supported` on
+RHEL10 — expected, not an error.
+
 ## Pinning
 
 - One kernel version pinned per stormcos release (recorded in the release
