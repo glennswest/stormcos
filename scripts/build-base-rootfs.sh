@@ -35,11 +35,26 @@ dnf -y --installroot="$(realpath "$BASE")" --releasever="$RELEASEVER" --forcearc
     install \
         rocky-release systemd systemd-udev NetworkManager \
         openssh-server sudo passwd \
-        util-linux iproute e2fsprogs
+        util-linux iproute e2fsprogs \
+        cloud-init
 
 # PID1 is systemd; kubelet/CRI-O/Cilium/stormblock are edition-layer components.
 chroot "$BASE" systemctl set-default multi-user.target 2>/dev/null || \
     ln -sf /usr/lib/systemd/system/multi-user.target "$BASE/etc/systemd/system/default.target"
+
+# cloud-init = first-boot config (SSH keys, users, network). CloudID is
+# EC2-compatible metadata, so this is the mechanism that consumes it; the
+# NoCloud datasource also reads Proxmox's config drive for the test loop.
+# Enable the units explicitly — package presets don't apply under --installroot.
+for u in cloud-init-local cloud-init cloud-config cloud-final sshd; do
+    chroot "$BASE" systemctl enable "$u.service" 2>/dev/null || \
+        ln -sf "/usr/lib/systemd/system/$u.service" \
+            "$BASE/etc/systemd/system/multi-user.target.wants/$u.service" 2>/dev/null || true
+done
+# Restrict datasources to the ones we actually use (faster, deterministic boot).
+mkdir -p "$BASE/etc/cloud/cloud.cfg.d"
+printf 'datasource_list: [ NoCloud, ConfigDrive, Ec2, None ]\n' \
+    > "$BASE/etc/cloud/cloud.cfg.d/90-stormcos-datasources.cfg"
 
 if [ -n "$KMOD_DIR" ] && [ -d "$KMOD_DIR" ]; then
     echo "Copying kernel modules from $KMOD_DIR ..."
