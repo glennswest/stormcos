@@ -6,17 +6,10 @@
 //! layer-store and provenance engines land as rspaced-oci / rspaced-pack /
 //! rspacefs-verity dependencies as those crates are consumed.
 
-mod compose;
-mod edition;
-mod erofs;
-mod imagestore;
-mod imagevol;
-mod packstore;
-mod provision;
-
 use clap::{Parser, Subcommand};
-use edition::EditionSpec;
 use std::path::PathBuf;
+use stormcos_compose::edition::EditionSpec;
+use stormcos_compose::{compose, imagestore, imagevol, packstore, provision};
 
 #[derive(Parser)]
 #[command(name = "stormcos-compose", version, about)]
