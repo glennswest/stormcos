@@ -42,6 +42,15 @@ dnf -y --installroot="$(realpath "$BASE")" --releasever="$RELEASEVER" --forcearc
 chroot "$BASE" systemctl set-default multi-user.target 2>/dev/null || \
     ln -sf /usr/lib/systemd/system/multi-user.target "$BASE/etc/systemd/system/default.target"
 
+# DEBUG (dev builds): root autologin on the serial console, so there is always
+# a shell even if cloud-init/network/SSH aren't up. Gate for production later.
+mkdir -p "$BASE/etc/systemd/system/serial-getty@ttyS0.service.d"
+cat > "$BASE/etc/systemd/system/serial-getty@ttyS0.service.d/autologin.conf" <<'GETTY'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin root --keep-baud 115200,57600,38400,9600 - $TERM
+GETTY
+
 # cloud-init = first-boot config (SSH keys, users, network). CloudID is
 # EC2-compatible metadata, so this is the mechanism that consumes it; the
 # NoCloud datasource also reads Proxmox's config drive for the test loop.
