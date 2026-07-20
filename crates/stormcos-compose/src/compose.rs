@@ -176,9 +176,34 @@ pub fn relabel_selinux(staging: &Path) -> anyhow::Result<()> {
         return Ok(());
     }
 
+    // Validate contexts against the IMAGE's policy, not the build host's.
+    // Without -c, setfiles checks every context against whatever policy the
+    // host has loaded, so any type the image has and the host doesn't (Rocky's
+    // papr_hvpipe_device_t, mysqld_etc_t, ...) is rejected as "invalid" and the
+    // whole relabel fails. The host and the image are different distros; only
+    // the image's policy is authoritative for the image.
+    let policy = std::fs::read_dir(staging.join("etc/selinux/targeted/policy"))
+        .ok()
+        .and_then(|d| {
+            d.flatten()
+                .map(|e| e.path())
+                .filter(|p| {
+                    p.file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.starts_with("policy."))
+                })
+                .max() // highest policy.<version>
+        });
+
     tracing::info!("relabelling rootfs for SELinux ({})", fc.display());
-    let out = Command::new("setfiles")
-        .arg("-m") // don't reset context on mountpoints we didn't create
+    let mut cmd = Command::new("setfiles");
+    cmd.arg("-m"); // don't reset context on mountpoints we didn't create
+    if let Some(p) = &policy {
+        cmd.arg("-c").arg(p);
+    } else {
+        tracing::warn!("no binary policy in the image — contexts will be validated against the build host");
+    }
+    let out = cmd
         .arg("-r")
         .arg(staging)
         .arg(&fc)
