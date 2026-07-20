@@ -213,11 +213,29 @@ mod tests {
         let spec = EditionSpec::load(editions_dir().join("kubernetes.toml")).unwrap();
         let (images, skipped) = edition_pull_list(&spec);
         let names: Vec<_> = images.iter().map(|(n, _)| n.as_str()).collect();
-        for pinned in ["pause", "cilium-agent", "multus", "stormblock-csi", "ironprom"] {
+        for pinned in [
+            "pause",
+            "cilium-agent",
+            "cilium-operator",
+            "cilium-envoy",
+            "network-operator",
+            "multus",
+            "stormblock-csi",
+            "rspacefs-csi",
+            "ironprom",
+        ] {
             assert!(names.contains(&pinned), "{pinned} must be pinned + pulled");
         }
-        // Image not published yet — must surface as skipped, not vanish silently.
-        assert!(skipped.iter().any(|n| n == "rspacefs-csi"));
+        // A container component with no pinned image must surface as skipped,
+        // never vanish silently — the node would have nothing to run.
+        for name in &skipped {
+            let c = spec
+                .components
+                .iter()
+                .find(|c| &c.name == name)
+                .expect("skipped name must be a real component");
+            assert!(c.image.is_none(), "{name} skipped despite having an image");
+        }
         for (_, reference) in &images {
             Reference::parse(reference).expect("pinned reference must parse");
         }
