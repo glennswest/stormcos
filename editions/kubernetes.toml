@@ -55,7 +55,7 @@ run = "static-pod"
 name = "etcd"
 kind = "container"
 source = "repo:fastetcd"    # etcd v3 wire datastore, static pod (cluster-etcd-operator shape)
-image = "ghcr.io/glennswest/fastetcd:latest"
+image = "ghcr.io/glennswest/fastetcd:v0.5.2"
 run = "static-pod"
 
 # --- node agents (every node) ---
@@ -221,8 +221,9 @@ run = "deployment"          # leader-elected wandering-RAID1 operator
 [[component]]
 name = "rspacefs-csi"
 kind = "container"
-source = "repo:rspacefs"    # semi-portable data PVCs; image not yet published
-run = "daemonset"           # (rspacefs#29) — skipped at store-build until published
+source = "repo:rspacefs"    # semi-portable data PVCs
+image = "ghcr.io/glennswest/rspacefs-csi:0.2.0"  # published (was rspacefs#29)
+run = "daemonset"
 
 # --- observability: ironprom (Prometheus-stack replacement) ---
 
@@ -230,7 +231,7 @@ run = "daemonset"           # (rspacefs#29) — skipped at store-build until pub
 name = "ironprom"
 kind = "container"
 source = "repo:ironprom"
-image = "ghcr.io/glennswest/ironprom:latest"
+image = "ghcr.io/glennswest/ironprom:v0.4.0"
 run = "statefulset"         # scrape + TSDB + PromQL + rules -> external Alertmanager
 
 # --- fork-host role (manifest: [stormfork]) ---
