@@ -128,7 +128,7 @@ run = "static-pod"          # sandbox infra image, not a workload of its own
 name = "network-operator"
 kind = "container"
 source = "repo:network-operator"   # our CNO analog; owns Cilium's lifecycle
-image = "ghcr.io/glennswest/network-operator:0.2.0"
+image = "ghcr.io/glennswest/network-operator:0.2.2"
 run = "deployment"          # host-network + control-plane-scheduled, so it can
                             # start before any CNI exists (kube-system)
 
