@@ -55,6 +55,31 @@ dnf -y --installroot="$(realpath "$BASE")" --releasever="$RELEASEVER" --forcearc
         cloud-init \
         cri-o cri-tools crun conmon container-selinux
 
+# SELinux: PERMISSIVE, deliberately and temporarily.
+#
+# Installing cri-o pulls in container-selinux + selinux-policy, which means a
+# policy now loads at switch_root — where before there was none. That policy has
+# no rules for ublk, and stormcos's ROOT DEVICE is ublk, so enforcing mode kills
+# the boot outright:
+#
+#   avc: denied { cmd } for comm="ublk-q0" path="/dev/ublkc0"
+#        scontext=system_u:system_r:kernel_t tcontext=...:device_t
+#        tclass=io_uring permissive=0
+#   WARN stormblock::drive::ublk: ublk queue 0 tag 9: CQE error -13   (EACCES)
+#
+# and the node hangs with no readable root. RHCOS runs ENFORCING and so should
+# we — getting there needs a policy module granting the ublk server io_uring
+# access to /dev/ublkc* (upstream policy predates ublk). Tracked in stormcos#14;
+# until it ships, permissive keeps the node bootable *and* still logs AVCs, so
+# the denials we need for that policy are being collected.
+mkdir -p "$BASE/etc/selinux"
+if [ -f "$BASE/etc/selinux/config" ]; then
+    sed -i 's/^SELINUX=.*/SELINUX=permissive/' "$BASE/etc/selinux/config"
+else
+    printf 'SELINUX=permissive\nSELINUXTYPE=targeted\n' > "$BASE/etc/selinux/config"
+fi
+echo "SELinux: $(grep -E '^SELINUX=' "$BASE/etc/selinux/config") (see stormcos#14)"
+
 # CRI-O: enable it, and give it the base CNI plugins. With CRI-O the *runtime*
 # invokes CNI from /etc/cni/net.d using binaries in /opt/cni/bin — the kubelet
 # does not. Cilium drops 05-cilium.conflist there and supplies its own cilium-cni
