@@ -35,12 +35,24 @@ dnf -y --installroot="$(realpath "$BASE")" --releasever="$RELEASEVER" --forcearc
     install \
         rocky-release systemd systemd-udev NetworkManager \
         openssh-server sudo passwd \
-        util-linux iproute e2fsprogs \
+        util-linux iproute e2fsprogs xfsprogs cloud-utils-growpart \
         cloud-init
 
 # PID1 is systemd; kubelet/CRI-O/Cilium/stormblock are edition-layer components.
 chroot "$BASE" systemctl set-default multi-user.target 2>/dev/null || \
     ln -sf /usr/lib/systemd/system/multi-user.target "$BASE/etc/systemd/system/default.target"
+
+# Zeroboot writable storage: the boot image carries separate xfs partitions for
+# /var and /var/lib/containers (PARTLABEL var/containers). x-systemd.makefs
+# formats them xfs on first boot; they mount over the read-only erofs root's
+# overlay so container + node state is persistent (not the ephemeral tmpfs
+# upper). cloud-utils-growpart + xfsprogs also enable auto-expand on pressure.
+cat >> "$BASE/etc/fstab" <<'FSTAB'
+# stormcos writable storage (boot image partitions; xfs; makefs on first boot)
+PARTLABEL=var         /var                xfs  defaults,x-systemd.makefs,nofail  0 0
+PARTLABEL=containers  /var/lib/containers xfs  defaults,x-systemd.makefs,nofail  0 0
+FSTAB
+mkdir -p "$BASE/var/lib/containers"
 
 # cloud-init = first-boot config (SSH keys, users, network). CloudID is
 # EC2-compatible metadata, so this is the mechanism that consumes it; the
