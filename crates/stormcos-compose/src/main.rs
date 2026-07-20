@@ -53,6 +53,12 @@ enum Command {
         /// Extra images to preload, as name=reference (repeatable).
         #[arg(long = "image")]
         images: Vec<String>,
+        /// Record pinned-but-unpullable images as `unavailable` instead of
+        /// failing. OFF by default on purpose: a missing image means the node
+        /// has nothing to run for that component. Use only to get a build
+        /// through a known-missing upstream image (e.g. stormblock#17).
+        #[arg(long)]
+        allow_missing: bool,
     },
     /// Pack an image-store root into the read-only erofs image that
     /// `image-volume --image-store` embeds. Uses native mkfs.erofs when
@@ -151,6 +157,7 @@ async fn main() -> anyhow::Result<()> {
             edition,
             arch,
             images,
+            allow_missing,
         } => {
             let spec = load_edition(&cli.editions_dir, &edition)?;
             let (mut pull_list, skipped) = imagestore::edition_pull_list(&spec);
@@ -165,6 +172,7 @@ async fn main() -> anyhow::Result<()> {
                     images: pull_list,
                     arch,
                     out_dir: cli.out_dir.join(format!("image-store-{edition}")),
+                    allow_missing,
                 },
                 skipped,
             )

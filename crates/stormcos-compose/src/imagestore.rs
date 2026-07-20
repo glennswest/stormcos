@@ -65,6 +65,13 @@ pub struct ImageStoreSpec {
     pub images: Vec<(String, String)>,
     pub arch: String,
     pub out_dir: PathBuf,
+    /// Record unpublished images as `unavailable` instead of failing the build.
+    ///
+    /// OFF by default, and deliberately so: a pinned image that cannot be
+    /// pulled means the node has nothing to run, and silently omitting it is
+    /// the exact class of bug that let private images vanish from the store.
+    /// Opt in only to get a build through a known-missing upstream image.
+    pub allow_missing: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -86,6 +93,10 @@ pub struct ImageStoreReport {
     /// Container components with no pinned image (skipped; repo images not
     /// yet published). Non-empty means the store is incomplete.
     pub skipped: Vec<String>,
+    /// Images that ARE pinned but could not be pulled (allow_missing only).
+    /// Non-empty means the node is missing a component it expects to run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unavailable: Vec<String>,
 }
 
 /// The edition's pull list: every container component with a pinned image,
@@ -117,6 +128,7 @@ pub async fn build_image_store(
     let auths = registry_auths();
 
     let mut images = Vec::new();
+    let mut unavailable = Vec::new();
     for (name, reference) in spec.images {
         tracing::info!("packing {name} ({reference})");
         let store_root = spec.out_dir.clone();
@@ -131,7 +143,18 @@ pub async fn build_image_store(
             pack_image(&client, &parsed, &arch, "linux", &store_root)
         })
         .await?
-        .map_err(|e| anyhow::anyhow!("packing {reference}: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("packing {reference}: {e}"));
+
+        let packed = match packed {
+            Ok(p) => p,
+            Err(e) if spec.allow_missing => {
+                tracing::error!("UNAVAILABLE {name} ({reference}): {e}");
+                tracing::error!("  the node will have NO image for {name} — it cannot run");
+                unavailable.push(format!("{name} ({reference})"));
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
 
         images.push(PreloadedImage {
             name,
@@ -149,11 +172,20 @@ pub async fn build_image_store(
         tracing::warn!("skipping {name}: container component has no pinned image");
     }
 
+    if !unavailable.is_empty() {
+        tracing::error!(
+            "image store is INCOMPLETE — {} pinned image(s) could not be pulled: {}",
+            unavailable.len(),
+            unavailable.join(", ")
+        );
+    }
+
     let report = ImageStoreReport {
         store_root: spec.out_dir.clone(),
         arch: spec.arch,
         images,
         skipped,
+        unavailable,
     };
     std::fs::write(
         spec.out_dir.join("image-store.json"),
@@ -198,6 +230,7 @@ mod tests {
             images: Vec::new(),
             arch: "amd64".into(),
             out_dir: dir.path().join("store"),
+            allow_missing: false,
         };
         assert!(build_image_store(spec, Vec::new()).await.is_err());
     }
@@ -212,6 +245,7 @@ mod tests {
             images: vec![("pause".into(), "registry.k8s.io/pause:3.10".into())],
             arch: "amd64".into(),
             out_dir: dir.path().join("store"),
+            allow_missing: false,
         };
         let report = build_image_store(spec, Vec::new()).await.unwrap();
         assert_eq!(report.images.len(), 1);
