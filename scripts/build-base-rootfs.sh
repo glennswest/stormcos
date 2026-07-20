@@ -34,7 +34,7 @@ dnf -y --installroot="$(realpath "$BASE")" --releasever="$RELEASEVER" --forcearc
     --setopt=install_weak_deps=False --nodocs --setopt=reposdir=/dev/null \
     install \
         rocky-release systemd systemd-udev NetworkManager \
-        openssh-server sudo passwd \
+        openssh-server sudo passwd shadow-utils \
         util-linux iproute e2fsprogs xfsprogs cloud-utils-growpart \
         cloud-init
 
@@ -65,6 +65,17 @@ mkdir -p "$BASE/etc/cloud/cloud.cfg.d"
 printf 'datasource_list: [ NoCloud, ConfigDrive, Ec2, None ]\n' \
     > "$BASE/etc/cloud/cloud.cfg.d/90-stormcos-datasources.cfg"
 
+# Default login: a 'storm' user with sudo (datacenter product — no direct root
+# login, like RHCOS's 'core'). root is reachable only via `sudo -i`. wheel gets
+# sudo; cloud-init provisions storm's SSH keys as the default user on first boot.
+chroot "$BASE" useradd -m -G wheel -s /bin/bash storm 2>/dev/null || \
+    echo "  (storm user may already exist)"
+mkdir -p "$BASE/etc/sudoers.d"
+printf '%%wheel ALL=(ALL) ALL\n' > "$BASE/etc/sudoers.d/10-wheel"
+chmod 0440 "$BASE/etc/sudoers.d/10-wheel"
+printf 'system_info:\n  default_user:\n    name: storm\n    groups: [wheel]\n    sudo: ["ALL=(ALL) ALL"]\n    shell: /bin/bash\n' \
+    > "$BASE/etc/cloud/cloud.cfg.d/91-stormcos-user.cfg"
+
 if [ -n "$KMOD_DIR" ] && [ -d "$KMOD_DIR" ]; then
     echo "Copying kernel modules from $KMOD_DIR ..."
     mkdir -p "$BASE/lib/modules"
@@ -76,31 +87,35 @@ if [ -n "$KMOD_DIR" ] && [ -d "$KMOD_DIR" ]; then
     depmod -b "$BASE" "$KVER"
 fi
 
-# DEBUG builds (STORMCOS_DEBUG=1): serial root autologin, SSH keys, and an
-# empty root password, so there is always a way in even before cloud-init.
-# NEVER set for production images.
+# DEBUG builds (STORMCOS_DEBUG=1): serial autologin as storm, SSH keys, and an
+# empty storm password, so there is always a way in even before cloud-init.
+# storm sudos to root (%wheel). NEVER set for production images.
 if [ -n "${STORMCOS_DEBUG:-}" ]; then
-    echo "STORMCOS_DEBUG: adding serial autologin + SSH keys + open root"
+    echo "STORMCOS_DEBUG: adding serial autologin + SSH keys for storm (sudo to root)"
     # Autologin must edit the unit itself — a serial-getty@ttyS0.service.d
     # drop-in silently did not apply under this generator/overlay setup.
-    sed -i "s#^ExecStart=-/sbin/agetty #ExecStart=-/sbin/agetty --autologin root #" \
+    sed -i "s#^ExecStart=-/sbin/agetty #ExecStart=-/sbin/agetty --autologin storm #" \
         "$BASE/usr/lib/systemd/system/serial-getty@.service"
-    # Empty root password (pam_unix nullok) — console login with just Enter.
+    # Empty storm password (pam_unix nullok) — console login with just Enter,
+    # and passwordless sudo so root is one `sudo -i` away with no password set.
     python3 - "$BASE/etc/shadow" <<'PY'
 import sys
 p=sys.argv[1]; ls=open(p).read().splitlines()
 for i,l in enumerate(ls):
     f=l.split(":")
-    if f and f[0]=="root": f[1]=""; ls[i]=":".join(f)
+    if f and f[0]=="storm": f[1]=""; ls[i]=":".join(f)
 open(p,"w").write("\n".join(ls)+"\n")
 PY
+    printf 'storm ALL=(ALL) NOPASSWD: ALL\n' > "$BASE/etc/sudoers.d/20-storm-debug"
+    chmod 0440 "$BASE/etc/sudoers.d/20-storm-debug"
     # SSH authorized_keys from $STORMCOS_DEBUG_SSH_KEYS (newline-separated).
     if [ -n "${STORMCOS_DEBUG_SSH_KEYS:-}" ]; then
-        mkdir -p "$BASE/root/.ssh"; chmod 700 "$BASE/root/.ssh"
-        printf '%s\n' "$STORMCOS_DEBUG_SSH_KEYS" > "$BASE/root/.ssh/authorized_keys"
-        chmod 600 "$BASE/root/.ssh/authorized_keys"
+        mkdir -p "$BASE/home/storm/.ssh"; chmod 700 "$BASE/home/storm/.ssh"
+        printf '%s\n' "$STORMCOS_DEBUG_SSH_KEYS" > "$BASE/home/storm/.ssh/authorized_keys"
+        chmod 600 "$BASE/home/storm/.ssh/authorized_keys"
+        chroot "$BASE" chown -R storm:storm /home/storm/.ssh 2>/dev/null || true
         mkdir -p "$BASE/etc/ssh/sshd_config.d"
-        printf 'PermitRootLogin prohibit-password\n' \
+        printf 'PermitRootLogin no\n' \
             > "$BASE/etc/ssh/sshd_config.d/10-stormcos-debug.conf"
     fi
 fi
