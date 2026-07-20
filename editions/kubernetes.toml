@@ -86,7 +86,24 @@ kind = "binary"
 source = "repo:cadvisor"    # cadvisor-rs node metrics for the rustkube stack
 run = "systemd-unit"
 
-# --- CNI (decided: Cilium; integration owned by rustkube-node) ---
+# --- CNI: Cilium, owned by network-operator (our Cluster Network Operator) ---
+#
+# OpenShift never installs a CNI by hand — it is always owned by an operator
+# (CNO for OVN-K; the Cilium OLM operator + CiliumConfig for certified Cilium).
+# Same shape here: network-operator reconciles Cilium from a single cluster-
+# scoped Network.network.storm.io CR, and self-heals drift.
+#
+# So stormcos does NOT manage the Cilium workloads — declaring them ourselves
+# would fight the operator's drift-healing. The cilium entries below exist for
+# ONE reason: to preload their images into the node image store. The operator's
+# DaemonSets start on a node that has no CNI yet, so a runtime pull would need
+# working host networking and a reachable registry — exactly what zeroboot
+# avoids. Their `run` values describe how the operator runs them, not who owns
+# them.
+#
+# CRITICAL: these tags must match what network-operator renders
+# (src/modes.rs DEFAULT_CILIUM_VERSION / DEFAULT_ENVOY_TAG). A mismatch means
+# the node pulls at runtime with no CNI. Bump both together.
 
 [[component]]
 name = "pause"
@@ -96,11 +113,36 @@ image = "registry.k8s.io/pause:3.10"
 run = "static-pod"          # sandbox infra image, not a workload of its own
 
 [[component]]
+name = "network-operator"
+kind = "container"
+source = "repo:network-operator"   # our CNO analog; owns Cilium's lifecycle
+image = "ghcr.io/glennswest/network-operator:v0.1.0"
+run = "deployment"          # host-network + control-plane-scheduled, so it can
+                            # start before any CNI exists (kube-system)
+
+[[component]]
 name = "cilium-agent"
 kind = "container"
 source = "upstream:cilium"  # precompiled CO-RE eBPF also baked into the rootfs
-image = "quay.io/cilium/cilium:v1.16.5"
-run = "daemonset"
+image = "quay.io/cilium/cilium:v1.19.6"
+run = "daemonset"           # rendered + reconciled by network-operator
+
+[[component]]
+name = "cilium-operator"
+kind = "container"
+source = "upstream:cilium"  # Cilium's OWN control plane (IPAM, identity GC) —
+                            # distinct from our network-operator
+image = "quay.io/cilium/operator-generic:v1.19.6"
+run = "deployment"          # rendered + reconciled by network-operator
+
+[[component]]
+name = "cilium-envoy"
+kind = "container"
+source = "upstream:cilium"  # versioned independently of Cilium; the tag encodes
+                            # an Envoy version + build + sha, not derivable from
+                            # the Cilium version
+image = "quay.io/cilium/cilium-envoy:v1.36.9-1782267392-edeb3f2af56c37c407efa1f63f0b32f595399bbc"
+run = "daemonset"           # rendered + reconciled by network-operator
 
 [[component]]
 name = "multus"
