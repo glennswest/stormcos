@@ -10,11 +10,55 @@
 
 use std::path::{Path, PathBuf};
 
-use rspaced_oci::{Client, Reference};
+use rspaced_oci::{Client, Reference, load_docker_config};
 use rspaced_pack::pack_image;
 use serde::Serialize;
 
 use crate::edition::{ComponentKind, EditionSpec};
+
+/// Registry credentials for the preload pull, in the order a container tool
+/// would look: an explicit pull secret, then podman's, then docker's.
+///
+/// Several images we pin are private (ghcr network-operator, rustkube-*,
+/// ironprom), and an anonymous client simply 404s on them — indistinguishable
+/// from "tag does not exist". Without this the store silently builds without
+/// them and the node has no image to run at boot.
+fn registry_auths() -> std::collections::HashMap<String, (String, String)> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(p) = std::env::var("STORMCOS_PULL_SECRET") {
+        candidates.push(PathBuf::from(p));
+    }
+    if let Ok(rt) = std::env::var("XDG_RUNTIME_DIR") {
+        candidates.push(PathBuf::from(rt).join("containers/auth.json"));
+    }
+    // podman's runtime paths for root, spelled out: the builder runs as a
+    // systemd service with no XDG_RUNTIME_DIR, so an interactive
+    // `podman login` is only findable via the well-known uid-0 paths.
+    candidates.push(PathBuf::from("/run/containers/0/auth.json"));
+    candidates.push(PathBuf::from("/run/user/0/containers/auth.json"));
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(&home).join(".config/containers/auth.json"));
+        candidates.push(PathBuf::from(&home).join(".docker/config.json"));
+    }
+    for p in candidates {
+        if !p.is_file() {
+            continue;
+        }
+        match load_docker_config(&p) {
+            Ok(a) if !a.is_empty() => {
+                tracing::info!("registry credentials: {} ({} entries)", p.display(), a.len());
+                return a;
+            }
+            Ok(_) => {}
+            Err(e) => tracing::warn!("ignoring {}: {e}", p.display()),
+        }
+    }
+    tracing::warn!(
+        "no registry credentials found — private images will fail to preload \
+         (set STORMCOS_PULL_SECRET, or `podman login ghcr.io`)"
+    );
+    Default::default()
+}
 
 pub struct ImageStoreSpec {
     /// (component name, OCI reference) pairs to preload.
@@ -70,16 +114,19 @@ pub async fn build_image_store(
     anyhow::ensure!(!spec.images.is_empty(), "no pinned images to preload");
     std::fs::create_dir_all(&spec.out_dir)?;
 
+    let auths = registry_auths();
+
     let mut images = Vec::new();
     for (name, reference) in spec.images {
         tracing::info!("packing {name} ({reference})");
         let store_root = spec.out_dir.clone();
         let arch = spec.arch.clone();
         let refr = reference.clone();
+        let auths = auths.clone();
         // rspaced's client is blocking (reqwest::blocking) — keep it off the
         // async runtime.
         let packed = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
-            let client = Client::new()?;
+            let client = Client::with_auths(auths)?;
             let parsed = Reference::parse(&refr)?;
             pack_image(&client, &parsed, &arch, "linux", &store_root)
         })

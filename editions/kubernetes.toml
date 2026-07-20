@@ -81,6 +81,18 @@ version = "1.36"
 run = "systemd-unit"
 
 [[component]]
+name = "crictl"
+kind = "binary"
+source = "upstream:cri-tools" # CRI debugging CLI — the only way to see pods,
+                              # containers and images from the node when the
+                              # kubelet or apiserver is the thing that's broken
+                              # (`crictl ps/images/logs/inspect`). An immutable
+                              # node has no package manager, so if it is not
+                              # baked in it is not available when debugging.
+version = "1.36"              # lockstep with crio's CRI version
+run = "on-demand"             # operator-invoked CLI, not a daemon
+
+[[component]]
 name = "cadvisor"
 kind = "binary"
 source = "repo:cadvisor"    # cadvisor-rs node metrics for the rustkube stack
@@ -116,7 +128,7 @@ run = "static-pod"          # sandbox infra image, not a workload of its own
 name = "network-operator"
 kind = "container"
 source = "repo:network-operator"   # our CNO analog; owns Cilium's lifecycle
-image = "ghcr.io/glennswest/network-operator:v0.1.0"
+image = "ghcr.io/glennswest/network-operator:0.2.0"
 run = "deployment"          # host-network + control-plane-scheduled, so it can
                             # start before any CNI exists (kube-system)
 
