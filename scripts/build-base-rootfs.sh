@@ -55,30 +55,27 @@ dnf -y --installroot="$(realpath "$BASE")" --releasever="$RELEASEVER" --forcearc
         cloud-init \
         cri-o cri-tools crun conmon container-selinux
 
-# SELinux: PERMISSIVE, deliberately and temporarily.
+# SELinux: ENFORCING (RHCOS shape).
 #
-# Installing cri-o pulls in container-selinux + selinux-policy, which means a
-# policy now loads at switch_root — where before there was none. That policy has
-# no rules for ublk, and stormcos's ROOT DEVICE is ublk, so enforcing mode kills
-# the boot outright:
+# This only works because the compose step relabels the rootfs with setfiles
+# against the image's own file_contexts before sealing the erofs (#14). The base
+# is built via `dnf --installroot=<layers>/base`, so without that relabel every
+# file carries the BUILD HOST's label for /root/... (admin_home_t), PID 1 never
+# leaves kernel_t, and enforcing bricks the boot.
 #
-#   avc: denied { cmd } for comm="ublk-q0" path="/dev/ublkc0"
-#        scontext=system_u:system_r:kernel_t tcontext=...:device_t
-#        tclass=io_uring permissive=0
-#   WARN stormblock::drive::ublk: ublk queue 0 tag 9: CQE error -13   (EACCES)
+# Known remaining denial: the ublk queue thread (kernel_t) issuing io_uring cmd
+# on /dev/ublkc* — our root device. Upstream policy predates ublk, so it needs a
+# policy module; tracked in #14.
 #
-# and the node hangs with no readable root. RHCOS runs ENFORCING and so should
-# we — getting there needs a policy module granting the ublk server io_uring
-# access to /dev/ublkc* (upstream policy predates ublk). Tracked in stormcos#14;
-# until it ships, permissive keeps the node bootable *and* still logs AVCs, so
-# the denials we need for that policy are being collected.
+# Set it explicitly rather than trusting the package default, so the mode is a
+# property of our image and not of whatever selinux-policy happens to ship.
 mkdir -p "$BASE/etc/selinux"
 if [ -f "$BASE/etc/selinux/config" ]; then
-    sed -i 's/^SELINUX=.*/SELINUX=permissive/' "$BASE/etc/selinux/config"
+    sed -i 's/^SELINUX=.*/SELINUX=enforcing/' "$BASE/etc/selinux/config"
 else
-    printf 'SELINUX=permissive\nSELINUXTYPE=targeted\n' > "$BASE/etc/selinux/config"
+    printf 'SELINUX=enforcing\nSELINUXTYPE=targeted\n' > "$BASE/etc/selinux/config"
 fi
-echo "SELinux: $(grep -E '^SELINUX=' "$BASE/etc/selinux/config") (see stormcos#14)"
+echo "SELinux: $(grep -E '^SELINUX=' "$BASE/etc/selinux/config") (relabel happens at compose; #14)"
 
 # CRI-O: enable it, and give it the base CNI plugins. With CRI-O the *runtime*
 # invokes CNI from /etc/cni/net.d using binaries in /opt/cni/bin — the kubelet
