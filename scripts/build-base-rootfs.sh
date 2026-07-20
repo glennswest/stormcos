@@ -115,6 +115,44 @@ else
     echo "  WARNING: without stormcos_ublk the node will NOT boot under enforcing (#14)" >&2
 fi
 
+# Relabel the writable volumes on boot.
+#
+# /var and /var/lib/containers are fresh xfs made by x-systemd.makefs, and a
+# freshly-formatted filesystem carries NO SELinux labels — it comes up
+# unlabeled_t. Under enforcing that means init_t cannot even create a directory
+# there, which breaks anything that needs a mount point or state under /var:
+#
+#   systemd[1]: Failed to create mount point '/var/lib/stormcos/image-store',
+#               ignoring: Permission denied
+#   avc: denied { add_name } scontext=init_t tcontext=unlabeled_t name="lib"
+#
+# The read-only root is labelled at build time (mkfs.erofs --file-contexts),
+# but these volumes only exist at runtime, so they must be relabelled on the
+# node. Ordered before the mounts that live underneath /var so their mount
+# points can actually be created. Cheap once labelled.
+cat > "$BASE/usr/lib/systemd/system/stormcos-relabel-var.service" <<'UNIT'
+[Unit]
+Description=Relabel writable volumes for SELinux
+DefaultDependencies=no
+ConditionSecurity=selinux
+After=var.mount var-lib-containers.mount
+Before=local-fs.target
+RequiresMountsFor=/var
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/restorecon -R /var
+# A relabel failure must not wedge the boot; the AVCs will say why.
+SuccessExitStatus=0 1
+
+[Install]
+WantedBy=local-fs.target
+UNIT
+mkdir -p "$BASE/etc/systemd/system/local-fs.target.wants"
+ln -sf /usr/lib/systemd/system/stormcos-relabel-var.service \
+    "$BASE/etc/systemd/system/local-fs.target.wants/stormcos-relabel-var.service"
+
 # CRI-O: enable it, and give it the base CNI plugins. With CRI-O the *runtime*
 # invokes CNI from /etc/cni/net.d using binaries in /opt/cni/bin — the kubelet
 # does not. Cilium drops 05-cilium.conflist there and supplies its own cilium-cni
