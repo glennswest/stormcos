@@ -68,7 +68,9 @@ printf 'datasource_list: [ NoCloud, ConfigDrive, Ec2, None ]\n' \
 # Default login: a 'storm' user with sudo (datacenter product — no direct root
 # login, like RHCOS's 'core'). root is reachable only via `sudo -i`. wheel gets
 # sudo; cloud-init provisions storm's SSH keys as the default user on first boot.
-chroot "$BASE" useradd -m -G wheel -s /bin/bash storm 2>/dev/null || \
+# Full path: chroot's default PATH excludes /usr/sbin, so bare `useradd` is
+# not found (exit 127) and storm silently never gets created.
+chroot "$BASE" /usr/sbin/useradd -m -G wheel -s /bin/bash storm 2>/dev/null || \
     echo "  (storm user may already exist)"
 mkdir -p "$BASE/etc/sudoers.d"
 printf '%%wheel ALL=(ALL) ALL\n' > "$BASE/etc/sudoers.d/10-wheel"
