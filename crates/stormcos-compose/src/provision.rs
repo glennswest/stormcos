@@ -195,6 +195,8 @@ mod tests {
         build_image_volume(&ImageVolumeSpec {
             rootfs,
             image_store: None,
+            var_gib: None,
+            containers_gib: None,
             out_dir: out.clone(),
             release: "prov".into(),
             capacity: None,
@@ -265,6 +267,8 @@ mod tests {
         let report = build_image_volume(&ImageVolumeSpec {
             rootfs: rootfs.clone(),
             image_store: Some(store_img),
+            var_gib: None,
+            containers_gib: None,
             out_dir: out.clone(),
             release: "store".into(),
             capacity: None,
@@ -308,6 +312,8 @@ mod tests {
         build_image_volume(&ImageVolumeSpec {
             rootfs,
             image_store: None,
+            var_gib: None,
+            containers_gib: None,
             out_dir: out.clone(),
             release: "dup".into(),
             capacity: None,

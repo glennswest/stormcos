@@ -32,18 +32,35 @@ pub fn image_store_volume_name(release: &str) -> String {
     format!("image-store-stormcos-{release}")
 }
 
+/// Writable per-node state volumes (thin, xfs at boot). Separate so
+/// container storage can grow independently of /var.
+pub fn var_volume_name(release: &str) -> String {
+    format!("var-stormcos-{release}")
+}
+pub fn containers_volume_name(release: &str) -> String {
+    format!("containers-stormcos-{release}")
+}
+
+const GIB: u64 = 1024 * 1024 * 1024;
+
 pub struct ImageVolumeSpec {
     /// Filesystem image (ext4/erofs) produced by the edition rootfs step.
     pub rootfs: PathBuf,
     /// Optional image-store filesystem image (the preloaded rspacefs layer
     /// store from the edition step). Becomes the artifact's second volume.
     pub image_store: Option<PathBuf>,
+    /// Writable /var thin volume virtual size (GiB); None = none. Thin, so
+    /// it starts empty and grows physically on write.
+    pub var_gib: Option<u64>,
+    /// Writable /var/lib/containers thin volume virtual size (GiB); None = none.
+    pub containers_gib: Option<u64>,
     /// Artifact directory; must not already contain an image volume.
     pub out_dir: PathBuf,
     /// Release identifier (becomes the template volume name).
     pub release: String,
-    /// Backing device capacity override; defaults to payload size + 20% +
-    /// 64 MiB (slab metadata + snapshot headroom).
+    /// Backing device capacity override; defaults to payload size + writable
+    /// headroom + 20% + 64 MiB. Sparse, so a large slab keeps the image small
+    /// until the thin volumes are actually written.
     pub capacity: Option<u64>,
 }
 
@@ -52,6 +69,16 @@ pub struct ImageStoreInfo {
     pub volume_id: String,
     pub volume_name: String,
     pub virtual_size: u64,
+}
+
+/// A writable thin volume in the artifact (var / containers).
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WritableInfo {
+    pub volume_id: String,
+    pub volume_name: String,
+    pub virtual_size: u64,
+    /// Where the node mounts it after formatting xfs.
+    pub mount: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -69,6 +96,9 @@ pub struct ImageVolumeReport {
     /// Present when the artifact carries a preloaded image store.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_store: Option<ImageStoreInfo>,
+    /// Writable thin volumes (var, containers) the node exports + mounts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub writable: Vec<WritableInfo>,
 }
 
 const CHUNK: usize = 1024 * 1024;
@@ -102,10 +132,18 @@ pub(crate) async fn build(
         }
     };
 
+    // Physical headroom for the writable thin volumes. The slab file is sparse,
+    // so reserving the full virtual size here keeps the on-disk .img small until
+    // the volumes are actually written; when this headroom fills at runtime the
+    // node grows the pool with add_backing_device (auto-expand on pressure).
+    let var_bytes = spec.var_gib.unwrap_or(0) * GIB;
+    let containers_bytes = spec.containers_gib.unwrap_or(0) * GIB;
+    let writable_headroom = var_bytes + containers_bytes;
+
     let payload = rootfs_len + store_len;
     let capacity = spec
         .capacity
-        .unwrap_or(payload + payload / 5 + 64 * 1024 * 1024);
+        .unwrap_or(payload + payload / 5 + writable_headroom + 64 * 1024 * 1024);
     anyhow::ensure!(
         capacity > payload,
         "capacity {capacity} does not fit payload {payload}"
@@ -175,6 +213,44 @@ pub(crate) async fn build(
             })
         }
     };
+
+    // Writable per-node state as stormblock THIN volumes (not disk partitions):
+    // each grows its physical backing independently as it's written, and the
+    // node auto-expands the pool on pressure. Created empty — the node formats
+    // xfs on first boot (initramfs mkfs when the volume reads as zeros) and
+    // mounts them over the read-only erofs root's overlay.
+    let mut writable = Vec::new();
+    for (gib, name_fn, mount) in [
+        (
+            spec.var_gib,
+            var_volume_name as fn(&str) -> String,
+            "/var",
+        ),
+        (
+            spec.containers_gib,
+            containers_volume_name as fn(&str) -> String,
+            "/var/lib/containers",
+        ),
+    ] {
+        let Some(gib) = gib.filter(|g| *g > 0) else {
+            continue;
+        };
+        let vsize = gib * GIB;
+        let name = name_fn(&spec.release);
+        let id = vm
+            .create_volume(&name, vsize, array_id)
+            .await
+            .map_err(|e| anyhow::anyhow!("create writable volume {name}: {e}"))?;
+        // No copy_into_volume: thin + empty, so it reads as zeros until the
+        // node's mkfs.xfs writes the superblock.
+        writable.push(WritableInfo {
+            volume_id: id.to_string(),
+            volume_name: name,
+            virtual_size: vsize,
+            mount: mount.to_string(),
+        });
+    }
+
     vm.persist().await;
 
     // stormblock's VolumeManager::persist() is a V1 TODO stub, but the node
@@ -217,6 +293,7 @@ pub(crate) async fn build(
         slab_path,
         meta_dir,
         image_store,
+        writable,
     };
     Ok((vm, volume_id, report))
 }
@@ -399,6 +476,8 @@ mod tests {
         let spec = ImageVolumeSpec {
             rootfs,
             image_store: None,
+            var_gib: None,
+            containers_gib: None,
             out_dir: dir.path().join("out"),
             release: "0.1.0-test".into(),
             capacity: None,
@@ -440,6 +519,8 @@ mod tests {
         let spec = ImageVolumeSpec {
             rootfs: rootfs.clone(),
             image_store: None,
+            var_gib: None,
+            containers_gib: None,
             out_dir: out.clone(),
             release: "rt".into(),
             capacity: None,
@@ -478,10 +559,57 @@ mod tests {
         let spec = ImageVolumeSpec {
             rootfs,
             image_store: None,
+            var_gib: None,
+            containers_gib: None,
             out_dir: out,
             release: "x".into(),
             capacity: None,
         };
         assert!(build(&spec).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn creates_writable_thin_volumes() {
+        let dir = tempfile::tempdir().unwrap();
+        let rootfs = dir.path().join("rootfs.img");
+        let content = patterned(1024 * 1024);
+        std::fs::write(&rootfs, &content).unwrap();
+
+        let out = dir.path().join("out");
+        let spec = ImageVolumeSpec {
+            rootfs,
+            image_store: None,
+            var_gib: Some(8),
+            containers_gib: Some(20),
+            out_dir: out.clone(),
+            release: "wt".into(),
+            capacity: None,
+        };
+        let (vm, _id, report) = build(&spec).await.unwrap();
+
+        // Both writable volumes are reported with their mounts.
+        assert_eq!(report.writable.len(), 2);
+        let var = &report.writable[0];
+        assert_eq!(var.volume_name, "var-stormcos-wt");
+        assert_eq!(var.mount, "/var");
+        assert_eq!(var.virtual_size, 8 * GIB);
+        let ctr = &report.writable[1];
+        assert_eq!(ctr.volume_name, "containers-stormcos-wt");
+        assert_eq!(ctr.mount, "/var/lib/containers");
+        assert_eq!(ctr.virtual_size, 20 * GIB);
+
+        // Thin: the volumes exist in the manager but are empty, so the slab
+        // file stays sparse — its on-disk size is far below the 28 GiB virtual.
+        let names: Vec<String> = vm.list_volumes().await.into_iter().map(|(_, n, _, _)| n).collect();
+        assert!(names.iter().any(|n| n == "var-stormcos-wt"));
+        assert!(names.iter().any(|n| n == "containers-stormcos-wt"));
+        // Thin: the slab file is sparse, so its *physical* blocks stay far below
+        // the 28 GiB virtual (len() would report the logical size, not usage).
+        use std::os::unix::fs::MetadataExt;
+        let physical = std::fs::metadata(out.join("root.slab")).unwrap().blocks() * 512;
+        assert!(
+            physical < 28 * GIB,
+            "thin volumes must not consume physical space (slab uses {physical} bytes)"
+        );
     }
 }

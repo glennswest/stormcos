@@ -79,9 +79,16 @@ enum Command {
         /// boot-template-stormcos-<release>).
         #[arg(long)]
         release: String,
-        /// Backing capacity in bytes (default: payload + 20% + 64 MiB).
+        /// Backing capacity in bytes (default: payload + 20% + writable
+        /// headroom + 64 MiB).
         #[arg(long)]
         capacity: Option<u64>,
+        /// Writable /var thin volume size in GiB (0/omit = none).
+        #[arg(long)]
+        var_gib: Option<u64>,
+        /// Writable /var/lib/containers thin volume size in GiB (0/omit = none).
+        #[arg(long)]
+        containers_gib: Option<u64>,
     },
     /// Provision a machine from an artifact's release template: COW
     /// snapshot + ublk-root kernel cmdline + initramfs boot.toml.
@@ -176,10 +183,14 @@ async fn main() -> anyhow::Result<()> {
             image_store,
             release,
             capacity,
+            var_gib,
+            containers_gib,
         } => {
             let spec = imagevol::ImageVolumeSpec {
                 rootfs,
                 image_store,
+                var_gib,
+                containers_gib,
                 out_dir: cli.out_dir.join(format!("image-volume-{release}")),
                 release,
                 capacity,
