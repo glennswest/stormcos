@@ -22,6 +22,18 @@ RELEASEVER=10
 RB="https://dl.rockylinux.org/pub/rocky/${RELEASEVER}"
 GPG="$RB/RPM-GPG-KEY-Rocky-${RELEASEVER}"
 
+# Container runtime. RHCOS ships CRI-O in the OS image itself (not as a
+# day-2 add-on), and an immutable node has no package manager to add it later —
+# so it is baked into the base, same shape.
+#
+# Rocky 10 carries crun/conmon/container-selinux but NOT cri-o or cri-tools;
+# those come from the Kubernetes-hosted repos. v1.32 is the current published
+# CRI-O stable stream (1.33+ are not up) and matches our kubelet's v1.32 line.
+CRIO_VER="${CRIO_VER:-v1.32}"
+K8S_VER="${K8S_VER:-v1.32}"
+CRIO_REPO="https://pkgs.k8s.io/addons:/cri-o:/stable:/${CRIO_VER}/rpm"
+K8S_REPO="https://pkgs.k8s.io/core:/stable:/${K8S_VER}/rpm"
+
 command -v dnf >/dev/null || { echo "ERROR: dnf required (run on a Linux host)"; exit 1; }
 
 echo "Building base rootfs into $BASE (Rocky $RELEASEVER + systemd)..."
@@ -30,15 +42,47 @@ rm -rf "$BASE"; mkdir -p "$BASE"
 dnf -y --installroot="$(realpath "$BASE")" --releasever="$RELEASEVER" --forcearch=x86_64 \
     --repofrompath="baseos,$RB/BaseOS/x86_64/os/" \
     --repofrompath="appstream,$RB/AppStream/x86_64/os/" \
+    --repofrompath="crio,$CRIO_REPO/" \
+    --repofrompath="k8s,$K8S_REPO/" \
     --setopt=baseos.gpgkey="$GPG" --setopt=appstream.gpgkey="$GPG" \
+    --setopt=crio.gpgkey="$CRIO_REPO/repodata/repomd.xml.key" \
+    --setopt=k8s.gpgkey="$K8S_REPO/repodata/repomd.xml.key" \
     --setopt=install_weak_deps=False --nodocs --setopt=reposdir=/dev/null \
     install \
         rocky-release systemd systemd-udev NetworkManager \
         openssh-server sudo passwd shadow-utils \
         util-linux iproute e2fsprogs xfsprogs cloud-utils-growpart \
-        cloud-init
+        cloud-init \
+        cri-o cri-tools crun conmon container-selinux
 
-# PID1 is systemd; kubelet/CRI-O/Cilium/stormblock are edition-layer components.
+# CRI-O: enable it, and give it the base CNI plugins. With CRI-O the *runtime*
+# invokes CNI from /etc/cni/net.d using binaries in /opt/cni/bin — the kubelet
+# does not. Cilium drops 05-cilium.conflist there and supplies its own cilium-cni
+# binary, but it still chains to the standard `loopback` plugin, so the base set
+# has to be present or every pod sandbox fails to network.
+#
+# These are NOT in the Rocky repos (containernetworking-plugins is absent), so
+# take the upstream release tarball.
+CNI_PLUGINS_VER="${CNI_PLUGINS_VER:-v1.6.2}"
+echo "Installing CNI base plugins $CNI_PLUGINS_VER into /opt/cni/bin ..."
+mkdir -p "$BASE/opt/cni/bin"
+CNI_TGZ="cni-plugins-linux-amd64-${CNI_PLUGINS_VER}.tgz"
+if curl -fsSL -o "/tmp/$CNI_TGZ" \
+    "https://github.com/containernetworking/plugins/releases/download/${CNI_PLUGINS_VER}/${CNI_TGZ}"; then
+    tar -xzf "/tmp/$CNI_TGZ" -C "$BASE/opt/cni/bin"
+    rm -f "/tmp/$CNI_TGZ"
+    echo "  CNI plugins: $(ls "$BASE/opt/cni/bin" | tr '\n' ' ')"
+else
+    echo "  WARNING: could not fetch CNI plugins — pod networking will fail" >&2
+fi
+
+# CRI-O runs as a systemd unit; enable explicitly (package presets don't apply
+# under --installroot). The kubelet dials /run/crio/crio.sock at startup.
+chroot "$BASE" systemctl enable crio.service 2>/dev/null || \
+    ln -sf /usr/lib/systemd/system/crio.service \
+        "$BASE/etc/systemd/system/multi-user.target.wants/crio.service" 2>/dev/null || true
+
+# PID1 is systemd; kubelet/Cilium/stormblock are edition-layer components.
 chroot "$BASE" systemctl set-default multi-user.target 2>/dev/null || \
     ln -sf /usr/lib/systemd/system/multi-user.target "$BASE/etc/systemd/system/default.target"
 

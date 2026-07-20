@@ -77,7 +77,7 @@ run = "systemd-unit"
 name = "crio"
 kind = "binary"
 source = "upstream:cri-o"    # CRI runtime kubelet talks to (version-locked)
-version = "1.36"
+version = "1.32"
 run = "systemd-unit"
 
 [[component]]
@@ -89,7 +89,7 @@ source = "upstream:cri-tools" # CRI debugging CLI — the only way to see pods,
                               # (`crictl ps/images/logs/inspect`). An immutable
                               # node has no package manager, so if it is not
                               # baked in it is not available when debugging.
-version = "1.36"              # lockstep with crio's CRI version
+version = "1.32"              # lockstep with crio + the kubelet's CRI version
 run = "on-demand"             # operator-invoked CLI, not a daemon
 
 [[component]]
