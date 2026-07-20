@@ -75,7 +75,45 @@ if [ -f "$BASE/etc/selinux/config" ]; then
 else
     printf 'SELINUX=enforcing\nSELINUXTYPE=targeted\n' > "$BASE/etc/selinux/config"
 fi
-echo "SELinux: $(grep -E '^SELINUX=' "$BASE/etc/selinux/config") (relabel happens at compose; #14)"
+echo "SELinux: $(grep -E '^SELINUX=' "$BASE/etc/selinux/config") (labels applied at compose; #14)"
+
+# stormcos policy module: allow the ublk ROOT DEVICE to work under enforcing.
+#
+# The ublk queue threads are genuine KERNEL threads (kernel_t) and issue
+# io_uring commands against the ublk control device /dev/ublkc*, which the
+# initramfs creates before any policy loads, so it carries the generic device_t
+# label. Upstream selinux-policy predates ublk and has no rule for this: without
+# the module, enforcing denies it, root I/O fails EACCES, and the node hangs
+# with no readable root.
+#
+# Installed into the IMAGE's policy store (semodule -p), which recompiles the
+# image's policy binary — the module must be in the policy at build time
+# because the denial happens the instant systemd loads it, long before anything
+# could install a module at runtime.
+if command -v checkmodule >/dev/null && command -v semodule >/dev/null; then
+    echo "Installing SELinux policy module stormcos_ublk ..."
+    POLDIR="$(mktemp -d)"
+    cat > "$POLDIR/stormcos_ublk.te" <<'POLICY'
+module stormcos_ublk 1.0;
+
+require {
+    type kernel_t;
+    type device_t;
+    class io_uring { cmd };
+}
+
+# ublk queue threads (kernel_t) -> ublk control device (device_t).
+allow kernel_t device_t:io_uring cmd;
+POLICY
+    checkmodule -M -m -o "$POLDIR/stormcos_ublk.mod" "$POLDIR/stormcos_ublk.te"
+    semodule_package -o "$POLDIR/stormcos_ublk.pp" -m "$POLDIR/stormcos_ublk.mod"
+    semodule -p "$BASE" -i "$POLDIR/stormcos_ublk.pp"
+    rm -rf "$POLDIR"
+    echo "  stormcos_ublk installed into the image policy"
+else
+    echo "  WARNING: checkmodule/semodule missing (policycoreutils, checkpolicy)" >&2
+    echo "  WARNING: without stormcos_ublk the node will NOT boot under enforcing (#14)" >&2
+fi
 
 # CRI-O: enable it, and give it the base CNI plugins. With CRI-O the *runtime*
 # invokes CNI from /etc/cni/net.d using binaries in /opt/cni/bin — the kubelet
