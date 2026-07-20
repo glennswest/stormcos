@@ -136,12 +136,19 @@ Description=Relabel writable volumes for SELinux
 DefaultDependencies=no
 ConditionSecurity=selinux
 After=var.mount var-lib-containers.mount
-Before=local-fs.target
+# Explicitly BEFORE the mounts that live under /var, not just before
+# local-fs.target — those mount units are also only ordered before
+# local-fs.target, so without this they race us and lose (systemd cannot create
+# their mount point on a still-unlabeled /var).
+Before=local-fs.target var-lib-stormcos-image\x2dstore.mount
 RequiresMountsFor=/var
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# Create the mount point ourselves: systemd would, but only if /var is already
+# labelled — and that is what this unit is here to fix.
+ExecStartPre=/usr/bin/mkdir -p /var/lib/stormcos/image-store
 ExecStart=/usr/sbin/restorecon -R /var
 # A relabel failure must not wedge the boot; the AVCs will say why.
 SuccessExitStatus=0 1
