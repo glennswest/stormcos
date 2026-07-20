@@ -44,11 +44,30 @@ pub fn build_erofs(src_dir: &Path, out_img: &Path) -> anyhow::Result<String> {
     }
 }
 
+/// The image's own SELinux file_contexts, if it ships a policy.
+///
+/// Labels MUST be applied by mkfs.erofs (--file-contexts) rather than by
+/// relabelling the staging tree with setfiles first. Writing a
+/// `security.selinux` xattr goes through the BUILD HOST's kernel, which rejects
+/// any context its own loaded policy doesn't know (EINVAL) — and the host is a
+/// different distro from the image, so labelling a Rocky image on a Fedora host
+/// simply cannot work that way. mkfs.erofs writes the labels straight into the
+/// image, so the host kernel is never involved (#14).
+fn file_contexts(src_dir: &Path) -> Option<std::path::PathBuf> {
+    let fc = src_dir.join("etc/selinux/targeted/contexts/files/file_contexts");
+    fc.is_file().then_some(fc)
+}
+
 fn run_native(src_dir: &Path, out_img: &Path) -> anyhow::Result<()> {
-    run(Command::new("mkfs.erofs")
-        .args(MKFS_ARGS)
-        .arg(out_img)
-        .arg(src_dir))?;
+    let mut cmd = Command::new("mkfs.erofs");
+    cmd.args(MKFS_ARGS);
+    if let Some(fc) = file_contexts(src_dir) {
+        tracing::info!("applying SELinux labels from {}", fc.display());
+        cmd.arg(format!("--file-contexts={}", fc.display()));
+    } else {
+        tracing::warn!("no SELinux file_contexts in the rootfs — image will be unlabelled (#14)");
+    }
+    run(cmd.arg(out_img).arg(src_dir))?;
     run(Command::new("fsck.erofs").arg(out_img))
 }
 
@@ -66,8 +85,12 @@ fn run_containerized(engine: &str, src_dir: &Path, out_img: &Path) -> anyhow::Re
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| anyhow::anyhow!("bad output path {}", out_img.display()))?;
+    // Same SELinux labelling as the native path, with the in-container path.
+    let fc_arg = file_contexts(src_dir)
+        .map(|_| " --file-contexts=/in/etc/selinux/targeted/contexts/files/file_contexts".to_string())
+        .unwrap_or_default();
     let mkfs = format!(
-        "mkfs.erofs {} /out/{out_name} /in && fsck.erofs /out/{out_name}",
+        "mkfs.erofs {}{fc_arg} /out/{out_name} /in && fsck.erofs /out/{out_name}",
         MKFS_ARGS.join(" ")
     );
     run(Command::new(engine)
