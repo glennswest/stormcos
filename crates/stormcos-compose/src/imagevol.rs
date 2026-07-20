@@ -132,18 +132,22 @@ pub(crate) async fn build(
         }
     };
 
-    // Physical headroom for the writable thin volumes. The slab file is sparse,
-    // so reserving the full virtual size here keeps the on-disk .img small until
-    // the volumes are actually written; when this headroom fills at runtime the
-    // node grows the pool with add_backing_device (auto-expand on pressure).
-    let var_bytes = spec.var_gib.unwrap_or(0) * GIB;
-    let containers_bytes = spec.containers_gib.unwrap_or(0) * GIB;
-    let writable_headroom = var_bytes + containers_bytes;
+    // Physical reserve for the writable thin volumes. create_volume is pure
+    // thin (physical-on-write, no capacity check), so var/containers can have
+    // large VIRTUAL sizes while the slab reserves only enough PHYSICAL space to
+    // boot and start services — mkfs.xfs metadata + early /var + a first pull.
+    // Baking the full virtual size here would balloon the boot image (28 GiB of
+    // zeros); instead the node grows the pool with add_backing_device when this
+    // reserve fills (auto-expand on pressure). Only applied when a writable
+    // volume is requested.
+    const WRITABLE_PHYS_RESERVE: u64 = 4 * GIB;
+    let has_writable = spec.var_gib.unwrap_or(0) > 0 || spec.containers_gib.unwrap_or(0) > 0;
+    let writable_reserve = if has_writable { WRITABLE_PHYS_RESERVE } else { 0 };
 
     let payload = rootfs_len + store_len;
     let capacity = spec
         .capacity
-        .unwrap_or(payload + payload / 5 + writable_headroom + 64 * 1024 * 1024);
+        .unwrap_or(payload + payload / 5 + writable_reserve + 64 * 1024 * 1024);
     anyhow::ensure!(
         capacity > payload,
         "capacity {capacity} does not fit payload {payload}"
