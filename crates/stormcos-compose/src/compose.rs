@@ -19,6 +19,7 @@
 
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use serde::Serialize;
 
@@ -115,6 +116,10 @@ pub fn compose_edition(
     // Provenance marker: what this rootfs is and what composed it.
     write_release_marker(&staging, &plan.edition, &build.arch, &composed, &skipped)?;
 
+    // SELinux labels must be correct BEFORE the erofs is sealed — it is
+    // read-only, so nothing can relabel it on the node.
+    relabel_selinux(&staging)?;
+
     let rootfs_image = build
         .out_dir
         .join(format!("rootfs-{}-{}.erofs", plan.edition, build.arch));
@@ -135,6 +140,67 @@ pub fn compose_edition(
         serde_json::to_vec_pretty(&report)?,
     )?;
     Ok(report)
+}
+
+/// Relabel the staging tree against the image's OWN SELinux file_contexts.
+///
+/// The base is assembled with `dnf --installroot=<layers>/base`, i.e. under a
+/// path like /root/layers — so every file inherits the BUILD HOST's label for
+/// that path (`admin_home_t`) and those labels get sealed into the erofs. On
+/// the node that is fatal for SELinux: `/usr/lib/systemd/systemd` labelled
+/// admin_home_t matches no domain transition, so PID 1 never leaves `kernel_t`
+/// and every service inherits it — which is exactly the "28 AVCs, all
+/// scontext=kernel_t" symptom (#14). Enforcing then bricks the boot.
+///
+/// `setfiles -r <root>` applies contexts as if the tree were mounted at /, so
+/// the labels are what they will be at runtime. erofs stores xattrs, so the
+/// labels survive into the sealed image.
+///
+/// Skipped (with a warning) when the tooling or policy is absent — a build host
+/// without policycoreutils still produces an image, just an unlabelled one.
+pub fn relabel_selinux(staging: &Path) -> anyhow::Result<()> {
+    let fc = staging.join("etc/selinux/targeted/contexts/files/file_contexts");
+    if !fc.is_file() {
+        tracing::warn!(
+            "no SELinux file_contexts in the image ({}) — skipping relabel; \
+             the node will run with build-host labels",
+            fc.display()
+        );
+        return Ok(());
+    }
+    if which("setfiles").is_none() {
+        tracing::warn!(
+            "setfiles not found (install policycoreutils) — skipping relabel; \
+             SELinux enforcing will fail on the node (#14)"
+        );
+        return Ok(());
+    }
+
+    tracing::info!("relabelling rootfs for SELinux ({})", fc.display());
+    let out = Command::new("setfiles")
+        .arg("-m") // don't reset context on mountpoints we didn't create
+        .arg("-r")
+        .arg(staging)
+        .arg(&fc)
+        .arg(staging)
+        .output()
+        .map_err(|e| anyhow::anyhow!("running setfiles: {e}"))?;
+    if !out.status.success() {
+        anyhow::bail!(
+            "setfiles failed ({}): {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
+    }
+    Ok(())
+}
+
+fn which(bin: &str) -> Option<std::path::PathBuf> {
+    std::env::var_os("PATH").and_then(|paths| {
+        std::env::split_paths(&paths)
+            .map(|d| d.join(bin))
+            .find(|p| p.is_file())
+    })
 }
 
 /// Flatten one layer directory onto `staging` with OCI whiteout semantics.
