@@ -174,8 +174,12 @@ run = "mount-program"
 [[component]]
 name = "rspace-registry"
 kind = "binary"
-source = "repo:rspace_registry" # node registry head; static pod in stormcos
-run = "static-pod"
+source = "repo:rspace_registry" # node registry head, serving the preloaded store
+version = "0.7.0"               # ships a static binary + rpm/deb + .service
+run = "systemd-unit"            # NOT a static pod: this serves images TO CRI-O,
+                                # so running it as a pod would mean CRI-O needs
+                                # the registry up in order to start the registry.
+                                # The repo ships rspace-registry.service.
 
 # --- init / provisioning: the OpenShift/RHCOS model, not an appliance init ---
 # PID1 is systemd, supplied by the base layer (Rocky 10). First-boot config is
