@@ -267,17 +267,37 @@ if [ -n "$KMOD_DIR" ] && [ -d "$KMOD_DIR" ]; then
     depmod -b "$BASE" "$KVER"
 fi
 
-# DEBUG builds (STORMCOS_DEBUG=1): serial autologin as storm, SSH keys, and an
-# empty storm password, so there is always a way in even before cloud-init.
-# storm sudos to root (%wheel). NEVER set for production images.
+# QE access key — baked into EVERY image so QA (and operators) can always reach
+# a booted node over SSH as `storm` with passwordless sudo to root. Source of
+# truth is keys/qe.pub (committed); STORMCOS_DEBUG_SSH_KEYS overrides it for a
+# build, STORMCOS_NO_QE_KEY=1 bakes no key (hardened/production). PermitRootLogin
+# stays no — you come in as storm and sudo. See keys/README.md.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+QE_KEY_FILE="$(dirname "$SCRIPT_DIR")/keys/qe.pub"
+QE_KEYS="${STORMCOS_DEBUG_SSH_KEYS:-}"
+if [ -z "$QE_KEYS" ] && [ -f "$QE_KEY_FILE" ]; then QE_KEYS="$(cat "$QE_KEY_FILE")"; fi
+if [ -z "${STORMCOS_NO_QE_KEY:-}" ] && [ -n "$QE_KEYS" ]; then
+    echo "QE access: baking storm authorized_keys ($(printf '%s\n' "$QE_KEYS" | grep -c .) key(s)) + passwordless sudo"
+    mkdir -p "$BASE/home/storm/.ssh"; chmod 700 "$BASE/home/storm/.ssh"
+    printf '%s\n' "$QE_KEYS" > "$BASE/home/storm/.ssh/authorized_keys"
+    chmod 600 "$BASE/home/storm/.ssh/authorized_keys"
+    chroot "$BASE" chown -R storm:storm /home/storm/.ssh 2>/dev/null || true
+    printf 'storm ALL=(ALL) NOPASSWD: ALL\n' > "$BASE/etc/sudoers.d/20-storm-qe"
+    chmod 0440 "$BASE/etc/sudoers.d/20-storm-qe"
+    mkdir -p "$BASE/etc/ssh/sshd_config.d"
+    printf 'PermitRootLogin no\n' > "$BASE/etc/ssh/sshd_config.d/10-stormcos-qe.conf"
+fi
+
+# DEBUG builds (STORMCOS_DEBUG=1): additionally, serial autologin as storm and an
+# empty storm password, so there is a console way in even before SSH. NEVER set
+# for production images.
 if [ -n "${STORMCOS_DEBUG:-}" ]; then
-    echo "STORMCOS_DEBUG: adding serial autologin + SSH keys for storm (sudo to root)"
+    echo "STORMCOS_DEBUG: adding serial autologin + empty password for storm"
     # Autologin must edit the unit itself — a serial-getty@ttyS0.service.d
     # drop-in silently did not apply under this generator/overlay setup.
     sed -i "s#^ExecStart=-/sbin/agetty #ExecStart=-/sbin/agetty --autologin storm #" \
         "$BASE/usr/lib/systemd/system/serial-getty@.service"
-    # Empty storm password (pam_unix nullok) — console login with just Enter,
-    # and passwordless sudo so root is one `sudo -i` away with no password set.
+    # Empty storm password (pam_unix nullok) — console login with just Enter.
     python3 - "$BASE/etc/shadow" <<'PY'
 import sys
 p=sys.argv[1]; ls=open(p).read().splitlines()
@@ -286,18 +306,6 @@ for i,l in enumerate(ls):
     if f and f[0]=="storm": f[1]=""; ls[i]=":".join(f)
 open(p,"w").write("\n".join(ls)+"\n")
 PY
-    printf 'storm ALL=(ALL) NOPASSWD: ALL\n' > "$BASE/etc/sudoers.d/20-storm-debug"
-    chmod 0440 "$BASE/etc/sudoers.d/20-storm-debug"
-    # SSH authorized_keys from $STORMCOS_DEBUG_SSH_KEYS (newline-separated).
-    if [ -n "${STORMCOS_DEBUG_SSH_KEYS:-}" ]; then
-        mkdir -p "$BASE/home/storm/.ssh"; chmod 700 "$BASE/home/storm/.ssh"
-        printf '%s\n' "$STORMCOS_DEBUG_SSH_KEYS" > "$BASE/home/storm/.ssh/authorized_keys"
-        chmod 600 "$BASE/home/storm/.ssh/authorized_keys"
-        chroot "$BASE" chown -R storm:storm /home/storm/.ssh 2>/dev/null || true
-        mkdir -p "$BASE/etc/ssh/sshd_config.d"
-        printf 'PermitRootLogin no\n' \
-            > "$BASE/etc/ssh/sshd_config.d/10-stormcos-debug.conf"
-    fi
 fi
 
 echo "Done: $(du -sh "$BASE" | cut -f1)  (init -> $(readlink "$BASE/sbin/init" 2>/dev/null || echo '?'))"
