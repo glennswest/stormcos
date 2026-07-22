@@ -11,10 +11,13 @@
 use std::path::Path;
 use std::process::Command;
 
-/// mkfs.erofs flags: lz4hc keeps node-side reads cheap; -T0 + --all-root
-/// make output reproducible and node-correct (files are served as root;
-/// build-machine uids are an artifact of extraction, not content).
-const MKFS_ARGS: &[&str] = &["-zlz4hc", "-T0", "--all-root"];
+/// mkfs.erofs flags: lz4hc keeps node-side reads cheap; -T0 makes output
+/// reproducible (all timestamps to epoch 0). We do NOT pass --all-root: the
+/// base layer is built by `dnf --installroot` with meaningful ownership (storm
+/// uid 1000, system users), and the flatten preserves it. Forcing everything to
+/// root breaks any non-root-owned path — e.g. storm's ~/.ssh/authorized_keys,
+/// which sshd opens as the user, so a root-owned copy fails pubkey auth.
+const MKFS_ARGS: &[&str] = &["-zlz4hc", "-T0"];
 
 /// Build `out_img` (erofs) from the directory `src_dir` and fsck-verify it.
 /// Returns the mechanism used ("native" or the container engine name).
