@@ -210,6 +210,16 @@ additionalimagestores = [
 ]
 STORAGE
 
+# CRI-O sandbox (pause) image: use the LOCAL preloaded copy, never pull
+# registry.k8s.io/pause at boot. Matches imagestore::local_ref, which stores the
+# recipe's `registry.k8s.io/pause:3.10` as `localhost/pause:3.10`. A booted node
+# must not reach an external registry (OpenShift-shape: images are embedded).
+mkdir -p "$BASE/etc/crio/crio.conf.d"
+cat > "$BASE/etc/crio/crio.conf.d/10-stormcos.conf" <<'CRIO'
+[crio.image]
+pause_image = "localhost/pause:3.10"
+CRIO
+
 # CRI-O runs as a systemd unit; enable explicitly (package presets don't apply
 # under --installroot). The kubelet dials /run/crio/crio.sock at startup.
 chroot "$BASE" systemctl enable crio.service 2>/dev/null || \

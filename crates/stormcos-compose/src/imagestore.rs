@@ -87,6 +87,23 @@ fn auth_file() -> Option<PathBuf> {
 /// `out_dir` becomes the store root: `overlay/` (layer content), plus
 /// `overlay-images/images.json` (what `crictl images` lists) and
 /// `overlay-layers/`. It is packed into the erofs and mounted read-only.
+/// Rewrite a source image reference to a `localhost/…` runtime ref for the
+/// preloaded store: strip the source registry host so a booted node never
+/// contacts an external registry — the image is embedded (OpenShift-shape). The
+/// repo path + tag/digest are preserved. The static-pod manifests must reference
+/// this same local form (see `build-edition-layer.sh`).
+///   ghcr.io/glennswest/rustkube-apiserver:latest -> localhost/glennswest/rustkube-apiserver:latest
+///   registry.k8s.io/pause:3.10                   -> localhost/pause:3.10
+///   fastetcd:v0.5.2 (no registry)                -> localhost/fastetcd:v0.5.2
+pub fn local_ref(source: &str) -> String {
+    let rest = match source.split_once('/') {
+        // A leading segment with a '.'/':' (or "localhost") is a registry host.
+        Some((host, r)) if host.contains('.') || host.contains(':') || host == "localhost" => r,
+        _ => source,
+    };
+    format!("localhost/{rest}")
+}
+
 pub async fn build_containers_store(
     spec: ImageStoreSpec,
     skipped: Vec<String>,
@@ -124,7 +141,13 @@ pub async fn build_containers_store(
     let mut images = Vec::new();
     let mut unavailable = Vec::new();
     for (name, reference) in &spec.images {
-        tracing::info!("copying {name} ({reference}) into containers-storage");
+        // Pull from the source registry (ghcr, …) at BUILD time, but store the
+        // image under a `localhost/…` runtime ref. The node then references only
+        // a local path — it never reaches an external registry at boot
+        // (OpenShift-shape: release images are embedded, not pulled). The
+        // static-pod manifests must use this same local ref (build-edition-layer).
+        let local = local_ref(reference);
+        tracing::info!("copying {name} ({reference} -> {local}) into containers-storage");
         let mut cmd = tokio::process::Command::new("skopeo");
         cmd.arg("copy");
         if let Some(a) = &authfile {
@@ -133,7 +156,7 @@ pub async fn build_containers_store(
         // Preloaded layers are read at runtime; keep them small.
         cmd.arg("--dest-compress-format=zstd");
         cmd.arg(format!("docker://{reference}"));
-        cmd.arg(store_arg(reference));
+        cmd.arg(store_arg(&local));
         let out = cmd.output().await?;
         if !out.status.success() {
             let err = String::from_utf8_lossy(&out.stderr);
@@ -146,7 +169,7 @@ pub async fn build_containers_store(
         }
         images.push(PreloadedImage {
             name: name.clone(),
-            reference: reference.clone(),
+            reference: local,
             // Digest is recorded in overlay-images/images.json inside the store;
             // the report is provenance, the store is truth.
             manifest_digest: String::new(),

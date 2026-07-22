@@ -19,7 +19,11 @@ LAYERS_DIR="${1:-layers}"
 PROJ="${2:-$HOME/projects}"
 ED="$LAYERS_DIR/edition/kubernetes"
 MT="x86_64-unknown-linux-musl"
-IMG="ghcr.io/glennswest"
+# Runtime image ref for the static-pod manifests: the preloaded store, NOT an
+# external registry. The node references localhost/… only (OpenShift-shape:
+# images are embedded, never pulled at boot). Must match imagestore::local_ref,
+# which stores each recipe image under this same localhost/ path.
+IMG="localhost/glennswest"
 
 echo "Assembling edition layer into $ED ..."
 rm -rf "$ED"
@@ -87,7 +91,7 @@ YAML
 gen_pod kube-apiserver          "$IMG/rustkube-apiserver:latest"          kube-apiserver
 gen_pod kube-controller-manager "$IMG/rustkube-controller-manager:latest" kube-controller-manager
 gen_pod kube-scheduler          "$IMG/rustkube-scheduler:latest"          kube-scheduler
-gen_pod etcd                    "$IMG/fastetcd:latest"                    fastetcd  /var/lib/etcd
+gen_pod etcd                    "$IMG/fastetcd:v0.5.2"                    fastetcd  /var/lib/etcd
 
 echo "Done:"
 echo "  binaries:   $(ls "$ED/usr/bin" | tr '\n' ' ')"
