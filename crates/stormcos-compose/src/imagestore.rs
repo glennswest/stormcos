@@ -60,6 +60,127 @@ fn registry_auths() -> std::collections::HashMap<String, (String, String)> {
     Default::default()
 }
 
+/// The first existing registry auth file, for tools that take `--authfile`
+/// (skopeo). Same candidate order as [`registry_auths`].
+fn auth_file() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(p) = std::env::var("STORMCOS_PULL_SECRET") {
+        candidates.push(PathBuf::from(p));
+    }
+    if let Ok(rt) = std::env::var("XDG_RUNTIME_DIR") {
+        candidates.push(PathBuf::from(rt).join("containers/auth.json"));
+    }
+    candidates.push(PathBuf::from("/run/containers/0/auth.json"));
+    candidates.push(PathBuf::from("/run/user/0/containers/auth.json"));
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(&home).join(".config/containers/auth.json"));
+        candidates.push(PathBuf::from(&home).join(".docker/config.json"));
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+/// Build a **containers-storage** overlay store (the format CRI-O reads via
+/// `additionalimagestores`), using skopeo to copy each pinned image in. This is
+/// the crate format a node actually consumes — as opposed to the rspaced-pack
+/// layout, which CRI-O cannot read (stormcos#18).
+///
+/// `out_dir` becomes the store root: `overlay/` (layer content), plus
+/// `overlay-images/images.json` (what `crictl images` lists) and
+/// `overlay-layers/`. It is packed into the erofs and mounted read-only.
+pub async fn build_containers_store(
+    spec: ImageStoreSpec,
+    skipped: Vec<String>,
+) -> anyhow::Result<ImageStoreReport> {
+    anyhow::ensure!(!spec.images.is_empty(), "no pinned images to preload");
+    std::fs::create_dir_all(&spec.out_dir)?;
+    // skopeo needs a writable runroot for locks; keep it out of the store so it
+    // is not packed into the erofs.
+    let runroot = spec
+        .out_dir
+        .parent()
+        .unwrap_or(std::path::Path::new("/tmp"))
+        .join(format!(
+            "{}-runroot",
+            spec.out_dir.file_name().and_then(|n| n.to_str()).unwrap_or("store")
+        ));
+    std::fs::create_dir_all(&runroot)?;
+
+    let authfile = auth_file();
+    if let Some(a) = &authfile {
+        tracing::info!("registry credentials: {}", a.display());
+    } else {
+        tracing::warn!("no registry auth file — private images will fail to preload");
+    }
+
+    let store_arg = |reference: &str| {
+        format!(
+            "containers-storage:[overlay@{}+{}]{}",
+            spec.out_dir.display(),
+            runroot.display(),
+            reference
+        )
+    };
+
+    let mut images = Vec::new();
+    let mut unavailable = Vec::new();
+    for (name, reference) in &spec.images {
+        tracing::info!("copying {name} ({reference}) into containers-storage");
+        let mut cmd = tokio::process::Command::new("skopeo");
+        cmd.arg("copy");
+        if let Some(a) = &authfile {
+            cmd.arg("--authfile").arg(a);
+        }
+        // Preloaded layers are read at runtime; keep them small.
+        cmd.arg("--dest-compress-format=zstd");
+        cmd.arg(format!("docker://{reference}"));
+        cmd.arg(store_arg(reference));
+        let out = cmd.output().await?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            if spec.allow_missing {
+                tracing::error!("UNAVAILABLE {name} ({reference}): {}", err.trim());
+                unavailable.push(format!("{name} ({reference})"));
+                continue;
+            }
+            anyhow::bail!("skopeo copy {reference}: {}", err.trim());
+        }
+        images.push(PreloadedImage {
+            name: name.clone(),
+            reference: reference.clone(),
+            // Digest is recorded in overlay-images/images.json inside the store;
+            // the report is provenance, the store is truth.
+            manifest_digest: String::new(),
+            layers: Vec::new(),
+        });
+    }
+
+    for n in &skipped {
+        tracing::warn!("skipping {n}: container component has no pinned image");
+    }
+    if !unavailable.is_empty() {
+        tracing::error!(
+            "image store is INCOMPLETE — {} image(s) unavailable: {}",
+            unavailable.len(),
+            unavailable.join(", ")
+        );
+    }
+    // The runroot is scratch — remove it so it never lands in the erofs.
+    let _ = std::fs::remove_dir_all(&runroot);
+
+    let report = ImageStoreReport {
+        store_root: spec.out_dir.clone(),
+        arch: spec.arch.clone(),
+        images,
+        skipped,
+        unavailable,
+    };
+    std::fs::write(
+        spec.out_dir.join("image-store.json"),
+        serde_json::to_vec_pretty(&report)?,
+    )?;
+    Ok(report)
+}
+
 pub struct ImageStoreSpec {
     /// (component name, OCI reference) pairs to preload.
     pub images: Vec<(String, String)>,

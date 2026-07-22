@@ -59,6 +59,12 @@ enum Command {
         /// through a known-missing upstream image (e.g. stormblock#17).
         #[arg(long)]
         allow_missing: bool,
+        /// Store format. `containers-storage` (default) is what CRI-O reads via
+        /// additionalimagestores — the format a node actually consumes
+        /// (stormcos#18). `rspaced-pack` is the older verity/provenance layout
+        /// CRI-O cannot read directly.
+        #[arg(long, default_value = "containers-storage")]
+        format: String,
     },
     /// Pack an image-store root into the read-only erofs image that
     /// `image-volume --image-store` embeds. Uses native mkfs.erofs when
@@ -158,6 +164,7 @@ async fn main() -> anyhow::Result<()> {
             arch,
             images,
             allow_missing,
+            format,
         } => {
             let spec = load_edition(&cli.editions_dir, &edition)?;
             let (mut pull_list, skipped) = imagestore::edition_pull_list(&spec);
@@ -167,16 +174,21 @@ async fn main() -> anyhow::Result<()> {
                     .ok_or_else(|| anyhow::anyhow!("--image expects name=reference: {extra:?}"))?;
                 pull_list.push((name.to_string(), reference.to_string()));
             }
-            let report = imagestore::build_image_store(
-                imagestore::ImageStoreSpec {
-                    images: pull_list,
-                    arch,
-                    out_dir: cli.out_dir.join(format!("image-store-{edition}")),
-                    allow_missing,
-                },
-                skipped,
-            )
-            .await?;
+            let store_spec = imagestore::ImageStoreSpec {
+                images: pull_list,
+                arch,
+                out_dir: cli.out_dir.join(format!("image-store-{edition}")),
+                allow_missing,
+            };
+            let report = match format.as_str() {
+                "containers-storage" => {
+                    imagestore::build_containers_store(store_spec, skipped).await?
+                }
+                "rspaced-pack" => imagestore::build_image_store(store_spec, skipped).await?,
+                other => anyhow::bail!(
+                    "unknown --format {other:?} (containers-storage | rspaced-pack)"
+                ),
+            };
             println!("{}", serde_json::to_string_pretty(&report)?);
             Ok(())
         }

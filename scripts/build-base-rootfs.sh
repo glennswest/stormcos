@@ -189,6 +189,27 @@ else
     echo "  WARNING: could not fetch CNI plugins — pod networking will fail" >&2
 fi
 
+# Image store → CRI-O (stormcos#18). The preloaded store is a containers-storage
+# overlay store, mounted read-only at /var/lib/stormcos/image-store (the System
+# crate). Point containers-storage at it as an ADDITIONAL, read-only image store:
+# CRI-O then finds the preloaded images there and never pulls — the whole point
+# of zeroboot. additionalimagestores is a LIST, so more crates (Integrator /
+# Customer / Updates, stormcos#20) are added here as extra entries later.
+mkdir -p "$BASE/etc/containers"
+cat > "$BASE/etc/containers/storage.conf" <<'STORAGE'
+[storage]
+driver = "overlay"
+runroot = "/run/containers/storage"
+graphroot = "/var/lib/containers/storage"
+
+[storage.options]
+# Read-only crates, searched in order. The writable graphroot above stacks on
+# top for any image pulled at runtime.
+additionalimagestores = [
+  "/var/lib/stormcos/image-store",
+]
+STORAGE
+
 # CRI-O runs as a systemd unit; enable explicitly (package presets don't apply
 # under --installroot). The kubelet dials /run/crio/crio.sock at startup.
 chroot "$BASE" systemctl enable crio.service 2>/dev/null || \
