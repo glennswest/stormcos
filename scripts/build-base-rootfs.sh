@@ -132,24 +132,32 @@ fi
 # points can actually be created. Cheap once labelled.
 cat > "$BASE/usr/lib/systemd/system/stormcos-relabel-var.service" <<'UNIT'
 [Unit]
-Description=Relabel writable volumes for SELinux
+Description=Relabel writable filesystems for SELinux
 DefaultDependencies=no
 ConditionSecurity=selinux
 After=var.mount var-lib-containers.mount
-# Explicitly BEFORE the mounts that live under /var, not just before
-# local-fs.target — those mount units are also only ordered before
-# local-fs.target, so without this they race us and lose (systemd cannot create
-# their mount point on a still-unlabeled /var).
-Before=local-fs.target var-lib-stormcos-image\x2dstore.mount
+# BEFORE everything that writes to a writable filesystem under enforcing:
+#  - the mounts under /var (their mount points can't be created on unlabeled /var)
+#  - NetworkManager/resolved: /etc is the tmpfs overlay upper and comes up
+#    tmpfs_t, so without relabeling NetworkManager cannot write /etc/resolv.conf
+#    (avc denied create ... NetworkManager_t -> tmpfs_t) and DNS is dead.
+#  - sshd: authorized_keys under a tmpfs_t /home would be unreadable too.
+Before=local-fs.target var-lib-stormcos-image\x2dstore.mount \
+       NetworkManager.service systemd-resolved.service sshd.service
 RequiresMountsFor=/var
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-# Create the mount point ourselves: systemd would, but only if /var is already
-# labelled — and that is what this unit is here to fix.
+# Create the image-store mount point ourselves: systemd would, but only if /var
+# is already labelled — which is what this unit is here to fix.
 ExecStartPre=/usr/bin/mkdir -p /var/lib/stormcos/image-store
-ExecStart=/usr/sbin/restorecon -R /var
+# The read-only erofs root is labelled at build time (mkfs.erofs
+# --file-contexts), but the OVERLAY tmpfs upper and the runtime volumes are not.
+# Relabel every writable tree: /etc + /run (overlay upper) and /var + /home
+# (their own or copied-up). Once /etc is etc_t, new files in it (resolv.conf)
+# transition to their correct types instead of tmpfs_t.
+ExecStart=/usr/sbin/restorecon -R /etc /run /var /home
 # A relabel failure must not wedge the boot; the AVCs will say why.
 SuccessExitStatus=0 1
 
