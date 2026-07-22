@@ -24,3 +24,17 @@ operators) can always reach a booted node over SSH as `storm`, with passwordless
 This is a "for now" access model: one shared QE key across all images. It will
 be replaced by per-cluster provisioning (install-config.yaml / Ignition-style
 key injection) — see stormcos install-config work.
+
+## stormcos.pub — the standard stormcos build-access key
+
+The standard SSH key for reaching **build VMs** (clones of the golden template)
+as the `storm` user with passwordless sudo. The golden template's cloud-init
+creates `storm` and authorizes this key, so every build clone is reachable at
+`ssh -i <stormcos-key> storm@<clone-ip>`.
+
+- **Public** here (committed).
+- **Private** is held by the build coordinator (not committed); the build
+  managers point their `ssh_key` at it.
+
+Distinct from `qe.pub`, which is baked into *node* images for QA access to a
+booted node. This one is for the *build* infrastructure.
