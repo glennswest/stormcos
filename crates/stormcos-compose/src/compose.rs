@@ -17,7 +17,7 @@
 //! driver layers, edition binaries) is sourced by the driver-layer pipeline
 //! (issue #8) and base-image sourcing, which feed this same flatten.
 
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{chown, lchown, symlink, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -182,20 +182,48 @@ fn copy_entries(root: &Path, dir: &Path, staging: &Path) -> anyhow::Result<()> {
         let rel = path.strip_prefix(root).unwrap();
         let dest = staging.join(rel);
         let ft = entry.file_type()?;
+        // Source metadata of the entry itself (not its symlink target) — we must
+        // preserve uid/gid and mode, or the erofs bakes everything root:root with
+        // default dir modes. That silently breaks any non-root-owned path (e.g.
+        // storm's ~/.ssh/authorized_keys, which sshd opens as the user; a
+        // root-owned copy is unreadable and pubkey auth fails).
+        let meta = std::fs::symlink_metadata(&path)?;
         if ft.is_dir() {
             std::fs::create_dir_all(&dest)?;
             copy_entries(root, &path, staging)?;
+            preserve_ownership_mode(&dest, &meta, false)?;
         } else if ft.is_symlink() {
             let link = std::fs::read_link(&path)?;
             let _ = std::fs::remove_file(&dest);
             symlink(&link, &dest)?;
+            preserve_ownership_mode(&dest, &meta, true)?;
         } else {
             if let Some(parent) = dest.parent() {
                 std::fs::create_dir_all(parent)?;
             }
             let _ = std::fs::remove_file(&dest);
             std::fs::copy(&path, &dest)?;
+            preserve_ownership_mode(&dest, &meta, false)?;
         }
+    }
+    Ok(())
+}
+
+/// Carry the source entry's uid/gid and mode onto the staged copy. `std::fs::copy`
+/// keeps mode bits but not ownership, and `create_dir_all` keeps neither — so the
+/// flattened tree would otherwise be entirely root:root with umask dir modes.
+/// `is_symlink` uses lchown and skips mode (symlink perms are not meaningful).
+fn preserve_ownership_mode(
+    dest: &Path,
+    meta: &std::fs::Metadata,
+    is_symlink: bool,
+) -> anyhow::Result<()> {
+    let (uid, gid) = (meta.uid(), meta.gid());
+    if is_symlink {
+        lchown(dest, Some(uid), Some(gid))?;
+    } else {
+        chown(dest, Some(uid), Some(gid))?;
+        std::fs::set_permissions(dest, std::fs::Permissions::from_mode(meta.mode()))?;
     }
     Ok(())
 }
