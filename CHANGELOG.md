@@ -82,3 +82,27 @@
   not for adopting GRUB. Flags that the on-disk format becomes a frozen
   multi-consumer contract needing an explicit version field before there are two
   readers of it.
+- **docs:** Settle the loader question in `docs/BOOT.md` — **systemd-boot stays,
+  unmodified.** What gets built beside it is a **minimal stormblock as a Rust
+  UEFI driver** that does not parse the on-disk format at all: it finds a
+  catalog and exposes preset `(offset, length)` mappings. Boot volumes are tiny
+  and sealed, so requiring contiguous allocation for them reduces a "mount" to
+  arithmetic plus a block read.
+- **docs:** Generalise the presets into a **catalog volume** — a data volume
+  whose job is to say where assets are (kernel, initramfs/UKI, root, image
+  store, writable volumes, pallets, application data PVCs). One lookup
+  mechanism serves the pre-boot reader, the initramfs, stormboot/stormpump and
+  applications.
+- **docs:** This **dissolves the frozen-contract problem** recorded above: the
+  pre-kernel consumer reads a descriptor stormblock *writes*, not stormblock's
+  format, so the GEM and volume metadata stay free to evolve. Only a small
+  magic/version/entry-table struct is frozen.
+- **docs:** Record three stormblock prerequisites — sealed extents (the golden
+  property applied to boot assets), A/B catalog slots with a generation counter
+  for atomic kernel publish and pointer-change rollback, and per-leg physical
+  offsets so the reader never reconstructs RAID.
+- **docs:** Identify **XBOOTLDR** as the Boot Loader Spec hook that lets an
+  unmodified systemd-boot boot a UKI that does not live on the ESP; flag for
+  bench verification that its discovery accepts a driver-published volume rather
+  than a GPT partition, and name the OVMF experiment as the first actionable
+  step.

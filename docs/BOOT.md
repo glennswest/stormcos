@@ -7,18 +7,17 @@ Goal: **kernel and initramfs become CoW volumes like everything else**, leaving
 only an irreducible floor outside stormblock. Companion to
 [RUNTIME.md](RUNTIME.md).
 
-## First, a correction worth having
+## Decided: systemd-boot stays
 
-**stormcos does not use GRUB today.** Release `stormcos-2026-08-19-a0791bd4`
-boots **systemd-boot** — `EFI/BOOT/BOOTX64.EFI` with `loader/loader.conf` and
-`loader/entries/stormcos.conf`. So "teach GRUB about stormblock" would mean
-*introducing* GRUB in order to extend it, and GRUB is the largest piece of C
-legacy available to adopt at exactly the moment Rule 1 says stop inheriting
-legacy.
+stormcos already boots **systemd-boot** — release
+`stormcos-2026-08-19-a0791bd4` ships `EFI/BOOT/BOOTX64.EFI` with
+`loader/loader.conf` and `loader/entries/stormcos.conf`. GRUB is not in the
+picture and is not being introduced; "teach GRUB about stormblock" would have
+meant adopting the largest available piece of C legacy at the moment Rule 1
+says stop inheriting legacy.
 
-That does not settle it — Secure Boot is a real argument in GRUB's favour, see
-below — but the question should be framed as "which loader", not "how do we
-extend the one we have".
+**We do not modify the boot loader at all.** What gets built is a small
+stormblock reader beside it.
 
 ## What the loader actually has to do
 
@@ -48,14 +47,94 @@ whether that consumer shares code with the engine or reimplements it.
   **forever**. Every format change becomes a two-implementation migration, and
   the failure mode of drift is "the node does not boot".
 
-That asymmetry is the recommendation: **write the loader in Rust and share the
-reader with stormblock.** It also satisfies Rule 3, drops GRUB rather than
-adopting it, and keeps the floor small enough to audit.
+That asymmetry says: **write it in Rust and share the reader with stormblock.**
+It satisfies Rule 3 and keeps the floor small enough to audit.
 
-Either way, note what has been signed up for: **the on-disk format becomes a
-frozen, multi-consumer contract** with a pre-kernel reader. It needs an explicit
-version field and a compatibility policy from day one — a loader that cannot
-read a newer slab must fail legibly, not wrongly.
+But the next section shrinks the problem far enough that the argument almost
+stops mattering — because the pre-kernel reader stops being a format reader at
+all.
+
+## The minimal reader: presets, not a format
+
+The pre-boot code does not need to understand stormblock. It needs to **pick
+from a small set of preset mappings** — one for the kernel, one for the
+initramfs, or one for a combined UKI.
+
+That is the whole requirement, and it collapses the design. Three levels of
+minimality, cheapest last:
+
+| Level | What the reader parses | Cost |
+|---|---|---|
+| Full reader | GEM, `volumes.dat`, thin mapping, name resolution | the entire on-disk format, frozen forever |
+| Boot descriptor + extent lists | one small struct; extents pre-flattened | moderate |
+| **Boot descriptor + contiguous presets** | one small struct: `(offset, length)` per entry | **a few hundred lines** |
+
+Take the third. Boot volumes are tiny and sealed — 16 MB `vmlinuz` plus 5 MB
+initramfs today, or one ~25 MB UKI — so requiring the allocator to place *these*
+volumes contiguously costs nothing. Then a "mount" is literally an offset and a
+length, and the reader is arithmetic plus a block read.
+
+### Why this matters more than it looks
+
+It **dissolves the frozen-contract problem** raised above. The pre-kernel
+consumer no longer reads stormblock's format — it reads a descriptor that
+stormblock *writes*. So:
+
+- The GEM, thin mapping and volume metadata stay **free to evolve**. No second
+  implementation to keep in sync, no format change that risks an unbootable node.
+- The only frozen surface is a small, deliberately boring struct: magic,
+  version, and a table of entries. That is a contract worth freezing.
+
+### The catalog: one descriptor for everything
+
+The presets generalise. Rather than a boot-only descriptor, make it a **catalog
+volume** — a data volume whose whole job is to say where assets are:
+
+```
+catalog (found at a known location)
+  ├── kernel        → offset, length, digest
+  ├── initramfs     → offset, length, digest      (or one UKI entry replacing both)
+  ├── root          → volume id
+  ├── image store   → volume id
+  ├── var, containers → volume ids
+  ├── pallets       → volume ids
+  └── app data PVCs → volume ids
+```
+
+Now every layer uses one mechanism to answer "where is X":
+
+| Consumer | Reads the catalog for |
+|---|---|
+| Pre-boot reader | kernel / initramfs / UKI — by offset, no format knowledge |
+| initramfs | root, image store, writable volumes — by volume id |
+| stormboot / stormpump | pallets |
+| applications | their data PVCs |
+
+Find one thing, and everything else is an entry in it. The catalog is itself
+just a stormblock volume, so it is versioned, snapshotted and replicated like
+any other.
+
+### What this requires of stormblock
+
+Three constraints, all small, all worth stating before code:
+
+1. **Sealed extents.** A volume referenced by the catalog must be immutable and
+   never relocated or garbage-collected while referenced. This is the golden
+   property sbregistry already has, applied to boot assets — so it is a reuse,
+   not a new concept.
+2. **A/B slots and a generation counter.** Publishing a new kernel must be
+   atomic and rollback must be a pointer change. Two catalog slots with a
+   generation counter is the standard superblock answer; boot the higher valid
+   generation.
+3. **RAID: physical offsets on one leg.** The reader has no business
+   reconstructing anything. Store offsets per leg and read one good leg; a
+   read-only consumer needs nothing more.
+
+### Where the descriptor lives
+
+Fixed and findable without parsing anything: a superblock at a known LBA of the
+stormblock partition, or its own small GPT partition. The second is easier to
+inspect and harder to lose; the first costs no partition. Undecided.
 
 ## The simplification: make the volume *be* a UKI
 
@@ -87,6 +166,41 @@ Three things fall out of it:
   rather than a fourth restatement of the intent.
 - **Rollback is a volume swap.** Boot version N-1 by pointing at another volume;
   no file shuffling on a FAT partition.
+
+## How it attaches to an unmodified systemd-boot
+
+The Boot Loader Specification already has the hook, because "the boot partition
+is not the ESP" is a case it was written for. A conforming loader scans **both
+the ESP and XBOOTLDR**, merging the results:
+
+> "The primary place for such unified images is the `/EFI/Linux/` directory in
+> `$BOOT`. Boot loaders should also look in the `/EFI/Linux/` of the ESP" — and
+> for Type 1 entries, "a boot loader should enumerate both directories and
+> present a merged list".
+
+So the intended shape is:
+
+```
+firmware
+  → ESP (tiny FAT): systemd-boot + our stormblock UEFI driver
+  → driver publishes the sealed boot volume as a block device
+  → systemd-boot finds /EFI/Linux/<uki>.efi on it and boots
+```
+
+systemd-boot is untouched, and the UKI lives in a stormblock CoW volume. The
+driver is the "minimal stormblock" above: read the catalog, expose one preset.
+If the published volume carries a FAT filesystem, firmware's own FAT driver
+does the rest and **we ship no filesystem code whatsoever** — the volume is
+read-only and tiny, so FAT costs nothing.
+
+⚠️ **One thing to verify on the bench.** XBOOTLDR is normally identified by GPT
+partition type GUID on the same disk as the ESP, and it is not established that
+systemd-boot's discovery accepts a volume published by a UEFI driver rather than
+found as a GPT partition. That is a 30-minute experiment in OVMF — and the
+builder VM already has `qemu-img`, `qemu-nbd` and the artifacts to try it
+against. Do that before committing to the design; the fallback (a small
+chainload stub that loads the UKI directly) is well understood but gives up the
+"unmodified loader" property.
 
 ## How small can the floor get
 
@@ -146,16 +260,25 @@ it. That decision is still owed.
 
 ## Recommendation
 
-1. **Do not adopt GRUB.** Introducing it to extend it trades a shared Rust
-   format reader for a permanently-forked C one, at the moment the platform is
-   trying to shed legacy.
-2. **Write a Rust UEFI loader** sharing the extent-map reader crate with
-   stormblock — one implementation, two targets.
-3. **Ship the boot volume as a signed UKI**, so the loader needs no filesystem
-   code and kernel + initramfs + cmdline are covered by one signature.
-4. **Keep shim** for Secure Boot; that is a cost of Secure Boot, not of the
+1. **Keep systemd-boot, unmodified.** No GRUB, no loader fork.
+2. **Build a minimal stormblock as a Rust UEFI driver** — not a format reader.
+   It finds the catalog and exposes preset `(offset, length)` mappings as block
+   devices. A few hundred lines, and the stormblock format stays free to evolve
+   because the driver never parses it.
+3. **Ship the boot volume as a signed UKI**, so kernel + initramfs + cmdline are
+   one signed artifact and the floor carries no filesystem code.
+4. **Freeze only the catalog struct** — magic, version, entry table — and give
+   it a compatibility policy. Not the on-disk format.
+5. **Give stormblock sealed extents, A/B catalog slots with a generation
+   counter, and per-leg offsets.** All three are prerequisites, all three are
+   small.
+6. **Keep shim** for Secure Boot; that is a cost of Secure Boot, not of the
    loader choice.
-5. **Version the on-disk format explicitly** before there are two readers of it.
 
-Open: whether the diskless/network-boot floor is built now or later, and
+**First actionable step:** the OVMF experiment above — does an unmodified
+systemd-boot discover a UKI on a driver-published volume? Everything else in
+this document is shaped by that answer, and it is cheap to get.
+
+Open: where the catalog lives (superblock at a known LBA vs its own small GPT
+partition), whether the diskless/network-boot floor is built now or later, and
 whether verity on the root volume lands with this work or after it.
