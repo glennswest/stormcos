@@ -106,3 +106,35 @@
   bench verification that its discovery accepts a driver-published volume rather
   than a GPT partition, and name the OVMF experiment as the first actionable
   step.
+- **test:** Add `scripts/xbootldr-probe.sh` — reproducible OVMF probe for
+  systemd-boot's XBOOTLDR discovery, with an ESP control entry and a probe entry
+  on the partition under test.
+- **docs:** **Bench results (OVMF + systemd 262~devel `8e3d6dc`).** An
+  unmodified systemd-boot **does** boot entries on a real, non-overlapping
+  XBOOTLDR GPT partition. It **does not** find one whose GPT entry aliases LBAs
+  also claimed by another partition — `try_gpt()` does not check overlap and
+  matched our entry, but `partition_open()`'s `LocateDevicePath(BLOCK_IO)` then
+  needs firmware to have published a handle, and firmware had not. So the
+  aliasing trick is dead, and dead in the worse way: the behaviour is the
+  firmware's, so it could never be relied on portably.
+- **docs:** Record that a UEFI driver does not rescue aliasing either.
+  `src/boot/drivers.c` does load `\EFI\systemd\drivers\*x64.efi` and reconnect
+  all controllers, but `find_device()` never enumerates handles — it walks from
+  its own ESP to the **parent physical disk** and parses that disk's GPT. A
+  driver-published device is not in that GPT and cannot come into scope.
+- **BREAKING (design):** Drop the pre-boot stormblock reader entirely. With the
+  boot partition required to be a real non-overlapping GPT partition, there is
+  no pre-kernel consumer of the on-disk format — so the frozen-format contract,
+  the UEFI driver, the boot descriptor and the contiguity requirement all
+  disappear rather than being mitigated. Layout becomes ESP (systemd-boot) +
+  XBOOTLDR (signed UKIs, stormblock-managed region beside the slab) + slab.
+- **docs:** A/B moves inside the XBOOTLDR partition — `try_gpt()` returns the
+  *first* matching type GUID, so a second XBOOTLDR partition would never be
+  seen. Two UKIs in `/EFI/Linux/` plus systemd-boot's existing automatic boot
+  assessment replaces the proposed hand-rolled generation counter.
+- **docs:** The catalog survives but moves behind the kernel — read by the
+  initramfs and upwards (root, image store, writable volumes, pallets, data
+  PVCs), so it is ordinary stormblock metadata and stays free to evolve.
+- **docs:** State the honest cost — kernel and initramfs end up as files in a
+  FAT partition, not CoW volumes, so "the initramfs is just another CoW image"
+  is not fully delivered. Going further means owning boot code forever.

@@ -193,14 +193,60 @@ If the published volume carries a FAT filesystem, firmware's own FAT driver
 does the rest and **we ship no filesystem code whatsoever** — the volume is
 read-only and tiny, so FAT costs nothing.
 
-⚠️ **One thing to verify on the bench.** XBOOTLDR is normally identified by GPT
-partition type GUID on the same disk as the ESP, and it is not established that
-systemd-boot's discovery accepts a volume published by a UEFI driver rather than
-found as a GPT partition. That is a 30-minute experiment in OVMF — and the
-builder VM already has `qemu-img`, `qemu-nbd` and the artifacts to try it
-against. Do that before committing to the design; the fallback (a small
-chainload stub that loads the UKI directly) is well understood but gives up the
-"unmodified loader" property.
+### Verified on the bench, 2026-08-19
+
+Tested in OVMF against systemd-boot from systemd 262~devel (`8e3d6dc`), with
+`scripts/xbootldr-probe.sh`. Two Type 1 entries, one on the ESP as a control
+and one on the partition under test:
+
+| Layout | Control (ESP) | Probe (XBOOTLDR) |
+|---|---|---|
+| ESP + XBOOTLDR as a **real, non-overlapping** GPT partition | found | **found** |
+| ESP + XBOOTLDR **aliasing** LBAs also claimed by another partition | found | **not found** |
+
+**Result 1: the intended shape works.** An unmodified systemd-boot boots
+entries that live on a second GPT partition, not on the ESP.
+
+**Result 2: GPT aliasing does not work, and the source says why.** The tempting
+trick — declare a GPT entry covering the same bytes as a volume inside the slab,
+so firmware sees a partition and stormblock sees a volume — is dead.
+`try_gpt()` in `src/boot/part-discovery.c` does *not* check for overlap; it
+skips only entries where `EndingLBA < StartingLBA`. So systemd-boot matched our
+entry and built a device path for it. The failure is one step later, in
+`partition_open()`:
+
+```c
+err = find_device(type, device, &partition_path);
+...
+err = BS->LocateDevicePath(MAKE_GUID_PTR(EFI_BLOCK_IO_PROTOCOL), &dp, &new_device);
+```
+
+which needs **firmware** to have published a handle for that partition — and it
+had not. (I did not isolate whether OVMF's partition driver declined to publish
+the overlapping partition or the FAT driver declined to bind it; either way it
+is firmware behaviour, not systemd-boot's.) That is the worse of the two
+failure modes: it makes the trick depend on each vendor's firmware, so it could
+never be relied on portably even where it happened to work.
+
+### And why a UEFI driver does not rescue it
+
+`src/boot/drivers.c` does load EFI drivers — from
+`\EFI\systemd\drivers\*x64.efi` on the ESP it was itself loaded from — and then
+calls `reconnect_all_drivers()`, which is `LocateHandleBuffer(AllHandles)` plus
+a recursive `ConnectController` on every handle. So a stormblock UEFI driver
+*would* load and *would* get its devices connected.
+
+It still would not be found. `find_device()` never enumerates handles looking
+for a filesystem. It takes its own ESP's device path, chops off the last
+`MEDIA_HARDDRIVE_DP` node to get the **parent physical disk**, and parses *that
+disk's* GPT for the type GUID. A device published by a driver is not a
+partition entry in that disk's GPT, so no amount of driver work puts it in
+scope.
+
+**Conclusion: with an unmodified systemd-boot, the boot partition must be a
+real, non-overlapping GPT partition on the same physical disk as the ESP.**
+That is not a limitation to work around — it removes the entire pre-boot
+stormblock reader from the design.
 
 ## How small can the floor get
 
@@ -258,27 +304,53 @@ the root. Making the initramfs a CoW volume does not fix that — it makes the
 engine's survival across the pivot more load-bearing, because more depends on
 it. That decision is still owed.
 
-## Recommendation
+## Recommendation, after the bench results
 
-1. **Keep systemd-boot, unmodified.** No GRUB, no loader fork.
-2. **Build a minimal stormblock as a Rust UEFI driver** — not a format reader.
-   It finds the catalog and exposes preset `(offset, length)` mappings as block
-   devices. A few hundred lines, and the stormblock format stays free to evolve
-   because the driver never parses it.
-3. **Ship the boot volume as a signed UKI**, so kernel + initramfs + cmdline are
-   one signed artifact and the floor carries no filesystem code.
-4. **Freeze only the catalog struct** — magic, version, entry table — and give
-   it a compatibility policy. Not the on-disk format.
-5. **Give stormblock sealed extents, A/B catalog slots with a generation
-   counter, and per-leg offsets.** All three are prerequisites, all three are
-   small.
-6. **Keep shim** for Secure Boot; that is a cost of Secure Boot, not of the
+The pre-boot reader is **not needed at all.** The bench result inverts the
+design in the platform's favour:
+
+```
+p1  ESP        tiny FAT — systemd-boot only
+p2  XBOOTLDR   real GPT partition, FAT — /EFI/Linux/*.efi (signed UKIs)
+p3  stormblock slab — root, image store, var, containers, pallets, PVCs
+```
+
+1. **Keep systemd-boot, unmodified.** No GRUB, no loader fork, no UEFI driver,
+   no pre-boot stormblock code, and therefore **no frozen on-disk format
+   contract for boot at all.** The concern raised two revisions ago disappears
+   rather than being mitigated.
+2. **p2 is a real partition, disjoint from the slab.** stormblock still owns
+   the region — it is a contiguous, sealed extent range it writes and can
+   snapshot and RAID-1 — but it lives *beside* the slab rather than inside the
+   GEM, so firmware sees an ordinary FAT partition and publishes a handle for
+   it. Non-overlapping is the hard requirement.
+3. **Ship UKIs into p2**, signed. Kernel + initramfs + cmdline as one signed
+   artifact, and the initramfs comes under signature for the first time.
+4. **A/B lives inside p2, not in the partition table.** `try_gpt()` returns the
+   *first* matching type GUID, so a second XBOOTLDR partition would simply never
+   be seen. Ship two UKIs in `/EFI/Linux/` instead and use systemd-boot's
+   existing automatic boot assessment (boot counting) for rollback — which is
+   better than a hand-rolled generation counter, because it is already written.
+5. **Keep shim** for Secure Boot; that is a cost of Secure Boot, not of the
    loader choice.
 
-**First actionable step:** the OVMF experiment above — does an unmodified
-systemd-boot discover a UKI on a driver-published volume? Everything else in
-this document is shaped by that answer, and it is cheap to get.
+### What survives of the catalog
 
-Open: where the catalog lives (superblock at a known LBA vs its own small GPT
-partition), whether the diskless/network-boot floor is built now or later, and
+The catalog idea stands, but it moves **behind the kernel**. Nothing pre-boot
+reads it, so it is not a frozen contract with a pre-kernel consumer — it is
+ordinary stormblock metadata read by the initramfs and upwards: root, image
+store, writable volumes, pallets, application data PVCs. That is where it was
+always most useful, and it is now free to evolve.
+
+### Honest cost
+
+Kernel and initramfs are **files in a FAT partition, not CoW volumes.** This
+does not fully deliver "the initramfs is just another CoW image". The region is
+stormblock-managed and snapshot-able, but the bytes firmware reads are plain
+FAT. Getting further than that means giving up the unmodified loader, and on
+this evidence that trade is not worth making — the fallback (a chainload stub
+that loads a UKI directly out of the slab) buys CoW kernels at the price of
+owning boot code forever.
+
+Open: whether the diskless/network-boot floor is built now or later, and
 whether verity on the root volume lands with this work or after it.
