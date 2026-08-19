@@ -195,13 +195,32 @@ Direction:
   retires the last large non-Rust component in the node userland.
 - **New image build tooling** replaces the staged-inputs pipeline.
 
+- **stormpump** is the CRI-O replacement: **start and stop only, in
+  milliseconds**. It does not pull. Traditional CRI-O's other jobs split out —
+  pull/extract/GC to sbregistry, clone/attach to stormblock, ordering and
+  readiness to stormboot. It starts five workload domains over one root
+  filesystem mechanism: tasks (a fork with a chroot, the systemd-unit
+  replacement), containers/pods, forked microVMs, booted microVMs, full VMs,
+  and possibly LXC.
+- **Crates** bundle the containers an application needs, stacked into the image
+  at build time and started at boot.
+- **Assimilation** formats the system drive as a bootable stormblock volume,
+  RAID-1s it against the boot source, rebuilds onto it and drops the source —
+  identically whether the source is an ISO or an iSCSI/NVMe-oF target, and
+  identically for an application's data PVCs.
+
+The runtime model is written up in **[docs/RUNTIME.md](docs/RUNTIME.md)** — the
+isolation ladder, the build pipeline, the boot/assimilation sequence, two
+hazards already visible in today's initramfs, and the open decisions
+(including a naming collision between "crate" and Cargo's `crates/`).
+
 Open questions, not yet designed:
 
 - **systemd.** What PID1 and the unit model look like when the launcher is
-  stormboot and the image is a CoW clone — how much of the systemd surface
-  survives, and what stormboot owns instead.
-- **SIOV.** Scalable IOV support: device model, driver layer, and how VF/SF
-  lifecycle is expressed in the node manifest.
+  stormboot and system tasks are domain-1 workloads under stormpump.
+- **SIOV.** Likely not an independent feature: network attach is the classic
+  hidden cost in container start, so pre-provisioned VFs/SFs may be *how* the
+  millisecond budget is met for networking. See `docs/RUNTIME.md`.
 
 Sequencing, dependencies, and the migration off the current artifact are still
 to be worked out. Nothing in this section is implemented.

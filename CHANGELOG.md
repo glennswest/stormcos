@@ -43,3 +43,26 @@
   and CNI/Multus left open.
 - **docs:** Record the floor question — "everything is stormblock" requires an
   explicit exception, since a component that serves volumes cannot live on one.
+- **docs:** Add `docs/RUNTIME.md` — the stormboot/stormpump runtime model.
+  One abstraction (every workload is a root filesystem plus an execution
+  domain; the root is always a stormblock CoW clone). stormpump is start/stop
+  only at a millisecond budget and does not pull; CRI-O's other jobs split to
+  sbregistry, stormblock and stormboot. Five execution domains: task (a fork
+  with a chroot — the systemd-unit replacement), container/pod, forked microVM
+  (stormfork), booted microVM (stormvisor-guest), full VM; LXC held as "maybe"
+  until a workload needs it. Build pipeline source → RPM → OCI → stormblock
+  golden → crate → image. Assimilation as source-agnostic borg-boot, covering
+  data PVCs by the same mechanism.
+- **docs:** Flag two hazards visible in today's initramfs — the floor cannot
+  live on what it serves, and `stormblock boot-local` currently survives
+  `switch_root` while serving the root it is being torn out from under.
+- **docs:** Flag the **crate/Cargo naming collision** — this repo already has
+  `crates/` meaning the Cargo unit; two meanings under one word needs a
+  decision before it reaches code and paths.
+- **docs:** Flag cross-project impact of retiring rspacefs — stormfork's
+  two-plane disk model collapses to one plane, stormvisor-guest's erofs
+  stand-in becomes a stormblock golden, rspacefs-csi and rspace_registry are
+  superseded.
+- **docs:** Reframe SIOV as likely *how the millisecond budget is met for
+  networking* (pre-provisioned VFs/SFs vs a CNI ADD on the start path) rather
+  than an independent driver-support item.
