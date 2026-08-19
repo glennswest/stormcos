@@ -428,6 +428,26 @@ Whether real firmware cooperates is exactly the kind of thing this document has
 already been wrong about once, so it is recorded as **untested** and worth a
 bench run before it influences anything.
 
+### Built: `stormuefi`
+
+The reader that path needs now exists — **[stormuefi](https://github.com/glennswest/stormuefi)**,
+a `no_std` descriptor + extent-map reader plus a UEFI binary, verified under
+OVMF resolving a deliberately discontiguous asset across two extents and
+reading its content back through the map.
+
+It is an *application* today; publishing the mapped assets as
+`EFI_BLOCK_IO_PROTOCOL` handles is what turns it into the driver the
+`Driver####` path needs, and that is the next step there.
+
+stormuefi keeps kernel, initramfs and boot config as **independent assets**, so
+boot possibilities are an N×M matrix selected by a `BootConfig` pointer rather
+than one fused artifact per combination. That is in direct tension with the
+signed-UKI recommendation above: splitting them means each part can be signed
+but **the combination is not**. Reconcilable — sign the boot config and have it
+carry each named asset's digest, or fuse the chosen combination into a UKI at
+build time — but it is an open decision, recorded in stormuefi's README.
+
+
 ### Sparse partitions are free
 
 Firmware reads LBAs. It neither knows nor cares whether the backing store has

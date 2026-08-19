@@ -170,3 +170,14 @@
   driver loaded from the ESP could publish a FAT-bearing block device that a
   `Boot####` entry targets directly, bypassing `find_device()` entirely. Needs a
   bench run before it influences anything.
+- **feat:** New sibling project **[stormuefi](https://github.com/glennswest/stormuefi)**
+  built and verified — the read-only stormblock asset reader the `Driver####`
+  path needs. `no_std` descriptor + extent-map reader plus a UEFI binary,
+  confirmed under OVMF resolving a deliberately discontiguous asset across two
+  extents and reading its content back through the map. Application today;
+  publishing `EFI_BLOCK_IO_PROTOCOL` handles is what makes it a driver.
+- **docs:** Record that stormuefi keeps kernel, initramfs and boot config as
+  **independent assets** — an N×M boot matrix selected by a `BootConfig`
+  pointer — and that this is in direct tension with the signed-UKI
+  recommendation, because splitting leaves the *combination* unsigned. Two
+  reconciliations noted; decision open.
