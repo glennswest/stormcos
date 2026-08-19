@@ -202,17 +202,26 @@ Direction:
   filesystem mechanism: tasks (a fork with a chroot, the systemd-unit
   replacement), containers/pods, forked microVMs, booted microVMs, full VMs,
   and possibly LXC.
-- **Crates** bundle the containers an application needs, stacked into the image
-  at build time and started at boot.
+- **Pallets** bundle the containers an application needs, stacked into the
+  image at build time and started at boot. (Named to avoid colliding with
+  Cargo's `crates/` — containers stack on a pallet, and a pallet is what gets
+  loaded and shipped.)
 - **Assimilation** formats the system drive as a bootable stormblock volume,
   RAID-1s it against the boot source, rebuilds onto it and drops the source —
   identically whether the source is an ISO or an iSCSI/NVMe-oF target, and
   identically for an application's data PVCs.
 
-The runtime model is written up in **[docs/RUNTIME.md](docs/RUNTIME.md)** — the
-isolation ladder, the build pipeline, the boot/assimilation sequence, two
-hazards already visible in today's initramfs, and the open decisions
-(including a naming collision between "crate" and Cargo's `crates/`).
+- **The boot chain moves into stormblock too** — kernel and initramfs as CoW
+  volumes, leaving only an irreducible floor outside. Recommended shape: a
+  **Rust UEFI loader** sharing the extent-map reader with stormblock (rather
+  than teaching GRUB the format in C and maintaining it twice), booting a
+  **signed UKI** so the floor needs no filesystem code at all.
+
+The runtime model is in **[docs/RUNTIME.md](docs/RUNTIME.md)** — the isolation
+ladder, the build pipeline, the assimilation sequence, and two hazards already
+visible in today's initramfs. The boot floor is in
+**[docs/BOOT.md](docs/BOOT.md)** — loader choice, the UKI simplification, how
+small the floor can get, and the Secure Boot cost.
 
 Open questions, not yet designed:
 

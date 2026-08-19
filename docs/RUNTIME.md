@@ -85,26 +85,24 @@ Domains 1 and 2 bracket it closely — a full-OS container with its own init is
 mostly domain 2 with a different PID 1 — so it needs a workload that neither
 neighbour serves before it earns a code path.
 
-## Crates
+## Pallets
 
-A **crate** is the unit of "the set of containers an application needs" —
+A **pallet** is the unit of "the set of containers an application needs" —
 bundled, versioned, and available at boot so the application can run without
 composing anything at start time.
 
-> ⚠️ **Naming collision, needs a decision.** This repo is Rust and already has
-> a `crates/` directory (`crates/stormcos-compose`, `crates/stormcos-manifest`),
-> where "crate" means the Cargo unit. Two incompatible meanings of the same
-> word inside one Rust codebase will cost real confusion in code, paths, docs
-> and conversation. Either pick a different word for the bundle (*pack*,
-> *bundle*, *kit*, *set*, *rack*) or rename the Rust directory — but not both
-> meanings under `crates/`.
+The metaphor is load-bearing in both directions: containers stack onto a
+pallet, and a pallet is what actually gets loaded and shipped. Stacking pallets
+composes the image. `crate` is deliberately not used — it means the Cargo unit
+in this repo (`crates/stormcos-compose`, `crates/stormcos-manifest`) and
+nothing else.
 
 ## Build pipeline
 
 Left to right, each stage feeding the next:
 
 ```
-source → RPM → container image → stormblock golden → crate → image
+source → RPM → container image → stormblock golden → pallet → image
 ```
 
 - **RPM** stays as a build-time format. It is a kept contract: the RHEL kABI
@@ -115,8 +113,8 @@ source → RPM → container image → stormblock golden → crate → image
 - **stormblock golden** is the extract-once artifact, in sbregistry's format,
   keyed by manifest digest. This is where the OCI format stops and the platform
   representation starts.
-- **Crates** group goldens into what an application needs.
-- **Stacking** composes crates into a bootable image.
+- **Pallets** group goldens into what an application needs.
+- **Stacking** composes pallets into a bootable image.
 
 The point of the chain is that the expensive, blocking work happens here, at
 build time, so that `stormpump start` has nothing left to do but clone and exec.
@@ -133,7 +131,7 @@ firmware
   → initramfs carries stormblock; opens the slab, exports the boot volume
   → pivot into the system
   → stormboot converges the floor, then starts stormpump
-  → stormpump starts the crates (tasks, containers, VMs)
+  → stormpump starts the pallets (tasks, containers, VMs)
   → assimilation: format the system drive as a bootable stormblock volume,
     RAID-1 it against the boot source, rebuild images onto the new volume,
     then break the mirror and drop the source
@@ -187,9 +185,9 @@ Retiring rspacefs is not a stormcos-local change:
 
 ## Open decisions
 
-1. **The crate/Cargo naming collision** — pick a word (above).
-2. **The floor** — ESP, firmware/iPXE, or network leg; and how the storage
-   engine survives the pivot.
+1. ~~The crate/Cargo naming collision~~ — **decided: pallet.**
+2. **The floor** — how small the pre-stormblock floor can get, and how the
+   storage engine survives the root pivot. See [BOOT.md](BOOT.md).
 3. **systemd** — how much survives once system tasks are domain-1 workloads.
    Stormboot's converge-on-readiness overlaps systemd's job engine, but not its
    device, socket-activation or cgroup surface.

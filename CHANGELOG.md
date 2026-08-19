@@ -66,3 +66,19 @@
 - **docs:** Reframe SIOV as likely *how the millisecond budget is met for
   networking* (pre-provisioned VFs/SFs vs a CNI ADD on the start path) rather
   than an independent driver-support item.
+- **docs:** Resolve the naming collision — the application container bundle is a
+  **pallet**, not a crate. `crate` keeps its Cargo meaning only.
+- **docs:** Add `docs/BOOT.md` — getting kernel and initramfs into stormblock as
+  CoW volumes. Records that stormcos boots **systemd-boot today, not GRUB**, so
+  teaching GRUB the format would mean introducing it. Recommends a **Rust UEFI
+  loader** sharing the extent-map reader crate with stormblock over a
+  permanently-forked C reader inside GRUB, since format drift between two
+  readers fails as "the node does not boot". Proposes shipping the boot volume
+  as a **signed UKI** so the floor needs no filesystem driver at all (extents →
+  contiguous bytes → execute), which also brings the initramfs under signature
+  for the first time. Floor shrinks from a 256 MB ESP carrying bootloader +
+  vmlinuz + initramfs to one loader binary. States the Secure Boot cost
+  honestly: shim is required either way, so Secure Boot argues for keeping shim,
+  not for adopting GRUB. Flags that the on-disk format becomes a frozen
+  multi-consumer contract needing an explicit version field before there are two
+  readers of it.
