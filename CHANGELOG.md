@@ -26,3 +26,20 @@
   replacement; new image build tooling. Open: the systemd model and SIOV support.
 - **docs:** Flag `docs/ARCHITECTURE.md` and `editions/kubernetes.toml` as
   pre-pivot and stale; the README is now the observed truth where they disagree.
+- **BREAKING:** Supersede Rule 1 "OpenShift shape always wins" with **"OpenShift
+  is a reference, not an authority."** We go past it and no longer inherit a
+  structure merely because OpenShift has it. This is the stated reason the
+  current image has systemd PID1, kubelet-managed static pods and
+  containers-storage, so retiring the rule reopens all three.
+- **docs:** Add Rule 2 — the conformance boundary that bounds "get rid of
+  legacy": a contract is kept only if something *outside* the platform depends
+  on it (Kubernetes API, OCI format, RHEL kABI, UEFI, Linux syscall ABI);
+  everything internal is ours to replace.
+- **docs:** Add a legacy inventory to `README.md`, grounded in the components
+  verified in release `stormcos-2026-08-19-a0791bd4`, with proposed (not
+  decided) disposition per item — retire containers-storage, conmon, static
+  pods and the fstab/makefs workaround; replace CRI-O/crun; keep rpm as a
+  build-time driver format and the kubelet conformance boundary; systemd PID1
+  and CNI/Multus left open.
+- **docs:** Record the floor question — "everything is stormblock" requires an
+  explicit exception, since a component that serves volumes cannot live on one.

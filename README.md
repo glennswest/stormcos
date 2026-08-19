@@ -210,14 +210,61 @@ to be worked out. Nothing in this section is implemented.
 
 ## Rules
 
-1. **OpenShift shape always wins.** Data-center product: follow the
-   OpenShift/RHCOS convention for control-plane topology, provisioning,
-   storage and networking. Storm-native pieces replace *implementations*
-   behind that shape. (The PID1 half of this rule is now open — see the pivot.)
-2. **Runtime-only userland.** Nodes ship runtime binaries only. No compilers,
+1. **OpenShift is a reference, not an authority.** It is the best available
+   record of what a data-center Kubernetes actually has to handle, and we read
+   it that way: where its shape encodes a hard-won operational lesson, we keep
+   the lesson. But we are going past it, and we do not inherit a structure
+   merely because OpenShift has it. A shape that exists only to carry legacy
+   — a compatibility seam, a shim process, a format from another project's
+   lineage — goes.
+
+   *(Supersedes "OpenShift shape always wins", which is why the current image
+   has systemd PID1, kubelet-managed static pods, and containers-storage.)*
+
+2. **Keep the contracts with an outside consumer; everything internal is
+   ours.** "Get rid of legacy" needs a boundary or it eats conformance too.
+   The line: a contract stays if something outside the platform depends on it.
+
+   | Kept — external consumer | Free — internal only |
+   |---|---|
+   | Kubernetes API + conformance (workloads, operators, `kubectl`) | how the control plane is launched and supervised |
+   | OCI image format + distribution (what customers build and push) | how images are stored, cloned and mounted on-node |
+   | RHEL kABI driver ABI (vendor kmods load unmodified) | how driver layers are composed and delivered |
+   | UEFI (firmware must boot us) | everything above the first thing firmware hands control to |
+   | Linux syscall ABI (workloads run unmodified) | PID1, unit model, supervision |
+
+3. **Runtime-only userland.** Nodes ship runtime binaries only. No compilers,
    no build toolchains — ever. Build tooling runs in dev containers.
-3. **Everything we originate is Rust.**
-4. **Immutable + verified**: read-only root, dm-verity, signature-verified
+4. **Everything we originate is Rust.**
+5. **Immutable + verified**: read-only root, dm-verity, signature-verified
    images, no package manager, no interactive shell in production editions.
    *(Read-only root and no-package-manager hold today; dm-verity, signature
    verification and no-shell do not.)*
+
+### Legacy inventory
+
+What Rule 1 puts in scope, taken from the components actually verified in
+release `stormcos-2026-08-19-a0791bd4`. Retirement is proposed, not decided.
+
+| In the image today | Why it's there | Disposition |
+|---|---|---|
+| **containers-storage** (`overlay` driver, `graphroot`, `additionalimagestores`) | podman/docker lineage | **Retire.** The broken image store is an attempt to bolt CoW onto a design that already has its own. stormblock clone *is* the CoW. |
+| **conmon** (per-container shim process) | CRI-O's process model | **Retire** with CRI-O. A supervisor that already tracks its children does not need a shim per container. |
+| **CRI / CRI-O / crun** | Kubernetes runtime abstraction | **Replace** with the Rust runtime around stormboot. CRI stays only as far as the kubelet boundary demands (Rule 2). |
+| **static pods in `/etc/kubernetes/manifests`** | OpenShift control-plane bootstrap | **Retire.** Static pods answer "how do you run a control plane before there is a control plane" — which is exactly what stormboot's ordered, readiness-gated start already answers, and answers better (it waits for *answers*, not for *exists*). |
+| **systemd PID1 + unit model** | adopted as the RHCOS shape | **Open** — the largest question in the pivot. stormboot's converge-on-readiness overlaps most of systemd's job engine. Likely a deliberate split, not both in full. |
+| **`/etc/fstab` + `x-systemd.makefs` + xfs on thin volumes** | initramfs cannot `mkfs.xfs` (busybox) | **Retire.** Writing fstab from the initramfs to get filesystems made on first boot is a workaround for a missing tool, not a design. |
+| **ESP / vfat / systemd-boot** | firmware has to boot something | **Reduce to the floor.** UEFI is a kept contract (Rule 2), so *something* stays — but it should be the minimum handoff, with kernel/initramfs as CoW volumes above it. See the floor question below. |
+| **CNI plugin binaries (`/opt/cni/bin`) + Multus** | Kubernetes network plumbing | **Review against SIOV.** The shell-out-to-a-binary model is legacy; where SIOV and eBPF go may not need it. |
+| **rpm as a build-time driver format** | vendor kmods ship as RPM | **Keep.** This is a kept contract (RHEL kABI) — the whole point is that vendor kmods load unmodified. Build-time only; no rpm on nodes. |
+| **kubelet** | conformance | **Keep the boundary, replace the implementation** — already underway via `rustkube-node`. |
+
+**The floor question.** "Everything is stormblock" needs an explicit exception,
+and stormboot already names it: it "runs from a plain image on the local disk
+and depends on nothing it starts", because a thing that serves volumes cannot
+live on one. That constraint moves to stormcos rather than disappearing. Today
+the floor is the ESP — 256 MB of vfat holding systemd-boot, `vmlinuz` and an
+initramfs that carries a static `stormblock` binary and `volumes.dat` and opens
+the slab itself. So the pattern already works; the open decision is **what the
+irreducible floor is** — ESP, firmware/iPXE, or a network leg — after which
+everything above it can be a CoW image.
