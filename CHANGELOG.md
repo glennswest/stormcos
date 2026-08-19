@@ -135,6 +135,38 @@
 - **docs:** The catalog survives but moves behind the kernel — read by the
   initramfs and upwards (root, image store, writable volumes, pallets, data
   PVCs), so it is ordinary stormblock metadata and stays free to evolve.
-- **docs:** State the honest cost — kernel and initramfs end up as files in a
-  FAT partition, not CoW volumes, so "the initramfs is just another CoW image"
-  is not fully delivered. Going further means owning boot code forever.
+- **test:** Add `scripts/xbootldr-ab-flip-probe.sh` and
+  `scripts/xbootldr-nofs-probe.sh`.
+- **docs:** **A/B by GPT type-GUID flip works** (benched). Two candidate
+  partitions, only one wearing the XBOOTLDR type at a time: the typed one boots,
+  the other is invisible, and flipping the GUIDs switches which boots. With both
+  typed, the first entry wins and the second is silently ignored — consistent
+  with `try_gpt()` returning the first type match.
+- **docs:** **A no-filesystem boot partition does not work** (benched). A raw PE
+  written into an XBOOTLDR partition at offset 0 yielded no entries;
+  `partition_open()` ends in `open_volume()`, which requires
+  `EFI_SIMPLE_FILE_SYSTEM_PROTOCOL`. Keeping FAT is right regardless — a few KB
+  against a 25 MB UKI — and FAT is the UEFI kept-contract boundary under Rule 2,
+  not the kind of legacy Rule 1 targets.
+- **docs:** Note that **sparse boot slots are free** — firmware only does block
+  reads and is indifferent to whether the backing store densely allocated them,
+  so slots can be sized for headroom and cost only what is written. (Reasoned,
+  not benched.)
+- **docs:** Correct the one-sided "honest cost" framing. The real objection to
+  files-in-FAT is **two update mechanisms**, with the exception sitting at the
+  component whose failure mode is a truck roll. Recommendation becomes
+  **option 2: whole-region image written to the inactive slot, activated by
+  flipping one GPT type GUID** — same shape as every other update (whole-image
+  publish, atomic pointer activation, pointer rollback), still zero boot code,
+  and no special case in assimilation.
+- **docs:** Re-weigh option 3 honestly. "Boot code forever" overstated the
+  burden: the CoW interface is `open(pointer) → mapped drive` plus seek/read/
+  write, where read is remap-only and write allocates on miss — and the boot
+  path needs only the read half, which the initramfs already runs. The real cost
+  is **position in the stack**, not line count: it bricks nodes, is debugged
+  without a shell, and owns the shim chain.
+- **docs:** Record one **untested** path that could change the verdict — UEFI
+  processes `Driver####`/`DriverOrder` before `BootOrder`, so a stormblock CoW
+  driver loaded from the ESP could publish a FAT-bearing block device that a
+  `Boot####` entry targets directly, bypassing `find_device()` entirely. Needs a
+  bench run before it influences anything.

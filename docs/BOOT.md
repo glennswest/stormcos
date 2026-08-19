@@ -342,15 +342,114 @@ ordinary stormblock metadata read by the initramfs and upwards: root, image
 store, writable volumes, pallets, application data PVCs. That is where it was
 always most useful, and it is now free to evolve.
 
-### Honest cost
+## Boot code forever vs. a unified update mechanism
 
-Kernel and initramfs are **files in a FAT partition, not CoW volumes.** This
-does not fully deliver "the initramfs is just another CoW image". The region is
-stormblock-managed and snapshot-able, but the bytes firmware reads are plain
-FAT. Getting further than that means giving up the unmodified loader, and on
-this evidence that trade is not worth making — the fallback (a chainload stub
-that loads a UKI directly out of the slab) buys CoW kernels at the price of
-owning boot code forever.
+The first draft of this document called "files in a FAT partition" a small,
+honest cost. That was one-sided. The real objection is not aesthetic — it is
+that a node would then have **two update mechanisms**, and the exception would
+sit at the highest-consequence point in the system:
+
+| | Everything else | Boot chain, as files in FAT |
+|---|---|---|
+| Publish | golden, extract-once | write files into a mounted filesystem |
+| Activate | CoW clone + swap | in-place file replacement |
+| Atomicity | pointer change | partial writes are possible |
+| Rollback | the snapshot is still there | put the old files back |
+| Assimilation | mirror the volume | special-case: copy files |
+
+A platform whose thesis is "everything is stormblock" having exactly one
+exception is a smell; having that exception be the component whose failure mode
+is a truck roll is worse. That argument is stronger than the one I made against
+it.
+
+### The bench collapses most of the tension
+
+Because **A/B by GPT type-GUID flip works** (verified above), there is a third
+option between "files in FAT" and "own the loader":
+
+| Option | Boot code | Publish | Activate | Rollback |
+|---|---|---|---|---|
+| 1. Files in FAT | none | edit files in place | — | restore files |
+| **2. Whole-region image + type flip** | **none** | **write image to inactive slot** | **flip one GPT type GUID** | **flip it back** |
+| 3. Own the loader | forever | clone a golden | volume swap | snapshot |
+
+**Option 2 is the recommendation.** Its shape is the same as everything else on
+the node — whole-image publish, atomic pointer activation, pointer rollback —
+without a line of boot code:
+
+- Two slots, only one wearing the XBOOTLDR type GUID at a time. The other wears
+  an inert vendor GUID nothing scans.
+- "Update the kernel" writes a **block-level region image** into the inactive
+  slot. Not file edits — the same materialisation any other volume gets.
+- "Activate" rewrites one type GUID (two entries plus CRCs, primary and backup
+  GPT). Small, well understood, and recoverable from the backup GPT.
+- Assimilation mirrors the region as blocks, like anything else. No special case.
+
+What option 3 would still buy is replacing a GPT type GUID with a stormblock
+volume reference as the activation pointer.
+
+### Re-weighing option 3: the cost is position, not size
+
+"Boot code forever" overstated the maintenance burden, and the CoW interface is
+the reason. It is small:
+
+```
+open(pointer to image on disk) -> a mapped drive
+seek / read / write
+  read  : look up the extent, redirect, return bytes        — remap only
+  write : determine whether the extent already exists here,
+          allocate if not, then write
+```
+
+The boot path needs **only the read half** — remap and return. No allocation, no
+existence determination, no write path at all. That is a few hundred lines, and
+it is the same logic the initramfs already runs, so it is shared code rather
+than new code.
+
+So the honest cost of option 3 is not line count. It is **position in the
+stack**: it is the component whose bugs brick nodes, it must be debugged in the
+field without a shell, and it owns the shim signing chain across firmware
+quirks. Small code in that position still costs more than large code anywhere
+else. Option 2 remains the recommendation — but on those grounds, not on
+"it's a lot of code", which was wrong.
+
+### One untested path that could change this
+
+There is a route to a CoW-backed boot volume that does **not** require owning a
+loader, and this document has not tested it: UEFI processes `Driver####` /
+`DriverOrder` variables *before* `BootOrder`. So firmware could load a
+stormblock CoW driver from the ESP, that driver publishes a block device with a
+FAT volume on it, and a `Boot####` entry points directly at that device —
+letting firmware's own boot manager start systemd-boot *from* the CoW volume.
+This sidesteps `find_device()` entirely, because XBOOTLDR discovery is never
+involved.
+
+Whether real firmware cooperates is exactly the kind of thing this document has
+already been wrong about once, so it is recorded as **untested** and worth a
+bench run before it influences anything.
+
+### Sparse partitions are free
+
+Firmware reads LBAs. It neither knows nor cares whether the backing store has
+densely allocated them — the only requirement is that the bytes it reads are
+the right ones. So the boot slots can be **declared generously and cost only
+what is written**: a thin/CoW-backed region, sparse on disk, sized for headroom
+rather than for today's 25 MB UKI. (Reasoned, not benched — but it follows from
+firmware doing nothing but block reads.)
+
+### Leaving out the filesystem does not work
+
+Tested: a raw PE written straight into an XBOOTLDR partition at offset 0, no
+filesystem at all. systemd-boot found **nothing** — only the ESP control entry
+appeared. `partition_open()` ends in `open_volume()`, which needs an
+`EFI_SIMPLE_FILE_SYSTEM_PROTOCOL`; and `/loader/entries` and `/EFI/Linux` are
+read as directories. No filesystem, no entries.
+
+Keeping FAT is the right call anyway. It costs a boot sector and a couple of
+allocation tables — a few KB against a 25 MB UKI — so dropping it saves nothing
+worth the unmodified loader. And FAT here is not the kind of legacy Rule 1
+targets: UEFI is a **kept contract** under Rule 2, and UEFI mandates FAT. This
+is the contract boundary doing its job.
 
 Open: whether the diskless/network-boot floor is built now or later, and
 whether verity on the root volume lands with this work or after it.
