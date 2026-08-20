@@ -181,3 +181,24 @@
   pointer — and that this is in direct tension with the signed-UKI
   recommendation, because splitting leaves the *combination* unsigned. Two
   reconciliations noted; decision open.
+
+### 2026-08-20
+- **docs:** Rewrite `docs/BOOT.md` around **what was built and proven** rather
+  than what was recommended. Linux now boots out of a stormblock pallet, falls
+  back when an upgrade fails verification, and fails over to a cloned pallet on
+  another drive — all verified under OVMF against images `stormblock image build`
+  produced.
+- **docs:** The chain is `firmware → ESP (shim + stormuefi.efi) → pallet`.
+  **There is no second boot loader** — stormuefi is what firmware loads and it
+  hands the machine to Linux directly. No systemd-boot, no GRUB, no chainload,
+  and no filesystem touched before the kernel.
+- **docs:** Record what was superseded and why, so it is not re-derived: keeping
+  systemd-boot with UKIs on XBOOTLDR (nothing left for it to do once stormuefi
+  could load a kernel from a buffer); A/B by flipping the XBOOTLDR type GUID
+  (duplicates a ladder the pallet attributes already carry, and that one filters
+  by kind); the `Driver####`/`Boot####` bench (moot with systemd-boot gone); and
+  the signed UKI (the goal was right, but a pallet already covers the combination
+  by naming members by digest — and keeps them separately addressable).
+- **docs:** Keep the benched firmware facts, which hold whoever the loader is —
+  non-overlapping partitions, filesystems required for anything firmware opens,
+  first-type-GUID-match-wins, type-flip works, sparse is free.

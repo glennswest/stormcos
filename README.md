@@ -211,17 +211,20 @@ Direction:
   identically whether the source is an ISO or an iSCSI/NVMe-oF target, and
   identically for an application's data PVCs.
 
-- **The boot chain moves into stormblock too** — kernel and initramfs as CoW
-  volumes, leaving only an irreducible floor outside. Recommended shape: a
-  **Rust UEFI loader** sharing the extent-map reader with stormblock (rather
-  than teaching GRUB the format in C and maintaining it twice), booting a
-  **signed UKI** so the floor needs no filesystem code at all.
+- **The boot chain is in stormblock, and it works.**
+  [stormuefi](https://github.com/glennswest/stormuefi) is what firmware loads:
+  it finds pallets, verifies them, picks one by the ladder in their GPT
+  attribute bits, and hands the machine to Linux — kernel via `LoadImage` from a
+  buffer, cmdline via `LoadOptions`, initfs via `LoadFile2`. No second boot
+  loader, and no filesystem touched before the kernel. Verified under OVMF,
+  including a tampered upgrade falling back and a corrupted drive failing over
+  to its clone.
 
 The runtime model is in **[docs/RUNTIME.md](docs/RUNTIME.md)** — the isolation
 ladder, the build pipeline, the assimilation sequence, and two hazards already
-visible in today's initramfs. The boot floor is in
-**[docs/BOOT.md](docs/BOOT.md)** — loader choice, the UKI simplification, how
-small the floor can get, and the Secure Boot cost.
+visible in today's initramfs. The boot chain **as built** is in
+**[docs/BOOT.md](docs/BOOT.md)**, with the benched firmware constraints behind
+it and an honest record of what was superseded on the way.
 
 Open questions, not yet designed:
 
