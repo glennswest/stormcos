@@ -4,7 +4,14 @@
 node OS, storm-native from first boot. Talos/FCOS/RHCOS are not used anywhere in
 the platform.
 
-> **Status — 2026-08-19.** This README documents **what the build actually
+> **Status — 2026-08-23.** Two things are true at once and this file keeps them
+> apart. **What the last build produced** is verified below by mounting a
+> release artifact. **How an image is built from now on** changed on
+> 2026-08-23 — see [How it's built](#how-its-built) — and has **not yet booted
+> end to end**. Nothing in the new path is claimed as working until a node
+> comes up on it.
+>
+> This README documents **what the build actually
 > produces**, verified by mounting a release artifact, not the target design.
 > The current image does not yet deliver the storm-native premise: it is a
 > Rocky 10 + CRI-O + kubelet node image whose preloaded image store is
@@ -153,20 +160,62 @@ manifest actually changed.
 
 ## How it's built
 
-`stormcos-builder.g8.lo` (VM 2059 on `pve.g8.lo`, `192.168.8.59`, web UI and
-REST on `:8088`) watches ten component repos every 300 s and composes one node
-image — deliberately one, because node roles are a runtime manifest concern,
-not a build concern.
+**As of 2026-08-23 an image is built by the stormblock CLI and nothing else.**
 
-| Path | Contents |
+> A disk image is a GPT plus a concatenation of pallets.
+
+That line is the whole build. A **pallet** is a partition holding a named,
+versioned, sealed set of goldens and the manifest that describes them; assembling
+an image is appending bytes and writing a GPT. So there is no builder host, no
+watcher, no staged inputs, and **no installer** — a drive that is built and then
+booted from has nothing left to install.
+
+```bash
+stormblock image build --spec image.toml --out stormcos.img
+stormblock image inspect stormcos.img
+```
+
+One TOML says what the node *is*:
+
+| Section | What it becomes |
 |---|---|
-| `crates/stormcos-manifest` | node manifest schema |
-| `crates/stormcos-compose` | layer flatten + erofs compose |
-| `editions/kubernetes.toml` | the one edition (pre-pivot, stale) |
-| `drivers/` | driver-layer definitions (`net-core`, `storage-hba`, `nvidia`) |
-| `containers/` | `driver-devkit`, `store-packer`, `system-registry` |
-| `scripts/` | `build-base-rootfs.sh`, `build-edition-layer.sh` |
-| `keys/` | `stormcos.pub`, `qe.pub` |
+| `[esp]` | **stormuefi** — reads the boot pallet before a kernel exists |
+| `[[pallet]]` `kernel1` | kernel + initramfs + cmdline, `kind = boot` |
+| `[[pallet]]` `system1` | the goldens the node is made of, `kind = system` |
+| `[slab]` | the mutable end: the CoW clones everything actually runs from |
+
+**Nothing but goldens goes in a pallet**, and everything that runs — stormpump
+included — is a CoW clone taken from one. That is what the slab is for. A golden
+is minimal; the clone is what carries change.
+
+**A/B is a consequence, not a feature.** `kernel2` publishes *beside* `kernel1`
+and activation is a GPT attribute write — priority, tries, successful — so
+nothing in use is ever rewritten and fallback works by construction. The same
+pattern gives `system1`/`system2`, an `operator1`, and partner or customer
+pallets. Each is a slot, and each swaps independently: a z-stream that touches
+one set does not rewrite the others, so what did not change cannot break.
+
+**The boot chain, end to end:**
+
+```
+firmware → ESP → stormuefi          reads + verifies the boot pallet, selects with fallback
+         → kernel + initramfs + cmdline
+         → initramfs                attaches the slab, exports the boot volume as /dev/ublkb0
+         → switch_root              root is a CoW clone of a golden
+         → stormpump as PID1        starts the node's units — no systemd
+```
+
+`stormpump` reads a directory of units at boot and brings up what the node needs
+before anything external can ask it to. Adding a unit is a new file; reordering
+is a rename.
+
+**Retired on 2026-08-23:** `stormcos-builder` (superseded by the CLI above) and
+`rspacefs` (nothing sits between the root and its stormblock volume). Both repos
+are marked obsolete rather than deleted.
+
+**Not yet booted.** The spec, the script and the initramfs exist; no node has
+come up on them. Until one does, this section is a plan with code behind it, not
+a verified path.
 
 ---
 
@@ -193,7 +242,10 @@ Direction:
   container type** — the launcher half of a Rust CRI-O replacement.
 - **CRI-O is replaced by a Rust implementation** built around stormboot. This
   retires the last large non-Rust component in the node userland.
-- **New image build tooling** replaces the staged-inputs pipeline.
+- ~~**New image build tooling** replaces the staged-inputs pipeline.~~ **Done**
+  — it is `stormblock image build`; see [How it's built](#how-its-built).
+- **A Rust kubeboot** to bring the Rust Kubernetes side up, once the node
+  itself boots. Not started.
 
 - **stormpump** is the CRI-O replacement: **start and stop only, in
   milliseconds**. It does not pull. Traditional CRI-O's other jobs split out —
