@@ -1,0 +1,187 @@
+# Becoming a cluster
+
+**Status:** design. Nothing here is built yet.
+
+How a stormcos node that boots alone becomes one of several, without a second
+boot, and where each piece of the Kubernetes stack runs while that happens.
+
+## The rule this is built around
+
+**A node boots useful, alone, knowing nothing about a cluster.** Joining is a
+day-2 act performed on a running node, never a reason to install or reboot it.
+
+That is the opposite of the OpenShift model this replaces, where
+`install-config.yaml` decides a node's role before it exists, MachineConfig
+renders it into Ignition, and changing your mind costs a reboot. That model
+buys one thing — a node that is correct the first time it starts — and pays for
+it with a provisioning system, a rendering pipeline, and a reboot per decision.
+A node that is *already useful* does not need to be correct in advance.
+
+Concretely: an unjoined node runs its own storage, its own registry, its own
+control plane and its own node agent. It is a single-node cluster. You can put
+workloads on it. Joining it to another cluster changes which control plane it
+answers to, and nothing else about how it boots.
+
+## What runs, and what it is
+
+Everything is a container started by stormpump from a CoW clone of a golden;
+nothing is installed, and nothing pulls at boot.
+
+| Asset | Role | Present when |
+|---|---|---|
+| `stormblock` | storage engine; adopts the ublk devices from the initramfs, serves `/serve/v1` and the management API | always |
+| `registry` | image digests, clone minting | always |
+| `fastetcd` | the datastore | control plane only |
+| `rustkube-apiserver` | the API | control plane only |
+| `rustkube-controller-manager` | controllers | control plane only |
+| `rustkube-scheduler` | scheduling | control plane only |
+| `rustkube-node` | kubelet + kube-proxy + CNI plumbing | always |
+| `stormblock-csi` | PVCs, via the engine next door | always |
+| `cadvisor` | container metrics | always |
+| `network-operator` | reconciles Cilium from a `Network` CR | control plane only |
+| `system-operator` | day-1 storage sizing, device claim, node events | always |
+
+**A role is which assets are running, not a property baked into an image.**
+stormpump can start and stop an asset in milliseconds, so promoting or
+demoting a node is starting or stopping four containers — not an install, not
+a reboot, and not a different image. Every node ships every golden.
+
+## Joining
+
+The hard part is not the mechanism, it is being honest about the data.
+
+**Two running clusters cannot be merged.** Two Raft logs with independent
+histories have no common ancestor; there is no correct interleaving of them,
+and anything that claims to merge them is choosing a winner silently. So
+joining never merges. It **adopts**:
+
+- A node that has only ever bootstrapped itself has nothing worth keeping. Its
+  datastore holds the objects it created to describe itself, and those are
+  reconstructible. It discards them and adopts the cluster's.
+- A node that has been running workloads has state that is not reconstructible.
+  Joining such a node must be **refused**, with the objects that would be lost
+  named. The operator can export what matters and retry with `--adopt-cluster`,
+  which says the loss is intended.
+
+That distinction is the whole safety story, and it is checkable: a node knows
+whether anything other than its own bootstrap objects exists in its store.
+
+### Worker
+
+No datastore, so nothing to reconcile:
+
+1. `stormcos join <endpoint> --token <t> --role worker`
+2. Verify the endpoint's identity against the token's CA pin.
+3. Stop `fastetcd`, `rustkube-apiserver`, `-controller-manager`, `-scheduler`,
+   `network-operator`.
+4. Point `rustkube-node` at the cluster endpoint and restart it.
+5. The node registers itself; the cluster schedules to it.
+
+Seconds, no reboot, and reversible: `stormcos leave` starts the local control
+plane again and the node is a single-node cluster once more.
+
+### Control plane
+
+fastetcd is multi-node Raft, so a member is added rather than a log merged:
+
+1. Steps 1–2 as above, with `--role master`.
+2. Refuse if the local store holds anything beyond bootstrap (see above).
+3. Add this node to the cluster's fastetcd as a **learner** — it receives the
+   log without voting, so a slow or unreachable joiner cannot stall quorum.
+4. When caught up, promote to voter.
+5. Start the local apiserver, controller-manager and scheduler against the
+   now-multi-member store. They are replicas, not a second cluster.
+
+**Quorum is the operator's problem and must be stated as such.** Going from one
+member to two makes the cluster *less* available, not more: two members
+tolerate zero failures, where one tolerates zero but has no partner to
+disagree with. `join --role master` should say so and require `--yes` when it
+would leave an even member count.
+
+### The token
+
+A join token carries the endpoint, a CA pin, and an expiry. It is minted on a
+control-plane node (`stormcos token create --ttl 1h`) and is single-use by
+default. Nothing about it is in an image, so a node's identity is not decided
+before it boots — which is the point.
+
+## Choosing the network
+
+CNI is a **cluster** property, not a node property: nodes in one cluster must
+agree, and a node that has not joined has no cluster to agree with.
+
+- **Unjoined**, containers run on the host's network — which is what stormpump
+  already does with `profile host`. A single-node cluster needs no overlay, and
+  giving it one would be work undone at the first join.
+- **On joining**, the node reads the cluster's `Network` CR and
+  `network-operator` brings Cilium up to match. The choice — native routing,
+  VXLAN, eBPF host routing, masquerading — lives in that CR, once, in the
+  cluster.
+- **The first control-plane node** picks it: `stormcos init --network native`
+  writes the CR. Changing it later is a `Network` CR edit and a rolling
+  reconcile, which is the operator's job and not a reinstall.
+
+The node image therefore carries the Cilium container and no opinion about how
+it is configured.
+
+## Configuration, and where it comes from
+
+Three tiers, and nothing else:
+
+1. **The kernel command line** — only what is needed before storage exists:
+   which slab, which volume is root, what to mount, `ip=`, `stormpump.syslog=`,
+   `rd.stormblock.ntp=`. These cannot come from the cluster because they are
+   how the node gets far enough to have one.
+2. **The node's own data volume** — what it learned about itself: its identity,
+   its join state, its device claims. Written by the node, read by the node.
+3. **The cluster API** — everything a cluster agrees on: the `Network` CR,
+   registry configuration, storage classes, policy.
+
+There is no install-config, no MachineConfig, no rendering step and no Ignition.
+A node that has not joined is configured entirely by tier 1 and 2, and both are
+things it can be told at boot or discover for itself.
+
+## Custom resources
+
+The stack needs its own objects, and they belong with the component that
+implements them rather than in a central schema repo:
+
+| Kind | Owner | For |
+|---|---|---|
+| `Network` | `network-operator` | CNI style and its parameters |
+| `StorageDevice`, `NodeStorage` | `system-operator` | device claim, day-1 sizing |
+| `StormVolume`, `StormSnapshot` | `stormblock-operator` | volumes and snapshots as objects, beyond what CSI's PVC covers |
+| `StormTemplate` | `stormblock-operator` | sealed filesystem templates and their standing clones |
+| `Registry`, `RegistryMirror` | registry operator *(does not exist yet)* | registry configuration and mirroring as cluster state |
+
+PVCs need no new kind: `stormblock-csi` v0.2.0 already implements the CSI
+contract against the engine's `/v1` surface, so a `PersistentVolumeClaim` works
+the moment the driver is running. The `Storm*` kinds are for the things a PVC
+cannot express — a sealed template, a standing clone, a snapshot policy.
+
+## What is missing
+
+Repos that exist and are not yet integrated into the image:
+
+- `rustkube-node` — the node agent. Not cloned locally; no golden.
+- `network-operator`, `system-operator`, `cadvisor` — same.
+- `rustkube` v0.7.35, `fastetcd` v1.0.7, `stormblock-csi` v0.2.0 — built and
+  released, but no golden in the image.
+
+Work that does not exist anywhere yet:
+
+- `stormcos join` / `leave` / `init` / `token` — the commands above.
+- The bootstrap-only check that makes refusing a lossy join possible.
+- A registry operator and its CRs.
+- fastetcd learner-then-promote as a single supported operation rather than two
+  calls an operator has to sequence correctly.
+
+## Why not a config file
+
+Because a file describing a node has to be written by something that knows
+about the node before the node exists, and that something is a provisioning
+system. Every node that boots identically and discovers its role is a node that
+needs no such system, no rendering, and no reboot to change its mind. The
+cluster is the source of truth for everything a cluster agrees on; the command
+line is the source of truth for the handful of facts that must precede storage;
+nothing else needs a file.
