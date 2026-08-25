@@ -46,6 +46,58 @@ stormpump can start and stop an asset in milliseconds, so promoting or
 demoting a node is starting or stopping four containers — not an install, not
 a reboot, and not a different image. Every node ships every golden.
 
+## Seconds, not hours
+
+A cluster forms in **seconds**. That is a budget the design is held to, not an
+aspiration, and it is achievable only because of what has already been removed:
+
+| Step | Budget | Why it can be that fast |
+|---|---|---|
+| `init` on the first node | < 2 s | Write one CR and start four containers that are already on disk |
+| `join --role worker` | < 2 s | Stop four containers, repoint one, restart it |
+| `join --role master` | < 5 s + catch-up | Add a learner and start three containers; catch-up is bounded by how little bootstrap state there is |
+| Three-node cluster, nodes already up | **< 15 s** | The three above, in sequence |
+
+Nothing here installs, nothing pulls, and nothing renders a configuration. The
+containers are CoW clones of goldens already in the slab, and stormpump starts
+one in milliseconds. A role change is process control — that is the whole
+reason a role is not baked into an image.
+
+### What would destroy this
+
+Each of these is ordinary, reasonable-looking engineering that turns seconds
+into minutes, and two of them have already bitten this stack:
+
+- **Pulling anything at join time.** The moment a join needs an image that is
+  not in the slab, the budget is the network's, not ours. Everything a node
+  might need as a control-plane node ships in every node.
+- **Waiting for a poll interval instead of an event.** A reconciler that
+  notices on its next pass turns a millisecond into however long the loop is.
+  Join must be event-driven end to end; the loop is the fallback, not the
+  mechanism.
+- **Warming up before serving.** The registry currently builds six blank
+  filesystem templates at start-up and answers no HTTP until it finishes —
+  minutes, for work that only makes the *first* PVC of each size faster. A
+  warm-up must never gate readiness (stormblock-registry#20).
+- **Verifying more than was asked.** Every check that runs at join is paid at
+  every join. Checks belong in the console against running nodes, continuously,
+  where they cost nothing and can be fixed where they stand.
+
+### Measured, or it is not true
+
+The claim is only worth making if it is checked, so the number belongs in CI:
+bring up three nodes, `init` one, `join` two, and fail the run if it takes
+longer than the budget. Anything that regresses it then shows up as a failing
+test with a time in it, rather than as a cluster that quietly takes a minute.
+
+Boot time is a separate number and is **not** currently seconds — a node takes
+a couple of minutes from power to serving, most of it decompressing a 373 MB
+initramfs and walking every device for its driver. That is worth attacking on
+its own terms (a smaller initramfs for known hardware, drivers loaded from the
+root rather than the initramfs), but it is not what "a cluster in seconds"
+means: the nodes are up, and forming them into a cluster is the part that must
+not take an afternoon.
+
 ## Joining
 
 The hard part is not the mechanism, it is being honest about the data.
