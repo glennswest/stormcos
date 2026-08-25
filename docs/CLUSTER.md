@@ -124,6 +124,65 @@ agree, and a node that has not joined has no cluster to agree with.
 The node image therefore carries the Cilium container and no opinion about how
 it is configured.
 
+## The console
+
+The one part of the assisted-installer model worth keeping is that there is a
+**console** — somewhere to see the machines, decide what they are, and watch it
+happen. What is not worth keeping is what it is a console *over*.
+
+OpenShift boots a discovery ISO, inventories the hardware, runs validations,
+waits for everything to be perfect, and only then installs. Every check it runs
+is a *prediction* about a node that does not exist yet, the phase takes as long
+as it takes, and nothing is running at the end of it — the install still has to
+happen. The discovery phase exists because the booted node is useless: it
+cannot answer questions about itself as the thing it will become, so a separate
+phase is needed to ask them.
+
+Our node is useful the moment it boots. It pivots to disk, its storage engine
+adopts the devices, its registry and its control plane come up, and it is a
+working single-node cluster before anyone has decided anything about it. So
+discovery and installed are the same state, and the console is not an installer
+— it is a view of real nodes running real services.
+
+That changes what the console can promise:
+
+- **Every check is against the running thing.** "Storage is healthy" is the
+  engine's own `/serve/v1/ready`, not an inventory of disks that might work.
+  "The image store has what it needs" is a registry answering, not a manifest
+  being predicted. There is no gap between what was validated and what runs,
+  because they are the same process.
+- **Nothing is blocked on being perfect.** A node with a problem is a node that
+  is running with a problem, and it can be fixed where it stands. There is no
+  state in which a fault means starting the phase again.
+- **Forming a cluster is an action, not a phase.** Pick the first node, `init`;
+  pick the others, `join`. Each is seconds on a machine that was already
+  serving, and each is reversible.
+
+### Finding the nodes
+
+A node announces itself by existing. It already emits to the multicast group
+(`239.255.42.1:5514`) from the moment its network is up in the initramfs —
+hostname, boot id, and everything it is doing — so a console that joins the
+group sees every node on the segment with no configuration on either side.
+That is the same channel `mcastsyslog` reads, and the same reason it is
+multicast: nodes do not know who is listening, and listeners do not have to be
+registered.
+
+What the log stream does not carry is a node's *capabilities* — cores, memory,
+drives and their wear, which pallets it booted, whether it has joined anything.
+That wants a small periodic beacon alongside the logs rather than an inventory
+protocol: the console needs enough to list a node and decide it is a candidate,
+and everything else it can ask the node's own API for once it has an address.
+
+### What it is for after day 1
+
+The same thing. A console that is only an installer is abandoned the day the
+cluster exists, which is the day the interesting problems start. This one is a
+view of running nodes from the first boot onward: the same list, the same
+health, the same actions — join, promote, demote, drain, replace a disk. Day 2
+is not a later phase that needs different tooling; it is every day, including
+the first.
+
 ## Configuration, and where it comes from
 
 Three tiers, and nothing else:
