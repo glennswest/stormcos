@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### 2026-09-02
+- **docs:** `docs/BOOT.md` catches up with what forge actually is — images as
+  volumes in two `role = data` slabs (800 GB SSD hot, 2 TB spinning cool) rather
+  than files on a filesystem, so rebuilding the box into a stormcos node leaves
+  them alone. Records that `management.advertised_addr` has to be set or the
+  NVMe discovery log tells a booting machine to attach to `0.0.0.0`, that the
+  pool is not published raw, and what the tier migration measured.
 - **docs:** `docs/STORAGE.md` records adoption and what composition measured —
   102 volumes out of the served 10.21 image in about six seconds, and a 2.8 GB
   disk composed from five goldens for zero slots — and names what is still open:

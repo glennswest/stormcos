@@ -110,11 +110,47 @@ opens the slab in it exactly as it opens `/dev/sda`.
 
 ```
 forge.g16.lo  192.168.31.202
-  nqn.2026-09.lo.g16:stormcos  on :4420
-    nsid 1   /srv/goldens/stormcos-sno-10.20.img
-    nsid 2   /srv/goldens/stormcos-sno-10.21.img     ← current
+  sda  80 GB              system disk — replaced by a stormcos install
+  sdb  800 GB   SSD       tier hot   role data
+  sdd  2 TB     spinning  tier cool  role data
+  sdc  1.2 TB             the g16 control plane (fastetcd, rustkube-apiserver)
+
+  nqn.2026-09.lo.g16:stormcos  on :4420, advertising 192.168.31.202
+    volume stormcos-sno-10.21   ← current
+    volume stormcos-sno-10.20
   :9090  engine API      :5100  sbregistry
 ```
+
+Images are **volumes in a data slab**, not files on a filesystem, and both data
+drives carry `role = data` — identity and state that no install may reformat
+(#88). Rebuilding forge itself into a stormcos node therefore leaves every
+image where it is; only sda is replaced.
+
+**`management.advertised_addr` is not optional here.** The targets listen on a
+wildcard, which tells a caller nothing, and the fallback is loopback. Firmware
+booting over NVMe/TCP reads the address out of the discovery log, so a node
+pointed at an engine without it is told to attach to `0.0.0.0` — which is what
+this one reported until it was set.
+
+```
+$ nvme discover -t tcp -a 192.168.31.202 -s 4420
+subnqn:  nqn.2026-09.lo.g16:stormcos
+traddr:  192.168.31.202          ← was 0.0.0.0
+trsvcid: 4420
+```
+
+The drives themselves are deliberately *not* published as namespaces
+(`nvmeof.export_drives = false`): they are the pool the engine allocates from,
+and publishing them raw beside the volume exports would hand every initiator an
+unmanaged second writer into it.
+
+### Tiers, and what moves between them
+
+`sdb` is where builds land; `sdd` is where older images go.
+`POST /api/v1/volumes/{id}/tier` migrates a volume's extents to another tier
+online, one extent per lock cycle, so it keeps serving while it moves. Measured
+here: 5328 extents of a 32 GB image moved SSD → spinning, zero failures, and the
+image read back byte-identical.
 
 ### The image is built onto the machine that serves it
 
