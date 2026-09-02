@@ -3,6 +3,17 @@
 ## [Unreleased]
 
 ### 2026-09-02
+- **docs:** `docs/FORGE.md` — plan for **forge.g16.lo**, a dedicated artifact
+  host on `pve.g8.lo` that takes serving and registry off the build box.
+  `dev.g8.lo` keeps every build; what moves is the output, written straight
+  into forge's exported golden store so there is no build-then-copy step.
+  Goldens on NVMe, crate/container caches on SATA SSD, a ConnectX-5 SR-IOV VF
+  on the g16 fabric. Records two hardware facts that bound the design: the
+  card sits in a **PCIe 3.0 x4** slot, so the ceiling is ~31.5 Gb/s and not
+  100, and the link is **down** — `dsw1` has no port allocated to `pve`, which
+  is switch-side work the VM cannot do anything about.
+
+### 2026-09-02
 - **docs:** `docs/BOOT.md` gains **Booting the same image over NVMe/TCP** — the
   2026-09-01 `stormcos-sno.img` is served whole from `dev.g8.lo` as the
   serving engine's *drive*, so the namespace a node attaches is the disk byte
