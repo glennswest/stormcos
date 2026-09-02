@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 ### 2026-09-02
+- **docs:** `docs/STORAGE.md` gains **A disk that is a list of goldens** —
+  stormblock can now compose a volume from other volumes, sharing their extents
+  (`POST /api/v1/volumes/compose`), so a node's disk can be a map over goldens
+  instead of a copy of them. Records what it measured on forge (two goldens
+  composed, zero slots allocated) and the one thing still missing: the engine
+  does not open the slab inside an image it serves, so the goldens in 10.21 are
+  not addressable to compose from yet.
 - **docs:** Rewrite **Booting the same image over NVMe/TCP** in `docs/BOOT.md`
   around `stormcos-sno-10.21` on `forge.g16.lo`, and record the build path that
   produced it: the drive is created on the appliance, attached from the build

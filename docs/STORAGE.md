@@ -8,6 +8,48 @@ node's real capacity. But we also don't want the node to creep upward on its
 own until the disk is gone — the operator should be able to grow or move things
 deliberately. So sizing happens once, to a documented baseline, and stops.
 
+
+## A disk that is a list of goldens
+
+**Status: built and proven on forge, 2026-09-02.** The primitive works; nothing
+uses it yet.
+
+The layout above is written twice. Every golden is landed into a pallet
+partition *and* into the slab — 8.7 GB of pallet partitions plus 2.3 GB of slab
+for about 2.4 GB of distinct content, in the 10.21 image. Per node. A hundred
+nodes is a hundred copies of the same fedora, the same cilium, the same kernel.
+
+It does not have to be. A volume is an extent map over slab slots, and slots are
+already ref-counted and copy-on-write — that is how `fedora` and `fedora.golden`
+are two names for one 407 MB in every image we build. `POST
+/api/v1/volumes/compose` extends that outward: give it a name and a list of
+`{volume, at}` components and it builds a map that shares their slots.
+
+```
+POST /api/v1/volumes/compose
+{"name": "node-7", "components": [{"volume": "fedora.golden",  "at": 0},
+                                  {"volume": "cilium.golden",  "at": 1073741824}]}
+```
+
+Nothing is read and nothing is written. What it costs is the map. Measured on
+forge: two 64 MB goldens composed into a 128 MB disk moved the slab's free-slot
+count by **zero**, and the composition read back as `0xAA` at 0 and `0xBB` at
+64 MB. Writing to it copies on write, so the goldens it shares with are
+untouched — which is what makes one golden safe to hand to a fleet.
+
+Two placements are refused rather than accepted quietly, both because the
+failure would otherwise be silent: an offset that is not slot-aligned (an
+extent map cannot express it, so the component would land at the slot below)
+and two components that overlap (each would believe it owned the shared
+extent).
+
+**What is still missing before a fleet can use it.** The engine serving an
+image does not open the slab *inside* it, so the 51 goldens in
+`stormcos-sno-10.21.img` are not addressable as volumes — there is nothing to
+compose from yet. Adopting slabs found on a drive, non-destructively, is the
+next step, and after it a per-node disk is a map rather than 11 GB.
+
+
 ## The three sizes
 
 A volume has three distinct numbers, and conflating them is the usual source of
