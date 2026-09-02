@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### 2026-09-02
+- **docs:** Rewrite **Booting the same image over NVMe/TCP** in `docs/BOOT.md`
+  around `stormcos-sno-10.21` on `forge.g16.lo`, and record the build path that
+  produced it: the drive is created on the appliance, attached from the build
+  box over NVMe/TCP, built into in place, and detached — so a 32 GB image is
+  never copied. Notes the NSID-vs-device-name trap, and that the image carries
+  stormblock `54eed04` (the extent-size corruption fix).
 - **feat(infra):** **forge.g16.lo** built and serving — VM 2060 on `pve.g8.lo`,
   Fedora 43, 8 cores / 24 GB, management leg `192.168.8.151` and a g16 data leg
   `192.168.31.202/20` over the ConnectX-5. Goldens on 800 GB of NVMe

@@ -98,65 +98,62 @@ publish each as its own block device.
 
 ## Booting the same image over NVMe/TCP
 
-**Status: served and verified, 2026-09-02. Moved off the build box the same
-day.** The image a node would boot from its own disk is served whole from
-**`forge.g16.lo`**, and boot media exists that attaches it. No node has been
-booted from it yet.
+**Status: built and served, 2026-09-02.** `stormcos-sno-10.21` is served from
+`forge.g16.lo`, the asset host for g16. No machine has booted from it yet.
 
-> **The existing media points at a portal that is gone.** It was built with
-> `rd.stormblock.portal=192.168.8.150` (`dev.g8.lo`) baked into the command
-> line, and `dev` no longer serves — its `stormblock-serve` and `sbregistry`
-> were removed on 2026-09-02, because a box that compiles should not also be
-> the thing nodes fetch from. **That media must be rebuilt** against the portal
-> below before it will boot. See [FORGE.md](FORGE.md).
-
-Nothing about the image changes. `stormcos-sno-10.20.img` is the ordinary
-whole-disk golden — GPT, an ESP, `kernel1`/`system1`/`kube1`/`data1`, and the
-two slabs — and the serving engine simply opens it as **its drive**, so the
-namespace a node attaches is that disk, byte for byte. It is not copied into a
-volume and there is no slab inside a volume inside a slab: a netbooting node
-opens the namespace exactly the way a local node opens `/dev/sda`.
+Nothing about the image changes. It is the ordinary whole-disk golden — GPT,
+an ESP, `kernel1`/`system1`/`kube1`/`data1`, and the two slabs — and the
+serving engine opens it as **its drive**, so the namespace a machine attaches
+is that disk byte for byte. Firmware with an NVMe/TCP boot extension attaches
+it and boots its ESP exactly as it would a local disk; a node's own engine
+opens the slab in it exactly as it opens `/dev/sda`.
 
 ```
-forge.g16.lo    192.168.8.151 (mgmt)  ·  192.168.31.202 (g16, jumbo, 9000)
-  stormblock-serve.service        the image IS the drive it serves
-    drive   /srv/goldens/stormcos-sno-10.20.img   (a copy of the build output, on NVMe)
-    nvme    0.0.0.0:4420  nqn.2026-09.lo.g8:stormcos  nsid 1  = the whole 32 GB disk
-    api     :9090
-  sbregistry.service              the pallet/stack view of it, :5100 — owns no storage
+forge.g16.lo  192.168.31.202
+  nqn.2026-09.lo.g16:stormcos  on :4420
+    nsid 1   /srv/goldens/stormcos-sno-10.20.img
+    nsid 2   /srv/goldens/stormcos-sno-10.21.img     ← current
+  :9090  engine API      :5100  sbregistry
 ```
 
-Nodes attach over the **g16 leg**, `192.168.31.202` — the fabric they live on,
-reached over a ConnectX-5 on `dsw1 ethernet1/1/51` at MTU 9000. The `192.168.8`
-leg is management only.
+### The image is built onto the machine that serves it
 
-The node's side is one UKI on one ESP: EFI stub + kernel + initramfs + a
-command line with the portal baked in, at the removable-media path
-`/EFI/BOOT/BOOTX64.EFI`, so firmware boots it with no NVRAM entry.
+There is no copy step, and deliberately so: a 32 GB image moved after the fact
+is the whole cost of the operation, and the copy is a second chance to ship
+something other than what was built.
 
 ```
-rd.stormblock.portal=192.168.31.202 rd.stormblock.port=4420
-rd.stormblock.nqn=nqn.2026-09.lo.g8:stormcos rd.stormblock.nsid=1
-stormblock.volume=stormpump rd.stormblock.mount=<the same list the local cmdline carries>
+forge   POST /api/v1/drives {"path": "/srv/goldens/<name>.img",
+                             "size_bytes": 34359738368}   sparse; costs nothing
+        → the drive becomes namespace n, in config order
+dev     nvme connect -t tcp -a 192.168.31.202 -s 4420 -n nqn.2026-09.lo.g16:stormcos
+        deploy/build-image.sh /dev/nvmeXnY     ← builds straight into it
+        nvme disconnect
+forge   the image is simply there
 ```
 
-`stormnetboot-init` hands that to `stormblock boot-local --slab
-nvme-tcp://…?nsid=1 --volume stormpump`, which finds the system slab in the
-namespace and exports the erofs root as `/dev/ublkb0`. The only difference from
-a local boot is which device the slab arrived on.
+The build still runs on the build box — the cross-project rule has not moved —
+but its output device belongs to the appliance, so the bytes are written once,
+on the machine that keeps them. `stormblock image build` writes a block device
+in place rather than unlinking and recreating it (stormblock v13.0.1+), and the
+engine publishes every configured drive as its own namespace rather than only
+the first.
 
-**Verified:** the 32 GB namespace reads back byte-identical to the build output
-over NVMe/TCP (`sha256 d906c0e4…`), and all four pallets enumerate through it.
-That verification was done against `dev.g8.lo`; the golden now on forge is the
-same bytes (`d906c0e4…`, checked on both hosts before dev was retired), but
-**the namespace has not been re-read over the wire from forge.**
+**Check the NSID, not the device name.** The kernel names attached namespaces
+`/dev/nvmeXn1`, `n2`, … in discovery order, which need not match the NSID:
+here `/dev/nvme0n1` was NSID 2. `cat /sys/block/<dev>/nsid` is the answer, and
+writing 32 GB to the wrong one overwrites the previous golden.
 
-**Not verified:** no machine has booted from the media, and
-`stormnetboot-init` does not yet act on `rd.stormblock.mount`
-([stormnetboot#1](https://github.com/glennswest/stormnetboot/issues/1)) — it
-exports and mounts the root and nothing else, so a node that boots this way
-comes up on `stormpump` with all 43 service volumes unmounted. The command line carries the list
-regardless, so the media needs no rebuild when the initramfs learns to read it.
+**Verified:** the image reads back identical from both ends — `sha256
+80af4006…` over NVMe/TCP from the build box and from the file on forge — and
+all four pallets enumerate. It carries stormblock `54eed04`, so a node built
+from it runs an engine with the extent-size corruption fix in it.
+
+**Not verified:** no machine has booted from it, and `stormnetboot-init` does
+not yet act on `rd.stormblock.mount`
+([stormnetboot#1](https://github.com/glennswest/stormnetboot/issues/1)) — which
+matters only for the initramfs path, not for firmware that attaches the disk
+itself.
 
 ## Still open
 
