@@ -12,6 +12,19 @@
   hash `docs/BOOT.md` records. DNS + PTRs registered on both fabrics.
   **Not cut over:** dev's units are still running, `/srv/goldens` is not yet
   exported, and nothing has booted from forge.
+- **BREAKING:** **`dev.g8.lo` no longer serves anything.** `stormblock-serve`
+  is removed alongside `sbregistry` — unit, binaries and the pinned copies —
+  so `:4420`, `:9090` and `:5100` are all clear there and forge is the only
+  answerer for `nqn.2026-09.lo.g8:stormcos`. **The existing netboot media is
+  stale:** it has `rd.stormblock.portal=192.168.8.150` baked into its command
+  line and must be rebuilt against `192.168.31.202`. Nothing was attached when
+  the target went down. dev's build path is unaffected — builds invoke
+  `/build/cargo/stormblock/release/stormblock`, not the serving copy.
+- **docs:** `docs/BOOT.md` repointed from `dev.g8.lo` to `forge.g16.lo`,
+  including the baked portal in the UKI command line, and marked that the
+  NVMe/TCP read-back it records was verified against dev — the golden on forge
+  is byte-identical on disk, but the namespace has not been re-read over the
+  wire from forge.
 - **chore(infra):** **Remove `sbregistry` from `dev.g8.lo`** — unit, binary and
   its (empty) data directory. Serving from the build box is the habit this
   split exists to break: a `cargo` run that fills the SSD or pins every core

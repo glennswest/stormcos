@@ -17,6 +17,12 @@ and owns no compiling. Three jobs, one box:
 | The pallet/stack view of those goldens | `sbregistry` | `:5100` |
 | Destination for crates, container images and CI artifacts | (to be chosen) | — |
 
+**As of 2026-09-02 forge is the only host that does any of this.** Both units
+were removed from `dev.g8.lo` — not merely stopped: unit files, binaries and
+data directories are gone, so neither can be restarted there by habit or by
+accident. dev's build path is untouched; it invokes
+`/build/cargo/stormblock/release/stormblock`, never the pinned serving copy.
+
 **It does not build.** `dev.g8.lo` keeps every `cargo build`, and the
 cross-project rule in `~/CLAUDE.md` is unchanged. What moves is the *output*:
 forge exports its golden store, dev mounts it, and `stormblock image build
@@ -222,11 +228,13 @@ rather than headroom. **Measure the bridge before spending a reboot on it.**
 ## What is not done
 
 - **Nothing has booted from forge.**
-- **The cutover is half done.** `sbregistry` is **removed from dev** — unit,
-  binary and (empty) data directory — so forge is now the only registry, on
-  `:5100` over both legs. dev's **`stormblock-serve` is still running**, so two
-  hosts still answer for `nqn.2026-09.lo.g8:stormcos` on different addresses.
-  Retire dev's before pointing any boot media at forge.
+- **The existing boot media is stale.** It carries
+  `rd.stormblock.portal=192.168.8.150` — dev — baked into its command line, and
+  dev no longer serves. The media must be rebuilt against `192.168.31.202`
+  before it will boot. See [BOOT.md](BOOT.md).
+- **The namespace has not been read back over the wire from forge.** The golden
+  is verified identical on disk (`d906c0e4…`, checked on both hosts), but the
+  NVMe/TCP read-back that `BOOT.md` records was done against dev.
 - **`/srv/goldens` is not exported**, so builds do not yet land in place — the
   copy step this VM exists to remove is still there.
 - **No throughput measurement.** Every peer on g16 is either a Rose container

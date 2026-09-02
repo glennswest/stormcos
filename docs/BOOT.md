@@ -98,9 +98,17 @@ publish each as its own block device.
 
 ## Booting the same image over NVMe/TCP
 
-**Status: served and verified, 2026-09-02.** The image a node would boot from
-its own disk is served whole from `dev.g8.lo`, and boot media exists that
-attaches it. No node has been booted from it yet.
+**Status: served and verified, 2026-09-02. Moved off the build box the same
+day.** The image a node would boot from its own disk is served whole from
+**`forge.g16.lo`**, and boot media exists that attaches it. No node has been
+booted from it yet.
+
+> **The existing media points at a portal that is gone.** It was built with
+> `rd.stormblock.portal=192.168.8.150` (`dev.g8.lo`) baked into the command
+> line, and `dev` no longer serves — its `stormblock-serve` and `sbregistry`
+> were removed on 2026-09-02, because a box that compiles should not also be
+> the thing nodes fetch from. **That media must be rebuilt** against the portal
+> below before it will boot. See [FORGE.md](FORGE.md).
 
 Nothing about the image changes. `stormcos-sno-10.20.img` is the ordinary
 whole-disk golden — GPT, an ESP, `kernel1`/`system1`/`kube1`/`data1`, and the
@@ -110,20 +118,24 @@ volume and there is no slab inside a volume inside a slab: a netbooting node
 opens the namespace exactly the way a local node opens `/dev/sda`.
 
 ```
-dev.g8.lo
+forge.g16.lo    192.168.8.151 (mgmt)  ·  192.168.31.202 (g16, jumbo, 9000)
   stormblock-serve.service        the image IS the drive it serves
-    drive   /build/serve/goldens/stormcos-sno-10.20.img   (a copy of the build output)
+    drive   /srv/goldens/stormcos-sno-10.20.img   (a copy of the build output, on NVMe)
     nvme    0.0.0.0:4420  nqn.2026-09.lo.g8:stormcos  nsid 1  = the whole 32 GB disk
     api     :9090
   sbregistry.service              the pallet/stack view of it, :5100 — owns no storage
 ```
+
+Nodes attach over the **g16 leg**, `192.168.31.202` — the fabric they live on,
+reached over a ConnectX-5 on `dsw1 ethernet1/1/51` at MTU 9000. The `192.168.8`
+leg is management only.
 
 The node's side is one UKI on one ESP: EFI stub + kernel + initramfs + a
 command line with the portal baked in, at the removable-media path
 `/EFI/BOOT/BOOTX64.EFI`, so firmware boots it with no NVRAM entry.
 
 ```
-rd.stormblock.portal=192.168.8.150 rd.stormblock.port=4420
+rd.stormblock.portal=192.168.31.202 rd.stormblock.port=4420
 rd.stormblock.nqn=nqn.2026-09.lo.g8:stormcos rd.stormblock.nsid=1
 stormblock.volume=stormpump rd.stormblock.mount=<the same list the local cmdline carries>
 ```
@@ -135,6 +147,9 @@ a local boot is which device the slab arrived on.
 
 **Verified:** the 32 GB namespace reads back byte-identical to the build output
 over NVMe/TCP (`sha256 d906c0e4…`), and all four pallets enumerate through it.
+That verification was done against `dev.g8.lo`; the golden now on forge is the
+same bytes (`d906c0e4…`, checked on both hosts before dev was retired), but
+**the namespace has not been re-read over the wire from forge.**
 
 **Not verified:** no machine has booted from the media, and
 `stormnetboot-init` does not yet act on `rd.stormblock.mount`
