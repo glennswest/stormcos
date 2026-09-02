@@ -3,7 +3,28 @@
 ## [Unreleased]
 
 ### 2026-09-02
-- **docs:** `docs/FORGE.md` — plan for **forge.g16.lo**, a dedicated artifact
+- **feat(infra):** **forge.g16.lo** built and serving — VM 2060 on `pve.g8.lo`,
+  Fedora 43, 8 cores / 24 GB, management leg `192.168.8.151` and a g16 data leg
+  `192.168.31.202/20` over the ConnectX-5. Goldens on 800 GB of NVMe
+  (`/srv/goldens`), crate/container cache on 1.2 TB of SATA SSD (`/srv/cache`).
+  `stormblock-serve` (:4420, :9090) and `sbregistry` (:5100) running against a
+  golden verified `sha256 d906c0e4…` — byte-identical to dev's copy and to the
+  hash `docs/BOOT.md` records. DNS + PTRs registered on both fabrics.
+  **Not cut over:** dev's units are still running, `/srv/goldens` is not yet
+  exported, and nothing has booted from forge.
+- **fix(infra):** The 100G link came up after the cable was reseated. LLDP
+  identifies the far end as `dsw1` `ethernet1/1/51` (`to-pve-mellanox`), and an
+  untagged broadcast from `192.168.16.1` on the wire confirms it is an
+  **access port on the g16 fabric** — so the guest leg is untagged. `1/1/51`
+  was the GB10 port in the recorded plan.
+- **fix(infra):** SR-IOV is blocked on `pve` — `pci_enable_sriov failed : -12`,
+  "not enough MMIO resources", for even a single VF. The ConnectX-5 sits behind
+  a PCH root port with **LinkCap x4** and a 128 MB prefetchable window that the
+  two PF BARs already fragment. Shipped a plain `vmbr1` bridge over
+  `mlx100g0` instead: no reboot, reversible, and it keeps the shareability
+  SR-IOV was chosen for. Fixes recorded for later (`pci=realloc`,
+  `mstconfig NUM_OF_VFS=4`), both needing one hypervisor reboot.
+- **docs:** `docs/FORGE.md` — design and current state for **forge.g16.lo**, a dedicated artifact
   host on `pve.g8.lo` that takes serving and registry off the build box.
   `dev.g8.lo` keeps every build; what moves is the output, written straight
   into forge's exported golden store so there is no build-then-copy step.

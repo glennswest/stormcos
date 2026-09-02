@@ -1,8 +1,10 @@
 # forge.g16.lo — the artifact host
 
-**Status: planned, 2026-09-02.** Nothing below is built yet. This file is the
-intention; `CHANGELOG.md` records what actually landed, and every "verified"
-claim here has to be earned the same way the rest of the repo earns them.
+**Status: built and serving, 2026-09-02.** The VM exists, both legs are up,
+and `stormblock-serve` and `sbregistry` are running on it with the golden
+verified byte-identical to dev's. **No node has booted from it**, and the
+crate/container half is not started. What is verified is marked so; nothing
+else is claimed.
 
 ## What it is
 
@@ -41,13 +43,20 @@ no compiler on the box at all.
 
 ```
 pve.g8.lo
-  VM 2060  forge.g16.lo   8 cores · 24 GB (balloon floor 8 GB)
-    net0     virtio → vmbr0            192.168.8.151/24     management
-    hostpci0 ConnectX-5 VF (SR-IOV)    192.168.31.202/20    g16 data
-    scsi0    services-lvm-thin   80 G  /                    SATA SSD
-    scsi1    test-lvm-thin      800 G  /srv/goldens         NVMe
-    scsi2    services-lvm-thin 1200 G  /srv/cache           SATA SSD
+  VM 2060  forge.g16.lo   8 cores · 24 GB (balloon floor 8 GB)  Fedora 43 Cloud
+    net0  virtio → vmbr0   eth0  192.168.8.151/24   management, default route
+    net1  virtio → vmbr1   eth1  192.168.31.202/20  g16 data, no gateway
+    scsi0 services-lvm-thin   80 G  /              SATA SSD
+    scsi1 test-lvm-thin      800 G  /srv/goldens   NVMe, xfs, label `goldens`
+    scsi2 services-lvm-thin 1200 G  /srv/cache     SATA SSD, xfs, label `cache`
 ```
+
+`vmbr1` is a new bridge over `mlx100g0`, with **no host IP** — pve already
+reaches g16 through `vmbr0` and the default route, and addressing the bridge
+would make that asymmetric. The bridge exists to hand the wire to guests.
+
+forge keeps **one** default route, via g8. g16 is a directly connected /20, so
+every node on the fabric is reachable over `eth1` without a second gateway.
 
 Fedora 43 Cloud, matching `dev.g8.lo`, so a binary built on dev runs on forge
 without a libc argument.
@@ -84,49 +93,125 @@ The card is in a **PCIe 3.0 x4** slot. The ceiling is ~31.5 Gb/s — about
 everything uses today, and it is the number to design against. Moving the card
 to an x16 slot is the only thing that changes it.
 
-**And the link is currently down.**
+**The link is up (2026-09-02, after the cable was reseated).**
 
 ```
-mlx100g0  100G-SR4 MPO optic seated ("Cable plugged")
-          autoneg off, forced 100000baseCR4/SR4
-          Link detected: no — "No partner detected during force mode"
-mlx100g1  no transceiver
+mlx100g0  Speed: 100000Mb/s  Duplex: Full  Link detected: yes  <UP,LOWER_UP>
+mlx100g1  no transceiver — dark
 ```
 
-`dsw1` (Dell S5148F-ON) is not reachable from `pve`, and its recorded port plan
-assigns `1/1/49` to Rose, `1/1/50` to the 40G switch and `1/1/51` to the GB10 —
-**no port is allocated to `pve`**. So the g16 leg is switch-side work that has
-to happen whatever gets built in the VM:
+What is on the far end, from LLDP and from listening on the wire:
 
-- a QSFP28 port on `dsw1` assigned to forge, with a matching **SR4** optic
-  (the pve side is MPO parallel optic, not DAC — a DAC on the switch end will
-  not mate)
-- that port placed on the g16 fabric, and a decision on whether g16 arrives
-  **tagged or untagged** — the VF is configured untagged until this is known
-- link settings agreed: pve is forcing 100G with autoneg off
+```
+System Name       dsw1        Dell S5148F-ON, OS10 10.4.3.6
+Port ID           ethernet1/1/51
+Port Description  to-pve-mellanox
+```
 
-Until then forge is reachable on `192.168.8.151` only, and it can already take
-over serving over the 2.5 GbE path. It gets faster when the wire lands; nothing
-about the design changes.
+and an **untagged** broadcast from `192.168.16.1`, the g16 gateway. So
+`1/1/51` — the GB10 port in the old plan — has been repurposed to pve and is an
+**access port on the g16 fabric**. No VLAN tag; the guest leg is untagged.
 
-### Why SR-IOV and not passthrough
+Verified from forge over that leg: `192.168.16.1` and `192.168.31.252` both
+answer at ~0.26 ms. **Not verified: throughput.** Nothing on g16 that answers
+today runs `iperf3`, so the bridge has not been benched and the 31.5 Gb/s
+figure remains a slot calculation, not a measurement.
 
-The PF stays on the host and the VM gets a VF, so the same wire can carry a
-second consumer later without rebuilding forge. `sriov_totalvfs` is 8 and
-`intel_iommu=on iommu=pt` is already on the host cmdline. The cost is that all
-VFs share the same x4 slot budget — which, given the budget is 31.5 Gb/s and
-one consumer is planned, costs nothing today.
+Two tuning items left on the wire:
 
-## Build order
+- **MTU is 1500.** The g16 pool sets none. NVMe/TCP benefits materially from
+  9000, which needs the `dsw1` port, `vmbr1`, `mlx100g0` and forge's `eth1` to
+  agree. Not done.
+- pve forces 100G with autoneg off and the link came up, so this is settled in
+  practice.
 
-1. Enable and persist 8 VFs on `mlx100g0`; pin VF0's MAC; bind it to `vfio-pci`.
-2. Create VM 2060 from the Fedora 43 cloud image, disks as above.
-3. DNS: `forge.g16.lo` → `192.168.31.202` (+ PTR), `forge.g8.lo` → `192.168.8.151`.
-4. Install `stormblock` + `sbregistry` from dev's pinned copies; units repointed
-   from `/build/serve` to `/srv`.
-5. Export `/srv/goldens` to dev; dev builds straight into it.
-6. Cut over: stop the units on dev, start them on forge, update `docs/BOOT.md`.
-7. **Blocked on the switch:** bring the g16 leg up and re-measure.
+### SR-IOV was chosen and is blocked; the bridge is what shipped
+
+Enabling even a single VF fails:
+
+```
+mlx5_core 0000:85:00.0: not enough MMIO resources for SR-IOV
+mlx5_core 0000:85:00.0: mlx5_sriov_enable: pci_enable_sriov failed : -12
+```
+
+The topology says why:
+
+```
+00:06.0  cap x16, linked x8  → RTX 5060 Ti (passed to ai.g8.lo)  window 16704M
+80:1d.0  cap x4,  linked x4  → ConnectX-5                        window   128M
+```
+
+The card is behind a **PCH root port whose LinkCap is x4**, so it is
+architecturally x4 and no other PCH slot improves it. The only x16-capable
+port holds the GPU. That one slot is both why the window is 128 MB and why the
+ceiling is 31.5 Gb/s. Inside that window the two PFs take 32 MB + 16 MB each,
+and the VF aperture must be contiguous and aligned — with `NUM_OF_VFS 8` and
+`VF_LOG_BAR_SIZE 1` it does not fit anywhere in what is left.
+
+Two levers, both needing one reboot of the hypervisor:
+
+- **`pci=realloc`** on the pve cmdline — Linux discards firmware's BAR layout
+  and repacks that bridge's window. The window is 64-bit prefetchable above
+  4 GB, so there is room to grow into.
+- **`mstconfig -d 85:00.0 set NUM_OF_VFS=4`** (or 2) — shrinks the aperture the
+  kernel has to find. `mstflint` is installed on pve.
+
+Neither is done. **What shipped instead is `vmbr1`, a plain Linux bridge over
+`mlx100g0` with a virtio NIC (8 queues) into forge** — no reboot, reversible,
+and it preserves the shareability that SR-IOV was chosen for. Since the slot
+caps everything at 31.5 Gb/s anyway, SR-IOV would buy latency and host CPU
+rather than headroom. **Measure the bridge before spending a reboot on it.**
+
+## What is done
+
+1. ~~SR-IOV VFs~~ — blocked, see above. `vmbr1` bridge over `mlx100g0` instead.
+2. **VM 2060 created** from the Fedora 43 cloud image, disks and both legs as
+   above, `onboot 1`.
+3. **DNS registered.** `forge.g8.lo` → `192.168.8.151`, `forge.g16.lo` →
+   `192.168.31.202`, both with PTRs.
+4. **`stormblock` + `sbregistry` installed** from dev's pinned copies, units
+   repointed from `/build/serve` to `/srv`, both `active`, listening on
+   `:4420`, `:9090` and `:5100`.
+5. **Golden copied and verified** — `sha256 d906c0e4…`, identical to dev's copy
+   and to the hash `docs/BOOT.md` records for the namespace read back over
+   NVMe/TCP.
+
+## What is not done
+
+- **Nothing has booted from forge.** The cutover from `dev.g8.lo` has not
+  happened: dev's `stormblock-serve` and `sbregistry` are **still running**, so
+  two hosts currently answer for `nqn.2026-09.lo.g8:stormcos` on different
+  addresses. Retire dev's before pointing any boot media at forge.
+- **`/srv/goldens` is not exported**, so builds do not yet land in place — the
+  copy step this VM exists to remove is still there.
+- **No throughput measurement.** See above.
+- **The crate / container / artifact role is not started.** `/srv/cache` is an
+  empty 1.2 TB filesystem.
+
+## Notes for whoever rebuilds this
+
+**Use PVE's `ipconfig0`/`ipconfig1`, not a hand-written cloud-init v2 network
+snippet.** Two attempts at a snippet failed and the reason is worth keeping:
+the Fedora cloud image comes up as **`eth0`**, not `ens18`. A block keyed
+`mgmt0` with a `name: "en*"` match reads as a *rename request*, cloud-init
+cannot rename without a `macaddress` match, and the profile it writes then
+binds `interface-name=mgmt0` — an interface that does not exist — while
+NetworkManager's default DHCP profile quietly wins. Keying it `ens18` failed
+for the plainer reason that there is no `ens18`.
+
+**Binaries under `/srv` need an SELinux label.** They land `var_t` and systemd
+refuses to exec them with `203/EXEC Permission denied`. The fix is persistent,
+not a `chcon`:
+
+```bash
+semanage fcontext -a -t bin_t "/srv/serve/bin(/.*)?"
+restorecon -Rv /srv/serve/bin
+```
+
+**`eth1` will DHCP on g16 once** on a fresh boot before cloud-init applies the
+static, and microdns auto-registers the lease — which left a stale
+`forge.g16.lo` → `192.168.30.1` A record alongside the real one. Check the zone
+for a `source: dhcp` duplicate after any rebuild.
 
 ## Open
 
