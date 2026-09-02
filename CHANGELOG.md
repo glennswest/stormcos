@@ -12,6 +12,13 @@
   hash `docs/BOOT.md` records. DNS + PTRs registered on both fabrics.
   **Not cut over:** dev's units are still running, `/srv/goldens` is not yet
   exported, and nothing has booted from forge.
+- **chore(infra):** **Remove `sbregistry` from `dev.g8.lo`** — unit, binary and
+  its (empty) data directory. Serving from the build box is the habit this
+  split exists to break: a `cargo` run that fills the SSD or pins every core
+  should not be able to degrade what nodes fetch from. forge is now the only
+  registry, answering on `:5100` over both its legs. dev's
+  `stormblock-serve` is deliberately still running and still answers
+  `nqn.2026-09.lo.g8:stormcos` — that half of the cutover is not done.
 - **feat(infra):** **Jumbo frames on the g16 chain**, verified end to end —
   `dsw1 1/1/51` (already `mtu 9216`), `mlx100g0`, `vmbr1`, `tap2060i1` and
   forge's `eth1` all at 9000; `vmbr0`/`lan0` stay at 1500 on purpose. A

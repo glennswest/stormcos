@@ -221,10 +221,12 @@ rather than headroom. **Measure the bridge before spending a reboot on it.**
 
 ## What is not done
 
-- **Nothing has booted from forge.** The cutover from `dev.g8.lo` has not
-  happened: dev's `stormblock-serve` and `sbregistry` are **still running**, so
-  two hosts currently answer for `nqn.2026-09.lo.g8:stormcos` on different
-  addresses. Retire dev's before pointing any boot media at forge.
+- **Nothing has booted from forge.**
+- **The cutover is half done.** `sbregistry` is **removed from dev** — unit,
+  binary and (empty) data directory — so forge is now the only registry, on
+  `:5100` over both legs. dev's **`stormblock-serve` is still running**, so two
+  hosts still answer for `nqn.2026-09.lo.g8:stormcos` on different addresses.
+  Retire dev's before pointing any boot media at forge.
 - **`/srv/goldens` is not exported**, so builds do not yet land in place — the
   copy step this VM exists to remove is still there.
 - **No throughput measurement.** Every peer on g16 is either a Rose container
