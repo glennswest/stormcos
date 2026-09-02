@@ -24,10 +24,45 @@ accident. dev's build path is untouched; it invokes
 `/build/cargo/stormblock/release/stormblock`, never the pinned serving copy.
 
 **It does not build.** `dev.g8.lo` keeps every `cargo build`, and the
-cross-project rule in `~/CLAUDE.md` is unchanged. What moves is the *output*:
-forge exports its golden store, dev mounts it, and `stormblock image build
---out` writes into it directly. There is no build-then-copy step — the image
-is written once, where it will be served from.
+cross-project rule in `~/CLAUDE.md` is unchanged. What moves is the *output* —
+and it moves **by push, not by file**.
+
+> A build does not write a file into a directory on forge. It **pushes to the
+> registry**, and the engine behind it owns the bytes.
+
+`/srv/goldens` is only where a whole-disk *drive file* sits. The goldens
+themselves live **inside the stormblock engine**, which is exactly what
+sbregistry is a view of — it "owns no storage: every drive, pallet and clone it
+reports comes from the engine at `:9090`". Landing a build output as a file in
+an exported filesystem is not landing it in the golden store at all; it is the
+staging step the design exists to remove.
+
+The path is the OCI distribution API, `/v2/`, on `:5100`:
+
+```
+dev builds  →  push blobs + manifest to forge :5100/v2/…
+            →  sbregistry resolves content, calls /v1/pallets on the engine
+            →  the engine allocates, writes and verifies inside the partition
+```
+
+`sbregistry pallet push` defines a pallet and pushes its members; `pallet
+publish` puts it on a drive. A member may also be *by reference* — a layer
+whose annotations name an image digest resolves to a volume already in the
+engine rather than to bytes on disk, which is how an app pallet ships
+containers without re-encoding them. Nothing is copied, staged or untarred.
+
+**Verified 2026-09-02, from dev, over the g16 leg:**
+
+```
+GET  /v2/                                 200
+GET  /v2/_catalog                         200   {"repositories":[]}
+POST /v2/stormcos/test/blobs/uploads/     202 Accepted
+```
+
+so a build host can push to forge across the wire today. (The upstream README
+still claims the OCI distribution API is unimplemented — stale Phase 0 text,
+filed as
+[stormblock-registry#26](https://github.com/glennswest/stormblock-registry/issues/26).)
 
 ## Why it is not dev.g8.lo
 
@@ -235,8 +270,9 @@ rather than headroom. **Measure the bridge before spending a reboot on it.**
 - **The namespace has not been read back over the wire from forge.** The golden
   is verified identical on disk (`d906c0e4…`, checked on both hosts), but the
   NVMe/TCP read-back that `BOOT.md` records was done against dev.
-- **`/srv/goldens` is not exported**, so builds do not yet land in place — the
-  copy step this VM exists to remove is still there.
+- **Builds do not yet push here.** The golden on forge was copied by hand once.
+  The registry accepts pushes over `/v2/` from dev today; nothing in the build
+  drives it yet, so the copy step this VM exists to remove is still there.
 - **No throughput measurement.** Every peer on g16 is either a Rose container
   with no key access or a powered-off blade, so there is nothing to `iperf3`
   against. 31.5 Gb/s remains a slot calculation, not a measurement — and the
@@ -289,6 +325,9 @@ update the reservation when that happens.**
   is agreed as a role; *what serves them* is not chosen. Candidates: a crates.io
   mirror/`sparse` cache, and either `sbregistry` growing an OCI distribution
   face or a separate registry alongside it.
-- **The golden store export.** NFS is the obvious first cut and the wrong long
-  term answer for a box that already speaks NVMe/TCP. Starting with NFS.
+- **Wiring the build to the push.** The mechanism exists and is verified
+  reachable; what does not exist yet is the build actually doing it — dev still
+  produces `stormcos-sno-10.20.img` locally and it was copied here once by
+  hand. ~~NFS export~~ was considered and is wrong: it reintroduces the staging
+  step. Nothing is copied into a filesystem.
 - **`test-lvm-thin` naming** — see above.

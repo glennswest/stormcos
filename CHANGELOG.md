@@ -12,6 +12,14 @@
   hash `docs/BOOT.md` records. DNS + PTRs registered on both fabrics.
   **Not cut over:** dev's units are still running, `/srv/goldens` is not yet
   exported, and nothing has booted from forge.
+- **docs:** Correct how build output reaches forge. It lands **by push, not by
+  file**: `/srv/goldens` only holds a whole-disk drive file, while the goldens
+  live inside the stormblock engine that sbregistry is a view of. Writing an
+  image into an exported filesystem is not landing it in the golden store — it
+  is the staging step the design exists to remove. The earlier NFS-export plan
+  is dropped. Verified from dev over the g16 leg that forge accepts OCI pushes
+  today (`GET /v2/` 200, `POST /v2/{name}/blobs/uploads/` 202), so a build host
+  can push across the wire; what is missing is the build doing it.
 - **BREAKING:** **`dev.g8.lo` no longer serves anything.** `stormblock-serve`
   is removed alongside `sbregistry` — unit, binaries and the pinned copies —
   so `:4420`, `:9090` and `:5100` are all clear there and forge is the only
