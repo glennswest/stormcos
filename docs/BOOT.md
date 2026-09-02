@@ -137,9 +137,10 @@ a local boot is which device the slab arrived on.
 over NVMe/TCP (`sha256 d906c0e4…`), and all four pallets enumerate through it.
 
 **Not verified:** no machine has booted from the media, and
-`stormnetboot-init` does not yet act on `rd.stormblock.mount` — it exports and
-mounts the root and nothing else, so a node that boots this way comes up on
-`stormpump` with no service pallets mounted. The command line carries the list
+`stormnetboot-init` does not yet act on `rd.stormblock.mount`
+([stormnetboot#1](https://github.com/glennswest/stormnetboot/issues/1)) — it
+exports and mounts the root and nothing else, so a node that boots this way
+comes up on `stormpump` with all 43 service volumes unmounted. The command line carries the list
 regardless, so the media needs no rebuild when the initramfs learns to read it.
 
 ## Still open

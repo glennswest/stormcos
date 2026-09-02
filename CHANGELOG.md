@@ -13,6 +13,8 @@
   `rd.stormblock.mount`).
 - **docs:** Correct the "Diskless boot ... has not been worked" entry under
   Still open — it has been; what remains open is boot with no media at all.
+- **docs:** Link the unmounted-service-volumes gap to its tracking issue,
+  [stormnetboot#1](https://github.com/glennswest/stormnetboot/issues/1).
 
 ### 2026-08-19
 - **docs:** Rewrite `README.md` to document the **verified current state** of the
