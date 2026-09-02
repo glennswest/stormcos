@@ -117,13 +117,56 @@ answer at ~0.26 ms. **Not verified: throughput.** Nothing on g16 that answers
 today runs `iperf3`, so the bridge has not been benched and the 31.5 Gb/s
 figure remains a slot calculation, not a measurement.
 
-Two tuning items left on the wire:
+### Jumbo frames — done, and verified end to end
 
-- **MTU is 1500.** The g16 pool sets none. NVMe/TCP benefits materially from
-  9000, which needs the `dsw1` port, `vmbr1`, `mlx100g0` and forge's `eth1` to
-  agree. Not done.
-- pve forces 100G with autoneg off and the link came up, so this is settled in
-  practice.
+The g16 fabric runs 9000 and NVMe/TCP is the reason. **No reboot was needed
+for any of it**: MTU is live-settable on Linux. The one restart was forge
+itself, because a guest cannot raise its own MTU past the `host_mtu` the
+virtio device advertises — that is fixed at NIC creation, so the guest NIC has
+to be re-made with `mtu=9000`:
+
+```bash
+qm set 2060 --net1 virtio,bridge=vmbr1,queues=8,mtu=9000
+```
+
+The chain, all four links of which must agree:
+
+| Link | Where | Set by |
+|---|---|---|
+| `dsw1 ethernet1/1/51` | switch | already `mtu 9216` |
+| `mlx100g0` | pve | own stanza in `/etc/network/interfaces` |
+| `vmbr1` | pve | `mtu 9000` on the bridge |
+| `tap2060i1` | pve | `mtu=9000` on the guest NIC |
+| `eth1` | forge | NetworkManager `802-3-ethernet.mtu` |
+
+**Verified** from forge, with DF set, after a forge reboot *and* after an
+`ifreload -a` on pve:
+
+```
+frame 1500 → 192.168.16.1  PASS
+frame 9000 → 192.168.16.1  PASS
+```
+
+Since that path is forge → `dsw1 1/1/51` → `dsw1 1/1/49` → Rose, a 9000-byte
+frame arriving intact proves the switch port is still `mtu 9216` even though it
+was repointed away from the recorded `to-gb10` config.
+
+`192.168.31.252` fails at 9000 and passes at 1500. That is the microdns
+*container* on Rose, whose veth is 1500 — a container property, not a fabric
+one, and not on the path a booting node takes.
+
+**vmbr0 / lan0 stay at 1500 on purpose.** Only the g16 chain is jumbo.
+
+> **The trap, recorded because it cost a cycle here.** Setting the port MTU
+> from an `up` hook on the bridge does not survive. `up` fires only on
+> bring-up, so the next `ifreload -a` leaves `vmbr1` at 9000 and silently drops
+> `mlx100g0` back to 1500 — after which jumbo frames vanish while 1500-byte
+> traffic still works perfectly. `mlx100g0` needs its **own stanza** with its
+> own `mtu 9000` so ifupdown2 owns it. Re-verified by running `ifreload -a` and
+> re-testing.
+
+pve forces 100G with autoneg off and the link came up, so link settings are
+settled in practice.
 
 ### SR-IOV was chosen and is blocked; the bridge is what shipped
 
@@ -184,7 +227,10 @@ rather than headroom. **Measure the bridge before spending a reboot on it.**
   addresses. Retire dev's before pointing any boot media at forge.
 - **`/srv/goldens` is not exported**, so builds do not yet land in place — the
   copy step this VM exists to remove is still there.
-- **No throughput measurement.** See above.
+- **No throughput measurement.** Every peer on g16 is either a Rose container
+  with no key access or a powered-off blade, so there is nothing to `iperf3`
+  against. 31.5 Gb/s remains a slot calculation, not a measurement — and the
+  SR-IOV-versus-bridge question should not be settled until it is.
 - **The crate / container / artifact role is not started.** `/srv/cache` is an
   empty 1.2 TB filesystem.
 
@@ -208,10 +254,24 @@ semanage fcontext -a -t bin_t "/srv/serve/bin(/.*)?"
 restorecon -Rv /srv/serve/bin
 ```
 
-**`eth1` will DHCP on g16 once** on a fresh boot before cloud-init applies the
-static, and microdns auto-registers the lease — which left a stale
-`forge.g16.lo` → `192.168.30.1` A record alongside the real one. Check the zone
-for a `source: dhcp` duplicate after any rebuild.
+**`eth1` DHCPs on g16 once** on a fresh boot before cloud-init applies the
+static, and microdns auto-registers the lease. The first time this left a stale
+`forge.g16.lo` → `192.168.30.1` beside the real record; the second time — after
+re-creating the NIC for jumbo gave it a new MAC — the DHCP registration
+*replaced* the manual record outright.
+
+The fix is a **DHCP reservation** pinning the leg's MAC to its static address,
+so the transient lease registers the right thing instead of a wrong one:
+
+```bash
+curl -X POST http://192.168.31.252:8080/api/v1/dhcp/reservations \
+  -H 'Content-Type: application/json' \
+  -d '{"mac":"bc:24:11:bd:13:68","ip":"192.168.31.202","hostname":"forge","mtu":9000}'
+```
+
+It also hands out MTU 9000, so a DHCP path agrees with the static one. **Any
+change to forge's `net1` regenerates the MAC unless one is given explicitly —
+update the reservation when that happens.**
 
 ## Open
 

@@ -12,6 +12,25 @@
   hash `docs/BOOT.md` records. DNS + PTRs registered on both fabrics.
   **Not cut over:** dev's units are still running, `/srv/goldens` is not yet
   exported, and nothing has booted from forge.
+- **feat(infra):** **Jumbo frames on the g16 chain**, verified end to end —
+  `dsw1 1/1/51` (already `mtu 9216`), `mlx100g0`, `vmbr1`, `tap2060i1` and
+  forge's `eth1` all at 9000; `vmbr0`/`lan0` stay at 1500 on purpose. A
+  9000-byte frame with DF set reaches `192.168.16.1` and survives both a forge
+  reboot and an `ifreload -a` on pve. **No host reboot was required** — MTU is
+  live on Linux; the only restart was forge itself, because a guest cannot
+  exceed the `host_mtu` its virtio device advertises and that is fixed when the
+  NIC is created (`qm set 2060 --net1 ...,mtu=9000`).
+- **fix(infra):** Give `mlx100g0` its own stanza in `/etc/network/interfaces`
+  rather than setting its MTU from an `up` hook on `vmbr1`. The hook only fires
+  on bring-up, so an `ifreload -a` left the bridge at 9000 and silently dropped
+  the port to 1500 — jumbo frames disappear while 1500-byte traffic keeps
+  working, which is a hard failure to read. Caught by re-testing after the
+  reload.
+- **fix(infra):** Pin forge's g16 MAC with a microdns DHCP reservation
+  (`192.168.31.202`, MTU 9000). `eth1` DHCPs once on a fresh boot before
+  cloud-init applies the static, and microdns auto-registers it: the first time
+  that added a stale `forge.g16.lo` → `192.168.30.1`, and after the NIC was
+  re-created for jumbo (new MAC) the DHCP record *replaced* the manual one.
 - **fix(infra):** The 100G link came up after the cable was reseated. LLDP
   identifies the far end as `dsw1` `ethernet1/1/51` (`to-pve-mellanox`), and an
   untagged broadcast from `192.168.16.1` on the wire confirms it is an
