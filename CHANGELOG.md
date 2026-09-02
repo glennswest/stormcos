@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### 2026-09-02
+- **docs:** `docs/BOOT.md` gains **Booting the same image over NVMe/TCP** — the
+  2026-09-01 `stormcos-sno.img` is served whole from `dev.g8.lo` as the
+  serving engine's *drive*, so the namespace a node attaches is the disk byte
+  for byte and a netbooting node opens it exactly as a local node opens
+  `/dev/sda`. Records the portal, the baked command line, what is verified
+  (the 32 GB namespace reads back identical to the build output) and what is
+  not (nothing has booted from it, and `stormnetboot-init` does not yet act on
+  `rd.stormblock.mount`).
+- **docs:** Correct the "Diskless boot ... has not been worked" entry under
+  Still open — it has been; what remains open is boot with no media at all.
+
 ### 2026-08-19
 - **docs:** Rewrite `README.md` to document the **verified current state** of the
   built artifact rather than the target design. Findings from mounting release

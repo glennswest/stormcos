@@ -96,6 +96,52 @@ by digest, so signing the pallet covers the combination without fusing anything.
 That keeps the members separately addressable — which is what lets stormuefi
 publish each as its own block device.
 
+## Booting the same image over NVMe/TCP
+
+**Status: served and verified, 2026-09-02.** The image a node would boot from
+its own disk is served whole from `dev.g8.lo`, and boot media exists that
+attaches it. No node has been booted from it yet.
+
+Nothing about the image changes. `stormcos-sno-10.20.img` is the ordinary
+whole-disk golden — GPT, an ESP, `kernel1`/`system1`/`kube1`/`data1`, and the
+two slabs — and the serving engine simply opens it as **its drive**, so the
+namespace a node attaches is that disk, byte for byte. It is not copied into a
+volume and there is no slab inside a volume inside a slab: a netbooting node
+opens the namespace exactly the way a local node opens `/dev/sda`.
+
+```
+dev.g8.lo
+  stormblock-serve.service        the image IS the drive it serves
+    drive   /build/serve/goldens/stormcos-sno-10.20.img   (a copy of the build output)
+    nvme    0.0.0.0:4420  nqn.2026-09.lo.g8:stormcos  nsid 1  = the whole 32 GB disk
+    api     :9090
+  sbregistry.service              the pallet/stack view of it, :5100 — owns no storage
+```
+
+The node's side is one UKI on one ESP: EFI stub + kernel + initramfs + a
+command line with the portal baked in, at the removable-media path
+`/EFI/BOOT/BOOTX64.EFI`, so firmware boots it with no NVRAM entry.
+
+```
+rd.stormblock.portal=192.168.8.150 rd.stormblock.port=4420
+rd.stormblock.nqn=nqn.2026-09.lo.g8:stormcos rd.stormblock.nsid=1
+stormblock.volume=stormpump rd.stormblock.mount=<the same list the local cmdline carries>
+```
+
+`stormnetboot-init` hands that to `stormblock boot-local --slab
+nvme-tcp://…?nsid=1 --volume stormpump`, which finds the system slab in the
+namespace and exports the erofs root as `/dev/ublkb0`. The only difference from
+a local boot is which device the slab arrived on.
+
+**Verified:** the 32 GB namespace reads back byte-identical to the build output
+over NVMe/TCP (`sha256 d906c0e4…`), and all four pallets enumerate through it.
+
+**Not verified:** no machine has booted from the media, and
+`stormnetboot-init` does not yet act on `rd.stormblock.mount` — it exports and
+mounts the root and nothing else, so a node that boots this way comes up on
+`stormpump` with no service pallets mounted. The command line carries the list
+regardless, so the media needs no rebuild when the initramfs learns to read it.
+
 ## Still open
 
 - **Signature verification.** Members are digest-checked against a manifest;
@@ -112,5 +158,7 @@ publish each as its own block device.
   and an unsigned one is refused — correct, and it means the kernel member needs
   signing independently of the pallet's digest. shim stays a cost of Secure Boot
   rather than of the loader choice.
-- **Diskless boot.** Everything above assumes firmware can reach an ESP.
-  Network boot puts the floor somewhere else and has not been worked.
+- **Diskless boot without media of any kind.** The NVMe/TCP path below still
+  needs an ESP to hold the UKI — a USB stick or an SSD, one partition. Removing
+  even that means UEFI HTTP Boot or a BMC's virtual media handing the machine
+  the same UKI, which is `stormnetboot-server`'s job and is not wired up here.
