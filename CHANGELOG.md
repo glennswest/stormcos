@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### 2026-09-02
+- **docs:** `docs/STORAGE.md` records adoption and what composition measured —
+  102 volumes out of the served 10.21 image in about six seconds, and a 2.8 GB
+  disk composed from five goldens for zero slots — and names what is still open:
+  a composed disk is a volume, not yet a bootable whole-disk image.
 - **docs:** `docs/STORAGE.md` gains **A disk that is a list of goldens** —
   stormblock can now compose a volume from other volumes, sharing their extents
   (`POST /api/v1/volumes/compose`), so a node's disk can be a map over goldens

@@ -43,11 +43,44 @@ extent map cannot express it, so the component would land at the slot below)
 and two components that overlap (each would believe it owned the shared
 extent).
 
-**What is still missing before a fleet can use it.** The engine serving an
-image does not open the slab *inside* it, so the 51 goldens in
-`stormcos-sno-10.21.img` are not addressable as volumes — there is nothing to
-compose from yet. Adopting slabs found on a drive, non-destructively, is the
-next step, and after it a per-node disk is a map rather than 11 GB.
+### Reaching the goldens inside an image
+
+An appliance handed a whole-disk image serves it as a namespace, and until it
+opens the slab *inside* that image the goldens are not addressable — there is
+nothing to compose from. `POST /api/v1/drives/{id}/adopt` opens them where they
+lie: every slab in the drive's partitions, and the volume records each carries,
+restored into the live map with nothing written.
+
+On forge, `stormcos-sno-10.21.img` gave up its data and system slabs and **102
+volumes in about six seconds** — the 51 goldens among them (8.2 GB virtual,
+2.3 GB allocated) and the clones that share their slots.
+
+A slab whose slot size disagrees with the engine's extent size is refused, both
+sizes named. Adoption is a door into the engine from a disk someone else
+formatted, and that mismatch is what corrupted the serving path.
+
+### What it costs, measured
+
+Composed from five of those goldens — `stormpump`, `fedora`, `cilium`, `qemu`,
+`modules`:
+
+```
+free slots before compose: 21973
+free slots after  compose: 21973      delta 0
+node-disk-1: 2.8 GB addressable, 1.5 GB of golden content
+first MiB of the composition  4aee70b9abacec1e
+first MiB of stormpump.golden 4aee70b9abacec1e
+```
+
+A 2.8 GB disk that costs nothing but its map, reading back as the goldens it
+names. A hundred of those is still one set of goldens.
+
+**Still open:** a composed disk is a volume, not yet a bootable whole-disk
+image — it has no GPT of its own and the pallet partitions are not part of it,
+because pallet members are laid down as partition bytes rather than as slab
+extents. Making the GPT and the pallet headers themselves a map over shared
+extents is what turns this from a saving on goldens into a per-node disk that
+is entirely a map.
 
 
 ## The three sizes
