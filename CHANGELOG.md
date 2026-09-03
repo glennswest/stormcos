@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### 2026-09-03
+- **docs:** `docs/BOOT.md` gains **Which image a machine boots** — a
+  `boothost/<service-tag>` synonym, claimed in one request that returns both the
+  copy-on-write clone and the `nvme-tcp://` URI reaching it. Records why the
+  mapping does not belong in DHCP, why the service tag beats a MAC, and the one
+  piece still missing: the NVMe discovery log is the same for every initiator,
+  though the connect already carries the asking host's NQN.
+
 ### 2026-09-02
 - **docs:** `docs/BOOT.md` catches up with what forge actually is — images as
   volumes in two `role = data` slabs (800 GB SSD hot, 2 TB spinning cool) rather

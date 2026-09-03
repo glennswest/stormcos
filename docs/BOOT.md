@@ -191,6 +191,66 @@ not yet act on `rd.stormblock.mount`
 matters only for the initramfs path, not for firmware that attaches the disk
 itself.
 
+## Which image a machine boots
+
+A machine has to be told, and the honest question is where that decision lives.
+It is a fleet decision — *this box runs 10.22* — so it belongs next to the
+images, not in the network.
+
+It is keyed on the **service tag**, because that identifies the machine rather
+than one of its network cards and survives a card being swapped, which a MAC
+does not. A synonym in a `boothost` namespace is the decision written down:
+
+```
+POST /api/v1/synonyms                  boothost/C2NR0Q2 -> stormcos-sno-10.22
+POST /api/v1/synonyms/boothost/C2NR0Q2/claim
+  -> clone   boothost-C2NR0Q2   copy-on-write of the sealed golden, costing
+                                nothing until the machine writes
+  -> attach  nvme-tcp://192.168.31.202:4420/nqn.2026-09.lo.g16:stormcos?nsid=3
+```
+
+**One request, and the answer is bootable.** A claim that returned only a volume
+id would leave firmware knowing a volume exists and still having to ask where —
+a second request from a client whose whole state machine is *get an address,
+attach it, boot*, with a window in between where the claim is held and nothing
+is served. The claim carries the tuple instead. An export that already exists is
+reused rather than a second one minted, because the nsid is part of the address
+and a fresh one would change it under whoever holds the old one.
+
+Moving a machine to a new image is one `PUT` on its name; putting it back is
+`rollback`, which goes *forward* in version — a client that saw the bad publish
+has to see a change when it is undone.
+
+### Why not DHCP
+
+DHCP can carry a pointer: microdns already has `next_server`, `boot_file_efi`,
+`ipxe_boot_url` and `root_path` per reservation. It is still the wrong home.
+
+- **A lease is not a source of truth.** The mapping would live in the network
+  layer while the thing it names lives on the appliance — two places to change,
+  and a way for them to disagree.
+- **It does not survive the boot method.** Firmware with an NVMe/TCP boot
+  extension takes its target from its own configuration, not from a DHCP option.
+  A mapping that exists only in DHCP stops working the moment the boot path
+  changes.
+- **One static string cannot be balanced.** A synonym can answer the same name
+  with a different location per asker; a DHCP option cannot.
+
+DHCP keeps the job it is good at: giving the machine an IP.
+
+### What is still missing
+
+NVMe already carries the identity — every connect presents a **host NQN**, and
+the engine parses it (`fabric.rs`, `hostnqn` at offset 512 of the connect data)
+and logs it. Set a machine's host NQN from its service tag and the appliance
+knows who is asking before anything else happens.
+
+What it cannot yet do is *answer differently*: `build_discovery_log_page` takes
+a flat list, so the discovery log is the same for every initiator. Make it
+resolve `boothost/<tag>` for the asking host and the last manual step goes away
+— a machine connects to the discovery subsystem and is told exactly its own
+image, with no claim call in the firmware at all.
+
 ## Still open
 
 - **Signature verification.** Members are digest-checked against a manifest;
