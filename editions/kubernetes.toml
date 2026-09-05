@@ -136,7 +136,7 @@ run = "deployment"          # host-network + control-plane-scheduled, so it can
 name = "cilium-agent"
 kind = "container"
 source = "upstream:cilium"  # precompiled CO-RE eBPF also baked into the rootfs
-image = "quay.io/cilium/cilium:v1.19.6"
+image = "quay.io/cilium/cilium:v1.20.1"
 run = "daemonset"           # rendered + reconciled by network-operator
 
 [[component]]
@@ -144,7 +144,7 @@ name = "cilium-operator"
 kind = "container"
 source = "upstream:cilium"  # Cilium's OWN control plane (IPAM, identity GC) —
                             # distinct from our network-operator
-image = "quay.io/cilium/operator-generic:v1.19.6"
+image = "quay.io/cilium/operator-generic:v1.20.1"
 run = "deployment"          # rendered + reconciled by network-operator
 
 [[component]]
@@ -153,7 +153,7 @@ kind = "container"
 source = "upstream:cilium"  # versioned independently of Cilium; the tag encodes
                             # an Envoy version + build + sha, not derivable from
                             # the Cilium version
-image = "quay.io/cilium/cilium-envoy:v1.36.9-1782267392-edeb3f2af56c37c407efa1f63f0b32f595399bbc"
+image = "quay.io/cilium/cilium-envoy:v1.37.5-1786810558-766ccfb37260a43e9d228837aa84ce3faf9f64e7"
 run = "daemonset"           # rendered + reconciled by network-operator
 
 [[component]]
