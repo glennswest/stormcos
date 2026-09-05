@@ -3,6 +3,19 @@
 ## [Unreleased]
 
 ### 2026-09-05
+- **release:** **stormcos-sno 10.26** — completes the 4K boot chain
+  (stormcos#32). The only change from 10.25 is the ESP bootloader,
+  **stormuefi 0.5.1 -> 0.5.2**. 10.25 fixed the producer side; what that
+  exposed was the consumer side, where 0.5.1 read the GPT header at a
+  hardcoded 512-byte LBA 1 and so found no GPT and reported **0 pallets** on a
+  correct 4K image — a Dell R230 booting `boothost/C2NR0Q2` over NVMe/TCP
+  reached the image bootloader and stopped there. 0.5.2 probes the GPT LBA
+  size (4096, 512, 2048, and the device block size) and uses whichever puts
+  `EFI PART` at LBA 1. Verified on the claimed clone a machine actually
+  attaches: GPT at byte 4096, **4 STORMPAL pallets**, and `BOOTX64.EFI`
+  reporting `stormuefi 0.5.2`. `boothost/C2NR0Q2` -> 10.26 (v4); 10.25
+  demoted to the cool tier as a rollback target.
+
 - **release:** **stormcos-sno 10.25** published on forge — the first image whose
   GPT and ESP match the medium it is served on. Verified on the served 4096-byte
   namespace rather than on a file: `EFI PART` at byte 4096, zeros at 512, seven
