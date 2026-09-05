@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### 2026-09-05
+- **release:** **stormcos-sno 10.25** published on forge — the first image whose
+  GPT and ESP match the medium it is served on. Verified on the served 4096-byte
+  namespace rather than on a file: `EFI PART` at byte 4096, zeros at 512, seven
+  partitions, `p1` typed *EFI System*, and the ESP mounting with `BOOTX64.EFI`.
+  54 components with per-component digests; `boothost/C2NR0Q2` points at it.
+  Built directly onto the volume over NVMe/TCP — nothing copied, no tarball.
+- **fix:** stormcos#31, both halves, in stormblock v13.5.0. `image build` wrote
+  the GPT at LBA 1 in *512-byte* sectors while every medium it lands on presents
+  4096, so the header sat at byte 512 and every reader looked at 4096, found
+  zeros, and concluded the disk had no partition table. The ESP had the matching
+  fault — `const SECTOR = 512` — so once found it still would not mount
+  (`FAT-fs: logical sector size too small for device`). Both now take the block
+  size from the device. One consequence is real and correct: at 4096-byte
+  sectors a 64 MiB ESP is FAT16, which UEFI accepts.
+- **note:** 10.24 was published and then lost before it could be booted — a
+  stormblock durability fault (a data slab's metadata region was a flat 4 MiB
+  while the record it had to hold was 11 MB, and every failed write was a
+  warning the operation ignored). Fixed in stormblock v13.5.0; forge's data
+  slabs were reformatted with regions sized from the drive (100 MiB and 128 MiB
+  per copy, from 2 MiB). 10.25 is the rebuild and it survives a restart.
+
 ### 2026-09-03
 - **docs:** `docs/BOOT.md` gains **Which image a machine boots** — a
   `boothost/<service-tag>` synonym, claimed in one request that returns both the
