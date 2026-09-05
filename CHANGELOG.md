@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### 2026-09-05
+- **release:** **stormcos-sno 10.27** — the first image a diskless machine can finish booting. 10.26 got the R230 through firmware into Linux; it then died in the initramfs looking for its root on a local disk that holds no slab. 54 components, `boothost/C2NR0Q2` -> 10.27 (v5), 10.26 demoted to cool.
+  - **boot:** one image serves both lives — it tries the local slab and asks the appliance when the disk holds none, so the bootstrap boot asks and the installed node stops asking, with no command line rewritten between them. The uplink is chosen by carrier and speed rather than kernel enumeration order (the R230 bridged a dead Mellanox port and sat in DHCP for four minutes). An initiator now presents the host NQN the firmware composed instead of a fleet-wide constant.
+  - **microcode:** the image ships it. Nodes ran whatever their BIOS had — the R230's is dated 31 Jan 2018, with MDS, TAA, SRBDS, MMIO Stale Data and GDS all `Vulnerable ... no microcode`. `GenuineIntel.bin` (152 revisions) and `AuthenticAMD.bin` now lead the initramfs as an uncompressed cpio.
+  - **stormdrive v0.8.0** — the firmware update engine, API and UI, shipping for the first time. It had never built: the `SG_IO` ioctl request type differs between glibc and musl, and the goldens build reported "not built" and carried on, so the golden was absent and stormconsole shipped without its stormdrive panel.
+  - **stormconsole** with the stormdrive plugin, now that there is a stormdrive to plug in.
+  - **cilium 1.18.1 -> 1.20.1**, agent and operator, with the independently-pinned `cilium-envoy` tag. `editions/kubernetes.toml` declared v1.19.6 while the golden shipped v1.18.1 and nothing caught it.
+  - **provenance:** every golden's recorded source is now the one it was built from (stormpump 61c6c7a). The `coredns` golden had claimed to be upstream Go coredns when it is built from stormcoredns, and cilium claimed 1.18.1 while shipping 1.20.1.
+
 - **release:** **stormcos-sno 10.26** — completes the 4K boot chain
   (stormcos#32). The only change from 10.25 is the ESP bootloader,
   **stormuefi 0.5.1 -> 0.5.2**. 10.25 fixed the producer side; what that
