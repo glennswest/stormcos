@@ -101,21 +101,45 @@ Every input is a blob volume named by its content digest, written once, ever.
 `deploy/compose-release.py` in stormpump runs the three compositions from the
 same `image.toml` that `image build` reads, so the layout is declared once.
 
-**Measured, 10.38 on forge (2026-09-07):**
+**Measured, 10.39 on forge (2026-09-07):**
 
 ```
-stormcos-sno-10.38            32.0 GB, 7 partitions, GPT in 4096-byte LBAs
+stormcos-sno-10.39            32.0 GB, 7 partitions, GPT in 4096-byte LBAs
   esp                          64 MB   shared (one ESP volume, content-addressed)
   kernel1 system1 kube1 data1          composed pallets, headers written
   stormblock-data             8.0 GB   composed slab: 16 goldens, 32 volumes, 19 MB written
   stormblock                 15.6 GB   composed slab: 34 goldens, 68 volumes, 39 MB written
-slots spent for the release:  148   (1 MiB each; 83 of them were the kernel and
-                                     initramfs blobs, uploaded once and reused from here)
+slots spent for the release:  163   (1 MiB each; 98 of them the new initramfs blob)
 ```
 
-10.35, built the copying way, allocated 10.8 GB. Attached from the build box
-and inspected, 10.38 reads as a disk should: every pallet found, both slabs
-opening with every golden and its first clone mapped.
+10.35, built the copying way, allocated 10.8 GB of its own.
+
+### The layout is still written twice — but only on paper
+
+The duplication this page opens with is still in the image, and now it can be
+counted rather than estimated:
+
+| | |
+|---|---|
+| distinct content, in 53 content-addressed blob volumes | 8.41 GB |
+| what the four pallets map | 8.35 GB |
+| what the two slabs map | 8.29 GB |
+| what the disk maps | 16.64 GB |
+| **mapped ÷ distinct** | **1.98×** |
+
+Every golden is described twice: once as a pallet member, once as a slab
+golden. What changed is that both descriptions now point at the *same slots*,
+so the appliance stores one copy — the whole 32 GB release cost 163 slots.
+The 16.64 GB a volume listing reports is the map, counted at both offsets
+(stormblock#103).
+
+It is not free everywhere. A node that installs onto its own disk writes both,
+and pays 16.6 GB of a 32 GB disk for 8.4 GB of content. Collapsing it means a
+slab whose goldens are the pallet's extents rather than copies of them, which
+a slab cannot express today: a slab owns its slots. Filed as stormpump#23.
+
+Attached from dev and inspected, the disk reads as a disk should: every pallet
+found, both slabs opening with every golden and its first clone mapped.
 
 
 ## The three sizes
