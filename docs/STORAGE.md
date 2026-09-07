@@ -75,12 +75,33 @@ first MiB of stormpump.golden 4aee70b9abacec1e
 A 2.8 GB disk that costs nothing but its map, reading back as the goldens it
 names. A hundred of those is still one set of goldens.
 
-**Still open:** a composed disk is a volume, not yet a bootable whole-disk
-image — it has no GPT of its own and the pallet partitions are not part of it,
-because pallet members are laid down as partition bytes rather than as slab
-extents. Making the GPT and the pallet headers themselves a map over shared
-extents is what turns this from a saving on goldens into a per-node disk that
-is entirely a map.
+### A release that is entirely a map (2026-09-07)
+
+That gap is closed. A release is now assembled from three compositions and
+copies nothing:
+
+| piece | how | what is written |
+|---|---|---|
+| each pallet | `POST /api/v1/volumes/compose/pallet` over the members' blob volumes | the pallet header |
+| each slab | `POST /api/v1/volumes/compose/slab` over the goldens' blob volumes | superblock, slot table, `volumes.dat`, one slot per stamped clone |
+| the disk | `POST /api/v1/volumes/compose/disk` over the ESP, the pallets and both slabs | the GPT, minted once per layout |
+
+The slab was the last copy. `image build` laid it by writing every golden into
+it — the same bytes the pallets already carried, written a second time, and the
+bulk of every release. A composed slab (stormblock v13.7.0) is formatted inside
+a fresh volume; each golden's slots are taken from the nested slab explicitly,
+since a thin volume maps nothing until written and nothing is going to be
+written; and those slots are mapped onto the blob volume's slots through the
+engine's extent map. The nested slot size is the engine's, so a nested slot
+*is* an engine slot. The first clones are CoW snapshots inside the slab, and
+the one write a clone costs is the slot its stamped superblock sits in (#76).
+A node opens it as it opens any slab.
+
+Every input is a blob volume named by its content digest, written once, ever.
+`deploy/compose-release.py` in stormpump runs the three compositions from the
+same `image.toml` that `image build` reads, so the layout is declared once.
+
+MEASURED_10_38
 
 
 ## The three sizes
