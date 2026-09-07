@@ -150,7 +150,13 @@ file-based build copied into the slab.
 10.39   pallets 8.35 GB + slabs 8.29 GB  ->  disk maps 16.64 GB   1.98x
 10.40   pallets 0.11 GB + slabs 8.29 GB  ->  disk maps  8.40 GB   1.00x
 distinct content on the appliance: 8.41 GB
+10.47   right-sized, read-only, uploaded sparse   ->  disk maps 2.40 GB
 ```
+
+**10.47 maps 2.40 GB against 2.35 GB of actual content.** The 8.41 GB the
+rows above measure against was never content: it was goldens sized 2.2x what
+they hold, formatted with a journal and a 5% reserve a read-only filesystem
+can never use, and uploaded zeros and all.
 
 Four partitions instead of seven, and verified by attaching it: all 41 volumes
 the command line mounts, plus the root, present across the two slabs' 100
