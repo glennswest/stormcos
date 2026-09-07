@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### 2026-09-07
+- **release:** **stormcos-sno 10.38** — the first release that is assembled, not copied. Every earlier image was written golden by golden into a 32 GB file and that file into a volume; 10.38 is a map: 52 content-addressed blob volumes (written once, reused), four pallets composed over them, one shared ESP, and — new in **stormblock v13.7.0** — both slabs composed too (`compose/slab`: the superblock, slot table and `volumes.dat` written, every golden's slots the blob's slots, each first clone a CoW snapshot inside the slab). The disk is a GPT over all of it. Cost of the release: **148 slots** (148 MiB), of which 83 were the kernel and initramfs blobs going up for the first time; the slabs wrote 19 MB and 39 MB. 10.35 allocated 10.8 GB. Published with a 69-entry manifest; `boothost/C2NR0Q2` -> 10.38 (v14), 10.35 demoted to cool. Not yet booted on the R230.
+  - **found on the way:** 10.36 and 10.37 (composed on 2026-09-07 morning) were never bootable — no slab partitions, and their `kernel1` pallet carried a kernel and initramfs of zeros: a failed upload had left both blobs empty, open and still exported, and the next run reused them by name. The script now reuses a blob only when it is sealed with content, withdraws a failed attach's export, and states the placement role on every compose (the empty kernel blob had been recorded `system` on a data-only appliance, which made `compose/pallet` ask for a slab forge has not got).
+  - **docs:** `docs/STORAGE.md` — a release that is entirely a map, with the measurement.
+
 ### 2026-09-05
 - **release:** **stormcos-sno 10.27** — the first image a diskless machine can finish booting. 10.26 got the R230 through firmware into Linux; it then died in the initramfs looking for its root on a local disk that holds no slab. 54 components, `boothost/C2NR0Q2` -> 10.27 (v5), 10.26 demoted to cool.
   - **boot:** one image serves both lives — it tries the local slab and asks the appliance when the disk holds none, so the bootstrap boot asks and the installed node stops asking, with no command line rewritten between them. The uplink is chosen by carrier and speed rather than kernel enumeration order (the R230 bridged a dead Mellanox port and sat in DHCP for four minutes). An initiator now presents the host NQN the firmware composed instead of a fleet-wide constant.

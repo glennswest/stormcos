@@ -101,7 +101,21 @@ Every input is a blob volume named by its content digest, written once, ever.
 `deploy/compose-release.py` in stormpump runs the three compositions from the
 same `image.toml` that `image build` reads, so the layout is declared once.
 
-MEASURED_10_38
+**Measured, 10.38 on forge (2026-09-07):**
+
+```
+stormcos-sno-10.38            32.0 GB, 7 partitions, GPT in 4096-byte LBAs
+  esp                          64 MB   shared (one ESP volume, content-addressed)
+  kernel1 system1 kube1 data1          composed pallets, headers written
+  stormblock-data             8.0 GB   composed slab: 16 goldens, 32 volumes, 19 MB written
+  stormblock                 15.6 GB   composed slab: 34 goldens, 68 volumes, 39 MB written
+slots spent for the release:  148   (1 MiB each; 83 of them were the kernel and
+                                     initramfs blobs, uploaded once and reused from here)
+```
+
+10.35, built the copying way, allocated 10.8 GB. Attached from the build box
+and inspected, 10.38 reads as a disk should: every pallet found, both slabs
+opening with every golden and its first clone mapped.
 
 
 ## The three sizes
