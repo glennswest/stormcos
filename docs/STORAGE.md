@@ -133,10 +133,33 @@ so the appliance stores one copy — the whole 32 GB release cost 163 slots.
 The 16.64 GB a volume listing reports is the map, counted at both offsets
 (stormblock#103).
 
-It is not free everywhere. A node that installs onto its own disk writes both,
-and pays 16.6 GB of a 32 GB disk for 8.4 GB of content. Collapsing it means a
-slab whose goldens are the pallet's extents rather than copies of them, which
-a slab cannot express today: a slab owns its slots. Filed as stormpump#23.
+It was not free everywhere. A node that installs onto its own disk writes what
+the image describes, and that was 16.6 GB of a 32 GB disk for 8.4 GB of
+content.
+
+**Collapsed in 10.40 (`--layout slim`).** Not by teaching a slab to reference
+foreign extents, which it cannot do — by not laying down the partitions
+nothing reads. Firmware reads the ESP, then the boot pallet, for a kernel, an
+initramfs and a command line; everything after that comes out of the slab,
+because `rd.stormblock.mount=` names slab volumes and the `/pallets/...` paths
+it mounts them at are mount points, not partitions. `system1`, `kube1` and
+`data1` are opened at no point in a boot: they are a staging area the
+file-based build copied into the slab.
+
+```
+10.39   pallets 8.35 GB + slabs 8.29 GB  ->  disk maps 16.64 GB   1.98x
+10.40   pallets 0.11 GB + slabs 8.29 GB  ->  disk maps  8.40 GB   1.00x
+distinct content on the appliance: 8.41 GB
+```
+
+Four partitions instead of seven, and verified by attaching it: all 41 volumes
+the command line mounts, plus the root, present across the two slabs' 100
+volumes. The spec did not change — the layout is a composition choice, which
+is what stormpump#20 said it would become once releases were compositions.
+
+The golden and its first clone inside each slab are not a second copy either:
+the clones cost 42 MB in total, the slots their stamped superblocks sit in,
+against 5.3 GB of goldens they share.
 
 Attached from dev and inspected, the disk reads as a disk should: every pallet
 found, both slabs opening with every golden and its first clone mapped.
