@@ -1,6 +1,22 @@
 # Changelog
 
 ## [Unreleased]
+### 2026-09-20
+- **docs:** `docs/ADDING-A-COMPONENT.md` — how to put a component into the
+  node image (#43). The recipe previously existed only as an example to copy,
+  and you had to already know which example and which lines: adding a service
+  is twelve edits across `build-goldens.sh` and `image.toml`. Covers the three
+  ways in and how to choose, the `<name>`/`-data`/`-logs` triple, sizing, the
+  health probe, and what the build audit refuses.
+- The two traps are documented first because both are invisible until a node
+  boots: `-data` belongs to the `data1` pallet and the `[[data_slab.golden]]`
+  list, not `system1`/`[[slab.golden]]` — get it wrong and the next install
+  destroys the service's state, which is the whole reason the data slab
+  exists. A third is recorded that nothing else states: the blanks loop
+  derives its guard by uppercasing the component name, so a hyphenated name
+  produces an invalid variable, the guard never matches, and the `-data` and
+  `-logs` filesystems are silently never cut.
+
 ### 2026-09-20 — 10.86
 - **fix:** 10.85 shipped a rebuilt `sc` and booted the old one. The fedora
   golden — where `/usr/local/bin/sc` lives — was keyed on its base image and

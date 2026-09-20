@@ -1,0 +1,324 @@
+# Adding a component to the node image
+
+This is the recipe that previously existed only as an example to copy, where
+you had to already know which example and which lines (stormcos#43).
+
+It lives here rather than in stormpump because it spans three repos' models —
+stormpump's build, stormcos's pallets, stormblock's goldens — and none of them
+owns it alone. The files you will edit are stormpump's.
+
+**Read §The two traps before you start.** Both are invisible until a node
+boots, and one of them destroys a service's state on the next install.
+
+---
+
+## What a component is
+
+A component is a thing the node image carries. Every component becomes a
+**golden**: a sealed, read-only ext4 filesystem built once and cloned onto
+each node. `docs/RUNTIME.md` gives the pipeline:
+
+```
+source → container image → stormblock golden → pallet → image
+```
+
+A node carries every golden. What makes a node *run* one is a `start` line in
+`/etc/stormpump/boot.d/*`, and nothing else. That is the whole promotion
+model: **promotion is more `start` lines, not an install.** A worker and a
+control-plane node are the same image with different `start` lines, which is
+why a sno can become any node type without being rebuilt.
+
+---
+
+## The three ways in — choose one
+
+| You have | Use | Example in the tree |
+|---|---|---|
+| A Rust daemon that runs under `stormd` | `service_golden` | `stormlb`, `stormdrive`, `stormconsole`, `cadvisor` |
+| A released container image | `golden_from_registry` | `cilium`, `busybox`, `hubble-relay` |
+| A tarball, or a directory you assemble | `golden_from_tar`, `golden_from_dir` | `coredns`, the kernel `modules` golden |
+
+**`service_golden` is the common case and the rest of this document.** It is
+also the one that does the most for you: it builds the musl binary, stages a
+`stormdbase` root, writes the service's config and a `stormd` config to
+supervise it, and creates the `-data` and `-logs` volumes.
+
+If you are adding a released image instead, the only decisions are a line in
+`deploy/pinned-images.txt` — **by digest, never a tag** — and a
+`golden_from_registry <name> <size>` call. A tag is a name someone else
+controls and can move under you; the cilium 1.18.1→1.20.1 upgrade sat
+half-done for days because a version variable and the golden it produced both
+looked exactly like success.
+
+---
+
+## The name triple
+
+A service is three goldens, and they do not all go to the same place:
+
+| Golden | Holds | Pallet | Slab | Mounted at |
+|---|---|---|---|---|
+| `<name>` | the binary and its config — read-only | `system1` | `[[slab.golden]]` | `/pallets/<name>` |
+| `<name>-logs` | what it writes to `/var/log/stormd` | `system1` | `[[slab.golden]]` | `/logs/<name>` |
+| `<name>-data` | its state, in `/var/lib/<name>` | **`data1`** | **`[[data_slab.golden]]`** | `/data/<name>` |
+
+### The two traps
+
+Both are about `-data`, both are invisible until a node boots, and neither is
+guessable.
+
+**1. `-data` goes in a different pallet from the code.** `<name>` and
+`<name>-logs` are `system1`; `<name>-data` is `data1`. Put `-data` in
+`system1` and **the next install destroys the service's state**, because the
+system slab is the part an install re-clones and the data slab is the part it
+keeps. That is the entire reason the data slab exists (stormpump#12).
+
+**2. `-data` goes in a different slab list.** `[[data_slab.golden]]`, not
+`[[slab.golden]]` — the same reasoning, spelled separately, and the two lists
+sit about 150 lines apart in `image.toml`.
+
+The rule underneath both: **a volume that cannot be recreated does not live in
+the half that gets re-cloned.**
+
+One more that is not a trap but a rule: **one writer per volume.** Several
+containers writing one ext4 filesystem at once corrupts it. That is why every
+service gets its own `-data` and `-logs` rather than sharing.
+
+---
+
+## The walkthrough
+
+Twelve edits in two files, in the order the build reads them. `stormlb` is the
+reference implementation — it is small, it is a plain daemon, and it is
+complete. Grep it when a step is unclear.
+
+### `stormpump/deploy/build-goldens.sh`
+
+**1 — where the source is** (with the other `*_SRC` lines, ~:65)
+
+```bash
+MYTHING_SRC="${MYTHING_SRC:-/root/mything}"
+```
+
+**2 — the components table** (~:179). `name|dir|binaries|required`. `no`
+means the image still builds when this source tree is absent.
+
+```
+mything|$MYTHING_SRC|mything|no
+```
+
+The build **refuses a dirty or stale source tree**. An image built from
+uncommitted work cannot be reproduced, rolled back to, or described by the
+commit the manifest records. `ALLOW_DIRTY=1` and `ALLOW_BEHIND=1` exist and
+you should not use them for anything you intend to ship.
+
+**3 — the built flag** (~:574). Read by every guard after it.
+
+```bash
+MYTHING_BUILT="$HAVE_mything"
+```
+
+**4 — the boot.d stanza**, inside the stormpump golden (~:1950, beside
+stormlb's). This is what PID 1 reads to know the workload exists:
+
+```
+volume  myt      /pallets/mything
+volume  mytdata  /data/mything
+volume  mytlogs  /logs/mything
+spec    mything
+  domain    container
+  root      myt
+  profile   host
+  share     uts
+  mount     mytdata /var/lib/mything
+  mount     mytlogs /var/log/stormd
+  logs      combined
+  argv      /stormd
+```
+
+**5 — the `start` line** (~:1996). Declaring a spec does not run it.
+
+```bash
+[ -n "${MYTHING_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   mything
+UNIT
+```
+
+Put it inside the `if [ "$PROFILE" = sno ]` block if it should follow the
+control plane, or outside it if every node runs it — stormdrive starts
+everywhere because a node's drives are worth watching regardless; the console
+does not, because a console on every node is three consoles disagreeing.
+
+**6 — the golden, and the `else` branch** (~:4180):
+
+```bash
+if [ -n "${MYTHING_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    service_golden mything 32M "$MYTHING_SRC" 9099 \
+'[server]
+listen = "0.0.0.0:9099"' /healthz
+else
+    drop_stale_golden mything
+    drop_stale_golden mything-data
+    drop_stale_golden mything-logs
+fi
+```
+
+`drop_stale_golden` is not optional. Without it, removing a component leaves
+its golden behind and the image carries something no longer built from
+anything — which is the class of failure the build audit exists to catch.
+
+**7 — the blanks loop** (~:4351). This is what actually *cuts* the `-data` and
+`-logs` filesystems:
+
+```bash
+for who in stormdrive stormstorage stormconsole cadvisor stormlb mything; do
+```
+
+Forget this one and the `-data` golden is a pallet member that does not
+exist. `check-image-spec.py` cannot catch it — it validates the spec, and the
+spec is correct; the golden is simply never made.
+
+**Your component's name must uppercase into a valid shell variable.** That
+loop derives the guard by uppercasing the name:
+
+```bash
+var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
+[ -n "${!var:-}" ] || continue
+```
+
+so `mything` becomes `MYTHING_BUILT` and works, while `my-thing` becomes
+`MY-THING_BUILT`, which is not a variable name — the guard silently never
+matches and the blanks are never cut. Every service in that list is a single
+word for exactly this reason. If your daemon's name has a hyphen, either give
+the golden a one-word name or add it to the loop by hand instead.
+
+### `stormpump/deploy/image.toml`
+
+**8, 9 — members of `system1`** (~:203):
+
+```toml
+{ name = "mything",      role = "service", kind = "raw", file = "build/goldens/mything.img" },
+{ name = "mything-logs", role = "logs",    kind = "raw", file = "build/goldens/mything-logs.img" },
+```
+
+**10 — member of `data1`** (~:323) — *not* `system1`:
+
+```toml
+{ name = "mything-data", role = "data", kind = "raw", file = "build/goldens/mything-data.img" },
+```
+
+**11 — the system slab** (~:561):
+
+```toml
+[[slab.golden]]
+name = "mything"
+from = "pallet:system1/mything"
+
+[[slab.golden]]
+name = "mything-logs"
+from = "pallet:system1/mything-logs"
+```
+
+**12 — the data slab** (~:405) — *not* `[[slab.golden]]`:
+
+```toml
+[[data_slab.golden]]
+name = "mything-data"
+from = "pallet:data1/mything-data"
+```
+
+**And the cmdline.** Three mounts appended to `rd.stormblock.mount=` on the
+single `cmdline` line (~:131):
+
+```
+,mything:/pallets/mything,mything-data:/data/mything,mything-logs:/logs/mything
+```
+
+That line is about 4,000 characters. A missing comma, or a name that does not
+match the pallet member, is a volume that silently is not mounted — and if
+stormblock cannot find one it exits during early boot, which means no root
+device either, so the node dies entirely for a missing log volume.
+
+---
+
+## Sizing
+
+Goldens are ext4 and **cannot grow after they are sealed.** Size is the
+argument to `service_golden`, and it is the filesystem size, not the content
+size — a golden currently costs about **2.2× its contents** in filesystem
+overhead (stormpump#24). A 10 MB binary does not fit in a 16 MB golden.
+
+Start at `32M` for a single Rust daemon. If the build says the filesystem is
+full, raise it; there is no cost to a golden being larger than needed beyond
+the image, because the disk is composed by sharing extents and an unwritten
+block occupies nothing.
+
+---
+
+## The health probe
+
+`service_golden`'s sixth argument is the health path, and **it is not
+assumed**:
+
+| Service | Path |
+|---|---|
+| stormdrive, stormstorage | `/api/v1/health` |
+| stormconsole | `/healthz` |
+| stormlb | `/healthz` |
+
+The default is `/api/v1/health`. A probe against a path your service does not
+have fails for ever and **restarts a working process** — and the symptom, a
+service that will not stay up, points at the service rather than at the probe.
+
+If your daemon takes flags rather than a TOML config, pass the argv as the
+seventh argument. cadvisor does: assuming `--config` gave it an argument it
+did not understand, and a service that exits on its own command line looks
+like a service that is broken.
+
+---
+
+## Check before you build
+
+```bash
+cd stormpump && python3 deploy/check-image-spec.py    # defaults to deploy/image.toml
+```
+
+It catches the errors whose symptom names a consumer rather than the thing
+that was never created — a volume in `rd.stormblock.mount=` with no slab
+golden, a `pallet:` reference that resolves to nothing, an identity or state
+volume left in the system slab. Two of those happened in one afternoon adding
+Cilium and stormconsole, and both cost a full build and a boot to find.
+
+It validates the **spec**. It cannot tell you that you forgot step 7.
+
+Then:
+
+```bash
+ssh root@dev.g8.lo 'cd /root/stormpump && ./deploy/build-goldens.sh'
+```
+
+Builds are incremental — a new component rebuilds its own golden and the
+stormpump golden whose boot.d stanza changed, not all fifty. Expect a minute
+or two, not nineteen.
+
+---
+
+## What the build will refuse
+
+- **a dirty source tree** — commit it, or the manifest's commit is a claim
+  rather than a fact
+- **a source tree behind `origin/main`** — an image built from a stale
+  checkout is missing the commit the build was for, and the symptom is
+  indistinguishable from the fix not working
+- **a golden with no provenance** — every golden records what it was built
+  from, and one that cannot say is rebuilt rather than skipped
+
+---
+
+## Related
+
+- `docs/RUNTIME.md` §Build pipeline — the shape, one level up
+- `docs/STORAGE.md` — goldens, slabs, clones and why nothing is copied
+- `docs/CLUSTER.md` — what `start` lines mean for a node's role
+- stormcos#43 — this document, and the `add-component` generator that should
+  eventually make most of it unnecessary
