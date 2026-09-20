@@ -1,6 +1,23 @@
 # Changelog
 
 ## [Unreleased]
+### 2026-09-20 — 10.85
+- **fix:** hubble-relay has never started. It exited on every boot with
+  `unknown flag: --config`, and since a container in CrashLoopBackOff does not
+  change a pod's phase, `get pods` showed it Running throughout. Upstream
+  passes `serve` alone; the relay already defaults to the path the flag named.
+  Verified against the pinned cilium 1.20.1 chart. It also now has the
+  writable `/tmp` upstream gives it — needed here regardless, because the root
+  is a sealed golden.
+- **fix:** `sc get nodes` printed an empty STATUS column, because it read
+  `status.phase` and nodes do not have one. State now comes from the `Ready`
+  condition, `Unknown` kept distinct from `NotReady`. AGE is an age rather
+  than a raw timestamp. `sc get pods` gained READY, RESTARTS and IP — the
+  columns that made the relay's crash loop visible.
+- **fix:** the build ledger recorded `0 0` goldens and binaries for every
+  release ever composed; bash was expanding awk's `$1`. Per-build manifests
+  are intact, so earlier releases remain recoverable.
+
 
 ### 2026-09-08
 - **release:** **stormcos-sno 10.62** — a node boots, runs, and can now be watched. Confirmed on the R230 repeatedly overnight: firmware claim, kernel, appliance found through DHCP option 17, slab attached, forty-odd volumes mounted, `switch_root`, apiserver, controller-manager, scheduler and kubelet all ready, and every service port answering.
