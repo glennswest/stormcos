@@ -1,6 +1,18 @@
 # Changelog
 
 ## [Unreleased]
+### 2026-09-20 — 10.86
+- **fix:** 10.85 shipped a rebuilt `sc` and booted the old one. The fedora
+  golden — where `/usr/local/bin/sc` lives — was keyed on its base image and
+  the build recipe, not on the four CLIs it bakes in, so a new `sc` left it
+  "unchanged". The build skipped it, the release composed, the node booted,
+  and nothing reported the discrepancy. Its key now covers each binary, with
+  a missing one keyed `absent`; the tool list is read once by both the key
+  and the install loop.
+- Verified on the R230: 18/18 pods `1/1` with zero restarts, hubble-relay
+  listening on `:4245` and connected to peer `storm-06f96d` at
+  `192.168.30.2:4244` — it had never started successfully before this.
+
 ### 2026-09-20 — 10.85
 - **fix:** hubble-relay has never started. It exited on every boot with
   `unknown flag: --config`, and since a container in CrashLoopBackOff does not
