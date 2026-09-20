@@ -86,6 +86,27 @@ service gets its own `-data` and `-logs` rather than sharing.
 
 ---
 
+## The generator
+
+Most of what follows is mechanical, so it is generated:
+
+```bash
+scripts/add-component.py mything --port 9099 --health /healthz
+```
+
+**Dry run is the default** and printing the diff is as much the point as
+making it — twelve edits scattered over 4,300 lines of shell and 600 of TOML
+is hard to hold in your head, and the diff is the only view that shows all of
+them at once. `--write` applies them; nothing is ever committed, and the TODO
+comments it leaves are yours to write.
+
+It refuses a hyphenated name, a name already in the build, and a port already
+in use — see §The two traps and §7 for why the first of those matters. After
+`--write` it runs `check-image-spec.py` for you.
+
+Read the rest of this section anyway. The generator makes the edits; it does
+not tell you which decisions were yours, and the two traps are decisions.
+
 ## The walkthrough
 
 Twelve edits in two files, in the order the build reads them. `stormlb` is the

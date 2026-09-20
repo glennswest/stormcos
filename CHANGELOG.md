@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 ### 2026-09-20
+- **feat:** `scripts/add-component.py` — generates the twelve edits that add a
+  component to the image (#43), with `scripts/test-add-component.py` beside
+  it. Dry run is the default and the diff is the primary output: twelve edits
+  over 4,300 lines of shell and 600 of TOML is not something to hold in your
+  head. It refuses the three mistakes that are invisible until a node boots —
+  a hyphenated name, a duplicate name, a port already in use — and runs
+  `check-image-spec.py` after writing.
+- The load-bearing test is the fixture one: the generated boot.d stanza is
+  compared against `stormlb`'s, which was added by hand. Templates that drift
+  from the tree would generate a component subtly unlike every other service,
+  and nothing would look for it.
 - **docs:** `docs/ADDING-A-COMPONENT.md` — how to put a component into the
   node image (#43). The recipe previously existed only as an example to copy,
   and you had to already know which example and which lines: adding a service
