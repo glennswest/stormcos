@@ -29,28 +29,43 @@ def get(path):
         return json.loads(r.read().decode())
 
 
-def releases():
-    """Every release, newest first, with its component map."""
+def version_key(v):
+    try:
+        return [int(x) for x in str(v).split(".")]
+    except ValueError:
+        return [0]
+
+
+def releases(limit=None):
+    """Every release, newest first, with its component map.
+
+    The listing has a `components` field that is a *count* of manifest
+    entries, not the component map — the map is only on the single-release
+    GET. So the listing gives the versions and each is fetched for detail,
+    newest first, which is also the order somebody reads the answer in.
+    """
     d = get("/releases")
     items = d.get("items", d if isinstance(d, list) else [])
+    versions = sorted((str(r.get("version", "")) for r in items if r.get("version")),
+                      key=version_key, reverse=True)
+    if limit:
+        versions = versions[:limit]
     out = []
-    for r in items:
-        v = str(r.get("version", ""))
-        rel = r.get("release", r)
+    for v in versions:
+        try:
+            d = get(f"/releases/{v}")
+        except Exception:
+            continue
+        rel = d.get("release", d)
+        comps = rel.get("components")
         out.append({
             "version": v,
-            "created": r.get("created", ""),
-            "components": rel.get("components") or {},
+            "created": d.get("created", ""),
+            # Releases built before this was recorded have none.
+            "components": comps if isinstance(comps, dict) else {},
             "conflicts": rel.get("component_conflicts") or {},
         })
-
-    def key(r):
-        try:
-            return [int(x) for x in r["version"].split(".")]
-        except ValueError:
-            return [0]
-
-    return sorted(out, key=key, reverse=True)
+    return out
 
 
 def contains(repo, commit, cwd=None):
@@ -84,9 +99,11 @@ def main():
     ap.add_argument("--of", metavar="VERSION", help="what one release was built from")
     ap.add_argument("--components", action="store_true", help="every component in every release")
     ap.add_argument("--src", help="path to the repo, so ancestry can be used rather than equality")
+    ap.add_argument("--limit", type=int, default=40,
+                    help="how many releases back to look (each is one request)")
     args = ap.parse_args()
 
-    rs = releases()
+    rs = releases(args.limit)
     if not rs:
         print("no releases", file=sys.stderr)
         return 1

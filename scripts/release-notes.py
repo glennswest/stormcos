@@ -42,25 +42,38 @@ def get(path):
         return json.loads(r.read().decode())
 
 
-def releases():
+def version_key(v):
+    try:
+        return [int(x) for x in str(v).split(".")]
+    except ValueError:
+        return [0]
+
+
+def release_versions():
+    """Every release version, oldest first.
+
+    The listing carries a `components` field that is a *count* of manifest
+    entries, not the component map — a name collision with what a release
+    records. The map is only on the single-release GET, so detail is fetched
+    for the releases actually needed rather than read off the listing.
+    """
     d = get("/releases")
     items = d.get("items", d if isinstance(d, list) else [])
-    out = []
-    for r in items:
-        rel = r.get("release", r)
-        out.append({
-            "version": str(r.get("version", "")),
-            "created": r.get("created", ""),
-            "components": rel.get("components") or {},
-        })
+    return sorted((str(r.get("version", "")) for r in items if r.get("version")),
+                  key=version_key)
 
-    def key(r):
-        try:
-            return [int(x) for x in r["version"].split(".")]
-        except ValueError:
-            return [0]
 
-    return sorted(out, key=key)
+def release_detail(version):
+    d = get(f"/releases/{version}")
+    rel = d.get("release", d)
+    comps = rel.get("components")
+    return {
+        "version": version,
+        "created": d.get("created", ""),
+        # A release built before components were recorded has none, and an
+        # empty map is the honest answer rather than a crash.
+        "components": comps if isinstance(comps, dict) else {},
+    }
 
 
 def log_between(src, old, new):
@@ -121,18 +134,26 @@ def main():
     args = ap.parse_args()
 
     roots = [r for r in args.roots.split(":") if r]
-    rs = releases()
-    cur = next((r for r in rs if r["version"] == args.version), None)
-    if not cur:
+    versions = release_versions()
+    if args.version not in versions:
         print(f"no release {args.version}", file=sys.stderr)
         return 1
     if args.since:
-        prev = next((r for r in rs if r["version"] == args.since), None)
+        if args.since not in versions:
+            print(f"no release {args.since}", file=sys.stderr)
+            return 1
+        prev_v = args.since
     else:
-        idx = rs.index(cur)
-        prev = rs[idx - 1] if idx > 0 else None
-    if not prev:
-        print(f"no earlier release to compare {args.version} against", file=sys.stderr)
+        i = versions.index(args.version)
+        if i == 0:
+            print(f"no earlier release to compare {args.version} against", file=sys.stderr)
+            return 1
+        prev_v = versions[i - 1]
+    cur = release_detail(args.version)
+    prev = release_detail(prev_v)
+    if not cur["components"]:
+        print(f"{args.version} records no component commits — built before they were",
+              file=sys.stderr)
         return 1
 
     lines = []
