@@ -21,19 +21,15 @@ import subprocess
 import sys
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _release_meta import components_of, version_key  # noqa: E402
+
 ENGINE = os.environ.get("STORMBLOCK_ENGINE", "http://forge.g16.lo:9090")
 
 
 def get(path):
     with urllib.request.urlopen(f"{ENGINE}/api/v1{path}", timeout=30) as r:
         return json.loads(r.read().decode())
-
-
-def version_key(v):
-    try:
-        return [int(x) for x in str(v).split(".")]
-    except ValueError:
-        return [0]
 
 
 def releases(limit=None):
@@ -57,13 +53,12 @@ def releases(limit=None):
         except Exception:
             continue
         rel = d.get("release", d)
-        comps = rel.get("components")
+        components, conflicts = components_of(rel.get("manifest"))
         out.append({
             "version": v,
             "created": d.get("created", ""),
-            # Releases built before this was recorded have none.
-            "components": comps if isinstance(comps, dict) else {},
-            "conflicts": rel.get("component_conflicts") or {},
+            "components": components,
+            "conflicts": conflicts,
         })
     return out
 

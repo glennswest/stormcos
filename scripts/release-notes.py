@@ -25,6 +25,9 @@ import subprocess
 import sys
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _release_meta import components_of, version_key  # noqa: E402
+
 ENGINE = os.environ.get("STORMBLOCK_ENGINE", "http://forge.g16.lo:9090")
 
 # Where each component's source lives. The build knows these as *_SRC; this
@@ -42,13 +45,6 @@ def get(path):
         return json.loads(r.read().decode())
 
 
-def version_key(v):
-    try:
-        return [int(x) for x in str(v).split(".")]
-    except ValueError:
-        return [0]
-
-
 def release_versions():
     """Every release version, oldest first.
 
@@ -64,15 +60,14 @@ def release_versions():
 
 
 def release_detail(version):
+    """One release, with its component map derived from its manifest."""
     d = get(f"/releases/{version}")
     rel = d.get("release", d)
-    comps = rel.get("components")
+    components, _ = components_of(rel.get("manifest"))
     return {
         "version": version,
         "created": d.get("created", ""),
-        # A release built before components were recorded has none, and an
-        # empty map is the honest answer rather than a crash.
-        "components": comps if isinstance(comps, dict) else {},
+        "components": components,
     }
 
 
