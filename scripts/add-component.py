@@ -165,8 +165,13 @@ def edit_build_goldens(src_text, c):
                      "boot.d stanza")
 
     # 5 — the start line. Declaring a spec does not run it.
-    anchor = "start   stormlb\nUNIT\nfi\n"
-    t = replace_once(t, anchor, anchor[:-3] + START_LINE.format(name=name, UPPER=U) + "fi\n",
+    # A named marker rather than whichever component is last.
+    #
+    # This anchored on `start stormlb\nUNIT\nfi` until vmimages was added
+    # after stormlb, which moved the anchor and made the generator refuse to
+    # generate anything — each component added broke adding the next one.
+    anchor = "    # add-component: new start lines go above this line."
+    t = replace_once(t, anchor, START_LINE.format(name=name, UPPER=U) + anchor,
                      "start line")
 
     # 6 — the golden, and the else branch that drops it when absent.
@@ -297,7 +302,22 @@ def main():
     bg_old = open(bg, encoding="utf-8").read()
     it_old = open(it, encoding="utf-8").read()
 
-    if re.search(rf'\b{re.escape(name)}\b', bg_old) or f'"{name}"' in it_old:
+    # Is it already a component? Asked of the places that *define* one, not of
+    # the whole file.
+    #
+    # A bare word search said yes to `stormvm` because the build script
+    # mentions it in three comments ("stormvm hands the hypervisor a tap fd"),
+    # and refused to add a component that was genuinely missing — the console
+    # doors had no server on any node because of it. A prose mention is not a
+    # definition, and a check that cannot tell them apart is worse than none:
+    # it blocks the real case while still missing a component defined under
+    # another spelling.
+    defined = (
+        re.search(rf'^{re.escape(shell_var(name))}_SRC=', bg_old, re.M)
+        or re.search(rf'^\s*golden\s+{re.escape(name)}\b', bg_old, re.M)
+        or re.search(rf'name\s*=\s*"{re.escape(name)}"', it_old)
+    )
+    if defined:
         die(f"'{name}' already appears in the build. Adding it twice makes two "
             f"goldens of\n         the same name and the second silently wins.")
     if f'listen = "0.0.0.0:{args.port}"' in bg_old or f":{args.port}" in it_old:

@@ -64,7 +64,7 @@ def structural(text):
 
 def test_generates_and_validates(stormpump):
     d = scratch(stormpump)
-    r = run(["mything", "--port", "9099", "--health", "/healthz",
+    r = run(["mything", "--port", free_port(stormpump), "--health", "/healthz",
              "--stormpump", d, "--write"])
     check("generator exits 0", r.returncode == 0, r.stderr)
 
@@ -128,7 +128,7 @@ def test_fixture_matches_stormlb(stormpump):
     """
     d = scratch(stormpump)
     real = open(os.path.join(stormpump, "deploy", "build-goldens.sh")).read()
-    r = run(["fixture", "--port", "9099", "--stormpump", d, "--write"])
+    r = run(["fixture", "--port", free_port(stormpump), "--stormpump", d, "--write"])
     if r.returncode != 0:
         check("fixture generates", False, r.stderr)
         return
@@ -158,16 +158,32 @@ def test_fixture_matches_stormlb(stormpump):
     shutil.rmtree(d)
 
 
+def free_port(stormpump):
+    """A port nothing in the tree uses.
+
+    Written down as 9099 until `vmimages` was added on 9099 and every test
+    started failing on "port already in use" — a fixture that names a
+    constant the tree is free to claim is a test that breaks for a reason
+    that has nothing to do with what it checks.
+    """
+    used = open(os.path.join(stormpump, "deploy", "build-goldens.sh"), encoding="utf-8").read()
+    for port in range(9400, 9500):
+        if str(port) not in used:
+            return str(port)
+    raise SystemExit("no free port in 9400-9499 for the fixture")
+
+
 def test_guards(stormpump):
     d = scratch(stormpump)
-    r = run(["my-thing", "--port", "9099", "--stormpump", d])
+    port = free_port(stormpump)
+    r = run(["my-thing", "--port", port, "--stormpump", d])
     check("rejects a hyphenated name", r.returncode != 0 and "MY-THING_BUILT" in r.stderr,
           r.stderr)
-    r = run(["stormlb", "--port", "9099", "--stormpump", d])
+    r = run(["stormlb", "--port", port, "--stormpump", d])
     check("rejects a name already in the build", r.returncode != 0, r.stderr)
     r = run(["newthing", "--port", "80", "--stormpump", d])
     check("rejects a port already in use", r.returncode != 0, r.stderr)
-    r = run(["newthing", "--port", "9099", "--stormpump", d])
+    r = run(["newthing", "--port", port, "--stormpump", d])
     check("dry run writes nothing", r.returncode == 0
           and open(os.path.join(d, "deploy", "build-goldens.sh")).read()
               == open(os.path.join(stormpump, "deploy", "build-goldens.sh")).read())

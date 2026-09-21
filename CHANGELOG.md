@@ -471,3 +471,17 @@
 - **docs:** Keep the benched firmware facts, which hold whoever the loader is —
   non-overlapping partitions, filesystems required for anything firmware opens,
   first-type-GUID-match-wins, type-flip works, sparse is free.
+- **fix:** `add-component.py` refused to add a component that was genuinely
+  missing. The duplicate check was a bare word search over the whole build
+  script, so `stormvm` — mentioned in three comments and defined nowhere —
+  read as already present. Found while adding it: no node had a `stormvm
+  serve`, which is why every VM console reported "stormvm is not answering on
+  this node". The check now asks the places that *define* a component.
+- **fix:** the generator anchored its start line on whichever component
+  happened to be last, so adding `vmimages` after `stormlb` moved the anchor
+  and the next component could not be generated at all — each component added
+  broke adding the one after it. It now anchors on a named marker
+  (stormpump 41fd379).
+- **fix:** the test fixture named port 9099, which `vmimages` later claimed,
+  so every test failed on "port already in use" for a reason unrelated to what
+  it checks. It finds a free port instead.
