@@ -1,6 +1,24 @@
 # Changelog
 
 ## [Unreleased]
+### 2026-09-21
+- **docs:** 11.03 — the node has a pod network again. 11.02 booted, took a
+  lease and reported `Ready` while Cilium sat at "unable to determine direct
+  routing device" and CoreDNS never got an address: the initramfs asks for
+  `stormbr0` with `ip link add ... type bridge`, which does not autoload
+  `bridge.ko` on that path, so the kernel answered `RTNETLINK answers: Not
+  supported` and the node kept its address on the raw uplink. `modprobe
+  bridge` now runs first (stormblock@281de3b). On 11.03 `stormbr0` is up with
+  `eth1` as its port, all 19 pods are Running, and CoreDNS answers
+  `kubernetes.default.svc.cluster.local` → `10.96.0.1` from `10.0.0.155`.
+  Bonding stays off by default until it is driven by something that can retry.
+- **feat:** `release-notes.py --build-root` reads the release's components from
+  the build manifest instead of the engine, so notes can be generated for a
+  release that has not been published yet. `compose-release.py` takes the
+  notes as an *input* (`--notes`), and the tool would only read a release that
+  already existed — a chicken-and-egg that meant notes for the release being
+  cut got written by hand.
+
 ### 2026-09-20
 - **feat:** `scripts/add-component.py` — generates the twelve edits that add a
   component to the image (#43), with `scripts/test-add-component.py` beside
@@ -453,9 +471,3 @@
 - **docs:** Keep the benched firmware facts, which hold whoever the loader is —
   non-overlapping partitions, filesystems required for anything firmware opens,
   first-type-GUID-match-wins, type-flip works, sparse is free.
-- **feat:** `release-notes.py --build-root` reads the release's components from
-  the build manifest instead of the engine, so notes can be generated for a
-  release that has not been published yet. `compose-release.py` takes the
-  notes as an *input* (`--notes`), and the tool would only read a release that
-  already existed — a chicken-and-egg that meant notes for the release being
-  cut got written by hand.
