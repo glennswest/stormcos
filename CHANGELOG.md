@@ -453,3 +453,9 @@
 - **docs:** Keep the benched firmware facts, which hold whoever the loader is —
   non-overlapping partitions, filesystems required for anything firmware opens,
   first-type-GUID-match-wins, type-flip works, sparse is free.
+- **feat:** `release-notes.py --build-root` reads the release's components from
+  the build manifest instead of the engine, so notes can be generated for a
+  release that has not been published yet. `compose-release.py` takes the
+  notes as an *input* (`--notes`), and the tool would only read a release that
+  already existed — a chicken-and-egg that meant notes for the release being
+  cut got written by hand.

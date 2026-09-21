@@ -71,6 +71,30 @@ def release_detail(version):
     }
 
 
+def build_detail(version, build_root):
+    """A release's components read from a build that has not been published.
+
+    Notes are an *input* to `compose-release.py --notes`, so for the release
+    being cut there is nothing on the engine to read yet — asking for it is
+    the chicken-and-egg that made these notes get written by hand. The build
+    manifest is the same data the publish will post, provenance column and
+    all, so the notes describe exactly what is about to ship rather than what
+    shipped last time.
+    """
+    tsv = os.path.join(build_root, "build", "manifest.tsv")
+    if not os.path.isfile(tsv):
+        print(f"no build manifest at {tsv}", file=sys.stderr)
+        return None
+    manifest = []
+    for line in open(tsv, encoding="utf-8"):
+        parts = line.rstrip("\n").split("\t")
+        if len(parts) < 5 or parts[0] in ("build", "dirty"):
+            continue
+        manifest.append({"name": parts[1], "provenance": parts[4]})
+    components, _ = components_of(manifest)
+    return {"version": version, "created": "", "components": components}
+
+
 def log_between(src, old, new):
     """Commits in `src` between two points, newest first.
 
@@ -122,6 +146,10 @@ def main():
     ap.add_argument("--since", help="the release to compare against (default: the one before)")
     ap.add_argument("--roots", default=os.environ.get("STORM_SRC_ROOTS", "/root:.."),
                     help="colon-separated directories holding the source repos")
+    ap.add_argument("--build-root",
+                    help="read this release's components from a build that has not "
+                         "been published yet (the manifest under <root>/build), so "
+                         "the notes can be written before compose-release.py needs them")
     ap.add_argument("--preamble", help="a file whose contents go above the generated part")
     ap.add_argument("--out", help="write here instead of stdout")
     ap.add_argument("--by-component", action="store_true",
@@ -130,7 +158,7 @@ def main():
 
     roots = [r for r in args.roots.split(":") if r]
     versions = release_versions()
-    if args.version not in versions:
+    if args.version not in versions and not args.build_root:
         print(f"no release {args.version}", file=sys.stderr)
         return 1
     if args.since:
@@ -138,13 +166,22 @@ def main():
             print(f"no release {args.since}", file=sys.stderr)
             return 1
         prev_v = args.since
-    else:
+    elif args.version in versions:
         i = versions.index(args.version)
         if i == 0:
             print(f"no earlier release to compare {args.version} against", file=sys.stderr)
             return 1
         prev_v = versions[i - 1]
-    cur = release_detail(args.version)
+    elif versions:
+        # An unpublished release compares against the newest published one.
+        prev_v = versions[-1]
+    else:
+        print("no published release to compare against", file=sys.stderr)
+        return 1
+    cur = build_detail(args.version, args.build_root) if args.build_root \
+        else release_detail(args.version)
+    if cur is None:
+        return 1
     prev = release_detail(prev_v)
     if not cur["components"]:
         print(f"{args.version} records no component commits — built before they were",
