@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 ### 2026-09-22
+- **docs:** the golden build process is written down, once, in
+  `stormpump/docs/goldens.md` — phases, what the golden key does and does not
+  cover, editions, and the failure modes. An audit found that document
+  referenced by *zero* files in the workspace, so pointers were added and
+  issues filed against every repo that ships a binary in a golden without
+  saying so (10) or that documents a retired path (6: rustkube-node's second
+  golden builder, stormlb's systemd claim, stormcoredns and
+  stormblock-registry on mkube, fastetcd on GHCR, stormboot's mkube TODOs).
+- **chore:** `scripts/build-base-rootfs.sh` and `scripts/build-edition-layer.sh`
+  removed. Both were executable and undeprecated, and described the Rocky 10 /
+  systemd PID1 / erofs image superseded on 2026-08-23 — the first thing found
+  by anyone grepping this repo for how an image is built. `keys/README.md` said
+  the first of them installed the QE ssh key; it no longer does, and nothing
+  else does either, which the file now says rather than implying the key is
+  live.
 - **feat:** a machine's boothost key is read from SMBIOS — serial first, UUID
   second (#46). A Dell's serial *is* its service tag, so nothing about the
   hardware path changes; a VM has no serial and now boots on its UUID with no

@@ -11,8 +11,11 @@ operators) can always reach a booted node over SSH as `storm`, with passwordless
 - **Public key** lives here (source of truth), committed to the repo.
 - **Private key** is held by the build/QA box (`/root/.ssh/stormcos-qe` on the
   builder), never committed.
-- `build-base-rootfs.sh` reads this file and writes it to
-  `/home/storm/.ssh/authorized_keys` in the base layer.
+- **How it reaches a node is currently unspecified.** `build-base-rootfs.sh`
+  read this file into `/home/storm/.ssh/authorized_keys` in the base layer;
+  that script built the superseded systemd/erofs image and has been removed.
+  Nothing in the golden build (`stormpump/docs/goldens.md`) has taken the job
+  over, so this key is committed and documented but not installed anywhere.
 
 ### Overrides
 
