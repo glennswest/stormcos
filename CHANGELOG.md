@@ -568,3 +568,12 @@
   with an apiserver that came up and never bound a port because it had no
   certificates. Same shape as every other bad day here: not a step that fails,
   a step that quietly does nothing.
+- **fix(goldens):** the qemu golden must carry a module for every display
+  stormvm can render, checked before sealing. Fedora ships each display as its
+  own package, and a module not installed on the build host is not copied, not
+  mentioned, and not missed until a VM asking for that adapter dies at start
+  with `not a valid device model name`. That is how `virtio-gpu-pci` was
+  unavailable for weeks while the build reported "2 display/device module(s)"
+  as though it were a complete answer. `qemu-device-display-virtio-gpu-pci` and
+  `-qxl` are now installed on dev; the check names the packages when one is
+  missing.

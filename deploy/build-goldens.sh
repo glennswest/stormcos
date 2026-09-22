@@ -4029,6 +4029,34 @@ if ! golden_unchanged qemu "$GOLDEN_KEY"; then
                     [ -e "$QEMU_MNT/lib64/$(basename "$lib")" ] || cp -L "$lib" "$QEMU_MNT/lib64/" 2>/dev/null || true
                 done || true
         done
+        # Every display stormvm can render must have its module here.
+        #
+        # Fedora ships each qemu display as its own package, and a module that
+        # is not installed on the build host is not copied, not mentioned, and
+        # not missed until a VM asking for that adapter dies at start with
+        # `<model> is not a valid device model name`. That is how
+        # `virtio-gpu-pci` was unavailable for weeks: the host had
+        # qemu-device-display-virtio-gpu and -virtio-vga and not
+        # -virtio-gpu-pci, so two of the three were present and the build
+        # reported "2 display/device module(s)" as though that were a
+        # complete answer.
+        #
+        # The list is what `stormvm_spec::Vga` can emit. `VGA` is built into
+        # qemu itself and has no module, so it is not here.
+        for _mod in hw-display-virtio-vga.so hw-display-virtio-gpu.so \
+                    hw-display-virtio-gpu-pci.so hw-display-qxl.so; do
+            [ -e "$QEMU_MNT/lib64/qemu/$_mod" ] || {
+                echo "   qemu: $_mod is not in the golden." >&2
+                echo "   stormvm can be asked for that display, and a VM asking" >&2
+                echo "   for it would die at start with 'not a valid device model" >&2
+                echo "   name'. Fedora ships each display as its own package:" >&2
+                echo "     dnf install qemu-device-display-virtio-gpu-pci \\" >&2
+                echo "                 qemu-device-display-qxl \\" >&2
+                echo "                 qemu-device-display-virtio-gpu \\" >&2
+                echo "                 qemu-device-display-virtio-vga" >&2
+                umount "$QEMU_MNT" 2>/dev/null; exit 1
+            }
+        done
         echo "   qemu: $(ls "$QEMU_MNT/lib64/qemu" | wc -l | tr -d ' ') display/device module(s)"
     fi
     QEMU_INTERP=$(readelf -p .interp "$QEMU_BIN" 2>/dev/null | grep -o '/[^ ]*ld-[^ ]*')
