@@ -15,8 +15,28 @@ Builds run on `dev.g8.lo`, never on the Mac. See the cross-project `CLAUDE.md`.
 
 ## Where things stand — 2026-09-22
 
-Current release **11.28**, booted and verified on the Dell (`C2NR0Q2`,
-`192.168.30.2`). The node is **powered off**.
+**11.28** is the last release booted and verified on the Dell (`C2NR0Q2`,
+`192.168.30.2`). **11.29 is built and published but has never booted**, and
+`boothost/C2NR0Q2` is deliberately still pointing at 11.28 so that tomorrow's
+first test — a boot from local disk — is not confounded by a new release
+arriving underneath it. Repoint it only after that test has an answer.
+
+The node is **powered off** and is to stay off.
+
+11.29 carries **rustkube b694194 (v0.14.0 + Cross.toml)**, which is a large
+step for the VM story and has not been exercised at all:
+
+- a **VirtualMachine controller** with start/stop/restart verbs (`66b774b`) —
+  until now nothing turned a definition into an instance, which is what the
+  console's "wanted running, no instance" detail was reporting
+- the **scheduler places VirtualMachineInstances** (`b3337a0`)
+- **custom resources are keyed by API group, with migration** (`2cc19ec`) —
+  this rewrites `/registry/...` key layout, so it interacts directly with the
+  persistence question below and should be kept in mind when reading it
+- a CRD written by apply is registered and established (`9837250`)
+
+It also carries the qemu display fix: the golden now has six display modules
+rather than two.
 
 Landed today: the build system moved here from stormpump; `--locked` builds; a
 secrets pre-commit gate; VGA ROMs and `virtio-vga` (display works); stormlb's
@@ -71,7 +91,16 @@ fails verification.
 - IP per machine now falls back to the node's neighbour table; unverified on a
   guest that actually takes a lease.
 - SPICE, and a native RFB endpoint for thin clients, are unbuilt (browser
-  clients work today).
+  clients work today). Note that installing the display modules pulled in
+  `qemu-ui-spice-core`, so the qemu side of SPICE is now present in the golden
+  even though nothing offers it.
+- `virtio-gpu-pci` works from 11.29 onward. It had been unavailable for weeks
+  because `qemu-device-display-virtio-gpu-pci` was never installed on the
+  build host — each Fedora display is its own package, and a missing module is
+  silently not copied. Worked around by rendering `virtio-vga` (a better
+  console adapter, so that stays the virtio default) which left the original
+  gap in place. The build now refuses to seal a qemu golden missing a module
+  for any display stormvm can render.
 
 ## Operational
 
