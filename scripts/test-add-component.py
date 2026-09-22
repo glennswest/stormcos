@@ -119,6 +119,32 @@ def test_generates_and_validates(stormpump):
     shutil.rmtree(d)
 
 
+def test_optional(stormpump):
+    """Bundled but not started: every site except the start line."""
+    d = scratch(stormpump)
+    r = run(["mything", "--port", free_port(stormpump), "--health", "/healthz",
+             "--optional", "--stormpump", d, "--write"])
+    check("optional: generator exits 0", r.returncode == 0, r.stderr)
+    bg = open(os.path.join(d, "deploy", "build-goldens.sh")).read()
+    it = open(os.path.join(d, "deploy", "image.toml")).read()
+    check("optional: no start line", re.search(r"^start\s+mything$", bg, re.M) is None)
+    check("optional: the spec is still declared", "spec    mything" in bg)
+    check("optional: the stanza says how to enable it", "`start   mything`" in bg)
+    check("optional: golden still built", "service_golden mything 32M" in bg)
+    check("optional: blanks still cut", re.search(r"^for who in .*\bmything; do$", bg, re.M) is not None)
+    check("optional: still in the image", '{ name = "mything", role = "service"' in it
+          and 'from = "pallet:data1/mything-data"' in it)
+    r = subprocess.run(["bash", "-n", os.path.join(d, "deploy", "build-goldens.sh")],
+                       capture_output=True, text=True)
+    check("optional: build-goldens.sh still parses", r.returncode == 0, r.stderr)
+    if os.path.isfile(os.path.join(d, "deploy", "check-image-spec.py")):
+        r = subprocess.run([sys.executable, "deploy/check-image-spec.py"],
+                           cwd=d, capture_output=True, text=True)
+        check("optional: check-image-spec accepts the result", r.returncode == 0,
+              r.stdout + r.stderr)
+    shutil.rmtree(d)
+
+
 def test_fixture_matches_stormlb(stormpump):
     """The generated shape must be the shape already in the tree.
 
@@ -200,6 +226,8 @@ def main():
         return 2
     print("generates every edit, and the result still validates:")
     test_generates_and_validates(stormpump)
+    print("an optional component is bundled but not started:")
+    test_optional(stormpump)
     print("the generated shape is the shape already in the tree:")
     test_fixture_matches_stormlb(stormpump)
     print("the guards:")

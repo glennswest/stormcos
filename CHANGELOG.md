@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 ### 2026-09-22
+- **feat:** `add-component.py --optional` — bundle a component (golden,
+  `spec`, `-data`/`-logs`) without a start line, so it ships in every standard
+  image and runs only on a node given `start <name>`. Tested in
+  `test-add-component.py`; documented in `ADDING-A-COMPONENT.md`. For
+  stormipmi, which is opt-in.
 - **feat:** the golden build system moves into this repo — `deploy/`
   (`build-goldens.sh`, `compose-release.py`, `image.toml`, `manifests/`,
   `check-image-spec.py`, `verify-build.sh`) and `docs/goldens.md`, which is now

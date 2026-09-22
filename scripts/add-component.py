@@ -44,7 +44,7 @@ cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 volume  {abbr}      /pallets/{name}
 volume  {abbr}data  /data/{name}
 volume  {abbr}logs  /logs/{name}
-spec    {name}
+{optional_note}spec    {name}
   domain    container
   root      {abbr}
   profile   host
@@ -161,10 +161,21 @@ def edit_build_goldens(src_text, c):
 
     # 4 — the boot.d stanza: what PID 1 reads to know the workload exists.
     anchor = "# What starts at boot, and what merely exists."
-    t = replace_once(t, anchor, BOOTD_STANZA.format(name=name, UPPER=U, abbr=c["abbr"]) + anchor,
+    note = (f"# Optional: bundled, NOT started by default. A node that runs it is\n"
+            f"# given `start   {name}` in a boot.d file.\n") if c.get("optional") else ""
+    t = replace_once(t, anchor,
+                     BOOTD_STANZA.format(name=name, UPPER=U, abbr=c["abbr"], optional_note=note) + anchor,
                      "boot.d stanza")
 
     # 5 — the start line. Declaring a spec does not run it.
+    #
+    # An optional component stops here: it is bundled — golden, spec, -data
+    # and -logs are all in the image — and runs only on a node that is given
+    # `start <name>`, the same "promotion is more start lines" rule as every
+    # role. Leaving the line out is the whole of "off by default"; nothing
+    # else in the image changes.
+    if c.get("optional"):
+        return edit_build_goldens_rest(t, c)
     # A named marker rather than whichever component is last.
     #
     # This anchored on `start stormlb\nUNIT\nfi` until vmimages was added
@@ -173,6 +184,12 @@ def edit_build_goldens(src_text, c):
     anchor = "    # add-component: new start lines go above this line."
     t = replace_once(t, anchor, START_LINE.format(name=name, UPPER=U) + anchor,
                      "start line")
+    return edit_build_goldens_rest(t, c)
+
+
+def edit_build_goldens_rest(t, c):
+    """Sites 6 and 7, shared by started and optional components."""
+    U, name = c["upper"], c["name"]
 
     # 6 — the golden, and the else branch that drops it when absent.
     anchor = "# ------------------------------------------------------- data containers"
@@ -288,6 +305,9 @@ def main():
     ap.add_argument("--build-root", "--stormpump", dest="build_root",
                     default=os.environ.get("STORMCOS_SRC", _repo_root()),
                     help="checkout holding deploy/build-goldens.sh (default: this repo)")
+    ap.add_argument("--optional", action="store_true",
+                    help="bundle it (golden, spec, -data, -logs) but write no start line: "
+                         "off by default, enabled per node with `start <name>`")
     ap.add_argument("--write", action="store_true",
                     help="apply the edits (default is to print the diff and change nothing)")
     args = ap.parse_args()
@@ -354,6 +374,7 @@ def main():
         "health": args.health,
         "size": args.size,
         "abbr": abbrev(name, taken),
+        "optional": args.optional,
     }
 
     bg_new = edit_build_goldens(bg_old, c)
@@ -379,6 +400,9 @@ def main():
                            cwd=args.build_root)
         if r.returncode != 0:
             return r.returncode
+    if args.optional:
+        print(f"#\n# Optional: no start line was written. A node runs {name} when a\n"
+              f"# boot.d file on it says `start   {name}`.")
     print("#\n# The TODO comments are yours to write: what this is, and why that\n"
           "# health path. Then build on dev — the build refuses a dirty tree.")
     return 0

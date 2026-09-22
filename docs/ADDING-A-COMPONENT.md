@@ -111,6 +111,29 @@ in use — see §The two traps and §7 for why the first of those matters. After
 Read the rest of this section anyway. The generator makes the edits; it does
 not tell you which decisions were yours, and the two traps are decisions.
 
+### Optional components: bundled, not started
+
+```bash
+scripts/add-component.py stormipmi --port 9097 --health /healthz --optional
+```
+
+`--optional` makes every edit **except the start line** (§5). The golden, the
+`spec` stanza and the `-data`/`-logs` blanks are all in every standard image,
+and nothing runs it. A node that should run it is given
+
+```
+start   stormipmi
+```
+
+in a boot.d file — the same "promotion is more `start` lines" rule as every
+role, so enabling it is not an install and disabling it is not an uninstall.
+The stanza carries a comment saying so, because a `spec` with no `start`
+otherwise reads like a forgotten line.
+
+Use it for components a cluster opts into (bare-metal host management, for
+instance) — never for something another component depends on, since an image
+without the start line must still boot and work.
+
 ## The walkthrough
 
 Twelve edits in two files, in the order the build reads them. `stormlb` is the
