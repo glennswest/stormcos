@@ -35,7 +35,8 @@
   noticed, which is why those two sat in the tree for a month. See
   `docs/SECRETS.md`.
 - **docs:** the golden build process is written down, once, in
-  `stormpump/docs/goldens.md` — phases, what the golden key does and does not
+  `docs/goldens.md` (written in stormpump that morning, moved here the same
+  day) — phases, what the golden key does and does not
   cover, editions, and the failure modes. An audit found that document
   referenced by *zero* files in the workspace, so pointers were added and
   issues filed against every repo that ships a binary in a golden without

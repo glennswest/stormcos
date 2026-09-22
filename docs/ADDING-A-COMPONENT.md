@@ -3,9 +3,13 @@
 This is the recipe that previously existed only as an example to copy, where
 you had to already know which example and which lines (stormcos#43).
 
-It lives here rather than in stormpump because it spans three repos' models —
-stormpump's build, stormcos's pallets, stormblock's goldens — and none of them
-owns it alone. The files you will edit are stormpump's.
+It lives here because the build lives here. That was not always true: the
+build system was in the stormpump repo until 2026-09-22, and this document
+already sat in stormcos because adding a component spans three repos' models —
+the build, stormcos's pallets, stormblock's goldens — and none of them owned it
+alone. The build has since moved to the repo that owns the product, so the
+files you edit are now in this one: `deploy/build-goldens.sh` and
+`deploy/image.toml`. See [goldens.md](goldens.md).
 
 **Read §The two traps before you start.** Both are invisible until a node
 boots, and one of them destroys a service's state on the next install.
@@ -113,7 +117,7 @@ Twelve edits in two files, in the order the build reads them. `stormlb` is the
 reference implementation — it is small, it is a plain daemon, and it is
 complete. Grep it when a step is unclear.
 
-### `stormpump/deploy/build-goldens.sh`
+### `deploy/build-goldens.sh`
 
 **1 — where the source is** (with the other `*_SRC` lines, ~:65)
 
@@ -213,7 +217,7 @@ matches and the blanks are never cut. Every service in that list is a single
 word for exactly this reason. If your daemon's name has a hyphen, either give
 the golden a one-word name or add it to the loop by hand instead.
 
-### `stormpump/deploy/image.toml`
+### `deploy/image.toml`
 
 **8, 9 — members of `system1`** (~:203):
 
