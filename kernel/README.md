@@ -93,3 +93,16 @@ RHEL10 — expected, not an error.
   payload; `[kernel] version` in the edition TOML is a dev override only).
 - Kernel bump ⇒ CI rebuilds **all** driver layers against the new kver and
   fails the release if any vendor kmod breaks kABI expectations (issue #8).
+
+## flowsdn networking configuration check (2026-09-22)
+
+A booted official Rocky Linux 10.0 GenericCloud x86-64 VM running
+`6.12.0-55.14.1.el10_0.x86_64` provides all 73 symbols in the flowsdn kernel
+requirements §2.6 fragment. In particular `NETKIT=y`, `NET_SCH_FQ=m`,
+`TCP_CONG_BBR=m`, `NFT_TPROXY=m`, `NFT_SOCKET=m`, `INET_DIAG_DESTROY=y`
+and `XFRM_STATISTICS=y`. `VETH=m` must be packaged in the node image; thirteen
+other symbols are built in instead of modular. No custom kernel configuration
+is needed for this checklist. This checks configuration, not module packaging
+or physical NIC behavior, and does not replace the newer release pin above.
+The [full configuration comparison](https://github.com/glennswest/flowsdn/blob/main/docs/validation/rocky-kernel-config-2026-09-22.md)
+records the official image checksum and all 73 results.
