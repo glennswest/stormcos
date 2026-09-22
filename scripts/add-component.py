@@ -266,6 +266,11 @@ def unified(old, new, path):
         fromfile=f"a/{path}", tofile=f"b/{path}"))
 
 
+def _repo_root():
+    """This checkout, so the tool works from anywhere in it."""
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -276,8 +281,13 @@ def main():
                     help="health probe path — NOT assumed; a probe on a path the "
                          "service does not have restarts a working process for ever")
     ap.add_argument("--size", default="32M", help="golden size (ext4, cannot grow; ~2.2x contents)")
-    ap.add_argument("--stormpump", default=os.environ.get("STORMPUMP_SRC", "../stormpump"),
-                    help="path to the stormpump checkout whose files are edited")
+    # The build system lives here now, not in stormpump: a component repo
+    # owning the build that assembles every other component's golden was
+    # backwards. `--stormpump` is kept as an alias so existing invocations and
+    # the test harness keep working.
+    ap.add_argument("--build-root", "--stormpump", dest="build_root",
+                    default=os.environ.get("STORMCOS_SRC", _repo_root()),
+                    help="checkout holding deploy/build-goldens.sh (default: this repo)")
     ap.add_argument("--write", action="store_true",
                     help="apply the edits (default is to print the diff and change nothing)")
     args = ap.parse_args()
@@ -293,11 +303,11 @@ def main():
                      f"         check-image-spec.py cannot see it because the spec is fine.")
         die(f"name must be lowercase letters and digits, starting with a letter.{extra}")
 
-    bg = os.path.join(args.stormpump, "deploy", "build-goldens.sh")
-    it = os.path.join(args.stormpump, "deploy", "image.toml")
+    bg = os.path.join(args.build_root, "deploy", "build-goldens.sh")
+    it = os.path.join(args.build_root, "deploy", "image.toml")
     for p in (bg, it):
         if not os.path.isfile(p):
-            die(f"no {p} — pass --stormpump to say where the checkout is")
+            die(f"no {p} — pass --build-root to say where the checkout is")
 
     bg_old = open(bg, encoding="utf-8").read()
     it_old = open(it, encoding="utf-8").read()
@@ -320,7 +330,18 @@ def main():
     if defined:
         die(f"'{name}' already appears in the build. Adding it twice makes two "
             f"goldens of\n         the same name and the second silently wins.")
-    if f'listen = "0.0.0.0:{args.port}"' in bg_old or f":{args.port}" in it_old:
+    # Any listen address, not just 0.0.0.0.
+    #
+    # This matched the literal `listen = "0.0.0.0:<port>"` and so stopped
+    # seeing stormlb the moment it changed to `auto:80` — leaving port 80 free
+    # to hand out twice. That collision is not hypothetical: stormimds took
+    # 169.254.169.254:80 while stormlb had 0.0.0.0:80, and the loser was a
+    # service that started, bound nothing and crash-looped.
+    #
+    # The port is what conflicts; the address it is written against is not the
+    # question.
+    listen_rx = re.compile(rf'listen\s*=\s*"[^"]*:{args.port}"')
+    if listen_rx.search(bg_old) or re.search(rf':{args.port}\b', it_old):
         die(f"port {args.port} is already used. Two services on one port is a "
             f"service that\n         starts, binds nothing, and is reported healthy.")
 
@@ -344,18 +365,18 @@ def main():
 
     if not args.write:
         print("\n# Dry run — nothing written. Re-run with --write to apply.")
-        print(f"# Then: cd {args.stormpump} && python3 deploy/check-image-spec.py")
+        print(f"# Then: cd {args.build_root} && python3 deploy/check-image-spec.py")
         return 0
 
     open(bg, "w", encoding="utf-8").write(bg_new)
     open(it, "w", encoding="utf-8").write(it_new)
     print(f"\n# Written. {name} added to build-goldens.sh and image.toml.")
 
-    check = os.path.join(args.stormpump, "deploy", "check-image-spec.py")
+    check = os.path.join(args.build_root, "deploy", "check-image-spec.py")
     if os.path.isfile(check):
         print(f"# Checking the spec...")
         r = subprocess.run([sys.executable, "deploy/check-image-spec.py"],
-                           cwd=args.stormpump)
+                           cwd=args.build_root)
         if r.returncode != 0:
             return r.returncode
     print("#\n# The TODO comments are yours to write: what this is, and why that\n"

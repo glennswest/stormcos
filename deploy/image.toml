@@ -1,0 +1,678 @@
+# A stormcos node that runs stormpump.
+#
+# A disk image is a GPT plus a concatenation of pallets, so this file *is* the
+# node: what firmware selects between, what the node is made of, and where the
+# writable end lives. Built with `stormblock image build`, which verifies every
+# pallet inside the image after it lands — a bad build fails here rather than at
+# the next boot.
+#
+#   ESP        stormuefi — reads the boot pallet before a kernel exists
+#   kernel1    kernel + initramfs + cmdline        [kind = boot]
+#   system1    the goldens the node is made of     [kind = system]
+#   slab       the mutable end: CoW clones of those goldens
+#
+# Nothing but goldens goes in a pallet. Everything that runs — stormpump
+# included — is a CoW clone taken from one, which is what the slab is for.
+#
+# A/B is already here: publish `kernel2` beside `kernel1` and activation is a
+# GPT attribute write. Nothing in use is ever rewritten, so fallback works by
+# construction.
+
+name = "stormcos-sptest"
+size = "32G"
+
+[esp]
+size     = "64M"
+label    = "EFI"
+from_dir = "build/esp"          # BOOTX64.EFI = stormuefi
+
+[[pallet]]
+name          = "kernel1"
+kind          = "boot"
+version_label = "6.17.1-300.fc43"
+priority      = 15
+members = [
+  { name = "kernel",    role = "kernel",    kind = "kernel",    file = "build/vmlinuz" },
+  { name = "initramfs", role = "initramfs", kind = "initramfs", file = "build/initramfs.img" },
+  # The slab is the last partition of this same disk. The initramfs attaches it,
+  # exports the boot volume as /dev/ublkb0 and switch_roots into it — so root is
+  # a CoW clone of a golden, not a filesystem that shipped mounted.
+  #
+  # ip=dhcp because nothing after switch_root configures an interface: PID 1
+  # starts containers, and a container on host networking inherits whatever
+  # the host has. Without it every service comes up healthy and unreachable.
+  #
+  # rd.stormblock.mount= exports and mounts the other three clones as well.
+  #
+  # `stormcos-state:/state` is on that list so the node's own declaration —
+  # `/state/config/stormcos.toml` — is readable before PID 1 starts anything.
+  # The hostname in it is the node CA's subject CN, so it has to be applied
+  # before stormcert-init mints anything (#12).
+  # stormpump's boot manifest registers *directories*, so each container's
+  # volume has to be mounted before PID 1 reads the manifest; fstab would not
+  # do, because nothing on this node reads fstab.
+  # The kernel's drivers and firmware, beside the kernel they belong to. A
+  # module is built against one kernel and will not load into another, so these
+  # are selected, replaced and rolled back with it — an A/B kernel switch
+  # brings its own modules. It is also what keeps the initramfs small: it
+  # carries only what reaches the root, and these are mounted once it is up.
+  { name = "modules", role = "modules", kind = "raw", file = "build/goldens/modules.img" },
+  # Split out because a machine is one kind of machine. A headless storage node
+  # never loads either of these, and an image for such nodes can simply omit
+  # them and be 300 MB smaller.
+  { name = "gpu",  role = "firmware", kind = "raw", file = "build/goldens/gpu.img" },
+  { name = "misc", role = "firmware", kind = "raw", file = "build/goldens/misc.img" },
+  # The control-plane volumes are mounted here too, though nothing starts them
+  # (see boot.d/30-kube). stormpump's manifest registers *directories*, so a
+  # spec can only be started later if its volume is already mounted — and the
+  # promotion this is for happens on a node that is already running. Mounting
+  # on demand would keep the boot shorter and is the better answer; it needs a
+  # runtime attach path that does not exist yet, and belongs with the join work.
+  # The disk, not a partition number.
+  #
+  # `/dev/sda4` was right until a pallet was added in front of the slab, and
+  # then it was `/dev/sda5` and the node did not boot: "bad slab magic",
+  # pointing at a pallet. Handed the whole disk, stormblock reads the GPT and
+  # tries each partition for a slab superblock — so where the slab sits is
+  # discovered rather than written down, and adding, removing or reordering a
+  # pallet cannot break the boot again.
+  # Two consoles, and the order is the whole point. Kernel messages go to
+  # every `console=`; /dev/console — what userspace and the login getty
+  # follow — is the *last* one.
+  #
+  # It used to end with `console=tty0`, so everything after switch_root went
+  # to the screen and none of it reached serial-over-LAN. On the first boot
+  # that came up cleanly, the serial log stopped dead at 20.7 seconds — right
+  # where the interesting part starts — and the only record of a node bringing
+  # up its control plane was a monitor nobody was standing in front of. On a
+  # headless fleet the serial line is the only log there is.
+  #
+  # `console=tty0` stays first so a machine with a monitor still shows the
+  # boot rather than going dark the moment the kernel takes over, which is
+  # indistinguishable from a hang when you *are* standing in front of it. It
+  # gets the kernel messages; the serial gets those and everything after.
+  # Nothing here names a machine, a network, or an appliance.
+  #
+  # This command line is a pallet member: there is one of it, and every
+  # machine that boots this image gets exactly these words. So anything
+  # specific to *where* the image is running has to be discovered at boot,
+  # not typed here — and the two that used to be typed here are why the
+  # working builds were a hand-edited copy of this file:
+  #
+  #   which machine this is    SMBIOS type 1 serial, the same field the
+  #                            firmware claimed on (rd.stormblock.tag=)
+  #   which appliance to ask   DHCP option 17, then the name `boothost` on
+  #                            the search domain the lease gave
+  #                            (rd.stormblock.boothost=)
+  #
+  # Both parameters still exist and still win when present. They are for an
+  # operator overriding, or a lab with no DHCP — not for a build.
+  #
+  # `rd.stormblock.slab=` is not an address: it is a disk that may or may not
+  # hold a slab, tried first so an installed node stops asking. When it holds
+  # none, the appliance above is the fallback.
+  #
+  # `rd.stormblock.assimilate=any` says the local drives in this fleet are
+  # ours to use. It is a policy and not a fact about a machine, which is why
+  # it can live here: every node reads the same word and each one answers it
+  # by looking at its own drives.
+  #
+  # What it buys is that a node's *writes* stop crossing the network. A
+  # netbooted node's writable volumes are clones on the appliance — writable,
+  # and not durable, since a fresh clone is minted every boot — so nothing
+  # written survives a reboot and every log line from every node lands on one
+  # machine. Twenty of them is what the appliance cannot carry.
+  #
+  # `any` is the widest of the three (`off`, `blank`, `any`) and it still
+  # refuses two things: a drive that is already a stormblock slab, and — in
+  # boot-local itself, whatever this says — a drive carrying a *data* slab,
+  # because that partition holds this node's CA key and its ServiceAccount
+  # signing key, and nothing can mint those again.
+  { name = "cmdline", role = "cmdline", kind = "bootconfig", text = "console=tty0 console=ttyS0,115200n8 root=/dev/ublkb0 rd.stormblock.slab=/dev/sda rd.stormblock.assimilate=any stormblock.volume=stormpump rd.stormblock.mount=stormblock:/pallets/stormblock,registry:/pallets/registry,fedora:/pallets/fedora,busybox:/pallets/busybox,cilium:/pallets/cilium,flowsdn:/pallets/flowsdn,cilium-operator:/pallets/operator-generic,hubble-relay:/pallets/hubble-relay,coredns:/pallets/coredns,cni-bin:/opt/cni/bin,stormcert-data:/data/stormcert,stormcos-state:/state,stormblock-data:/data/stormblock,registry-data:/data/registry,modules:/usr/lib/kernel,fastetcd:/pallets/fastetcd,rustkube-apiserver:/pallets/rustkube-apiserver,rustkube-controller-manager:/pallets/rustkube-controller-manager,rustkube-scheduler:/pallets/rustkube-scheduler,fastetcd-data:/data/fastetcd,fastetcd-logs:/logs/fastetcd,rustkube-apiserver-logs:/logs/rustkube-apiserver,rustkube-controller-manager-logs:/logs/rustkube-controller-manager,rustkube-scheduler-logs:/logs/rustkube-scheduler,rustkube-node:/pallets/rustkube-node,rustkube-node-logs:/logs/rustkube-node,stormdrive:/pallets/stormdrive,stormdrive-data:/data/stormdrive,stormdrive-logs:/logs/stormdrive,cadvisor:/pallets/cadvisor,cadvisor-data:/data/cadvisor,cadvisor-logs:/logs/cadvisor,stormconsole:/pallets/stormconsole,stormconsole-data:/data/stormconsole,stormconsole-logs:/logs/stormconsole,stormstorage:/pallets/stormstorage,stormstorage-data:/data/stormstorage,stormstorage-logs:/logs/stormstorage,stormlb:/pallets/stormlb,stormlb-data:/data/stormlb,stormlb-logs:/logs/stormlb,cloud-hypervisor:/pallets/cloud-hypervisor,qemu:/pallets/qemu,vmimages:/pallets/vmimages,vmimages-data:/data/vmimages,vmimages-logs:/logs/vmimages,stormvm:/pallets/stormvm,stormvm-data:/data/stormvm,stormvm-logs:/logs/stormvm,stormimds:/pallets/stormimds,stormimds-data:/data/stormimds,stormimds-logs:/logs/stormimds ip=dhcp rw" },
+]
+
+[[pallet]]
+name          = "system1"
+kind          = "system"
+version_label = "stormpump-0.1.0"
+priority      = 15
+members = [
+  # What the node is made of. Each is sealed here and never run from; the slab
+  # below takes a CoW clone of each, and the clones are what boot.
+  { name = "stormpump",  role = "root",     kind = "raw", file = "build/goldens/stormpump.img" },
+  { name = "stormblock", role = "storage",  kind = "raw", file = "build/goldens/stormblock.img" },
+  { name = "registry", role = "registry", kind = "raw", file = "build/goldens/registry.img" },
+  { name = "fedora",     role = "system",   kind = "raw", file = "build/goldens/fedora.img" },
+  # A standard image on every node: `image: busybox` on a pod resolves to this
+  # mount and needs no pull and no registry.
+  { name = "busybox",    role = "image",    kind = "raw", file = "build/goldens/busybox.img" },
+  # The pod network, as a standard component. Cilium is what makes a pod
+  # reachable when it is not on the host network, and what makes a
+  # NetworkPolicy enforced rather than advisory — so it ships with the node
+  # rather than being installed onto it. The agent is a hostNetwork DaemonSet,
+  # which is what breaks the chicken-and-egg: it needs no CNI itself.
+  { name = "cilium",          role = "network", kind = "raw", file = "build/goldens/cilium.img", edition = "cilium" },
+  # Mounted at /pallets/operator-generic, not /pallets/cilium-operator: the
+  # kubelet resolves an image to a golden by the last component of its
+  # reference, and the DaemonSet names quay.io/cilium/operator-generic. The
+  # member keeps the readable name; the mount path has to match the image.
+  # `edition`: this member exists only in the cilium image. flowsdn has no
+  # operator binary, so an image built with EDITION=flowsdn does not produce
+  # this golden, and a spec that names it unconditionally fails the compose
+  # three steps later looking for a file nothing made.
+  { name = "cilium-operator", role = "network", kind = "raw", file = "build/goldens/cilium-operator.img", edition = "cilium" },
+  # flowsdn's agent and CNI plugin, in the edition that has them.
+  #
+  # A separate member rather than a differently-filled `cilium`, because a
+  # golden should be named for what is in it. A node running flowsdn that
+  # reported a component called `cilium` would be telling an operator, a
+  # support case and a bug report something untrue, and Cilium is another
+  # project's name besides.
+  { name = "flowsdn", role = "network", kind = "raw", file = "build/goldens/flowsdn.img", edition = "flowsdn" },
+  # Hubble relay — the flow API the console reads (#11). The agent runs the
+  # Hubble server; this is the aggregation front on :4245. Mounted under its
+  # own name because the kubelet resolves an image to a golden by the last
+  # component of its reference, and 75-hubble-relay.yaml names
+  # quay.io/cilium/hubble-relay.
+  { name = "hubble-relay", role = "network", kind = "raw", file = "build/goldens/hubble-relay.img", edition = "cilium" },
+  { name = "coredns", role = "network", kind = "raw", file = "build/goldens/coredns.img" },
+  # Cilium's plugin directory. A `data` role but a *system* one: what lands in
+  # it is copied out of the cilium golden by install-cni-binaries on every
+  # boot, so it is derived from the image and belongs with the image. Every
+  # blank that is **not** derived from the image is in `data1` instead.
+  { name = "cni-bin", role = "data", kind = "raw", file = "build/goldens/cni-bin.img" },
+  # The node's web services. stormdrive starts at boot on every profile — a
+  # node's drives are worth watching whether or not it runs a control plane.
+  # The other two are carried and started with the control plane, the same way
+  # this image already treats fastetcd.
+  { name = "stormdrive", role = "service", kind = "raw", file = "build/goldens/stormdrive.img" },
+  { name = "stormdrive-logs", role = "logs", kind = "raw", file = "build/goldens/stormdrive-logs.img" },
+  { name = "stormstorage", role = "service", kind = "raw", file = "build/goldens/stormstorage.img" },
+  { name = "stormstorage-logs", role = "logs", kind = "raw", file = "build/goldens/stormstorage-logs.img" },
+  # stormconsole is back as of v0.3.0 — stormconsole#3 is closed. It exited 1 a
+  # few seconds after start and was restarted forever, because its stormd
+  # supervises the inner process for minutes before giving up, so stormpump
+  # read every failure as "fresh", reset the backoff and tried again. The
+  # console output was unreadable, which is what a supervisor must never do.
+  # It now declares `no_restart_exit_codes = [78]`, so a deliberate refusal to
+  # run is not retried as though it were a crash.
+  { name = "stormconsole", role = "service", kind = "raw", file = "build/goldens/stormconsole.img" },
+  { name = "stormconsole-logs", role = "logs", kind = "raw", file = "build/goldens/stormconsole-logs.img" },
+  # The hypervisor. One static binary, so a machine domain — which runs in the
+  # node's mount view rather than a chroot — can exec it straight out of the
+  # pallet. qemu would need its whole shared-library closure on the node.
+  { name = "cloud-hypervisor", role = "service", kind = "raw", file = "build/goldens/cloud-hypervisor.img" },
+  # qemu, for a VM that needs a framebuffer, a BIOS guest, secure boot or a
+  # device cloud-hypervisor has not got. Its whole closure is ~11 MB of
+  # libraries; it is started through the pallet's own loader because a machine
+  # domain runs in the node's mount view rather than a chroot.
+  { name = "qemu", role = "service", kind = "raw", file = "build/goldens/qemu.img" },
+  { name = "cadvisor", role = "service", kind = "raw", file = "build/goldens/cadvisor.img" },
+  { name = "cadvisor-logs", role = "logs", kind = "raw", file = "build/goldens/cadvisor-logs.img" },
+  # stormlb — the router: the L7 Host-header demux over HTTPRoutes that
+  # docs/routing.md names as the one missing piece of inbound. The wildcard
+  # *.storm1.<zone> resolves to the node and this is what answers.
+  { name = "stormlb", role = "service", kind = "raw", file = "build/goldens/stormlb.img" },
+  { name = "stormlb-logs", role = "logs", kind = "raw", file = "build/goldens/stormlb-logs.img" },
+  # vmimages — the cloud-image catalogue and golden lifecycle: which public
+  # cloud images exist, which the fleet has goldened, and which nodes carry
+  # a local copy. Runs where the control plane runs.
+  { name = "vmimages", role = "service", kind = "raw", file = "build/goldens/vmimages.img" },
+  { name = "vmimages-logs", role = "logs", kind = "raw", file = "build/goldens/vmimages-logs.img" },
+  # stormvm — TODO: say what this is.
+  { name = "stormvm", role = "service", kind = "raw", file = "build/goldens/stormvm.img" },
+  { name = "stormvm-logs", role = "logs", kind = "raw", file = "build/goldens/stormvm-logs.img" },
+  # stormimds — TODO: say what this is.
+  { name = "stormimds", role = "service", kind = "raw", file = "build/goldens/stormimds.img" },
+  { name = "stormimds-logs", role = "logs", kind = "raw", file = "build/goldens/stormimds-logs.img" },
+]
+
+# The control plane, in its own pallet.
+#
+# Its own, rather than in `system1`, because it is replaced on a different
+# schedule from the node itself: a Kubernetes version moves without the storage
+# engine moving, and a pallet is the unit of publish, activate and roll back.
+# `kind = "kube"` means priority orders it only against other kube pallets, so
+# publishing `kube2` beside this one is an A/B upgrade of the control plane
+# alone.
+#
+# Every node carries it whether or not it runs it. A CoW clone of a golden
+# costs nothing until written, so a worker pays the pallet's bytes on disk and
+# nothing else — and promoting it to a master is four container starts against
+# the running PID 1, not an install and not a reboot.
+[[pallet]]
+name          = "kube1"
+kind          = "kube"
+version_label = "rustkube-0.7.35+fastetcd-1.0.7"
+priority      = 15
+members = [
+  # Each of these is stormd plus one static binary plus a config: stormd is the
+  # container's PID 1 and supervises, restarts, probes and logs the component.
+  { name = "fastetcd", role = "datastore", kind = "raw", file = "build/goldens/fastetcd.img" },
+  { name = "rustkube-apiserver", role = "controlplane", kind = "raw", file = "build/goldens/rustkube-apiserver.img" },
+  { name = "rustkube-controller-manager", role = "controlplane", kind = "raw", file = "build/goldens/rustkube-controller-manager.img" },
+  { name = "rustkube-scheduler", role = "controlplane", kind = "raw", file = "build/goldens/rustkube-scheduler.img" },
+  # A log volume per component. Separate from the data so the logs can be
+  # rotated per boot and scraped into a must-gather before they are reused —
+  # and one writer each, because several containers writing one ext4
+  # filesystem corrupts it.
+  #
+  # The logs stay here and `fastetcd-data` does not: a log is about one boot of
+  # one image and is meant to be replaced with it, while the datastore is the
+  # cluster. `fastetcd-data`'s blank is in `data1` (#12).
+  { name = "fastetcd-logs", role = "logs", kind = "raw", file = "build/goldens/fastetcd-logs.img" },
+  { name = "rustkube-apiserver-logs", role = "logs", kind = "raw", file = "build/goldens/rustkube-apiserver-logs.img" },
+  { name = "rustkube-controller-manager-logs", role = "logs", kind = "raw", file = "build/goldens/rustkube-controller-manager-logs.img" },
+  { name = "rustkube-scheduler-logs", role = "logs", kind = "raw", file = "build/goldens/rustkube-scheduler-logs.img" },
+  # The node agent — the kubelet and kube-proxy. The one component that talks
+  # to this node's engine rather than only to the apiserver.
+  { name = "rustkube-node", role = "node", kind = "raw", file = "build/goldens/rustkube-node.img" },
+  { name = "rustkube-node-logs", role = "logs", kind = "raw", file = "build/goldens/rustkube-node-logs.img" },
+]
+
+[[pallet]]
+# The first data pallet on this drive — data1, beside data2 and so on, the
+# same numbering as kernel1, system1 and kube1.
+#
+# **Every blank filesystem the node keeps something in.** A
+# PersistentVolumeClaim is a CoW clone of one of these, made once at
+# image-build time so a claim never pays an mkfs — and so are this node's
+# identity, the engine's own record, the node's declared configuration and
+# every service's `-data`.
+#
+# They are in here rather than in `system1` because of what they are: a blank
+# is not part of the image, it is the mould for something the *node* writes,
+# and the thing it writes must outlive the image that supplied the mould
+# (#12). Tier-0 is the case that makes it non-negotiable — `stormcert-data`
+# holds the node CA's private key, which cannot be reissued and, being the
+# ServiceAccount signing key's neighbour, takes the whole cluster's tokens
+# with it.
+#
+# The rule for reading this list: a `-data` or state blank is here; a `-logs`
+# volume is not, because a log is about one boot of one image and is meant to
+# be replaced with it. `cni-bin` is not either — what fills it is copied out of
+# the cilium golden on every boot, so it is derived from the image.
+#
+# **Its own pallet, not part of system1, and that is the point.** A pallet is a
+# GPT partition, so it is a hard allocation boundary rather than a preference —
+# which is exactly what stormblock's "volume groups" TODO says is required, and
+# what a tier-based policy with fallback cannot give: a golden must never spill
+# onto the space a claim is holding, and a claim must never spill onto the
+# system.
+#
+# The consequence worth having: the system drive can be replaced wholesale
+# without touching state. Publish a new system pallet, activate it, and the data
+# pallet beside it is untouched — because it was never the same partition.
+#
+# The system drive carries one of these. A drive that is not a system drive is
+# mostly this and little else, which is what makes adding a disk an addition of
+# capacity rather than a reinstall.
+#
+# Numbered because there can be more than one — data1, data2 — the same way
+# kernel1 sits beside kernel2 for A/B. The selection rule already handles it:
+# priority orders pallets *of the same kind*, so several data pallets coexist
+# and are all discovered by scanning rather than configured.
+name          = "data1"
+kind          = "data"
+version_label = "blank-ext4"
+priority      = 15
+members = [
+  # Tier-0: this node's own CA, the certificates it issues, and the cluster's
+  # ServiceAccount signing key. The private key is minted on the node at first
+  # boot and never leaves it, so there is nothing to bake — which is exactly
+  # why re-cloning this blank over a live one is unrecoverable.
+  { name = "stormcert-data", role = "state", kind = "raw", file = "build/goldens/stormcert-data.img" },
+  # What the engine remembers about itself: the export table, the LUN map, the
+  # /v1 epochs, the filesystem templates. The one volume that is never exported
+  # and never mounted — the engine reads it in-process with the ext4 library,
+  # because a data directory on a volume the engine serves is a cycle.
+  { name = "stormblock-state", role = "state", kind = "raw", file = "build/goldens/stormblock-state.img" },
+  # What the node is *declared* to be: `/state/config/stormcos.toml`, the
+  # manifest `stormcos-manifest` defines — hostname, pool, labels, `[boot]`,
+  # `[network]`. It had no home in any image until now, so a node's hostname
+  # came from DHCP and its addressing from the kernel command line, and neither
+  # could be stated. The hostname is the node CA's subject CN, so this volume
+  # has to be readable before `stormcert-init` runs; PID 1 applies it.
+  { name = "stormcos-state", role = "state", kind = "raw", file = "build/goldens/stormcos-state.img" },
+  # The datastore. This one is not merely node-scoped — it is the cluster.
+  { name = "fastetcd-data", role = "data", kind = "raw", file = "build/goldens/fastetcd-data.img" },
+  # A blank per service that keeps state. One writer each, always.
+  { name = "stormblock-data", role = "data", kind = "raw", file = "build/goldens/stormblock-data.img" },
+  { name = "registry-data", role = "data", kind = "raw", file = "build/goldens/registry-data.img" },
+  { name = "stormdrive-data", role = "data", kind = "raw", file = "build/goldens/stormdrive-data.img" },
+  { name = "stormstorage-data", role = "data", kind = "raw", file = "build/goldens/stormstorage-data.img" },
+  { name = "stormconsole-data", role = "data", kind = "raw", file = "build/goldens/stormconsole-data.img" },
+  { name = "cadvisor-data", role = "data", kind = "raw", file = "build/goldens/cadvisor-data.img" },
+  { name = "stormlb-data", role = "data", kind = "raw", file = "build/goldens/stormlb-data.img" },
+  # The claim size classes.
+  { name = "pvc-ext4j-1m", role = "blank", kind = "raw", file = "build/goldens/pvc-ext4j-1m.img" },
+  { name = "pvc-ext4j-16m", role = "blank", kind = "raw", file = "build/goldens/pvc-ext4j-16m.img" },
+  { name = "pvc-ext4j-64m", role = "blank", kind = "raw", file = "build/goldens/pvc-ext4j-64m.img" },
+  { name = "pvc-ext4j-256m", role = "blank", kind = "raw", file = "build/goldens/pvc-ext4j-256m.img" },
+  { name = "pvc-ext4j-1024m", role = "blank", kind = "raw", file = "build/goldens/pvc-ext4j-1024m.img" },
+  { name = "vmimages-data", role = "data", kind = "raw", file = "build/goldens/vmimages-data.img" },
+  { name = "stormvm-data", role = "data", kind = "raw", file = "build/goldens/stormvm-data.img" },
+  { name = "stormimds-data", role = "data", kind = "raw", file = "build/goldens/stormimds-data.img" },
+]
+
+# The half of the mutable end an install must not touch.
+#
+# **A reinstall replaces the system slab. It must not replace this one.** Tier-0
+# — `/data/stormcert` — holds the node CA's private key, which nothing can
+# reissue, and the ServiceAccount signing key, which is *cluster*-scoped: minting
+# a new one invalidates every ServiceAccount token in the cluster and the node
+# comes up looking healthy. Until this partition existed, every one of those
+# lived in the slab that an image build reformats and a `boot-local --local-disk`
+# writes over, and the loss was silent (#12, stormblock#88).
+#
+# Its own GPT type GUID — `7D3E5A91-…`, not a label and not a naming convention
+# — because the question an installer has to answer is "may this device be
+# reformatted?", and it is asked of a path an operator typed. The answer has to
+# come from the partition table.
+#
+# **Declared before `[slab]`, and with an explicit size.** The system slab takes
+# the `rest`, so it is the one that moves when the image grows across a release;
+# the builder allocates this one first so that growth cannot shift the partition
+# holding the node's identity.
+#
+# 8G is roughly three times what the blanks in it occupy today (~2.5 GB of
+# goldens, and a clone of each that costs nothing until written). The margin is
+# the PVC classes: a claim is a clone of a blank in here and grows in here, and
+# a data partition that has to be resized to accept a claim is a data partition
+# that gets reformatted by someone in a hurry.
+[data_slab]
+size = "8G"
+tier = "hot"
+
+  # Tier-0, first, because it is the reason this partition exists.
+  [[data_slab.golden]]
+  name = "stormcert-data"
+  from = "pallet:data1/stormcert-data"
+
+  [[data_slab.golden]]
+  name = "stormblock-state"
+  from = "pallet:data1/stormblock-state"
+
+  [[data_slab.golden]]
+  name = "stormcos-state"
+  from = "pallet:data1/stormcos-state"
+
+  # The datastore: the cluster's own record, not this node's.
+  [[data_slab.golden]]
+  name = "fastetcd-data"
+  from = "pallet:data1/fastetcd-data"
+
+  # What each service keeps. `-logs` deliberately stays in the system slab.
+  [[data_slab.golden]]
+  name = "stormblock-data"
+  from = "pallet:data1/stormblock-data"
+
+  [[data_slab.golden]]
+  name = "registry-data"
+  from = "pallet:data1/registry-data"
+
+  [[data_slab.golden]]
+  name = "stormdrive-data"
+  from = "pallet:data1/stormdrive-data"
+
+  [[data_slab.golden]]
+  name = "stormstorage-data"
+  from = "pallet:data1/stormstorage-data"
+
+  [[data_slab.golden]]
+  name = "stormconsole-data"
+  from = "pallet:data1/stormconsole-data"
+
+  [[data_slab.golden]]
+  name = "cadvisor-data"
+  from = "pallet:data1/cadvisor-data"
+
+  [[data_slab.golden]]
+  name = "stormlb-data"
+  from = "pallet:data1/stormlb-data"
+
+  # The blank PVC goldens, and their clones, in the same partition a claim
+  # will grow into.
+  #
+  # `template = true` is what makes them *findable* as blanks. The pallet
+  # member says `role = "blank"`, but that lives on the member and does not
+  # survive onto the volume, so a node attaching the slab had every blank it
+  # needed and no way to know which they were — stormblock#100 added the flag
+  # for exactly this and nothing ever set it. The node says so out loud on
+  # every boot:
+  #
+  #   ERROR sbregistry: 6 of 6 PVC size(s) have no sealed template
+  #                     - the OS image build did not cut the ladder
+  #
+  # and a claim of a missing size is formatted on demand, slowly, on this node
+  # and on every node built from the same image. A blank in the system slab with its claim over here would
+  # be worse than either: the claim survives the install and every extent it
+  # never wrote is gone with the image.
+  [[data_slab.golden]]
+  name = "pvc-ext4j-1m"
+  from = "pallet:data1/pvc-ext4j-1m"
+  template = true
+
+  [[data_slab.golden]]
+  name = "pvc-ext4j-16m"
+  from = "pallet:data1/pvc-ext4j-16m"
+  template = true
+
+  [[data_slab.golden]]
+  name = "pvc-ext4j-64m"
+  from = "pallet:data1/pvc-ext4j-64m"
+  template = true
+
+  [[data_slab.golden]]
+  name = "pvc-ext4j-256m"
+  from = "pallet:data1/pvc-ext4j-256m"
+  template = true
+
+  [[data_slab.golden]]
+  name = "pvc-ext4j-1024m"
+  from = "pallet:data1/pvc-ext4j-1024m"
+  template = true
+
+  [[data_slab.golden]]
+  name = "vmimages-data"
+  from = "pallet:data1/vmimages-data"
+
+  [[data_slab.golden]]
+  name = "stormvm-data"
+  from = "pallet:data1/stormvm-data"
+
+  [[data_slab.golden]]
+  name = "stormimds-data"
+  from = "pallet:data1/stormimds-data"
+
+# The half an install replaces: the goldens the node is made of, a clone of
+# each, and the volumes that are meant to go with the image — logs above all.
+[slab]
+size = "rest"
+tier = "hot"
+
+# The goldens go in the slab, and each gets its first CoW clone at build time.
+# Without this the slab ships formatted and empty, and the initramfs boots to
+# "no volume metadata" looking for a root volume that was never created —
+# stormblock#62. A clone is what runs; the golden is never used directly.
+#
+# Taking every member of the pallet in one entry would be shorter, but naming
+# them keeps the clone names — which the kernel command line and the boot
+# manifest both refer to — written down in one place.
+  [[slab.golden]]
+  name = "stormpump"
+  from = "pallet:system1/stormpump"
+
+  [[slab.golden]]
+  name = "coredns"
+  from = "pallet:system1/coredns"
+
+  [[slab.golden]]
+  name = "cni-bin"
+  from = "pallet:system1/cni-bin"
+
+  [[slab.golden]]
+  name = "stormblock"
+  from = "pallet:system1/stormblock"
+
+  [[slab.golden]]
+  name = "registry"
+  from = "pallet:system1/registry"
+
+  [[slab.golden]]
+  name = "fedora"
+  from = "pallet:system1/fedora"
+
+  [[slab.golden]]
+  name = "busybox"
+  from = "pallet:system1/busybox"
+
+  [[slab.golden]]
+  name = "cilium"
+  from = "pallet:system1/cilium"
+  edition = "cilium"
+
+  [[slab.golden]]
+  name = "flowsdn"
+  from = "pallet:system1/flowsdn"
+  edition = "flowsdn"
+
+  [[slab.golden]]
+  name = "cilium-operator"
+  from = "pallet:system1/cilium-operator"
+  edition = "cilium"
+
+  [[slab.golden]]
+  name = "hubble-relay"
+  from = "pallet:system1/hubble-relay"
+  edition = "cilium"
+
+  [[slab.golden]]
+  name = "modules"
+  from = "pallet:kernel1/modules"
+
+  # Cloned but not mounted: a node that has no GPU never pays for it beyond the
+  # golden itself, and a node that does mounts the clone by hand.
+  [[slab.golden]]
+  name = "gpu"
+  from = "pallet:kernel1/gpu"
+
+  [[slab.golden]]
+  name = "misc"
+  from = "pallet:kernel1/misc"
+
+  # The node's web services. A clone each, because a golden is never written
+  # to; what they keep is a `-data` clone in the data slab.
+  [[slab.golden]]
+  name = "stormdrive"
+  from = "pallet:system1/stormdrive"
+
+  [[slab.golden]]
+  name = "stormdrive-logs"
+  from = "pallet:system1/stormdrive-logs"
+
+  [[slab.golden]]
+  name = "cadvisor"
+  from = "pallet:system1/cadvisor"
+
+  [[slab.golden]]
+  name = "cloud-hypervisor"
+  from = "pallet:system1/cloud-hypervisor"
+
+  [[slab.golden]]
+  name = "qemu"
+  from = "pallet:system1/qemu"
+
+  [[slab.golden]]
+  name = "cadvisor-logs"
+  from = "pallet:system1/cadvisor-logs"
+
+  [[slab.golden]]
+  name = "stormconsole"
+  from = "pallet:system1/stormconsole"
+
+  [[slab.golden]]
+  name = "stormconsole-logs"
+  from = "pallet:system1/stormconsole-logs"
+
+  [[slab.golden]]
+  name = "stormstorage"
+  from = "pallet:system1/stormstorage"
+
+  [[slab.golden]]
+  name = "stormstorage-logs"
+  from = "pallet:system1/stormstorage-logs"
+
+  [[slab.golden]]
+  name = "stormlb"
+  from = "pallet:system1/stormlb"
+
+  [[slab.golden]]
+  name = "stormlb-logs"
+  from = "pallet:system1/stormlb-logs"
+
+  # The control plane. Cloned on every node, started on the ones that are
+  # promoted. The datastore's own volume is in the data slab, not here.
+  [[slab.golden]]
+  name = "fastetcd"
+  from = "pallet:kube1/fastetcd"
+
+  [[slab.golden]]
+  name = "rustkube-apiserver"
+  from = "pallet:kube1/rustkube-apiserver"
+
+  [[slab.golden]]
+  name = "rustkube-controller-manager"
+  from = "pallet:kube1/rustkube-controller-manager"
+
+  [[slab.golden]]
+  name = "rustkube-scheduler"
+  from = "pallet:kube1/rustkube-scheduler"
+
+  [[slab.golden]]
+  name = "fastetcd-logs"
+  from = "pallet:kube1/fastetcd-logs"
+
+  [[slab.golden]]
+  name = "rustkube-apiserver-logs"
+  from = "pallet:kube1/rustkube-apiserver-logs"
+
+  [[slab.golden]]
+  name = "rustkube-controller-manager-logs"
+  from = "pallet:kube1/rustkube-controller-manager-logs"
+
+  [[slab.golden]]
+  name = "rustkube-scheduler-logs"
+  from = "pallet:kube1/rustkube-scheduler-logs"
+
+  [[slab.golden]]
+  name = "rustkube-node"
+  from = "pallet:kube1/rustkube-node"
+
+  [[slab.golden]]
+  name = "rustkube-node-logs"
+  from = "pallet:kube1/rustkube-node-logs"
+
+  [[slab.golden]]
+  name = "vmimages"
+  from = "pallet:system1/vmimages"
+
+  [[slab.golden]]
+  name = "vmimages-logs"
+  from = "pallet:system1/vmimages-logs"
+
+  [[slab.golden]]
+  name = "stormvm"
+  from = "pallet:system1/stormvm"
+
+  [[slab.golden]]
+  name = "stormvm-logs"
+  from = "pallet:system1/stormvm-logs"
+
+  [[slab.golden]]
+  name = "stormimds"
+  from = "pallet:system1/stormimds"
+
+  [[slab.golden]]
+  name = "stormimds-logs"
+  from = "pallet:system1/stormimds-logs"

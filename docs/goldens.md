@@ -1,0 +1,203 @@
+# Building goldens
+
+A golden is a sealed, read-only volume that nodes clone. `deploy/build-goldens.sh`
+makes them; `deploy/compose-release.py` assembles them into a release image.
+This is what those two do, in what order, and which parts are load-bearing.
+
+**This is the one authority for the process, and it lives here because stormcos
+is the product.** The build system was in the stormpump repo until 2026-09-22,
+which was backwards: stormpump is one component of a node, and a component
+repo owning the build that assembles every *other* component's golden is an
+inversion that showed. rustkube-node grew a second golden builder that
+disagrees with this one; nine repos that ship a binary in a golden say nothing
+about how it gets there; and this document, when it was written in stormpump,
+was referenced by no file in the workspace at all.
+
+Do not add a second builder beside this one. If it cannot do something you
+need, change it here.
+
+## The one-line version
+
+```bash
+ssh root@dev.g8.lo
+cd /root/stormcos && git pull
+EDITION=cilium ./deploy/build-goldens.sh      # or EDITION=flowsdn
+python3 deploy/compose-release.py --version <v> --publish --boothost <tag>
+```
+
+`--boothost <tag>` repoints a machine at the new release — the tag is its
+SMBIOS serial (a Dell's service tag; a VM's name, which `make-testbed.sh`
+writes into the same field). Without it the release is published and nothing
+boots it.
+
+Everything below is what that does and how it fails.
+
+**It runs on `dev.g8.lo`, never on the Mac.** The target is Linux and most of
+the storage path is behind `cfg(target_os = "linux")`, so a macOS build skips
+the code most likely to be wrong. See the top-level `CLAUDE.md`.
+
+## What a golden is
+
+A named volume in the golden engine (`golden-<name>`), made by `mkfs_golden`,
+filled as an ordinary mounted directory, then `seal`ed — after which it is
+immutable and nodes clone it copy-on-write. There are three kinds:
+
+| kind | example | holds |
+|---|---|---|
+| service | `stormlb` | one static binary and its data |
+| `-data` | `stormlb-data` | state that must survive an install |
+| `-logs` | `stormlb-logs` | logs |
+
+The split matters: **`-data` goes in the data slab, never the system one.**
+The system pallet is replaced wholesale by the next install, so state placed
+there is destroyed by an upgrade. `scripts/test-add-component.py` asserts this,
+because it is not visible in a diff.
+
+## The phases
+
+### 1. Preflight — decide before writing anything
+
+`preflight()` resolves every component in the `COMPONENTS` table (name, source
+dir, binaries it must produce, required yes/no), builds it, and prints one
+table of what this image will contain.
+
+It exists because the old behaviour was to discover a missing binary component
+by component, skip it, print a reason naming the wrong cause, and build an
+image out of whatever stale goldens were lying around.
+
+Two guards run here:
+
+- **`audit_source`** refuses a *dirty* source tree. An image built from
+  uncommitted work cannot be reproduced, cannot be rolled back to, and is not
+  described by the commit the manifest records. `ALLOW_DIRTY=1` overrides and
+  stamps the manifest so the image is never mistaken for a clean one.
+  An uncommitted `Cargo.lock` warns instead of failing — it is usually a
+  release commit that forgot it.
+- **`git_deps`** records which commit of a sibling repo each component was
+  *compiled against*, from its `Cargo.lock`. `branch = "main"` in `Cargo.toml`
+  does not mean you get main: a fix committed to stormvm does not reach
+  rustkube-node until somebody runs `cargo update`. This cost an afternoon
+  once — a fix that was in the release, in a component pinned three commits
+  behind it.
+
+If a required component fails to compile, `PREFLIGHT_BROKEN` is set and
+**nothing is written**. Before that guard existed a build printed `build
+FAILED` and then `ok=yes`, and shipped the previous binary.
+
+Builds use `cargo build --locked`. Without it cargo silently updates the lock
+when a dependency has moved, so the build both dirties the tree it is building
+and picks up versions nobody chose.
+
+### 2. Build each golden
+
+Roughly in order: stormpump (PID 1), stormblock, registry, a Fedora userland,
+kernel + initramfs + modules, qemu and cloud-hypervisor, fastetcd, the rustkube
+control plane, busybox/stormbox, the CNI for this edition, then the node
+services (`service_golden`).
+
+Each one follows the same shape:
+
+```bash
+GOLDEN_KEY="$(srckey foo)@32M@ro@$(recipe_at $LINENO)"
+if ! golden_unchanged foo "$GOLDEN_KEY"; then
+    MNT=$(mkfs_golden foo 32M ro)
+    ...fill $MNT...
+    stamp_golden foo "$GOLDEN_KEY"
+    seal "$MNT"
+fi
+report foo
+```
+
+**The key decides rebuilds.** It hashes the component's commit and binary
+digests plus the recipe text itself, so editing the recipe rebuilds the golden.
+Anything the key does not cover — a base image republished under the same tag,
+a file edited in place — will *not* trigger a rebuild. That is what
+`REBUILD_ALL=1` is for.
+
+`report` refuses a golden that cannot say where it came from. A digest says the
+bytes are these bytes; it does not say which source produced them, and that is
+the question asked when something is wrong.
+
+### 3. Manifest, ledger, audit
+
+Every artefact is recorded in `build/manifest.tsv` as
+`kind, name, sha256, bytes, provenance` — full digest, not a prefix, because
+the manifest is what a node is checked against and a 64-bit prefix is fine for
+noticing staleness and useless when the question is adversarial.
+
+Each build is kept in `build/ledger/<timestamp>-<commit>.tsv`, and
+`audit_goldens` re-reads every golden and checks it against the manifest.
+
+The manifest also ships *inside the release* as a sealed volume, so a node can
+verify itself at boot and at random afterwards.
+
+### 4. Compose
+
+`compose-release.py` reads `deploy/image.toml` and assembles the goldens into
+pallets and slabs, deriving the kernel cmdline mount list from what it actually
+composed. Edition filtering is applied on **every** pass over the spec — a
+missed one shipped a cilium release that claimed a flowsdn golden.
+
+## Editions
+
+`EDITION=cilium` (default) or `EDITION=flowsdn` selects the pod network.
+`flowsdn` replaces 944 MB of distribution image with 6.7 MB of static binary
+and pulls nothing.
+
+Editions share `$GOLDEN_STATE`, so a golden from the other edition can be
+sitting there looking current. `drop_stale_golden` removes those. Without it a
+cilium release recorded a flowsdn golden and the row count told the story:
+83 → 105 → 147.
+
+## The failure modes worth knowing
+
+Nearly every bad day here has been **a step that quietly did nothing**, not a
+step that failed:
+
+- `[ -d X ] && cp ... 2>/dev/null` on a host without `X` copies nothing and
+  returns success. The qemu golden shipped without its VGA ROMs this way, and
+  the symptom was `failed to find romfile vgabios-stdvga.bin` on a node, a day
+  later. The build now asserts the ROMs are present before sealing.
+- `grep` exits 1 when it matches nothing. Under `set -e` with `pipefail` that
+  ends the script mid-phase with no message — including on the path where the
+  check has *succeeded*.
+- `cmd | tail` returns tail's status, so a failed build reads as a pass.
+- `pgrep -f build-goldens.sh` matches the shell running the `pgrep`. A wait
+  loop written that way waits on itself, forever. Use `pgrep -f '[b]uild-goldens.sh'`.
+
+## Useful switches
+
+| variable | does |
+|---|---|
+| `EDITION` | `cilium` (default) or `flowsdn` |
+| `REBUILD_ALL=1` | ignore every stamp and rebuild |
+| `ALLOW_DIRTY=1` | build from uncommitted work, and say so in the manifest |
+| `ALLOW_BEHIND=1` | build from a tree behind its remote |
+| `NO_FETCH=1` | do not fetch a kernel or image |
+| `PROFILE=sno` | single-node: control plane in the image |
+| `FW_PROFILE` | `server` ships no GPU/wifi firmware |
+
+## Checking a build
+
+```bash
+./deploy/verify-build.sh           # every asset kind, full sha256
+python3 deploy/check-image-spec.py # image.toml is self-consistent
+```
+
+## Adding a component
+
+Use `scripts/add-component.py` — there are thirteen edit sites across
+two files and the `-data`/`-logs` placement traps above are easy to get wrong.
+`scripts/test-add-component.py` checks the generator still matches the shape
+the tree already uses.
+
+## Where the outputs live
+
+`/build/stormcos` on dev, holding the golden stamps (`$GOLDEN_STATE`), the
+manifest and the ledger. It was `/build/stormpump`, and the script still uses
+that name when it is the directory that exists: the stamps decide what gets
+rebuilt, so renaming the directory blind would orphan all 61 of them, rebuild
+everything, and lose the build history. Moving it is a deliberate `mv`.
+
+Per the cross-project rule, nothing that persists goes on dev's SSD root —
+`/build` is the 2 TB spinning drive.

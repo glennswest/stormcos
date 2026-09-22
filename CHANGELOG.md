@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 ### 2026-09-22
+- **feat:** the golden build system moves into this repo — `deploy/`
+  (`build-goldens.sh`, `compose-release.py`, `image.toml`, `manifests/`,
+  `check-image-spec.py`, `verify-build.sh`) and `docs/goldens.md`, which is now
+  the one authority for how a release is built. It lived in the stormpump repo,
+  which was backwards: stormpump is one component of a node, and a component
+  repo owning the build that assembles every *other* component's golden is an
+  inversion that showed — rustkube-node grew a second golden builder that
+  disagrees with it, nine repos that ship a binary in a golden say nothing
+  about how, and the process document was referenced by no file in the
+  workspace.
+- **fix:** `add-component.py`'s port guard matched the literal
+  `listen = "0.0.0.0:<port>"`, so it stopped seeing stormlb when that changed
+  to `auto:80` and would hand out port 80 twice. That collision is not
+  hypothetical — stormimds took `169.254.169.254:80` while stormlb held
+  `0.0.0.0:80`, and the loser started, bound nothing and crash-looped. It now
+  matches any listen address, since the port is what conflicts.
+- **chore:** `STORM_BUILD_ROOT` prefers `/build/stormcos` but keeps using
+  `/build/stormpump` while that is the directory on disk. It holds the golden
+  stamps and the ledger; renaming it blind would orphan every stamp, rebuild
+  all 61 goldens and lose the build history.
 - **feat:** `scripts/check-secrets.py` — a commit carrying key material is
   refused, as a pre-commit hook (`scripts/install-hooks.sh`, via committed
   `.githooks/`) and as a CI job. Catches private keys, SSH public keys and

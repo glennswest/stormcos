@@ -1,0 +1,219 @@
+{
+ "apiVersion": "v1",
+ "kind": "List",
+ "items": [
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "app-one"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "PersistentVolumeClaim",
+   "metadata": {
+    "name": "data",
+    "namespace": "app-one"
+   },
+   "spec": {
+    "accessModes": [
+     "ReadWriteOnce"
+    ],
+    "resources": {
+     "requests": {
+      "storage": "64Mi"
+     }
+    },
+    "storageClassName": "stormblock"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "sqlite-app",
+    "namespace": "app-one"
+   },
+   "spec": {
+    "restartPolicy": "Never",
+    "volumes": [
+     {
+      "name": "data",
+      "persistentVolumeClaim": {
+       "claimName": "data"
+      }
+     }
+    ],
+    "containers": [
+     {
+      "name": "db",
+      "image": "sqlite",
+      "command": [
+       "/bin/sh",
+       "-c",
+       "set -e\nmkdir -p /www/cgi-bin\ncat > /www/cgi-bin/db <<'CGI'\n#!/bin/sh\necho \"Content-type: text/plain\"\necho\nDB=/data/app.db\nsqlite3 \"$DB\" \"CREATE TABLE IF NOT EXISTS rows(v TEXT);\" 2>/dev/null\ncase \"$QUERY_STRING\" in\n  put=*) v=${QUERY_STRING#put=}; sqlite3 \"$DB\" \"INSERT INTO rows(v) VALUES('$v');\"; echo OK ;;\n  *)     sqlite3 \"$DB\" \"SELECT v FROM rows ORDER BY v;\" ;;\nesac\nCGI\nchmod +x /www/cgi-bin/db\necho DB-SERVING\nexec httpd -f -p 8080 -h /www\n"
+      ],
+      "volumeMounts": [
+       {
+        "name": "data",
+        "mountPath": "/data"
+       }
+      ]
+     },
+     {
+      "name": "client",
+      "image": "sqlite",
+      "command": [
+       "/bin/sh",
+       "-c",
+       "set -e\nsleep 6\nwget -qO- \"http://127.0.0.1:8080/cgi-bin/db?put=one-only\" >/dev/null\ngot=$(wget -qO- \"http://127.0.0.1:8080/cgi-bin/db\")\necho \"READ-BACK [$got]\"\nif [ \"$got\" = \"one-only\" ]; then\n  echo PROOF-OK-app-one\n  sleep 3600\nelse\n  echo \"PROOF-CROSS-POLLINATED got=[$got] want=[one-only]\"\n  exit 9\nfi\n"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "app-two"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "PersistentVolumeClaim",
+   "metadata": {
+    "name": "data",
+    "namespace": "app-two"
+   },
+   "spec": {
+    "accessModes": [
+     "ReadWriteOnce"
+    ],
+    "resources": {
+     "requests": {
+      "storage": "64Mi"
+     }
+    },
+    "storageClassName": "stormblock"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "sqlite-app",
+    "namespace": "app-two"
+   },
+   "spec": {
+    "restartPolicy": "Never",
+    "volumes": [
+     {
+      "name": "data",
+      "persistentVolumeClaim": {
+       "claimName": "data"
+      }
+     }
+    ],
+    "containers": [
+     {
+      "name": "db",
+      "image": "sqlite",
+      "command": [
+       "/bin/sh",
+       "-c",
+       "set -e\nmkdir -p /www/cgi-bin\ncat > /www/cgi-bin/db <<'CGI'\n#!/bin/sh\necho \"Content-type: text/plain\"\necho\nDB=/data/app.db\nsqlite3 \"$DB\" \"CREATE TABLE IF NOT EXISTS rows(v TEXT);\" 2>/dev/null\ncase \"$QUERY_STRING\" in\n  put=*) v=${QUERY_STRING#put=}; sqlite3 \"$DB\" \"INSERT INTO rows(v) VALUES('$v');\"; echo OK ;;\n  *)     sqlite3 \"$DB\" \"SELECT v FROM rows ORDER BY v;\" ;;\nesac\nCGI\nchmod +x /www/cgi-bin/db\necho DB-SERVING\nexec httpd -f -p 8080 -h /www\n"
+      ],
+      "volumeMounts": [
+       {
+        "name": "data",
+        "mountPath": "/data"
+       }
+      ]
+     },
+     {
+      "name": "client",
+      "image": "sqlite",
+      "command": [
+       "/bin/sh",
+       "-c",
+       "set -e\nsleep 6\nwget -qO- \"http://127.0.0.1:8080/cgi-bin/db?put=two-only\" >/dev/null\ngot=$(wget -qO- \"http://127.0.0.1:8080/cgi-bin/db\")\necho \"READ-BACK [$got]\"\nif [ \"$got\" = \"two-only\" ]; then\n  echo PROOF-OK-app-two\n  sleep 3600\nelse\n  echo \"PROOF-CROSS-POLLINATED got=[$got] want=[two-only]\"\n  exit 9\nfi\n"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "app-three"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "PersistentVolumeClaim",
+   "metadata": {
+    "name": "data",
+    "namespace": "app-three"
+   },
+   "spec": {
+    "accessModes": [
+     "ReadWriteOnce"
+    ],
+    "resources": {
+     "requests": {
+      "storage": "64Mi"
+     }
+    },
+    "storageClassName": "stormblock"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "sqlite-app",
+    "namespace": "app-three"
+   },
+   "spec": {
+    "restartPolicy": "Never",
+    "volumes": [
+     {
+      "name": "data",
+      "persistentVolumeClaim": {
+       "claimName": "data"
+      }
+     }
+    ],
+    "containers": [
+     {
+      "name": "db",
+      "image": "sqlite",
+      "command": [
+       "/bin/sh",
+       "-c",
+       "set -e\nmkdir -p /www/cgi-bin\ncat > /www/cgi-bin/db <<'CGI'\n#!/bin/sh\necho \"Content-type: text/plain\"\necho\nDB=/data/app.db\nsqlite3 \"$DB\" \"CREATE TABLE IF NOT EXISTS rows(v TEXT);\" 2>/dev/null\ncase \"$QUERY_STRING\" in\n  put=*) v=${QUERY_STRING#put=}; sqlite3 \"$DB\" \"INSERT INTO rows(v) VALUES('$v');\"; echo OK ;;\n  *)     sqlite3 \"$DB\" \"SELECT v FROM rows ORDER BY v;\" ;;\nesac\nCGI\nchmod +x /www/cgi-bin/db\necho DB-SERVING\nexec httpd -f -p 8080 -h /www\n"
+      ],
+      "volumeMounts": [
+       {
+        "name": "data",
+        "mountPath": "/data"
+       }
+      ]
+     },
+     {
+      "name": "client",
+      "image": "sqlite",
+      "command": [
+       "/bin/sh",
+       "-c",
+       "set -e\nsleep 6\nwget -qO- \"http://127.0.0.1:8080/cgi-bin/db?put=three-only\" >/dev/null\ngot=$(wget -qO- \"http://127.0.0.1:8080/cgi-bin/db\")\necho \"READ-BACK [$got]\"\nif [ \"$got\" = \"three-only\" ]; then\n  echo PROOF-OK-app-three\n  sleep 3600\nelse\n  echo \"PROOF-CROSS-POLLINATED got=[$got] want=[three-only]\"\n  exit 9\nfi\n"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

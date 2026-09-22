@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Check an image spec against itself before anything is built.
+
+Every mistake this catches has the same shape: the spec is *accepted*, the
+build *succeeds*, and the node fails to boot minutes later with a message that
+names a consumer rather than the thing that was never created. Two of them
+happened in one afternoon adding Cilium and stormconsole to this image, and
+both cost a full build and a boot to find.
+
+The checks:
+
+1.  **Every volume named in `rd.stormblock.mount=` exists in the slab.**
+    This is the one that bites. The mount list, the pallet members and the slab
+    goldens are three separate lists that have to agree, and nothing made them.
+    A name in the mount list with no slab golden makes stormblock exit during
+    early boot — which means no root device either, so the whole node dies for
+    a missing log volume.
+
+2.  **`stormblock.volume=` (the root) exists in the slab.** Same failure, worse:
+    the root is the one volume there is no recovering without.
+
+3.  **Every `pallet:` reference resolves** to a member of a pallet this image
+    actually carries. A typo here builds a golden from nothing.
+
+4.  **No unknown top-level sections.** `[[slab.clone]]` is not part of the
+    spec; it was silently ignored and produced an image missing two volumes.
+    See stormblock#81 — the real fix belongs in the spec parser, and until it
+    lands this catches the same mistake here.
+
+5.  **Nothing that must outlive the image is in the slab the image replaces.**
+    An install writes the system slab and leaves the data slab alone, so a
+    state or `-data` volume cloned into `[slab]` is destroyed by the next
+    reinstall — and the node comes back up looking healthy, having minted a new
+    CA and a new ServiceAccount signing key (#12, stormblock#88). This is the
+    check that has no other tell: every other mistake in this file shows up at
+    the next boot, and this one shows up the first time somebody reinstalls a
+    node they cared about.
+
+6.  **No volume name in both slabs.** Two clones of one name is a spec that
+    cannot mean what it says, and which one a `rd.stormblock.mount=` entry
+    reaches would be decided by attach order.
+
+Run: check-image-spec.py deploy/image.toml
+"""
+
+import sys
+import tomllib
+
+
+KNOWN_TOP = {"name", "size", "block_size", "esp", "pallet", "partition", "slab", "data_slab"}
+KNOWN_SLAB = {"size", "tier", "slot_size", "name", "meta_size", "golden"}
+
+# What the data slab is *for*: anything the node writes and an install must not
+# take away. Stated as rules over the pallet members rather than a list of
+# names, so a service added next month is covered without editing this file.
+#
+#   role = "state"   identity and node-scoped record — tier-0 above all
+#   role = "blank"   the PVC size classes; a claim clones one and grows in it
+#   name ends -data  what a service keeps, one writer each
+#
+# `cni-bin` is role = "data" and is deliberately not caught: what fills it is
+# copied out of the cilium golden on every boot, so it is derived from the
+# image and belongs with the image.
+def must_outlive_the_image(member):
+    return member.get("role") in ("state", "blank") or member.get("name", "").endswith("-data")
+
+
+def fail(problems):
+    print(f"image spec: {len(problems)} problem(s)", file=sys.stderr)
+    for p in problems:
+        print(f"  - {p}", file=sys.stderr)
+    sys.exit(1)
+
+
+def main(path):
+    with open(path, "rb") as fh:
+        spec = tomllib.load(fh)
+    problems = []
+
+    # 4. Unknown sections, checked first: everything below assumes the
+    #    structure is the one the builder reads.
+    for key in spec:
+        if key not in KNOWN_TOP:
+            problems.append(f"unknown top-level section [{key}] — the builder ignores it")
+    for which in ("slab", "data_slab"):
+        for key in spec.get(which, {}):
+            if key not in KNOWN_SLAB:
+                problems.append(
+                    f"unknown section [[{which}.{key}]] — did you mean "
+                    f"[[{which}.golden]]? the builder ignores it silently"
+                )
+
+    pallets = spec.get("pallet", [])
+    members = {
+        (p.get("name"), m.get("name")) for p in pallets for m in p.get("members", [])
+    }
+    # Every pallet member that must survive an install, by the rules above.
+    keepers = {
+        (p.get("name"), m.get("name"))
+        for p in pallets
+        for m in p.get("members", [])
+        if must_outlive_the_image(m)
+    }
+
+    # What each slab will actually contain: each golden's clone (named `clone`
+    # or defaulting to `name`), plus any extra `clones`.
+    have = set()
+    in_slab = {"slab": set(), "data_slab": set()}
+    for which in ("slab", "data_slab"):
+        for g in spec.get(which, {}).get("golden", []):
+            names = {g.get("clone") or g["name"]} | set(g.get("clones", []))
+            have |= names
+            in_slab[which] |= names
+
+            # 3. Pallet references resolve.
+            src = g.get("from", "")
+            if src.startswith("pallet:"):
+                ref = src[len("pallet:"):]
+                pallet, _, member = ref.partition("/")
+                if (pallet, member) not in members:
+                    problems.append(
+                        f"{which} golden {g['name']!r} takes from {src!r}, "
+                        f"which is not a member of any pallet in this image"
+                    )
+                # 5. And it is on the right side of the boundary.
+                elif which == "slab" and (pallet, member) in keepers:
+                    problems.append(
+                        f"{member!r} is cloned into [slab], which an install replaces — "
+                        "it holds what the node writes, so it belongs in [data_slab]. "
+                        "A reinstall would take it silently (#12)"
+                    )
+
+    # 6. One name, one clone.
+    both = in_slab["slab"] & in_slab["data_slab"]
+    for name in sorted(both):
+        problems.append(
+            f"volume {name!r} is cloned into both slabs — which one a mount reaches "
+            "would be decided by attach order"
+        )
+
+    # 1 and 2. The kernel command line's volume names.
+    cmdline = next(
+        (
+            m.get("text", "")
+            for p in pallets
+            for m in p.get("members", [])
+            if m.get("role") == "cmdline"
+        ),
+        "",
+    )
+    wanted = []
+    for word in cmdline.split():
+        if word.startswith("rd.stormblock.mount="):
+            for entry in word.split("=", 1)[1].split(","):
+                name = entry.split(":")[0]
+                if name:
+                    wanted.append((name, "rd.stormblock.mount="))
+        elif word.startswith("stormblock.volume="):
+            wanted.append((word.split("=", 1)[1], "stormblock.volume= (the root)"))
+
+    for name, where in wanted:
+        if name not in have:
+            problems.append(
+                f"{where} names volume {name!r}, which no [[slab.golden]] creates — "
+                "stormblock exits during early boot and the node gets no root device"
+            )
+
+    if problems:
+        fail(problems)
+    print(
+        f"image spec ok: {len(wanted)} command-line volume(s), "
+        f"{len(in_slab['slab'])} system-slab + {len(in_slab['data_slab'])} data-slab "
+        f"volume(s), {len(members)} pallet member(s)"
+    )
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "deploy/image.toml")

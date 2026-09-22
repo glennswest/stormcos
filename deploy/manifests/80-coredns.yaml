@@ -1,0 +1,163 @@
+# Cluster DNS.
+#
+# Served by stormcoredns — CoreDNS reimplemented in Rust, same Corefile, same
+# plugin names and directives, same flags — so this manifest is the upstream
+# one and stays that way. The image falls back to upstream CoreDNS when
+# stormcoredns is not in the build, and `/coredns` resolves to whichever is
+# present.
+#
+# A cluster without DNS is one almost no workload runs on: a Service is
+# reachable by name or it may as well not have one.
+#
+# Two things here are this node's rather than upstream's. The image is a
+# pallet path, because a golden carries no OCI image config and the node
+# resolves images from /pallets. And `forward . 192.168.8.252` names the site
+# resolver rather than /etc/resolv.conf, because the pod's resolv.conf points
+# at this Service and forwarding to yourself is a loop that presents as a
+# timeout.
+#
+# **This forwards to MicroDNS; it does not replace it.** MicroDNS is
+# authoritative for the site's real zones and owns DHCP and IPAM. CoreDNS
+# answers only cluster.local — a namespace that exists inside Kubernetes and
+# changes whenever a Service does — and hands everything else to
+# 192.168.8.252, the g8 network's resolver, since this node is on g8.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: coredns
+  namespace: kube-system
+  annotations:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: system:coredns
+  annotations:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+- apiGroups: [""]
+  resources: ["endpoints", "services", "pods", "namespaces"]
+  verbs: ["list", "watch"]
+- apiGroups: ["discovery.k8s.io"]
+  resources: ["endpointslices"]
+  verbs: ["list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: system:coredns
+  annotations:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:coredns
+subjects:
+- kind: ServiceAccount
+  name: coredns
+  namespace: kube-system
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns
+  namespace: kube-system
+  annotations:
+    addonmanager.kubernetes.io/mode: Reconcile
+data:
+  Corefile: |
+    .:53 {
+        errors
+        health {
+            lameduck 5s
+        }
+        ready
+        kubernetes cluster.local in-addr.arpa ip6.arpa {
+            pods insecure
+            fallthrough in-addr.arpa ip6.arpa
+            ttl 30
+        }
+        prometheus :9153
+        forward . 192.168.8.252
+        cache 30
+        loop
+        reload
+        loadbalance
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coredns
+  namespace: kube-system
+  labels:
+    k8s-app: kube-dns
+  annotations:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      k8s-app: kube-dns
+  template:
+    metadata:
+      labels:
+        k8s-app: kube-dns
+    spec:
+      serviceAccountName: coredns
+      priorityClassName: system-cluster-critical
+      tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        effect: NoSchedule
+      - key: node.cilium.io/agent-not-ready
+        operator: Exists
+        effect: NoSchedule
+      containers:
+      - name: coredns
+        image: coredns
+        # `command` is required, not optional, because a golden carries no OCI
+        # image config: there is no Entrypoint for argv[0] to come from, so
+        # args alone leaves argv[0] as "-conf" and the spec is refused for an
+        # argv that is not absolute.
+        command: ["/coredns"]
+        args: ["-conf", "/etc/coredns/Corefile"]
+        ports:
+        - containerPort: 53
+          name: dns
+          protocol: UDP
+        - containerPort: 53
+          name: dns-tcp
+          protocol: TCP
+        volumeMounts:
+        - name: config-volume
+          mountPath: /etc/coredns
+          readOnly: true
+      volumes:
+      - name: config-volume
+        configMap:
+          name: coredns
+          items:
+          - key: Corefile
+            path: Corefile
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kube-dns
+  namespace: kube-system
+  labels:
+    k8s-app: kube-dns
+  annotations:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  selector:
+    k8s-app: kube-dns
+  clusterIP: 10.96.0.10
+  ports:
+  - name: dns
+    port: 53
+    protocol: UDP
+  - name: dns-tcp
+    port: 53
+    protocol: TCP

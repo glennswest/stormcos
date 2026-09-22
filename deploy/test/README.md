@@ -1,0 +1,48 @@
+# Manifests for bringing a node up
+
+Applied with `oc apply -f` against a node's apiserver. In the repo rather than
+written by hand each time, because a test you retype is a test that quietly
+changes between runs.
+
+| file | what it proves |
+|---|---|
+| `pod-hello.json` | a pod runs at all: scheduled, image resolved from a golden, spawned through stormpump's ring |
+| `pod-shared-netns.json` | its containers **share** a network namespace — one listens on `127.0.0.1:8080` and the other connects to it, which only works if they are in the same netns rather than two that merely match |
+
+`pod-shared-netns.json` is written so the answer is visible in `oc get pod`
+rather than only in a log. The client exits 7 when the connection fails, and
+`restartPolicy: Never` keeps that visible instead of restarting it away — so
+**Running** means shared and **Failed** means not. Both containers merely being
+up proves nothing: a refused connection leaves the shell running too, which is
+what the first version of this test could not tell apart.
+
+| `sqlite-three-namespaces.json` | a database and a client as two tiers of one pod, a data volume on the database only, and **three namespaces of the same pod not cross-pollinating** |
+
+The sqlite test is two-tier on purpose, because that is what a pod is for.
+
+The `db` container runs `busybox httpd` with a CGI script that shells out to
+`sqlite3` — a REST server in an image that is 4 MB of tools plus one static
+binary. **It alone mounts the data volume.** The `client` container has no
+volume at all and reaches the database at `http://127.0.0.1:8080`, which works
+only because the two share a network namespace. That is the property under
+test: not "two processes opened the same file", but "a client talked to a
+database over localhost".
+
+Each of the three namespaces runs the *identical* pod from the *same* golden —
+same pod name, same container names — and writes a value unique to itself
+(`one-only`, `two-only`, `three-only`). The client then reads the whole table
+back and requires it to contain **exactly** its own value. Anything else means
+the three shared storage, and it exits 9 and the pod goes `Failed` rather than
+looking fine.
+
+Both containers write to stdout, which lands in
+`/var/log/pods/<ns>_sqlite-app_<uid>/<container>/0.log`.
+
+**The PVC is not yet backed by stormblock.** It is declared as one, with
+`storageClassName: stormblock`, but nothing provisions it: the kubelet resolves
+an unrecognised volume type to a per-pod directory. So this proves the mount
+path, the two tiers, and the isolation — and it does *not* yet prove a
+stormblock volume is behind it. See `docs/pvc.md`.
+
+`busybox` needs no registry: it ships as a golden, so the image resolves to a
+mounted filesystem on the node.

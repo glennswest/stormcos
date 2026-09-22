@@ -1,0 +1,41 @@
+# Released images this build converts, pinned by digest.
+#
+# One file, one place a version is stated. Everything downstream reads it and
+# nothing else decides.
+#
+# **Digests, not tags.** A tag is a name someone else controls and can move
+# under us; a digest is the bytes. The difference is not theoretical here:
+# `CILIUM_VERSION` sat at v1.18.1 in the build for days after the upgrade to
+# 1.20.1 was believed done, and nothing could have said so — the manifest
+# recorded what was built and never what was *intended*, so a pin that never
+# moved and a golden that never updated both looked exactly like success.
+#
+# Updating one of these is deliberate: change the digest here, in a commit
+# that says why. `deploy/update-golden.sh <name> <ref>` resolves a tag to its
+# digest and prints the line to paste, so the tag is a convenience for finding
+# the digest and never something the build follows.
+#
+# The build asserts what it converted matches the digest here and fails if it
+# does not. A golden that cannot be traced back to a line in this file does
+# not ship.
+#
+# **These are linux/amd64 child digests, not the multi-arch index.** A tag on a
+# published image resolves to an index and the index to one manifest per
+# architecture, and asking for a golden by the index digest leaves the choice
+# to whatever resolves it. That choice was wrong: every pin in this file was
+# written as the **arm64** child, because `sbregistry pull` reports one
+# manifest and picks arm64 on an x86_64 host (stormblock-registry#31). An
+# arm64 golden on this node is not a subtle failure — nothing in it can exec —
+# but it looks like one, because the build converts and verifies it happily:
+# a golden is a filesystem, and a filesystem of ARM binaries is a perfectly
+# valid filesystem. Nothing downstream of here checks architecture, so the
+# check is that the digest on this line is the amd64 one.
+#
+# `deploy/update-golden.sh` selects linux/amd64 itself with skopeo for exactly
+# this reason; it does not ask sbregistry which manifest a tag means.
+#
+# name              repository                     digest
+cilium              cilium/cilium                  sha256:9d308e3f7f05972b0b0604c40d2b0f08fa2f6a55084fef1e1aaadb469e430639 quay.io/cilium/cilium:v1.20.2
+cilium-operator     cilium/operator-generic        sha256:5bb0f9d871dd7b80461f8e3056896daa51e7d9b70ffe51c3e2126b4c35c02b5e quay.io/cilium/operator-generic:v1.20.2
+busybox             library/busybox                sha256:a34ce92094b7b100a98fbd21411a92825f6827b1bc5f6918c253516c90556998 docker.io/library/busybox:musl
+hubble-relay        cilium/hubble-relay            sha256:48d39e14cb2326c49d1903faed0508feb92ca0ceef9f3a1f1b779ca4c1e51c5d quay.io/cilium/hubble-relay:v1.20.2

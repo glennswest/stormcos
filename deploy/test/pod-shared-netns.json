@@ -1,0 +1,6 @@
+{"apiVersion":"v1","kind":"Pod","metadata":{"name":"two","namespace":"default"},
+ "spec":{"restartPolicy":"Never","containers":[
+   {"name":"server","image":"busybox",
+    "command":["/bin/sh","-c","while true; do echo shared-localhost-works | nc -l -p 8080; done"]},
+   {"name":"client","image":"busybox",
+    "command":["/bin/sh","-c","sleep 5; out=$(nc -w 3 127.0.0.1 8080); case \"$out\" in *shared-localhost-works*) echo PROOF-SHARED; sleep 3600;; *) echo PROOF-ISOLATED; exit 7;; esac"]}]}}

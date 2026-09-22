@@ -1,0 +1,41 @@
+# The storage a claim gets when it does not ask for anything else.
+#
+# **This existed only as a constant in the kubelet.** `provision_claim` has
+# always matched a claim against `storageClassName: stormblock` (or an absent
+# one), cloned the right blank and attached it — and nothing ever published
+# the StorageClass, so `kubectl get storageclasses` was empty, a console had
+# no class to offer, and there was no default for a claim that named none.
+#
+# `volumeBindingMode: WaitForFirstConsumer` is not a preference here, it is a
+# description. A stormblock clone is local to the node that makes it, and the
+# node that makes it is the node the pod lands on — so the volume cannot exist
+# before the pod is scheduled. Binding immediately would mean choosing a node
+# before the scheduler has, and every pod that then landed elsewhere would
+# have its storage on the wrong machine.
+#
+# `Delete`, because the clone is the claim: nothing else refers to it, and a
+# released clone left behind is space nobody will ever identify again.
+#
+# `allowVolumeExpansion: false` — a claim gets the size class that holds it
+# and no more (`class_for` refuses a claim larger than the largest class
+# rather than rounding down). Growing one means a bigger class, which means a
+# new clone.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: stormblock
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+    # The ladder a claim is rounded up to. Stated here because a claim for
+    # 100Mi becoming a 256M volume is otherwise only discoverable by looking
+    # at what was made.
+    storm.io/size-classes: "1M, 16M, 64M, 256M, 1G"
+provisioner: stormblock.storm.io
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: false
+parameters:
+  # A claim is a copy-on-write clone of a sealed blank filesystem, so it costs
+  # nothing until it is written to and takes no mkfs on the hot path.
+  kind: clone
+  fsType: ext4

@@ -1,0 +1,5414 @@
+#!/bin/bash
+# Build every golden the node is made of.
+#
+# A golden is a sealed filesystem image. It goes into a pallet as a member, and
+# `stormblock image build` lands it in the slab with a first CoW clone; the
+# clone is what runs and the golden is never touched. So each one is built once
+# here, and everything after it is copy-on-write.
+#
+# Four of them, and the order is the order the node needs them:
+#
+#   stormpump   PID 1 — the top API, and what supervises the other three
+#   stormblock  the storage every later clone comes from
+#   registry    the digest of everything, and what mints clones from it
+#   fedora      a full Fedora container, no kernel — somewhere to get in
+#
+# Every filesystem is made with **-b 4096**. Left to itself mke2fs sizes blocks
+# for the file it is writing into — a 64 MB file reads as 512-byte sectors, so
+# its size class picks 1024 — and the volume a golden ends up in has 4096-byte
+# sectors. The kernel refuses that outright: "EXT4-fs: bad block size 1024"
+# (stormblock#40). stormblock now refuses it at build time too.
+#
+# Run on the build box against checkouts under /root. Needs: podman, mkfs.ext4,
+# loop mounts, and the three sibling repos built.
+set -euo pipefail
+
+# What this image is for. The profile decides what is built and what starts —
+# not three copies of a spec file that drift apart.
+#
+#   node      a general stormcos node. Carries the control plane, starts none
+#             of it: promotion is a day-2 action against a running node.
+#   sno       a single node that is the whole cluster. Same goldens, started at
+#             boot, so a test rig is a Kubernetes cluster the moment it is up.
+#   storage   a storage appliance. No control plane at all — not carried, not
+#             built, not in the image.
+# **sno is the default.**
+#
+# Every node carries every golden — that is what makes promotion "more `start`
+# lines" rather than an install — so the only difference between a `node` and
+# an `sno` is which of them it starts. Defaulting to the one that starts
+# nothing meant a machine came up with five services and no control plane, no
+# console and no apiserver, and said `boot complete — 5 started, 0 failed`,
+# which is true and reads as success. Nothing was wrong; nothing had been
+# asked to run.
+#
+# So the default is the node that runs what it carries, and narrowing it is
+# the deliberate act. A sno can become any node type by changing what starts,
+# in either direction, on a machine that is already up.
+PROFILE="${PROFILE:-sno}"
+case "$PROFILE" in
+    node|sno|storage) ;;
+    *) echo "unknown PROFILE '$PROFILE' (node|sno|storage)"; exit 1 ;;
+esac
+
+STORMPUMP_SRC="${STORMPUMP_SRC:-/root/stormpump}"
+STORMD_SRC="${STORMD_SRC:-/root/stormd}"
+STORMBLOCK_SRC="${STORMBLOCK_SRC:-/root/stormblock}"
+REGISTRY_SRC="${REGISTRY_SRC:-/root/stormblock-registry}"
+FEDORA_IMAGE="${FEDORA_IMAGE:-registry.fedoraproject.org/fedora:43}"
+# The node's web services. Each is built from a checkout on the build box, the
+# same as everything else here.
+STORMDRIVE_SRC="${STORMDRIVE_SRC:-/root/stormdrive}"
+STORMSTORAGE_SRC="${STORMSTORAGE_SRC:-/root/stormstorage}"
+STORMCONSOLE_SRC="${STORMCONSOLE_SRC:-/root/stormconsole}"
+SC_SRC="${SC_SRC:-/root/sc}"
+STORMLB_SRC="${STORMLB_SRC:-/root/stormlb}"
+# Defined here rather than beside the section that uses them: the preflight
+# table below names every source, so every source has to exist by then.
+RUSTKUBE_SRC="${RUSTKUBE_SRC:-/root/rustkube}"
+STORMCERT_SRC="${STORMCERT_SRC:-/root/stormcert}"
+STORMCOREDNS_SRC="${STORMCOREDNS_SRC:-/root/stormcoredns}"
+CADVISOR_SRC="${CADVISOR_SRC:-/root/cadvisor}"
+RUSTKUBE_NODE_SRC="${RUSTKUBE_NODE_SRC:-/root/rustkube-node}"
+VMIMAGES_SRC="${VMIMAGES_SRC:-/root/vmcloud-image-operator}"
+STORMVM_SRC="${STORMVM_SRC:-/root/stormvm}"
+FLOWSDN_SRC="${FLOWSDN_SRC:-/root/flowsdn}"
+STORMIMDS_SRC="${STORMIMDS_SRC:-/root/stormimds}"
+
+# Which pod network this image carries.
+#
+#   cilium    the upstream agent and operator, pulled as pinned images and
+#             converted to goldens. What every release has shipped.
+#   flowsdn   our own, built from source like every other component.
+#
+# An edition, not a flag, because it changes what the image *is*: the two
+# cannot both be in one image — they claim the same CNI config, the same
+# bpffs maps and the same CRDs — and a node cannot be told which to run
+# after the fact. It is decided here and recorded in the release.
+#
+# flowsdn is boundary-compatible with Cilium by design (same CRDs, same
+# Hubble gRPC API, same agent REST API), which is what makes swapping one
+# for the other a build choice rather than a rewrite of every manifest.
+EDITION="${EDITION:-cilium}"
+case "$EDITION" in
+cilium|flowsdn) ;;
+*)  echo "EDITION must be cilium or flowsdn, not '$EDITION'" >&2; exit 1 ;;
+esac
+
+
+# Decided here, before anything is written, because the boot manifest is built
+# into the stormpump golden — the *first* thing this script makes — and it must
+# not name a golden that will not exist. A unit naming a missing golden defines
+# a container whose root is an empty directory, which stormpump refuses at
+# start: a boot reporting a failure for something nobody has written is noise
+# that teaches people to ignore the boot.
+#
+# Source presence is the test, which is the same one the node agent already
+# uses. A source that is present and fails to build stops the whole script
+# (`set -e`), so it cannot reach a boot either way.
+have_src() { [ -d "$1" ] && [ -f "$1/Cargo.toml" ]; }
+
+# Where a project's build output actually is — asked, never assumed.
+#
+# `cargo metadata` is the authority: it already resolves the project's own
+# `.cargo/config.toml`, `CARGO_TARGET_DIR`, a workspace root and the default,
+# in that order. Hardcoding `$src/target` guessed at the first of those and got
+# it wrong the moment target directories moved to the build drive — which is
+# this repo's own standing rule, so the guess was guaranteed to break, and it
+# broke silently: the golden was skipped and a stale one shipped.
+#
+# Memoised, because cargo metadata is not free and this is asked per component.
+target_dir() {
+    # Resolved when called, not when defined: $TMPDIR is set further down, and
+    # expanding it up here would memoise into an empty path.
+    local src="$1" key td cache="$TMPDIR/target-dirs"
+    key=$(printf '%s' "$src" | tr -c 'A-Za-z0-9' '_')
+    if [ -f "$cache/$key" ]; then
+        cat "$cache/$key"; return
+    fi
+    # Asked from *inside* the source tree, which is load-bearing:
+    # `.cargo/config.toml` is discovered relative to the working directory, not
+    # to `--manifest-path`. Asking from anywhere else silently misses a
+    # project's own `[build] target-dir` and reports the default — which is the
+    # same wrong answer hardcoding gave, arrived at more expensively.
+    td=$( cd "$src" 2>/dev/null && cargo metadata --format-version 1 --no-deps 2>/dev/null \
+          | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])' 2>/dev/null )
+    # Only when cargo cannot be asked at all: no such source tree, or no cargo.
+    [ -n "$td" ] || td="$src/target"
+    mkdir -p "$cache"
+    printf '%s' "$td" > "$cache/$key"
+    printf '%s' "$td"
+}
+
+# The release binary for a project, wherever its target dir lives.
+MUSL_TRIPLE="${MUSL_TRIPLE:-x86_64-unknown-linux-musl}"
+musl_bin() { echo "$(target_dir "$1")/$MUSL_TRIPLE/release/$2"; }
+
+# The build manifest: what every artefact actually is, at every level.
+#
+# Written because a build reporting a commit says what the *source* was, not
+# what went into the image. On 2026-08-27 a stormpump golden was assembled
+# around a binary from an earlier build — the compile had been failing for
+# hours behind a misread exit status — and the log named the right commit
+# throughout. Two fixes were committed, pushed, pulled, packaged and absent
+# from the running node, and the only way to tell was to grep the binary for a
+# string the new code contained.
+#
+# A digest per artefact makes that a lookup instead of an investigation:
+# "is this the binary I built" and "is this the golden I made" stop being
+# inferences. It is also what makes a node able to answer what it is running,
+# since the manifest ships inside the stormpump golden.
+# kind, name, digest, bytes, provenance
+# Which commit of a sibling repo a component was actually compiled against.
+#
+# `Cargo.lock` pins a git dependency to a revision, and `branch = "main"` in
+# `Cargo.toml` does not change that: a fix committed to stormvm does not reach
+# rustkube-node until somebody runs `cargo update`. Nothing reported this. The
+# manifest recorded `rustkube-node@<commit>` and that was accurate — the
+# stormvm commit compiled into it appeared nowhere at all.
+#
+# It cost an afternoon: an explicit `storm.io/bridge` annotation was still
+# being ignored on a node running a release built *after* the fix landed,
+# because the lock was pinning a spec three commits old.
+#
+# So each pin is recorded as an asset, and compared against the checkout on
+# this box. Behind is a warning rather than an error: pinning deliberately is
+# legitimate, and a build box whose sibling checkout is ahead of what a
+# component pins is the normal state five minutes after any commit. What is
+# not acceptable is not being able to see it.
+git_deps() {
+    local name="$1" src="$2" lock="$2/Cargo.lock"
+    [ -f "$lock" ] || return 0
+    local dep rev repo local_head
+    # `source = "git+https://…/<repo>?branch=main#<rev>"`, with the crate name
+    # on the `name = ` line two lines above it.
+    awk '
+        /^name = /   { n = $3; gsub(/"/, "", n) }
+        /^source = "git\+/ {
+            s = $3; gsub(/"/, "", s)
+            if (match(s, /\/[^\/?#]+\?/)) {
+                repo = substr(s, RSTART + 1, RLENGTH - 2)
+                sub(/\.git$/, "", repo)
+            } else { repo = "?" }
+            if (match(s, /#[0-9a-f]+$/)) {
+                rev = substr(s, RSTART + 1)
+            } else { rev = "?" }
+            print n "\t" repo "\t" substr(rev, 1, 7)
+        }
+    ' "$lock" | sort -u -t"$(printf '\t')" -k2,3 | while IFS="$(printf '\t')" read -r dep repo rev; do
+        [ -n "$repo" ] && [ "$repo" != "?" ] || continue
+        # Only our own repos: a pin on a third-party crate is somebody else's
+        # release engineering and not something this build can reason about.
+        [ -d "${STORM_SRC_ROOT:-/root}/$repo/.git" ] || continue
+        record_pin "$name" "$repo" "$rev"
+        local_head=$(git -C "${STORM_SRC_ROOT:-/root}/$repo" log --format=%h -1 2>/dev/null || echo "")
+        if [ -n "$local_head" ] && [ "$rev" != "$local_head" ] \
+           && ! git -C "${STORM_SRC_ROOT:-/root}/$repo" merge-base --is-ancestor "$local_head" "$rev" 2>/dev/null; then
+            echo "   PINNED: $name builds $repo at $rev; $repo is at $local_head" >&2
+            echo "           cd ${STORM_SRC_ROOT:-/root}/$name && cargo update -p $dep" >&2
+        fi
+    done
+}
+
+# One pin, in the manifest, so a release can be asked what it was built
+# against rather than only which repos it was built from.
+record_pin() {
+    printf 'gitdep\t%s/%s\t%s\t0\t%s@%s\n' "$1" "$2" "$3" "$2" "$3" >> "$MANIFEST"
+}
+
+record_asset() {
+    local kind="$1" name="$2" path="$3" prov="${4:-}"
+    [ -f "$path" ] || return 0
+    local sum bytes
+    # The whole digest, not a prefix.
+    #
+    # This was 16 hex characters — 64 bits — which is ample for noticing that
+    # something is stale and nowhere near enough to say nobody changed it on
+    # purpose. The manifest is the thing a node is checked against, so it has
+    # to carry a digest that means something when the question is adversarial
+    # rather than accidental.
+    sum=$(sha256sum "$path" | cut -d" " -f1)
+    bytes=$(stat -c %s "$path")
+    printf '%s\t%s\t%s\t%s\t%s\n' "$kind" "$name" "$sum" "$bytes" "$prov" >> "$MANIFEST"
+}
+
+# What this build needs, resolved and checked before anything is written.
+#
+# Every component is a source tree plus the binaries it must produce. The paths
+# are *generated* — `cargo metadata` says where each project builds — and then
+# verified, so the answer to "what will this image contain" is printed at the
+# top of the log rather than inferred afterwards from which goldens happen to
+# exist.
+#
+# This exists because the previous behaviour was to discover a missing binary
+# component by component, skip it, print a reason that named the wrong cause,
+# and carry on to build an image out of whatever stale goldens were lying
+# around. One table at the start is the difference between "the sno image has
+# no apiserver flag because stormd moved three hours ago" and an afternoon.
+#
+#   name | source dir | binaries it must produce | required
+COMPONENTS="
+stormpump|$STORMPUMP_SRC|stormpump|yes
+stormblock|$STORMBLOCK_SRC|stormblock|yes
+stormd|$STORMD_SRC|stormd|yes
+registry|$REGISTRY_SRC|sbregistry|no
+rustkube|$RUSTKUBE_SRC|kube-apiserver kube-controller-manager kube-scheduler|no
+rustkube-node|$RUSTKUBE_NODE_SRC|kubelet kube-proxy|no
+stormdrive|$STORMDRIVE_SRC|stormdrive|no
+stormstorage|$STORMSTORAGE_SRC|stormstorage|no
+stormconsole|$STORMCONSOLE_SRC|stormconsole|no
+cadvisor|$CADVISOR_SRC|cadvisor|no
+stormlb|$STORMLB_SRC|stormlb|no
+sc|$SC_SRC|sc|no
+vmimages|$VMIMAGES_SRC|vmimages|no
+stormvm|$STORMVM_SRC|stormvm|no
+stormimds|$STORMIMDS_SRC|stormimds|no
+"
+if [ "$EDITION" = flowsdn ]; then
+    # Two binaries from one tree: the agent that runs on every node and the
+    # CNI plugin the kubelet execs. Both static musl, both ours — which is
+    # the point of the edition: 944 MB of distribution image replaced by
+    # 6.7 MB of binary, and no image to pull at all.
+    COMPONENTS="$COMPONENTS
+flowsdn|$FLOWSDN_SRC|flowsdn-agent flowsdn-cni|yes
+"
+fi
+
+# Resolved by preflight, read by everything after it: "" when the component
+# cannot be built, so a guard is `[ -n "$HAVE_stormdrive" ]` and never a path
+# test repeated in six places.
+# Refuse to build from a source tree that is not what it says it is.
+#
+# **Two failures in one afternoon, both of which this catches.** A change was
+# written and committed from the wrong directory, so one repo carried half of a
+# two-repo fix and the image behaved as though the fix did not work — three
+# boots to find. And a component sat at a commit older than the one being
+# tested, which the table below printed and nobody read.
+#
+# A dirty tree is a hard failure, because an image built from uncommitted work
+# cannot be reproduced, cannot be rolled back to, and cannot be described by
+# the commit the manifest records — it is the one input that makes every other
+# guarantee in this build a lie. `ALLOW_DIRTY=1` is the escape hatch for
+# iterating, and it stamps the manifest so the image is never mistaken for a
+# clean one.
+#
+# Being behind the remote is a warning, not a failure: testing a local commit
+# before pushing is legitimate, and refusing it would make the check something
+# people work around.
+audit_source() {
+    local name="$1" src="$2"
+    [ -d "$src/.git" ] || return 0
+
+    local dirty behind head locks_only
+    dirty=$(git -C "$src" status --porcelain 2>/dev/null)
+    head=$(git -C "$src" rev-parse --short HEAD 2>/dev/null || echo unknown)
+
+    # A lockfile the build itself regenerates is not the thing this guards
+    # against.
+    #
+    # The failure worth blocking is a *source* change that silently alters
+    # behaviour — stormd shipped for weeks with its musl linker configuration
+    # deleted locally, and nobody knew. A Cargo.lock whose only diff is the
+    # crate's own version number is a release commit that forgot to include it:
+    # real, worth fixing, and not a reason to refuse to build. Three repos hit
+    # it in one session, each failing a different build, which turned a useful
+    # check into an obstacle course.
+    #
+    # So: lockfiles warn and are recorded, everything else fails.
+    if [ -n "$dirty" ]; then
+        # The porcelain status prefix has to come off first.
+        #
+        # `git status --porcelain` emits ` M Cargo.lock` — two status columns
+        # and a space — so a pattern anchored on start-of-line or `/` never
+        # matched, and the lockfile exemption below has never once fired. A
+        # rustkube commit that added a dependency and did not commit the
+        # lockfile failed the whole build, which is precisely the case this
+        # was written to let through with a warning.
+        #
+        # `|| true` is load-bearing. `grep -v` exits 1 when it prints nothing,
+        # and printing nothing is *the exemption succeeding* — every dirty
+        # path was a lockfile. Under `set -e` and `pipefail` that status ends
+        # the script: the build died mid-table with no message and rc=1, at
+        # whichever tree happened to have only a Cargo.lock uncommitted, and
+        # the last thing printed was the row of the component *before* it.
+        # A guard that kills the build on the path where it decides everything
+        # is fine is worse than no guard.
+        locks_only=$(printf '%s\n' "$dirty" | cut -c4- | grep -vE '(^|/)Cargo\.lock$' | head -1 || true)
+        if [ -z "$locks_only" ]; then
+            echo "   AUDIT: $name has an uncommitted Cargo.lock (release commit missing it?)" >&2
+            record_asset lockdrift "$name" /dev/null "$head+lock"
+            dirty=""
+        fi
+    fi
+
+    if [ -n "$dirty" ]; then
+        if [ -n "${ALLOW_DIRTY:-}" ]; then
+            echo "   AUDIT: $name has uncommitted changes (ALLOW_DIRTY) — this image is not reproducible" >&2
+            printf '%s\n' "$dirty" | sed 's/^/      /' | head -5 >&2
+            record_asset dirty "$name" /dev/null "$head+dirty"
+        else
+            echo "   AUDIT FAILED: $name has uncommitted changes at $head:" >&2
+            printf '%s\n' "$dirty" | sed 's/^/      /' | head -10 >&2
+            echo "      An image built from these cannot be reproduced or described by a commit." >&2
+            echo "      Commit them, or set ALLOW_DIRTY=1 to build anyway." >&2
+            AUDIT_FAILURES=$((AUDIT_FAILURES + 1))
+        fi
+    fi
+
+    # Behind the remote: a warning with the count, so "I pushed that fix" and
+    # "this tree has it" stop being the same sentence.
+    #
+    # **Fetch first.** `origin/main` is a local ref and is only as current as
+    # the last fetch — comparing against a stale one reports "behind=0" for a
+    # tree that is behind, which is precisely the failure this check exists to
+    # catch, and it did exactly that on its first run. Best effort and bounded:
+    # a build host without a network still builds, it just says the comparison
+    # is stale rather than implying the tree is current.
+    if [ -z "${NO_FETCH:-}" ]; then
+        if ! timeout 20 git -C "$src" fetch -q origin main 2>/dev/null; then
+            echo "   AUDIT: $name — could not reach origin, so \"behind\" below is as of the last fetch" >&2
+        fi
+    fi
+    if git -C "$src" rev-parse --verify -q origin/main >/dev/null 2>&1; then
+        behind=$(git -C "$src" rev-list --count "HEAD..origin/main" 2>/dev/null || echo 0)
+        if [ "${behind:-0}" != "0" ]; then
+            # **Behind origin is a failure, not a warning.**
+            #
+            # It warned for a long time, and the warning was read three times
+            # as "fine" — each time the image shipped without the commit the
+            # whole build was for, and each time the symptom was
+            # indistinguishable from "the fix does not work". That is hours per
+            # occurrence, and the audit existed to prevent exactly it.
+            #
+            # A push to origin and no pull here is the ordinary way this
+            # happens when a change spans two repositories. ALLOW_BEHIND=1 is
+            # the deliberate escape hatch; it stamps the manifest so such an
+            # image cannot be mistaken for one built from what was pushed.
+            if [ -n "${ALLOW_BEHIND:-}" ]; then
+                echo "   AUDIT: $name is $behind commit(s) behind origin/main (building $head) — allowed" >&2
+            elif [ -z "$dirty" ] && git -C "$src" merge --ff-only -q origin/main 2>/dev/null; then
+                # **Fast-forward it, rather than failing and asking.**
+                #
+                # This check used to refuse the build and print the pull
+                # command for a person to run. That is the build knowing
+                # exactly what is wrong, being able to fix it safely, and
+                # declining to — so every build of a change spanning two
+                # repositories cost a failed run and a round of pulls, and
+                # the habit it taught was to pull *every* tree before
+                # building, which is a dozen network round trips to discover
+                # that nothing moved.
+                #
+                # Safe precisely here and nowhere else: the tree is clean (the
+                # dirty check above has already failed the build otherwise),
+                # the objects are local because the fetch above just ran, and
+                # `--ff-only` cannot merge, rebase or discard anything. If it
+                # will not fast-forward — a local commit, a diverged branch —
+                # it fails and the old refusal below still applies.
+                #
+                # What it must not become is a build that silently changes what
+                # it is building, so it says so, with the range.
+                local now
+                now=$(git -C "$src" rev-parse --short HEAD 2>/dev/null || echo unknown)
+                echo "   $name: $head → $now ($behind commit(s) pulled)" >&2
+                head="$now"
+                SOURCES_UPDATED=$((SOURCES_UPDATED + 1))
+            else
+                echo "   AUDIT FAIL: $name is $behind commit(s) behind origin/main (building $head)" >&2
+                if [ -n "$dirty" ]; then
+                    echo "               uncommitted changes here, so it cannot be fast-forwarded" >&2
+                else
+                    echo "               will not fast-forward — a local commit or a diverged branch" >&2
+                fi
+                echo "               git -C $src pull   (or ALLOW_BEHIND=1 to build anyway)" >&2
+                AUDIT_FAILURES=$((AUDIT_FAILURES + 1))
+            fi
+        fi
+    fi
+}
+
+preflight() {
+    # Declared before use: `set -u` is on, and the first component to fail
+    # would otherwise die on an unbound variable instead of being reported.
+    PREFLIGHT_BROKEN="${PREFLIGHT_BROKEN:-}"
+    STALE_NOTED="${STALE_NOTED:-}"
+    local missing_required=0 line name src bins req b bin ok
+    AUDIT_FAILURES=0
+# Trees the audit fast-forwarded, so the summary can say the build moved.
+SOURCES_UPDATED=0
+    echo "== what this build has =="
+    printf '   %-16s %-34s %s\n' COMPONENT WHERE STATUS
+    while IFS='|' read -r name src bins req; do
+        [ -n "$name" ] || continue
+        local var="HAVE_$(printf '%s' "$name" | tr -c 'A-Za-z0-9' '_')"
+        if [ ! -f "$src/Cargo.toml" ]; then
+            printf '   %-16s %-34s %s\n' "$name" "$src" "no source"
+            eval "$var=''"
+            [ "$req" = yes ] && missing_required=1
+            continue
+        fi
+        audit_source "$name" "$src"
+
+        # Built, not merely checked.
+        #
+        # This script used to package whatever was already in target/, and the
+        # header printed each source's git HEAD — which describes the *source*
+        # and says nothing about what was compiled. A stormpump golden was
+        # built at 11:08 around a binary from 03:52, so two fixes committed in
+        # between were pushed, pulled, reported in the log by commit message,
+        # and absent from the image. Hours went into debugging behaviour that
+        # the running node did not have.
+        #
+        # cargo is incremental, so this costs nothing when nothing changed, and
+        # it is the only way "the image contains this commit" can be true rather
+        # than hoped.
+        # Output to a file, not to the table. `--quiet` still emits warnings,
+        # and a few hundred lines of them between two rows makes the one thing
+        # this table exists for — being readable at a glance — impossible.
+        # A failure prints the tail, which is the part anyone would want.
+        local built=yes
+        # `--locked`: build what the lock says, or fail.
+        #
+        # Without it cargo silently updates Cargo.lock when a dependency has
+        # moved — so a build both changes the tree it is building and picks
+        # up versions nobody chose. Both halves bit today: the audit refused
+        # trees that a previous build had dirtied, and one of those silent
+        # updates pulled a russh that had moved `OsRng`, failing a crate
+        # nobody had touched.
+        #
+        # A release build should use the versions that were committed. If the
+        # lock is out of date that is a change somebody makes deliberately and
+        # commits, not something a build does on the way past.
+        if ! ( cd "$src" && cargo build --release --quiet --locked --target "$MUSL_TRIPLE" ) \
+                > "$TMPDIR/build-$name.log" 2>&1; then
+            echo "        build FAILED in $src:"
+            tail -12 "$TMPDIR/build-$name.log" | sed 's/^/        /'
+            built=""
+        fi
+        ok=yes
+        for b in $bins; do
+            bin="$(musl_bin "$src" "$b")"
+            [ -x "$bin" ] || ok=""
+        done
+        # A build that failed is not a component that is ok.
+        #
+        # This printed "build FAILED" and then carried on, because the only
+        # test was whether a binary *exists* — and after a failed compile the
+        # previous one still does, untouched. So the row said `ok` next to
+        # the new commit, the golden was built around a day-old binary, and
+        # 11.05's manifest recorded stormblock@2e9528b beside a binary from
+        # 281de3b. The release claimed a commit it did not carry, which is
+        # the one thing a manifest exists to prevent.
+        #
+        # Loud, and fatal at the end of preflight rather than here, so one
+        # run names every component that is broken instead of stopping at the
+        # first.
+        if [ -z "$built" ]; then
+            ok=""
+            PREFLIGHT_BROKEN="$PREFLIGHT_BROKEN $name"
+        fi
+        if [ -n "$ok" ]; then
+            # The digest of what was built, against the commit it came from.
+            # Together these answer "is the thing in the image the thing this
+            # commit produces", which a commit hash alone cannot.
+            local head; head=$(git -C "$src" log --format=%h -1 2>/dev/null || echo unknown)
+            # A binary older than the tree's last code change — reported,
+            # not refused.
+            #
+            # It was written to be fatal, on the reasoning that a binary
+            # cannot predate the commit it is labelled with. That reasoning
+            # is wrong in a workspace: `kube-proxy` does not depend on the
+            # kubelet crate, so a change there leaves cargo correctly not
+            # relinking it, and its mtime legitimately stays older than the
+            # repo's last code commit. Fatal would have blocked every build
+            # for a situation that is both normal and correct.
+            #
+            # What actually guarantees freshness is the compile guard above:
+            # if `cargo build` succeeded, its outputs are current, by
+            # construction. That is the exact check and it is already fatal.
+            #
+            # This stays as an observation because it is still worth seeing —
+            # it is how the 11.05 binary would have looked to a person
+            # reading the table — but it does not decide anything.
+            # Dated from the last commit that touched something that
+            # compiles, not from HEAD.
+            #
+            # HEAD is wrong and produced a false positive immediately: a
+            # commit to this very shell script left stormpump's binary
+            # legitimately older than HEAD, and the guard called it stale. A
+            # docs, CI or script commit is expected to leave the binary
+            # untouched. What cannot happen is a binary older than the last
+            # commit that changed code going into it.
+            local commit_epoch bin_epoch
+            commit_epoch=$(git -C "$src" log -1 --format=%ct \
+                -- '*.rs' '*.toml' '*.c' '*.h' '*.go' '*.lock' 2>/dev/null || echo 0)
+            [ -n "$commit_epoch" ] || commit_epoch=0
+            for b in $bins; do
+                bin="$(musl_bin "$src" "$b")"
+                bin_epoch=$(stat -c %Y "$bin" 2>/dev/null || echo 0)
+                if [ "$commit_epoch" -gt 0 ] && [ "$bin_epoch" -gt 0 ] \
+                   && [ "$bin_epoch" -lt "$commit_epoch" ]; then
+                    echo "   OLDER: $b predates this tree's last code change" >&2
+                    echo "          binary  $(date -d "@$bin_epoch" '+%Y-%m-%d %H:%M')  $bin" >&2
+                    echo "          commit  $(date -d "@$commit_epoch" '+%Y-%m-%d %H:%M')  last code change" >&2
+                    STALE_NOTED="$STALE_NOTED $name/$b"
+                fi
+            done
+            local sums="" full=""
+            for b in $bins; do
+                bin="$(musl_bin "$src" "$b")"
+                record_asset binary "$b" "$bin" "$name@$head"
+                sums="$sums $(sha256sum "$bin" | cut -c1-8)"
+                full="$full$(sha256sum "$bin" | cut -d' ' -f1)"
+            done
+            # Kept, not just printed. This is the answer to "did this
+            # component change", and every golden built out of it needs it:
+            # the commit for a person reading a log, the binary digests
+            # because they are the actual input. A commit alone would call for
+            # a rebuild when only a comment moved, and would call for none if
+            # the tree were dirty — which the audit above forbids, but a key
+            # should not have to lean on that.
+            # The key is the binaries, and the commit is only the label.
+            #
+            # Keying on the commit rebuilds a golden when a comment moved: a
+            # docs commit to this repo changed stormpump's key and remade a
+            # golden whose binary was byte-identical. What went into it is the
+            # binary, so that is what decides. The commit still travels with
+            # it, because it is what a person reads.
+            eval "SRCKEY_$(printf '%s' "$name" | tr '-' '_')='$full'"
+            eval "SRCPROV_$(printf '%s' "$name" | tr '-' '_')='$head:$full'"
+            git_deps "$name" "$src"
+            # The commit moved and the binary did not.
+            #
+            # Both facts are already in this row — the commit from git, the
+            # digest from the file — and nothing compared them against the
+            # last build. If the source is at a different commit and produces
+            # a byte-identical binary, either the commit changed nothing that
+            # compiles (a docs or test commit, which is common and fine) or
+            # the build did not happen (which is the failure that shipped a
+            # day-old stormblock under a fresh commit's name).
+            #
+            # The two are told apart by asking git whether any buildable file
+            # moved. A commit that touched only docs, CI or the changelog is
+            # expected to produce the same binary and says nothing; a commit
+            # that touched src/ and produced the same bytes is reported,
+            # because that is either a build that silently did not run or a
+            # change that does not do what its message says.
+            # Not $GOLDEN_STATE: that is set further down, after preflight
+            # has already run, and would expand to "/srcprov-<name>".
+            local prev_dir="$BUILD/srcprov"; mkdir -p "$prev_dir"
+            local prev_file="$prev_dir/$name"
+            if [ -f "$prev_file" ]; then
+                local prev_head prev_full
+                prev_head=$(cut -d: -f1 "$prev_file")
+                prev_full=$(cut -d: -f2- "$prev_file")
+                if [ "$prev_head" != "$head" ] && [ "$prev_full" = "$full" ] \
+                   && git -C "$src" diff --quiet "$prev_head" "$head" -- \
+                        '*.rs' '*.toml' '*.c' '*.h' '*.go' 2>/dev/null; then
+                    : # only non-building files moved — the same binary is correct
+                elif [ "$prev_head" != "$head" ] && [ "$prev_full" = "$full" ]; then
+                    echo "   WARNING: $name moved $prev_head -> $head and produced the same binary." >&2
+                    echo "            Buildable files changed, so either the build did not run or" >&2
+                    echo "            the commit does not do what it says. $TMPDIR/build-$name.log" >&2
+                fi
+            fi
+            printf '%s\n' "$head:$full" > "$prev_file"
+            printf '   %-16s %-34s %s\n' "$name" "$(target_dir "$src")" "ok  $head $sums"
+            eval "$var='$src'"
+        else
+            # Name the binary that is missing, and where it was looked for. The
+            # old message said "no source" for this case, which is a different
+            # problem with a different fix.
+            printf '   %-16s %-34s %s\n' "$name" "$(target_dir "$src")" "not built"
+            for b in $bins; do
+                bin="$(musl_bin "$src" "$b")"
+                [ -x "$bin" ] || echo "        missing: $bin"
+            done
+            echo "        build it: cd $src && cargo build --release --target $MUSL_TRIPLE"
+            eval "$var=''"
+            [ "$req" = yes ] && missing_required=1
+        fi
+    done <<EOF
+$COMPONENTS
+EOF
+    if [ "$missing_required" = 1 ]; then
+        echo
+        echo "ERROR: a component this image cannot be built without is missing."
+        echo "       Nothing was written. Build it and run this again."
+        exit 1
+    fi
+    if [ "${SOURCES_UPDATED:-0}" != "0" ]; then
+        # Said once, plainly: this build is not of the trees as they were when
+        # it started. The per-component ranges are in the AUDIT lines above.
+        echo
+        echo "   $SOURCES_UPDATED source tree(s) fast-forwarded to origin/main."
+    fi
+    if [ "${AUDIT_FAILURES:-0}" != "0" ]; then
+        echo
+        # Say which fault, because there are two and they are not fixed the
+        # same way. One counter served both "has uncommitted changes" and "is
+        # behind origin/main", and the summary named only the first — so a
+        # build stopped by a stale checkout reported uncommitted work, and the
+        # tree it named was clean apart from a lockfile that the exemption had
+        # already let through. The AUDIT line above says the truth; this one
+        # contradicted it. `git status` then shows nothing to commit and the
+        # obvious next move is ALLOW_DIRTY=1, which silences a dirty tree and
+        # does nothing at all about a stale one.
+        echo "ERROR: $AUDIT_FAILURES source tree(s) failed the audit. The AUDIT lines"
+        echo "       above say which, and there are two kinds:"
+        echo
+        echo "       behind origin/main — and could not be fast-forwarded, which"
+        echo "       means a local commit or a diverged branch, because a clean tree"
+        echo "       that is merely behind is pulled by this audit rather than"
+        echo "       refused. Sort the branch out; an image built from a stale"
+        echo "       checkout is missing the commit the build was for, and the"
+        echo "       symptom is indistinguishable from the fix not working."
+        echo
+        echo "       uncommitted changes — commit them, or ALLOW_DIRTY=1 to build anyway."
+        echo "       An image built from uncommitted work cannot be reproduced, rolled"
+        echo "       back to, or described by the commit this build records, so the"
+        echo "       commit in the manifest would be a claim rather than a fact."
+        echo
+        echo "       Nothing was written."
+        exit 1
+    fi
+    if [ -n "${STALE_NOTED:-}" ]; then
+        echo
+        echo "   NOTE: binaries older than their tree's last code change:$STALE_NOTED"
+        echo "         Normal in a workspace — a binary that does not depend on what"
+        echo "         changed is not relinked. Worth a look only if one of these is"
+        echo "         the component whose fix you are chasing."
+    fi
+    if [ -n "${PREFLIGHT_BROKEN:-}" ]; then
+        echo
+        echo "ERROR: these could not be recorded:$PREFLIGHT_BROKEN"
+        echo
+        echo "       (stale) means the binary predates the last commit that changed"
+        echo "       code in that tree — the compile did not run or did not finish."
+        echo "       Anything else failed to compile outright."
+        echo
+        echo "       The build logs are in $TMPDIR/build-<name>.log."
+        echo
+        echo "       This used to print the failure and carry on, because the only"
+        echo "       test was whether a binary exists — and after a failed compile"
+        echo "       the previous one still does. So the golden was built around a"
+        echo "       stale binary and the manifest recorded the *new* commit beside"
+        echo "       it: 11.05 claimed stormblock@2e9528b and carried a binary built"
+        echo "       the day before from 281de3b. Every symptom of that is a fix"
+        echo "       that does not work for no visible reason."
+        echo
+        echo "       Nothing was written."
+        exit 1
+    fi
+    echo
+}
+
+# Everything the build produced, checked against what it says it produced.
+#
+# Run after the goldens and before the image, because an image assembled from a
+# golden that is missing or stale is the failure this exists to prevent — and
+# it has happened twice: 23 stale goldens shipped in one image, and a golden
+# retained by a content check whose key did not include how the golden was
+# built.
+audit_goldens() {
+    local failures=0 name img recorded actual
+    echo "== audit: goldens =="
+
+    # Every golden the manifest claims still exists, and still has the digest
+    # that was recorded for it. A mismatch means something rewrote it after it
+    # was measured, which is exactly what "stale" looks like from here.
+    while IFS=$'\t' read -r kind name recorded _bytes _prov; do
+        [ "$kind" = golden ] || continue
+        # The golden is a volume on the appliance. What the audit can check
+        # from here is that the manifest names one that exists and that the
+        # build recorded the same digest for it; the bytes themselves were
+        # read back and digested at the moment they were written, which is
+        # the only point at which reading them proves anything.
+        if ! grep -q "^$name	" "$GOLDEN_MAP" 2>/dev/null; then
+            echo "   MISSING: $name is in the manifest and no volume was written for it" >&2
+            failures=$((failures + 1))
+            continue
+        fi
+        actual=$(awk -F'\t' -v n="$name" '$1 == n { print $3 }' "$GOLDEN_MAP" | head -1)
+        if [ "$actual" != "$recorded" ]; then
+            echo "   CHANGED: $name.img is ${actual:0:16}, recorded as ${recorded:0:16}" >&2
+            failures=$((failures + 1))
+        fi
+    done < "$MANIFEST"
+
+    # And every golden on disk is in the manifest. The reverse check, because
+    # an unrecorded asset is one nobody can verify later — the cilium goldens
+    # shipped that way.
+    for img in "$GOLDENS"/*.img; do
+        [ -f "$img" ] || continue
+        name=$(basename "$img" .img)
+        if ! awk -F'\t' -v n="$name" '$1=="golden" && $2==n {found=1} END{exit !found}' "$MANIFEST"; then
+            echo "   UNRECORDED: $name.img is on disk with no manifest entry" >&2
+            failures=$((failures + 1))
+        fi
+    done
+
+    if [ "$failures" != "0" ]; then
+        echo "   AUDIT FAILED: $failures golden(s) do not match the manifest" >&2
+        return 1
+    fi
+    echo "   $(awk -F'\t' '$1=="golden"' "$MANIFEST" | wc -l | tr -d ' ') golden(s) match the manifest"
+    return 0
+}
+
+# A golden that cannot be built must not leave a stale one behind.
+#
+# The image spec names `build/goldens/<name>.img`, so an old file is picked up
+# and shipped without a word. Removing it turns a skipped component into a
+# build that fails and says which golden is missing, which is the whole
+# argument this script already makes about stale inputs.
+drop_stale_golden() {
+    # The volume itself is left alone: a published release composed over it
+    # and shares its slots, and deleting it would be deleting a release's
+    # bytes. Dropping the *stamp* is enough — nothing that did not build this
+    # time can be named by this build, because the map is written per run.
+    if [ -f "$GOLDEN_STATE/$1.done" ]; then
+        echo "   dropping the record of $1 so nothing ships it"
+    fi
+    rm -f "$GOLDEN_STATE/$1.src" "$GOLDEN_STATE/$1.done"
+    if [ -f "$GOLDEN_MAP" ]; then
+        grep -v "^$1	" "$GOLDEN_MAP" > "$GOLDEN_MAP.tmp" 2>/dev/null || true
+        mv -f "$GOLDEN_MAP.tmp" "$GOLDEN_MAP"
+    fi
+}
+# Artefacts go on the build drive, never on the SSD root.
+#
+# dev.g8.lo keeps a 2 TB spinning drive at /build for exactly this: goldens are
+# tens of gigabytes and the images they go into are 32 G apiece, and the 198 GB
+# SSD root is for working trees only. When /build is not there — a laptop, a
+# fresh box — this falls back beside the script, which is what it always did.
+# `/build/stormcos`, with `/build/stormpump` honoured if it is what exists.
+#
+# This build system moved from the stormpump repo to stormcos: stormpump is one
+# component of the node, and having a component own the build that assembles
+# every *other* component's golden was backwards. The output directory is named
+# after the owner, but it holds the golden stamps and the ledger — renaming it
+# blind would orphan every stamp, rebuild all 61 goldens, and lose the build
+# history. So the old name is used when it is the one on disk, and the move is
+# a deliberate `mv` rather than a side effect of an upgrade.
+STORM_BUILD_ROOT="${STORM_BUILD_ROOT:-$(
+    if [ -d /build/stormcos ]; then echo /build/stormcos
+    elif [ -d /build/stormpump ]; then echo /build/stormpump
+    elif [ -d /build ]; then echo /build/stormcos
+    else (cd "$(dirname "$0")" && pwd); fi)}"
+BUILD="$STORM_BUILD_ROOT/build"
+# Downloaded release tarballs: slow to fetch, never change, and the exact
+# thing a spinning drive is for.
+ASSET_CACHE="${ASSET_CACHE:-$([ -d /build ] && echo /build/cache || echo /var/cache/stormcos-images)}"
+mkdir -p "$BUILD" "$ASSET_CACHE"
+# Set here, not beside record_asset: $BUILD is defined above and a manifest
+# path expanded any earlier would be "/manifest.tsv".
+MANIFEST="$BUILD/manifest.tsv"
+: > "$MANIFEST"
+
+# Every build is kept. The manifest describes what this build produced; the
+# ledger is every manifest that has ever been produced, and it is never
+# truncated and never pruned.
+#
+# Without it there is no way to answer the two questions that matter after the
+# fact: "what exactly was in 10.32" and "is this node running what we think".
+# The manifest alone cannot answer either, because it is overwritten by the
+# next build — so the moment a release ships, the record of what went into it
+# is one build away from being gone.
+#
+# It is also what a z-stream needs. Rebuilding an old release means knowing the
+# digest of every golden it contained, and "rebuild from the same commits and
+# hope" is not the same thing.
+LEDGER="${LEDGER:-$BUILD/ledger}"
+mkdir -p "$LEDGER"
+
+# Recorded first, so even a failed build leaves a row saying what it was
+# attempting. A ledger that only contains successes cannot explain a gap.
+BUILD_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+BUILD_COMMIT="$(git -C "$(dirname "$0")/.." rev-parse --short HEAD 2>/dev/null || echo unknown)"
+BUILD_ID="${BUILD_STARTED//[:-]/}-$BUILD_COMMIT"
+{
+    printf 'build\t%s\t%s\t%s\t%s\n' "$BUILD_ID" "$BUILD_COMMIT" \
+        "$BUILD_STARTED" "$(hostname -s 2>/dev/null || echo unknown)"
+    # Which edition this build is, on its own row.
+    #
+    # Everything downstream needs it and nothing could ask: compose has to
+    # know which spec entries apply, the release has to record what it
+    # carries, and a node has to be able to say which pod network it is
+    # running without anyone inferring it from a golden's name.
+    printf 'edition\t%s\n' "$EDITION"
+} >> "$MANIFEST"
+
+# Scratch — stage trees, tar files and loop mount points — on the build drive
+# too, and never on /tmp.
+#
+# /tmp on the build box is a tmpfs at half of RAM, and this script writes whole
+# staged root filesystems and multi-hundred-megabyte tars into scratch. It also
+# loop-mounts golden images at scratch mount points, and two of those were found
+# still mounted after a failed run, holding a tmpfs that was already full. On a
+# real directory a leaked mount costs disk instead of memory, and shows up in
+# `findmnt` under one predictable path rather than among every other tmp file.
+export TMPDIR="$BUILD/tmp"
+mkdir -p "$TMPDIR"
+# Clear it, but unmount before deleting. A leaked loop mount from a previous
+# run is exactly what is being cleaned up here, and `rm -rf` over one deletes
+# the contents of the *mounted golden* rather than the mount point — turning a
+# tidy-up into the destruction of a sealed image. Deepest first, so a mount
+# inside a mount comes off in the right order.
+while read -r m; do
+    [ -n "$m" ] && umount "$m" 2>/dev/null || true
+done < <(findmnt -rno TARGET --submounts "$TMPDIR" 2>/dev/null | sort -r)
+rm -rf "${TMPDIR:?}"/*
+
+# Resolve and verify every input before writing anything.
+preflight
+# The names the rest of this script guards on. Set from preflight rather than
+# from a path test, so there is one place that decides and one place to look
+# when a component is unexpectedly absent.
+STORMDRIVE_BUILT="$HAVE_stormdrive"
+STORMSTORAGE_BUILT="$HAVE_stormstorage"
+STORMCONSOLE_BUILT="$HAVE_stormconsole"
+CADVISOR_BUILT="$HAVE_cadvisor"
+STORMLB_BUILT="$HAVE_stormlb"
+VMIMAGES_BUILT="$HAVE_vmimages"
+STORMVM_BUILT="$HAVE_stormvm"
+STORMIMDS_BUILT="$HAVE_stormimds"
+GOLDENS="$BUILD/goldens"
+
+mkdir -p "$GOLDENS"
+
+# ------------------------------------------------------- goldens as volumes
+#
+# A golden is a filesystem, and it is generated straight into the volume that
+# will hold it. There is no image file at any point.
+#
+# The old shape wrote every golden into `$GOLDENS/<name>.img`, and the release
+# then uploaded that file into a volume — so the same filesystem was built
+# once, stored twice, and moved across the network in between. It also made
+# the *file* the thing whose size and sparseness had to be reasoned about,
+# which is where "is this 1 GB or is it 410 MB" came from. A filesystem
+# written directly into its volume simply allocates what it uses.
+#
+# The volume's name is stable: `golden-<name>`. A rebuild does **not** delete
+# and recreate it — a published release's pallet shares those exact slots, and
+# the volume record is what the release was composed over. It is unsealed,
+# overwritten in place and resealed, which is safe precisely because those
+# slots are shared: a write to an extent with a reference count above one
+# copies on write, so every release built on the old golden keeps the bytes it
+# was built from.
+# The recipe is this file, digested.
+#
+# It was a hand-bumped number, and the discipline failed the first time it was
+# tested. The registry's ladder is configured in a `boot.d` unit written by
+# *this script* into the stormpump golden, so changing it changed that
+# golden's content — and stormpump's key is the digest of the stormpump
+# binary, which had not moved. The build skipped it, the fix did not ship, and
+# nothing said so.
+#
+# A golden is its inputs *and* the recipe that assembled them, and only one of
+# those was in the key.
+#
+# That was first fixed by digesting this whole file, which was correct and far
+# too coarse: every golden's key contained every line, so rewriting a *comment*
+# rebuilt all fifty. This file says elsewhere that "rebuilding all 51 goldens
+# takes 19 minutes, and a release that changes one binary has no business
+# rewriting the other 50" — and the whole-file digest quietly took that back.
+# Two comment edits in one update rebuilt everything.
+#
+# So the recipe is per section. The banner comments below already divide this
+# file into the part that builds each thing, and a key contains the digest of
+# the section its golden is built in, plus the shared part every golden
+# depends on: the helper functions and everything before the first banner.
+# Editing a comment in the stormpump section rebuilds stormpump; editing a
+# helper still rebuilds all fifty, because it still can change all fifty.
+#
+# Two things make the split trustworthy, and both were live bugs in the
+# obvious version:
+#
+#   Heredocs are content, not code. This file writes boot.d units and login
+#   scripts through ~30 heredocs whose bodies are full of `#` comments and
+#   even shell function definitions (`tty_node()` inside console-login). Those
+#   lines are the *golden's* bytes — a change to one must rebuild — so the
+#   scan tracks heredocs and never classifies what is inside one.
+#
+#   Functions are shared wherever they sit. `golden_from_tar` is defined in
+#   the middle of the fedora section but builds goldens for half the file, so
+#   it belongs to the shared part, not to fedora.
+RECIPE_MAP="$BUILD/golden-recipes.tsv"
+mkdir -p "$BUILD"
+python3 - "${BASH_SOURCE[0]}" "$RECIPE_MAP" <<'PYRECIPE'
+import hashlib, re, sys
+
+src, out = sys.argv[1], sys.argv[2]
+lines = open(src, encoding="utf-8", errors="replace").read().split("\n")
+n = len(lines)
+
+# Heredoc bodies first: everything else keys off knowing what is not code.
+heredoc = [False] * n
+opener = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+term = None
+for i, line in enumerate(lines):
+    if term is not None:
+        heredoc[i] = True
+        if line.strip() == term:
+            term = None
+        continue
+    m = opener.search(line)
+    if m:
+        term = m.group(2)
+
+shared = [False] * n
+
+# Top-level function bodies, which belong to every golden that calls them.
+fn = re.compile(r"^[a-z_][a-z0-9_]*\(\)\s*\{")
+i = 0
+while i < n:
+    if not heredoc[i] and fn.match(lines[i]):
+        # `have_src() { ...; }` on one line closes itself.
+        if lines[i].count("{") == lines[i].count("}"):
+            shared[i] = True
+            i += 1
+            continue
+        j = i
+        while j < n and not (lines[j] == "}" and not heredoc[j]):
+            j += 1
+        for k in range(i, min(j + 1, n)):
+            shared[k] = True
+        i = j + 1
+        continue
+    i += 1
+
+banner = re.compile(r"^# -{10,}")
+starts = [i for i in range(n) if banner.match(lines[i]) and not heredoc[i]]
+# Everything before the first section is setup every golden depends on.
+for i in range(starts[0] if starts else n):
+    shared[i] = True
+
+digest = lambda text: hashlib.sha256(text.encode()).hexdigest()[:16]
+common = digest("\n".join(lines[i] for i in range(n) if shared[i]))
+
+rows = []
+for idx, start in enumerate(starts):
+    end = starts[idx + 1] - 1 if idx + 1 < len(starts) else n - 1
+    body = "\n".join(lines[k] for k in range(start, end + 1) if not shared[k])
+    # 1-based, inclusive, to match $LINENO.
+    rows.append((start + 1, end + 1, digest(common + "\n" + body)))
+
+with open(out, "w", encoding="utf-8") as f:
+    # The shared digest, for any line that falls outside every section.
+    f.write(f"0\t0\t{common}\n")
+    for a, b, h in rows:
+        f.write(f"{a}\t{b}\t{h}\n")
+PYRECIPE
+
+# The recipe for the section a given line is in.
+#
+# Called as `$(recipe_at $LINENO)` from the line that builds the key, so the
+# section is the one the key is written in. `$LINENO` rather than
+# `${BASH_LINENO[0]}` because the call sites are inside command substitutions
+# and the caller's own line number is the unambiguous thing to ask for.
+#
+# A key built inside a helper resolves to the shared digest, which is right:
+# what such a golden is made of is its input — a tar, a size — and the helper,
+# both of which are already in the key.
+recipe_at() {
+    awk -v n="${1:-0}" -F'\t' '
+        $1 == 0 { common = $3; next }
+        $1 <= n && n <= $2 { print $3; found = 1; exit }
+        END { if (!found) print common }
+    ' "$RECIPE_MAP"
+}
+
+GOLDEN_ENGINE="${STORMBLOCK_ENGINE:-${SBREGISTRY_STORMBLOCK_URL:-http://forge.g16.lo:9090}}"
+GOLDEN_NQN="${STORMBLOCK_NQN:-nqn.2026-09.lo.g16:stormcos}"
+GOLDEN_MAP="$BUILD/golden-volumes.tsv"
+GOLDEN_STATE="$BUILD/goldens.state"
+mkdir -p "$GOLDEN_STATE"
+: > "$GOLDEN_MAP"
+
+# One connection to the subsystem serves every namespace on it, so this is
+# done once and never per golden. Idempotent: connecting twice is not an error
+# worth failing a build over.
+gv_connect() {
+    local host
+    host=${GOLDEN_ENGINE#*://}; host=${host%%:*}
+    nvme connect -t tcp -a "$host" -s 4420 -n "$GOLDEN_NQN" >/dev/null 2>&1 || true
+}
+
+gv_api() {
+    local method="$1" path="$2" body="${3:-}"
+    if [ -n "$body" ]; then
+        curl -sf -X "$method" "$GOLDEN_ENGINE/api/v1$path" \
+            -H 'Content-Type: application/json' -d "$body"
+    else
+        curl -sf -X "$method" "$GOLDEN_ENGINE/api/v1$path"
+    fi
+}
+
+gv_volume_field() {   # $1 name, $2 field
+    gv_api GET /volumes | python3 -c '
+import sys, json
+name, field = sys.argv[1], sys.argv[2]
+for v in json.load(sys.stdin).get("items", []):
+    if v.get("name") == name:
+        print(v.get(field, "")); break
+' "$1" "$2"
+}
+
+# Attach the volume for a golden and echo the device. Creates it if it is not
+# there, unseals it if it is.
+# Which volume `sbregistry golden` made for a pinned image. It names them by
+# the manifest digest it was asked for, so the name is itself a statement
+# about which upstream artefact this is.
+# Which volume `sbregistry golden` made for a pinned image.
+#
+# The layout is part of the name now. An image written at the volume root —
+# which is what a root filesystem is, and what stormpump resolves `argv[0]`
+# against — is `img-<digest>-root`; the bare `img-<digest>` is the old
+# RouterOS arrangement with the filesystem one level down in `/rootfs`, kept
+# because composed releases share extents with those goldens and deleting one
+# damages every release that references it.
+#
+# So look for the root layout first and fall back to the legacy name. Without
+# the fallback a build against an appliance that has only the old goldens
+# finds nothing and reports the image as missing, which is a worse failure
+# than using the layout it has.
+sbreg_volume_for() {
+    local digest="${2#sha256:}"
+    local short="${digest:0:12}"
+    local vol
+    for vol in "fstemplate-img-${short}-root-raw" "fstemplate-img-${short}-raw"; do
+        if [ -n "$(gv_volume_field "$vol" id)" ]; then
+            echo "$vol"
+            return 0
+        fi
+    done
+    return 1
+}
+
+gv_open() {
+    local name="$1" size="$2"
+    # The engine takes `M`/`G`; `truncate`, which this used to call, took
+    # either. A rejected size came back as an empty reply and a Python
+    # traceback about column 1 of nothing, which says everything except what
+    # was wrong.
+    size=$(echo "$size" | tr 'kmgt' 'KMGT')
+    local vol="golden-$name" id nsid exid blk reply
+    id=$(gv_volume_field "$vol" id)
+    if [ -z "$id" ]; then
+        reply=$(gv_api POST /volumes "{\"name\":\"$vol\",\"size\":\"$size\",\"tier\":\"hot\",\"role\":\"data\"}") || {
+            echo "   $name: $GOLDEN_ENGINE refused a $size volume" >&2; return 1; }
+        id=$(printf '%s' "$reply" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])' 2>/dev/null) || {
+            echo "   $name: could not read an id out of: ${reply:0:200}" >&2; return 1; }
+    else
+        # Sealed means immutable, which is what it is *between* builds. A
+        # rebuild is the one thing entitled to lift that.
+        [ "$(gv_volume_field "$vol" sealed)" = "True" ] && gv_api DELETE "/volumes/$id/seal" >/dev/null
+        # A volume cannot shrink — the engine refuses it, and rightly, since
+        # it cannot know what is at the end. So a golden whose declared size
+        # changed is replaced rather than resized.
+        #
+        # Deleting it is safe for the same reason the whole composition is:
+        # the slots are reference counted, so every published release that
+        # composed over this golden keeps the extents it was built from. What
+        # goes is the volume *record*, which only this build owns.
+        #
+        # This used to be a resize with `|| true` after it, which is how a
+        # tightened size was asked for, refused, and reported as a success:
+        # the sizes in this file changed and not one volume did.
+        local have
+        have=$(gv_volume_field "$vol" virtual_size_bytes)
+        # `numfmt` and not `size_to_bytes`: that helper is defined a long way
+        # below this one, and a golden is built before the script reaches it.
+        if [ "$have" != "$(numfmt --from=iec "$size" 2>/dev/null)" ]; then
+            # stderr, like every other word this function says: its stdout is
+            # the device path and the caller captures it.
+            echo "   $name: $(numfmt --to=iec "${have:-0}") -> $size, replacing the volume" >&2
+            gv_api DELETE "/volumes/$id" >/dev/null || {
+                echo "   $name: could not replace the volume at its new size" >&2; return 1; }
+            id=""
+        fi
+    fi
+    if [ -z "$id" ]; then
+        reply=$(gv_api POST /volumes "{\"name\":\"$vol\",\"size\":\"$size\",\"tier\":\"hot\",\"role\":\"data\"}") || {
+            echo "   $name: $GOLDEN_ENGINE refused a $size volume" >&2; return 1; }
+        id=$(printf '%s' "$reply" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])' 2>/dev/null) || {
+            echo "   $name: could not read an id out of: ${reply:0:200}" >&2; return 1; }
+    fi
+    reply=$(gv_api POST /exports "{\"volume_id\":\"$id\",\"protocol\":\"nvmeof\"}") || {
+        echo "   $name: the engine would not export $vol" >&2; return 1; }
+    exid=$(printf '%s' "$reply" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d["id"],d.get("nsid",1))' 2>/dev/null) || {
+        echo "   $name: could not read an export out of: ${reply:0:200}" >&2; return 1; }
+    nsid=${exid#* }; exid=${exid%% *}
+    # Matched on the namespace's UUID, which *is* the volume's id.
+    #
+    # Two wrong answers came before this one, and both are worth recording.
+    #
+    # Matching on the nsid the engine returns: that number is the namespace
+    # id inside the engine's own per-volume target
+    # (`nqn.2024.io.stormblock:<volume>`), while this host connects to the
+    # shared subsystem (`nqn.2026-09.lo.g16:stormcos`), where namespaces are
+    # numbered independently. They usually agree, which is why it worked for
+    # months and then did not: the engine said `nsid: 1` and the kernel had
+    # the volume at nsid 3, so the wait timed out on a namespace that would
+    # never appear while the right device sat there attached.
+    #
+    # Matching on "whichever device appeared while we waited": wrong, and
+    # worse than wrong. A redial disconnects the whole subsystem, so every
+    # device disappears and reappears at once and "new" describes all of
+    # them. It picked one at random and `mkfs.ext4` wrote a filesystem onto
+    # another volume's namespace.
+    #
+    # The kernel exposes each namespace's UUID, and the engine sets it to the
+    # volume id. That is an identity, not a position: it survives a redial,
+    # it does not care what order devices enumerate in, and there is exactly
+    # one right answer.
+    gv_connect
+    local tries=0
+    while [ $tries -lt 40 ]; do
+        for blk in /sys/block/nvme*n*; do
+            [ -r "$blk/uuid" ] || continue
+            if [ "$(cat "$blk/uuid" 2>/dev/null)" = "$id" ]; then
+                printf '%s\t%s\t%s\n' "$id" "$exid" "/dev/$(basename "$blk")" \
+                    > "$GOLDEN_STATE/$name.open"
+                # The redial is spent per stall, not per build.
+                #
+                # This flag was set on the first redial and never cleared, so
+                # a build got exactly one recovery out of ~58 goldens and
+                # every later stall was fatal — "no device appeared", which
+                # reads as a storage fault rather than a session nobody hung
+                # up. Three builds died that way in one afternoon, each at a
+                # different golden, each needing a plain rerun.
+                #
+                # Cleared on success, because the connection that just worked
+                # is evidence the previous one was the problem and this one is
+                # not. A stall that repeats without any golden succeeding in
+                # between still gets exactly one redial and then fails.
+                unset GV_REDIALLED
+                echo "/dev/$(basename "$blk")"
+                return 0
+            fi
+        done
+        sleep 0.5; tries=$((tries + 1))
+    done
+    # A connection that survived the appliance restarting is not a
+    # connection.
+    #
+    # `nvme connect` on a subsystem this host already has an association with
+    # is a no-op, so after the engine restarts the association is stale, the
+    # namespace never appears, and every golden fails on the first one with
+    # "no device appeared" — which reads as a storage fault and is a session
+    # nobody hung up. Drop it and dial again, once.
+    if [ -z "${GV_REDIALLED:-}" ]; then
+        echo "   $name: no namespace for $id on a connection that may have outlived a restart; redialling" >&2
+        nvme disconnect -n "$GOLDEN_NQN" >/dev/null 2>&1 || true
+        GV_REDIALLED=1
+        gv_api DELETE "/exports/$exid" >/dev/null
+        gv_open "$name" "$size"
+        return $?
+    fi
+    # Never leave an export standing for a device that never appeared: the
+    # volume then cannot be deleted or reopened, and the next build fails
+    # somewhere else entirely.
+    gv_api DELETE "/exports/$exid" >/dev/null
+    echo "   $name: no namespace with uuid $id appeared on $GOLDEN_NQN" >&2
+    return 1
+}
+
+# Finish a golden: read it back for its digest, withdraw the export, seal it.
+#
+# The read-back is the digest *and* the check. It is the only thing that
+# proves the bytes reached the appliance, and a golden nothing verified is one
+# every clone of it inherits.
+gv_close() {
+    local name="$1" id exid dev sum bytes
+    read -r id exid dev < "$GOLDEN_STATE/$name.open" || return 1
+    sync
+    sum=$(dd if="$dev" bs=4M status=none | sha256sum | cut -d' ' -f1)
+    bytes=$(blockdev --getsize64 "$dev")
+    gv_api DELETE "/exports/$exid" >/dev/null
+    gv_api POST "/volumes/$id/seal" '{"force":true}' >/dev/null
+    rm -f "$GOLDEN_STATE/$name.open"
+    printf '%s\t%s\t%s\t%s\n' "$name" "golden-$name" "$sum" "$bytes" >> "$GOLDEN_MAP"
+    printf '%s\t%s\n' "$sum" "$bytes" > "$GOLDEN_STATE/$name.done"
+}
+
+# Release anything a failed build left attached, for the same reason the loop
+# mounts are released: an export outliving its build blocks the next one.
+release_exports() {
+    local f name id exid dev
+    for f in "$GOLDEN_STATE"/*.open; do
+        [ -e "$f" ] || continue
+        name=$(basename "$f" .open)
+        read -r id exid dev < "$f"
+        gv_api DELETE "/exports/$exid" >/dev/null 2>&1 && echo "   released export for $name" >&2
+        rm -f "$f"
+    done
+}
+
+# A blank golden: an empty filesystem of $2, created and sealed with nothing
+# put into it.
+#
+# These are the cheapest thing in the build to get right and were the most
+# expensive thing to get wrong. There are twenty-five of them — every PVC size
+# class, every service's data and log volume — and *a blank has no inputs*.
+# Its content is settled entirely by its size and the format it is made with,
+# so there is nothing a rebuild could pick up and nothing to decide.
+#
+# They were rebuilt on every run regardless, and the cost is not the seconds.
+# `mkfs` stamps a fresh filesystem UUID each time, so twenty-five volumes came
+# out different on every build, the data slab composed over them differed, and
+# a release that changed nothing still looked changed. Keyed on the only two
+# things that can vary, they are made once and found thereafter.
+# A digest over a directory tree's contents, for a golden copied out of one.
+#
+# Content, not a listing. Paths and sizes are cheap to hash and would miss a
+# module rebuilt to the same length, which is exactly the change that matters
+# and exactly the kind of staleness this build has shipped before. 178 MB of
+# modules costs about a second, against the twenty a rebuild costs.
+tree_key() {
+    local d
+    for d in "$@"; do
+        [ -e "$d" ] || continue
+        find "$d" -type f -print0 | sort -z | xargs -0 sha256sum 2>/dev/null
+    done | sha256sum | cut -d' ' -f1
+}
+
+# What a component's source and binaries are right now, for a golden built out
+# of them. Fails loudly rather than returning nothing: an empty key matches an
+# empty key, so a typo would make a golden permanently "unchanged".
+# The commit a component was *built* from, as preflight recorded it.
+#
+# Not `git rev-parse HEAD`, which is what several of these used and which is
+# only the same answer while nothing moves. flowsdn is under active
+# development and a build raced it: preflight measured the binaries at
+# a5984ad and the golden, minutes later, recorded f8933c6 — one release
+# claiming two commits for one component, neither of them wrong at the moment
+# it was read.
+#
+# Provenance has to be a fact about the artefact, so it comes from the same
+# place the artefact's digest does.
+src_commit() {
+    local var="SRCPROV_$(printf '%s' "$1" | tr '-' '_')"
+    local v="${!var:-}"
+    if [ -n "$v" ]; then
+        printf '%s' "${v%%:*}"
+    else
+        # Not in COMPONENTS — a source the preflight never measured. Say so
+        # rather than reaching for HEAD, which would look like an answer.
+        printf 'unknown'
+    fi
+}
+
+srckey() {
+    local c key var out="" pre="${SRCKEY_PREFIX:-SRCKEY_}"
+    for c in "$@"; do
+        var="$pre$(printf '%s' "$c" | tr '-' '_')"
+        key="${!var:-}"
+        if [ -z "$key" ]; then
+            echo "   srckey: no source key for '$c' — is it in COMPONENTS, and did it build?" >&2
+            return 1
+        fi
+        out="$out $key"
+    done
+    printf '%s' "$out"
+}
+
+# Has this golden already been built from exactly these inputs?
+#
+# Answers on the stamp *and* on the volume being there: a note about a golden
+# that was deleted is not a reason to skip making one. On a hit it records the
+# golden in this run's map and reports it, so the caller's only job is to skip
+# the work.
+golden_unchanged() {
+    local name="$1" key="$2"
+    # `REBUILD_ALL=1` — build everything, whatever the stamps say.
+    #
+    # The skip is keyed on inputs this script knows how to hash: a component's
+    # commit and binary digests, a kernel version, the digest of this script.
+    # Plenty changes that none of those cover — a base image republished under
+    # the same tag, a file edited in place, a doubt about what a golden
+    # actually contains — and the only lever for that was deleting stamp files
+    # by hand, one per golden, in a directory whose layout you have to know.
+    if [ -n "${REBUILD_ALL:-}" ]; then
+        [ -n "${REBUILD_ALL_SAID:-}" ] || {
+            echo "   REBUILD_ALL=1: every golden is being rebuilt, stamps ignored" >&2
+            REBUILD_ALL_SAID=1
+        }
+        return 1
+    fi
+    [ -n "$key" ] || return 1
+    # `.prov` among them: a golden that cannot say where it came from is
+    # rebuilt rather than skipped. That is what makes this self-healing — the
+    # first build after the requirement arrived remakes everything, and every
+    # build after it skips.
+    [ -f "$GOLDEN_STATE/$name.src" ] && [ -f "$GOLDEN_STATE/$name.done" ] || return 1
+    [ -f "$GOLDEN_STATE/$name.prov" ] || return 1
+    [ "$(cat "$GOLDEN_STATE/$name.src")" = "$key" ] || return 1
+    [ -n "$(gv_volume_field "golden-$name" id)" ] || return 1
+    echo "   $name: unchanged, keeping the existing golden"
+    printf '%s\tgolden-%s\t%s\t%s\n' "$name" "$name" \
+        "$(cut -f1 "$GOLDEN_STATE/$name.done")" "$(cut -f2 "$GOLDEN_STATE/$name.done")" \
+        >> "$GOLDEN_MAP"
+    report "$name"
+}
+
+# The key is what decides a rebuild; the source is what the manifest records.
+# They are the same thing stated for two audiences, so one call sets both and
+# neither can be forgotten on its own.
+stamp_golden() {
+    printf '%s\n' "$2" > "$GOLDEN_STATE/$1.src"
+    golden_source "$1" "${3:-$2}"
+}
+
+blank_golden() {
+    local name="$1" size="$2"
+    local key="blank@$size@$(recipe_at $LINENO)"
+    if [ -f "$GOLDEN_STATE/$name.src" ] && [ -f "$GOLDEN_STATE/$name.done" ] \
+       && [ -f "$GOLDEN_STATE/$name.prov" ] \
+       && [ "$(cat "$GOLDEN_STATE/$name.src")" = "$key" ] \
+       && [ -n "$(gv_volume_field "golden-$name" id)" ]; then
+        echo "   $name: unchanged, keeping the existing golden"
+        printf '%s\tgolden-%s\t%s\t%s\n' "$name" "$name" \
+            "$(cut -f1 "$GOLDEN_STATE/$name.done")" "$(cut -f2 "$GOLDEN_STATE/$name.done")" \
+            >> "$GOLDEN_MAP"
+        report "$name"
+        return 0
+    fi
+    local mnt
+    mnt=$(mkfs_golden "$name" "$size") || return 1
+    seal "$mnt"
+    stamp_golden "$name" "$key" "blank ext4 $size"
+    report "$name"
+}
+
+# Make an ext4 golden of $2 bytes in the volume `golden-$1`, mount it, and echo
+# its mount point.
+# The caller fills it and calls `seal`.
+# Unmount anything a failed build left behind.
+#
+# `mkfs_golden` mounts and `seal` unmounts, so a build that dies between them
+# leaves a loop mount holding an image. The next build then fails clearing its
+# tmp directory — "Device or resource busy", naming a path and not the reason —
+# and that is exactly the leak ~/CLAUDE.md warns about, where two stray mounts
+# were found holding a tmpfs that was already full.
+#
+# On EXIT rather than only on error: an interrupted build (Ctrl-C, a killed
+# ssh) leaks the same way.
+release_mounts() {
+    local m
+    for m in $(mount | grep -o "$BUILD/tmp/tmp\.[A-Za-z0-9]*" | sort -u); do
+        umount "$m" 2>/dev/null && echo "   released $m" >&2
+    done
+}
+trap 'release_mounts; release_exports' EXIT
+
+# $3 is what the filesystem is for, and it decides how it is formatted:
+#
+#   ro     a content golden. Sealed at build time, mounted read-only
+#          for the life of the image, and a workload that needs to write takes
+#          a PVC. No journal, because a journal exists to make a write
+#          survivable and there are no writes. No reserved blocks, because the
+#          5% ext4 keeps back is for root to recover a filesystem that filled
+#          up, and this one cannot fill up. Both would otherwise be inherited
+#          by every clone on every node, for ever.
+#
+#   blank  (the default) a template. It is cloned and then *written* — a claim grows into
+#          one, a service logs into one — so it keeps its journal and its
+#          reserve. A blank without a journal is data loss waiting for a power
+#          cut, which is why this is stated per golden and never inferred from
+#          a name.
+mkfs_golden() {
+    # Defaulting to `blank` is the safe way round. A content golden that is
+    # not marked keeps a journal it does not need, which costs a few megabytes.
+    # A blank that is not marked would lose one it does need.
+    local name="$1" size="$2" kind="${3:-blank}"
+    local dev
+    dev=$(gv_open "$name" "$size") || return 1
+    # A rebuild that has begun voids the old provenance claim now, not when
+    # it finishes: a failed or migrated build must leave *no* stamp — absent
+    # says "unknown", which is honest — never the previous golden's stamp
+    # beside bytes it no longer describes (#19).
+    rm -f "$GOLDEN_STATE/$name.src" "$GOLDEN_STATE/$name.done"
+    # ext4 labels are 16 bytes and mke2fs warns on every longer one. The label
+    # is cosmetic here — a volume is named by the slab, not by this — so it is
+    # truncated deliberately rather than warned about on every build.
+    local mkfs_opts="-q -F -b 4096"
+    case "$kind" in
+        ro)    mkfs_opts="$mkfs_opts -O ^has_journal -m 0" ;;
+        blank) ;;
+        *)     echo "   mkfs_golden $name: unknown kind '$kind' (ro|blank)" >&2; return 1 ;;
+    esac
+    # shellcheck disable=SC2086
+    mkfs.ext4 $mkfs_opts -L "${name:0:16}" "$dev"
+    local mnt
+    mnt=$(mktemp -d)
+    mount "$dev" "$mnt"
+    # `seal` is handed a mount point and nothing else, so the golden it
+    # belongs to has to be findable from it.
+    printf '%s\n' "$name" > "$GOLDEN_STATE/$(basename "$mnt").owner"
+    echo "$mnt"
+}
+
+seal() {
+    local mnt="$1" owner="$GOLDEN_STATE/$(basename "$1").owner" name
+    sync
+    umount "$mnt"
+    rmdir "$mnt"
+    if [ -f "$owner" ]; then
+        name=$(cat "$owner"); rm -f "$owner"
+        gv_close "$name"
+    fi
+}
+
+# The digest and the size come from the volume, read back after it was
+# written — there is no file to stat. `gv_close` records them; a golden that
+# was skipped has them from the build that made it.
+report() {
+    local name="$1" sum bytes prov
+    if [ ! -f "$GOLDEN_STATE/$name.done" ]; then
+        echo "   $name: nothing recorded — the golden was not written" >&2
+        return 1
+    fi
+    # Every golden says where it came from, and the build stops if one cannot.
+    #
+    # A digest says the bytes are these bytes. It does not say which source
+    # produced them, and that is the question asked when something is wrong:
+    # a coredns golden built from stormcoredns once carried an upstream claim
+    # for weeks, and an issue was filed against the wrong project on the
+    # strength of it (#19). This field was silently emptied for every
+    # hand-assembled golden when the build moved to volumes, which is exactly
+    # how that happens again.
+    if [ ! -f "$GOLDEN_STATE/$name.prov" ]; then
+        echo "   $name: no source recorded. Every golden is associated with what" >&2
+        echo "   built it — a component's commit and binary digests, an image" >&2
+        echo "   digest, a kernel version, or 'blank' for an empty filesystem." >&2
+        echo "   Call golden_source before report." >&2
+        return 1
+    fi
+    prov=$(cat "$GOLDEN_STATE/$name.prov")
+    read -r sum bytes < "$GOLDEN_STATE/$name.done"
+    printf '%s\t%s\t%s\t%s\t%s\n' golden "$name" "$sum" "$bytes" "$prov" >> "$MANIFEST"
+    printf '  %-12s %8s volume  %s  %s\n' \
+        "$name" "$(numfmt --to=iec "$bytes")" "${sum:0:12}" "${prov:0:46}"
+}
+
+# What a golden was built from. Recorded beside it, and required by `report`.
+golden_source() {
+    printf '%s\n' "$2" > "$GOLDEN_STATE/$1.prov"
+}
+
+# ---------------------------------------------------------------- stormpump
+#
+# The root filesystem, and the smallest of the four: one binary, its
+# libraries, and the boot manifest that starts everything else.
+echo "== stormpump — PID 1 =="
+( cd "$STORMPUMP_SRC" && cargo build --release --quiet )
+GOLDEN_KEY="$(srckey stormpump)@32M@ro@$(recipe_at $LINENO)"
+if ! golden_unchanged stormpump "$GOLDEN_KEY"; then
+MNT=$(mkfs_golden stormpump 32M ro)
+mkdir -p "$MNT"/{sbin,lib64,dev,proc,sys,run,tmp,var/log,pallets}
+# Container logs, at the path Kubernetes reads them from. On the node's own
+# root rather than a volume: it is small, it is per-boot, and a node that
+# cannot write a log line should not be failing to start pods over it.
+mkdir -p "$MNT/var/log/pods"
+# The kubelet writes each pod's volumes here and stormpump mounts them from
+# here, so the directory has to exist on the *host* — which this golden is.
+mkdir -p "$MNT/var/lib/kubelet"
+
+# Kernel modules to load at boot.
+#
+# The kernel here has veth and vxlan as modules rather than built in, and this
+# node had no way to load either: no modprobe on the root filesystem, so even
+# the kernel's own auto-load path had nowhere to go. Cilium's agent asked for a
+# veth pair and got "operation not supported", which names neither the module
+# nor the mechanism.
+#
+# /etc/modules-load.d is the systemd-modules-load convention, used so that
+# somebody looking for what this node loads finds it where they would look on
+# any other Linux box.
+mkdir -p "$MNT/etc/modules-load.d"
+cat > "$MNT/etc/modules-load.d/stormcos.conf" <<'MODULES'
+# Pod interfaces: every container gets one end of a veth pair.
+veth
+# The overlay Cilium is configured for (routing-mode: tunnel, vxlan).
+vxlan
+
+# tc attachment, as a fallback.
+#
+# Cilium uses tcx (BPF links) on kernels >= 6.6 and needs neither of these
+# there. That makes them the worst kind of missing dependency: everything works
+# until the day it falls back. Cheap to carry, so carry them.
+cls_bpf
+sch_ingress
+
+# Link aggregation and VLANs.
+#
+# Named here for the same reason veth and vxlan are, and it is worth stating
+# because it is not obvious: these are *virtual* drivers with no device to
+# announce them. The modalias walk binds drivers to hardware that says what it
+# is, so it can never load one of these however many passes it makes — a node
+# with two 25G ports and a switch expecting a port-channel simply has no
+# bonding driver, and /sys/class/net/bonding_masters does not exist to tell
+# anyone why.
+bonding
+8021q
+
+# L7 policy redirection. enable-l7-proxy is on in the ConfigMap, and TPROXY is
+# how the redirect is done — a declared feature with no module behind it fails
+# on the first policy that uses it, not at boot.
+xt_TPROXY
+xt_socket
+
+# Masquerading — not services.
+#
+# **This comment used to say kube-proxy-replacement was false and that
+# kube-proxy programs services in iptables.** It has not been false since the
+# replacement was turned on, and the note beside the kubelet already said the
+# opposite ("kube-proxy is not run: Cilium replaces it"). Two comments
+# disagreeing about the service dataplane is how somebody adds a kube-proxy
+# back, or hunts an xt_ module that nothing has asked for since.
+#
+# What still needs these is `enable-ipv4-masquerade`: Cilium's eBPF datapath
+# handles service load balancing, and masquerading on this kernel still goes
+# through the NAT tables. Without them the rules simply do not load and egress
+# does not work, with nothing in any log naming a module.
+# nftables, which is what "iptables" actually is now.
+#
+# The audit predicted the iptables family would be missing; it did not predict
+# that loading the *legacy* set would not be enough. Fedora's iptables is
+# iptables-nft — a front end over nftables — so the kernel side it needs is
+# nf_tables plus the nft_compat shim that maps xt_ matches onto it. Without
+# them every call fails as
+#
+#     iptables: Failed to initialize nft: Protocol not supported
+#
+# which names a protocol and no module, and Cilium retries it forever.
+nf_tables
+nft_compat
+nft_chain_nat
+nfnetlink
+
+ip_tables
+ip6_tables
+iptable_nat
+iptable_filter
+iptable_mangle
+iptable_raw
+nf_nat
+nf_conntrack
+xt_conntrack
+xt_comment
+xt_mark
+xt_addrtype
+xt_multiport
+xt_statistic
+xt_MASQUERADE
+# The CT target, for Cilium's NOTRACK rules on proxy traffic. Its absence
+# reports as "Extension CT revision 0 not supported, missing kernel module?"
+# — which does at least ask the right question.
+xt_CT
+# SNAT/DNAT targets. Requested by the kernel as the alias ipt_SNAT.
+xt_nat
+
+# Virtualisation.
+#
+# **Auto-loading cannot reach these.** The kernel loads a module when something
+# asks for a device it provides, and /dev/kvm does not exist until kvm_intel is
+# loaded — so nothing can trigger it by opening it. Same for /dev/net/tun and
+# tun. Without them a node has no /dev/kvm and cannot start a VM at all, and
+# the hypervisor's complaint is about a missing device rather than a missing
+# module.
+#
+# kvm_intel/kvm_amd are not listed: they are per-CPU, and one of them fails on
+# any given machine. PID 1 loads the CPU's own modalias instead, which resolves
+# to the right one — the same thing udev's cpu rule does, and there is no udev
+# here.
+vhost
+vhost_net
+vhost_vsock
+# Taps, for VM networking. stormvm hands the hypervisor a tap fd.
+tun
+macvtap
+bridge
+# Device assignment. Present on the node whether or not anything passes a
+# device through, because discovering it is absent at the moment somebody
+# wants a GPU is discovering it too late.
+vfio_pci
+vfio_iommu_type1
+MODULES
+
+# Mount points and hostPath targets the node is expected to already have.
+#
+# /opt/cni/bin is where the cni-bin volume is mounted, and a mount target has
+# to exist before anything can be mounted onto it. The rest are hostPaths that
+# CNI plugins ask for by name: Cilium's apply-sysctl-overwrites reported
+# "can't stat sysctl.d dir '/etc/sysctl.d/'" because nothing here created it.
+mkdir -p "$MNT"/opt/cni/bin "$MNT"/etc/cni/net.d "$MNT"/etc/sysctl.d "$MNT"/run/cilium
+
+# /var/run is /run, as it is on every Linux system.
+#
+# An earlier version of this line created both as real directories, which is
+# the split the symlink exists to prevent: container images resolve
+# /var/run/cilium through their own /var/run -> /run, the host resolved it to a
+# second directory, and Cilium's agent then wrote its socket where the CNI
+# plugin was not looking. The plugin reported
+# "dial unix /var/run/cilium/cilium.sock: no such file or directory" while the
+# agent was serving on a socket of exactly that name.
+[ -e "$MNT/var/run" ] && rm -rf "$MNT/var/run"
+ln -sfn ../run "$MNT/var/run"
+
+# /lib/modules, where everything expects kernel modules to be.
+#
+# The modules golden holds `lib/modules/<kver>` and is mounted at
+# `/usr/lib/kernel`, so on the node the real path is
+# `/usr/lib/kernel/lib/modules`. Nothing else knows that: `modprobe` looks in
+# /lib/modules/$(uname -r), and so does every container that inspects the
+# running kernel — Cilium mounts /lib/modules read-only and failed to start
+# without it, with an ENOENT that named no path.
+#
+# A symlink rather than a second mount: there is one copy of the modules and
+# one place they live, and this is the conventional name for it. It is
+# relative so it resolves the same from inside a chroot as outside, which
+# matters because that is exactly how a container will follow it.
+mkdir -p "$MNT/lib"
+ln -sfn ../usr/lib/kernel/lib/modules "$MNT/lib/modules"
+mkdir -p "$MNT"/etc/stormpump/boot.d
+cp "$STORMPUMP_SRC/target/release/stormpump" "$MNT/sbin/init"
+# The kernel's module auto-loader.
+#
+# `request_module()` execs whatever /proc/sys/kernel/modprobe names —
+# /sbin/modprobe by default — and there was no such binary here, so no module
+# was ever loaded on demand. Everything had to be named in advance, and the
+# failures that produced named neither modules nor what wanted one: "operation
+# not supported" for a veth, "Protocol not supported" for nftables, "Extension
+# CT revision 0 not supported" for xt_CT.
+#
+# stormpump answers to this name and loads the module itself, so anything that
+# needs one gets it, whether or not anybody predicted it.
+#
+# Installed at both conventional paths because the kernel's is compiled in:
+# CONFIG_MODPROBE_PATH is /usr/sbin/modprobe on Fedora and /sbin/modprobe
+# elsewhere, and /proc/sys/kernel/modprobe on this node reads
+# /usr/sbin/modprobe. A link at only one of them is a modprobe the kernel
+# never calls, which is indistinguishable from having none.
+mkdir -p "$MNT/usr/sbin"
+ln -sf init "$MNT/sbin/modprobe"
+ln -sf ../../sbin/init "$MNT/usr/sbin/modprobe"
+for lib in $(ldd "$STORMPUMP_SRC/target/release/stormpump" | grep -o '/[^ ]*\.so[^ ]*'); do
+    cp -L "$lib" "$MNT/lib64/" 2>/dev/null || true
+done
+cp -L /lib64/ld-linux-x86-64.so.2 "$MNT/lib64/" 2>/dev/null || true
+
+# busybox, for the handful of things PID 1's own root needs to be able to do
+# without a container. Static, so it depends on nothing here.
+mkdir -p "$MNT/usr/bin"
+for cand in /usr/bin/busybox /bin/busybox /usr/sbin/busybox; do
+    [ -x "$cand" ] && { cp "$cand" "$MNT/usr/bin/busybox"; chmod 755 "$MNT/usr/bin/busybox"; break; }
+done
+
+# The boot manifest. Read in lexical order, so the numbers are the order:
+# storage first, because the registry clones from it; then the registry,
+# because it is what everything later comes through; then somewhere to get in.
+#
+# Each volume is a directory the initramfs already mounted — see
+# rd.stormblock.mount= on the kernel command line in image.toml. A path that is
+# not mounted is an empty directory, and the container that chroots into it
+# fails to start and is reported, rather than silently running against nothing.
+cat > "$MNT/etc/stormpump/boot.d/00-timesync" << 'UNIT'
+# The clock, as a service rather than a step in the boot.
+#
+# The initramfs makes one bounded attempt so that its own lines are stamped,
+# and then gets out of the way: a boot that waits on a time server has put the
+# whole node behind the least important thing on it. Measured, that wait was 50
+# seconds of a 74-second boot when the name it was given would not resolve.
+#
+# Here there is a resolver, nothing is waiting, and ntpd stays up — so the
+# clock is not merely *set* once but kept, which is what a node whose logs are
+# ordered by timestamp actually needs. Addresses first because they answer
+# without DNS; names after, because a rotating pool is the healthier source
+# once resolution works.
+spec    timesync
+  domain    task
+  argv      /usr/bin/busybox ntpd -n -p 162.159.200.1 -p 216.239.35.0 -p pool.ntp.org -p time.cloudflare.com
+start   timesync
+UNIT
+
+cat > "$MNT/etc/stormpump/boot.d/00-stormblock" << 'UNIT'
+# The storage every later clone comes from. First, because everything else
+# clones through it.
+#
+# It **adopts** the devices rather than creating any. The engine the initramfs
+# started owns the slab and exports every clone on this node — including this
+# container's own root — and it can never be restarted, because switch_root
+# deleted the filesystem its binary came from. So it hands over: this engine
+# asks it to stand down, takes the devices on with the kernel's user recovery,
+# and from then on the node's storage is served by something that lives in a
+# golden and can be restarted, upgraded and supervised.
+#
+# The volumes are named in ublk device order, matching what the initramfs
+# exported: ublkb0 is root, then the containers in command-line order.
+volume  sb      /pallets/stormblock
+volume  sbdata  /data/stormblock
+# The host's device nodes. This container manages the node's disks — it opens
+# the node's disk and takes over the ublk devices — and a container's own /dev holds
+# none of that. It is the one container that gets them, because it is the one
+# whose job is the hardware.
+volume  hostdev /dev
+# The handover record: which slabs the initramfs opened and which volume is
+# behind each ublk device it created. Written by the engine being taken over,
+# in /run because it is true for this boot only, and bound in here because a
+# container's /run is its own — the record is on the host's.
+volume  sbrun   /run/stormblock
+spec    stormblock
+  domain    container
+  root      sb
+  profile   host
+  mount     sbdata /data
+  mount     hostdev /dev
+  mount     sbrun /run/stormblock
+  # The host's pid view, because a handover is a conversation with the
+  # incumbent. This engine takes over the ublk devices the initramfs was
+  # serving, and the kernel names that server by a host pid. From inside a pid
+  # namespace that number is a different process or none at all: the signal
+  # goes nowhere, /proc says the server is already gone, and the engine reports
+  # a clean stand-down while the old server is still serving — after which the
+  # devices never quiesce and nothing can be adopted.
+  share     pid
+  # Its own file, not the console.
+  #
+  # This engine logs continuously — every reconcile cycle, every NVMe-oF
+  # connection, every ephemeral volume collected — and the console is a serial
+  # line at 115200 baud, about 11 KB/s. Putting that stream on it saturates the
+  # terminal's output queue, and then *every* write to the console blocks,
+  # including the shell's prompt. The symptom was a shell that accepted a line
+  # and never came back: not stopped, not wedged, just queued behind the
+  # engine, forever.
+  #
+  # It was moved here to survive a wedged node with unreadable files. The
+  # answer to that is the console being usable at all — plus the supervisor
+  # quoting the tail of this file when the engine exits, and `must-gather`,
+  # which collects it.
+  logs      combined
+  # No slab and no volume list. The engine being taken over wrote down which
+  # slabs it opened and which volume is behind each device it created, and
+  # adopt-ublk reads that. Repeating the list here would mean keeping it in
+  # step with rd.stormblock.mount= by hand, and a list short by one abandons
+  # those devices mounted with no server behind them — including this
+  # container's own root, which is then unrecoverable. The node's volumes are
+  # named in exactly one place: the kernel command line.
+  # The API on the node's address, not loopback. A storage engine nothing off
+  # the node can reach cannot be asked what is wrong with it, which is the
+  # moment someone most wants to ask — and the node's own shell is not a
+  # substitute, since a wedged node is exactly when the shell is unreachable
+  # too.
+  # The engine's working directory is tmpfs, and its durable copy is a volume
+  # it never serves.
+  #
+  # It used to write straight to /data/engine, where /data is the
+  # stormblock-data volume this very process exports over ublk. Every volume
+  # create or delete ends in a synchronous write to that directory, made while
+  # the volume-manager lock is held — so the engine wrote, under its own lock,
+  # to storage only it could provide. The node wedged four seconds into every
+  # boot: one lock held forever, every container's disk I/O queued behind it,
+  # and every server on the node accepting connections it would never answer.
+  #
+  # /run/stormblock is the host's tmpfs, bound in: fast, unable to block, and
+  # with nothing underneath it that the engine has to serve. The engine mirrors
+  # it to the `stormblock-state` volume — opened by name, never exported, never
+  # mounted, read and written in-process by the ext4 library, the same way a
+  # golden is built. So the files survive a reboot without the write path ever
+  # leaving this process.
+  argv      /usr/bin/stormblock adopt-ublk --api 0.0.0.0:9090 --data-dir /run/stormblock/engine
+start   stormblock
+UNIT
+
+cat > "$MNT/etc/stormpump/boot.d/10-registry" << 'UNIT'
+# The digest of everything on the node, and what mints clones from it. After
+# storage, because that is what it clones through.
+#
+# It clones *through the engine next door*. The default is the address of a
+# RouterOS node, which on this node is a machine that does not exist — and the
+# failure it produces is "Network unreachable" against a service one process
+# away. `profile host` means both containers share the host's network, so
+# loopback reaches it.
+volume  reg     /pallets/registry
+volume  regdata /data/registry
+spec    registry
+  domain    container
+  root      reg
+  profile   host
+  mount     regdata /data
+  env       SBREGISTRY_STORMBLOCK_URL=http://127.0.0.1:9090
+  # The size ladder the image actually cuts.
+  #
+  # sbregistry defaults to 1M,64M,256M,1G,5G,10G and reports every size it
+  # cannot find as a build defect — so a node came up saying "6 of 6 PVC
+  # size(s) have no sealed template" when the image had cut five of them and
+  # deliberately not the two large ones: 5G and 10G do not fit an 8 GiB data
+  # slab, and the classes that big belong on a node whose data drive is sized
+  # for them.
+  #
+  # Stated here rather than by widening the image, because the mismatch was
+  # never a missing template. It was two components with different opinions
+  # about what the ladder is, and only one of them was saying so.
+  env       SBREGISTRY_PVC_SIZES=1M,16M,64M,256M,1G
+  argv      /usr/bin/registry
+start   registry
+UNIT
+
+cat > "$MNT/etc/stormpump/boot.d/20-fedora" << 'UNIT'
+# A full Fedora container — no kernel, because a container does not have one.
+# Somewhere for a human or an API to get in and take over, which is the last
+# thing PID 1 owes the node.
+volume  fed     /pallets/fedora
+# The node's logs, read-only. This is the container someone gets into when
+# something is wrong, and what they want first is the log of whatever failed.
+volume  splogs  /run/stormpump/logs
+# And every pod's logs, for the same reason.
+#
+# Without this the only way to read what a container printed is `kubectl logs`,
+# which needs an apiserver subresource that does not exist yet (rustkube#54) —
+# so a container that exits with a code and no explanation cannot be explained
+# at all. That has cost several rebuild-and-boot cycles: the answer was in a
+# file on the node the whole time and nothing could open it.
+volume  podlogs /var/log/pods
+spec    fedora
+  domain    container
+  root      fed
+  profile   host
+  # The host's PID namespace, so PID 1 here is stormpump rather than this
+  # container's own init. That is what makes `reboot` and `poweroff` work from
+  # the console: they signal PID 1, and PID 1 is the only process that can stop
+  # the containers, let the engine flush, and call reboot(2) in that order.
+  # Without it `kill -HUP 1` signals console-login and takes the console down
+  # while the machine keeps running.
+  share     pid
+  mount     splogs /var/log/stormpump ro
+  mount     podlogs /var/log/pods ro
+  # The console, not a file. Every other unit logs to its own file so a
+  # failure can be quoted back; this one is a shell on the console, and a
+  # shell whose output goes to a file looks like a shell that has hung.
+  logs      inherit
+  # And the terminal itself, not just its descriptors. Inheriting stdin left
+  # the shell in a background process group, where reading the tty raises
+  # SIGTTIN and stops it: every keystroke echoed and nothing ever ran, which
+  # is indistinguishable from a hang and left the node with no way in.
+  tty
+  # agetty, not a bare shell. Handing a shell the console's descriptors is not
+  # handing it the console: the terminal needs a session, a controlling
+  # terminal, and termios set for the line speed, and agetty is the program
+  # whose whole job that is. `-` means the terminal it was given rather than
+  # one it opens, which is what a container has.
+  # bash with job control off (`+m`).
+  #
+  # The console-probe next door — a plain `sh` read loop — works on this exact
+  # terminal, so input, ownership and output are all sound. What interactive
+  # bash does at every accept-line and the probe never does is job control:
+  # setpgid into a new process group, tcsetpgrp to make it the foreground, and
+  # termios either side. On a serial console inside a pid namespace that leaves
+  # the shell in a process group the terminal is not delivering to, and it
+  # stops on the first line with no message — a prompt, an echo, and nothing.
+  #
+  # A node's console is one shell, not a session manager. Nothing here needs
+  # `fg`, `bg` or `^Z`, and `+m` removes the entire mechanism.
+  # agetty on /dev/console, which is what a system console getty is, and what
+  # systemd's own console-getty.service runs. It opens the terminal by name and
+  # does the whole setup — vhangup, session, controlling terminal, termios for
+  # the line speed — rather than inheriting a descriptor and hoping. stormpump
+  # creates /dev/console in the container from the terminal it was handed, so
+  # there is a name to open.
+  # --login-program, because the default is /bin/login and this is a container:
+  # no PAM stack, no utmp, no shadow. login exits immediately, agetty starts
+  # another, and the console fills with the issue banner on a loop. The shell
+  # is what the login would have run anyway.
+  argv      /usr/local/bin/console-login
+  # Kept in the image, and what proved the console path sound when the shell
+  # would not answer:  /usr/local/bin/console-probe
+  # Kept, because it costs nothing and it is what proved the console sound:
+  #   /usr/local/bin/console-probe
+start   fedora
+UNIT
+# Written for every profile, storage included. A storage node is a cluster in
+# its own right -- appliances are their own independent cluster, separate from
+# the workload clusters they provision -- so it needs a store, an apiserver and
+# a kubelet exactly like any other node. What a storage node does not run is
+# *user* workloads, and that is a taint at registration, not a control plane
+# left out of the image.
+cat > "$MNT/etc/stormpump/boot.d/30-kube" << 'UNIT'
+# The control plane: fastetcd and the three rustkube components.
+#
+# Defined here; whether they are *started* is the profile's decision, and the
+# start lines at the foot of this file are written only for `sno`.
+#
+# On a `node` image every one of these goldens is carried and none of them
+# runs. A CoW clone costs nothing until it is written, so a worker pays the
+# bytes and nothing else — and promoting it to a master is four container
+# starts against the running PID 1, not an install and not a reboot
+# (stormcos/docs/CLUSTER.md).
+#
+# Each is a stormdbase golden: PID 1 of the container is stormd, which
+# supervises the binary, restarts it on the policy in its config, probes it,
+# and keeps its output in a rotated file on its own log volume and on the
+# fleet's multicast group. So `argv` here is /stormd in every case — the
+# component it runs is the config inside the golden, not something this
+# manifest repeats.
+#
+# `share uts` so the syslog HOSTNAME is the node rather than the container: a
+# viewer groups by that field, and four nodes' apiservers must not collapse
+# into one row.
+
+volume  fe      /pallets/fastetcd
+volume  fedata  /data/fastetcd
+volume  felogs  /logs/fastetcd
+spec    fastetcd
+  domain    container
+  root      fe
+  profile   host
+  share     uts
+  mount     fedata /data
+  mount     felogs /var/log/stormd
+  logs      combined
+  argv      /stormd
+
+# Tier-0, shared by the process that mints and the processes that verify.
+#
+# The apiserver reads its serving pair from here; the node agent reads the
+# trust anchor, so every pod's ca.crt is the CA this node actually signs with.
+# One directory, so the two can never disagree about what the CA is.
+#
+# Declared before the specs that use it: this file is read in one pass.
+volume  stormcertdata /data/stormcert
+volume  kapi      /pallets/rustkube-apiserver
+volume  kapilogs  /logs/rustkube-apiserver
+spec    rustkube-apiserver
+  domain    container
+  root      kapi
+  profile   host
+  share     uts
+  mount     kapilogs /var/log/stormd
+  # Writable: this is the container that mints. Everyone else reads.
+  mount     stormcertdata /data/stormcert
+  logs      combined
+  argv      /stormd
+
+volume  kcm      /pallets/rustkube-controller-manager
+volume  kcmlogs  /logs/rustkube-controller-manager
+spec    rustkube-controller-manager
+  domain    container
+  root      kcm
+  profile   host
+  share     uts
+  mount     kcmlogs /var/log/stormd
+  mount     stormcertdata /data/stormcert ro
+  logs      combined
+  argv      /stormd
+
+# The node agent: the kubelet and kube-proxy.
+#
+# `share pid` and the host's /run, because this one talks to the *engine* and
+# not only to the apiserver. It drives stormpump over the ring, which means
+# reaching a socket that belongs to PID 1 — bound in at /hostrun so the
+# container's own /run stays its own.
+volume  nodeagent  /pallets/rustkube-node
+volume  nodelogs   /logs/rustkube-node
+volume  hostrun    /run
+# The node's images, at the path the engine knows them by.
+#
+# A golden is an image, and the ones this node ships are already mounted under
+# /pallets. The kubelet has to *see* them to resolve `image: busybox` to a
+# root, and it is in a container with its own mount namespace — so without
+# this it looks in its own empty /pallets and reports every image missing,
+# while stormpump, which resolves the path for real, would have found it.
+#
+# Bound at the same path on purpose: the string the kubelet checks is the
+# string the engine opens, and two different paths for one filesystem is a
+# bug waiting for someone to change one of them.
+volume  hostpallets /pallets
+# Where container logs land.
+#
+# Kubernetes reads a container's output from
+# /var/log/pods/<ns>_<pod>_<uid>/<container>/<restart>.log and nowhere else.
+# The kubelet creates that directory and the engine opens the file inside it —
+# and those are two different mount namespaces unless this is bound through, so
+# the kubelet would make a directory the engine could not find.
+volume  podlogs /var/log/pods
+# Where the kubelet materialises a pod's volumes — the fourth time this shape
+# has come up.
+#
+# Kubernetes puts a ServiceAccount token in **every** pod, written by the
+# kubelet to /var/lib/kubelet/pods/<uid>/volumes/kubernetes.io~secret/... and
+# then mounted into the container. The kubelet is itself in a container, so
+# without this the path exists only inside it, and stormpump — which performs
+# the mount from the host's namespace — gets ENOENT on the *source*. Every pod
+# on the node fails, and the error names the mount step while what is missing
+# is a directory in another namespace.
+#
+# Same reasoning as /pallets and /var/log/pods: one filesystem at one path,
+# visible both to the process that writes it and the process that mounts it.
+# docs/pvc.md calls this the constraint that decides everything — and it is the
+# ServiceAccount token, not a PVC, that reaches it first.
+volume  kubeletdir /var/lib/kubelet
+
+# The three paths a CNI plugin lives and talks through — the fifth, sixth and
+# seventh instance of the same shape.
+#
+# **The kubelet execs the plugin, so the plugin runs in the kubelet's mount
+# namespace.** Cilium writes its config to the host's /etc/cni/net.d and its
+# binaries to the host's /opt/cni/bin, and the kubelet looked in its own empty
+# copies of both — so it reported "no CNI network config found" while a healthy
+# Cilium sat beside it having written exactly that file. The socket is the same
+# story one step later: cilium-cni talks to the agent over
+# /var/run/cilium/cilium.sock, and would have found an empty directory.
+#
+# The container already shares the host's network and PID namespaces
+# (`profile host`, `share pid`), which is what makes /proc/<holder>/ns/net
+# resolvable and lets the plugin move a veth end into it. Only the mount view
+# was still its own.
+volume  hostcni     /etc/cni/net.d
+volume  hostcnibin  /opt/cni/bin
+# Two named directories out of /run, rather than the node's whole runtime tree.
+#
+# The agent needs the Cilium API socket — cilium-cni dials
+# /var/run/cilium/cilium.sock, and /var/run is /run — and the asset table PID 1
+# publishes, which is what makes the node's own services visible as pods. Both
+# live in a tmpfs mounted over the root at boot, so PID 1 creates them before
+# any asset starts; a volume cannot be registered on a directory that is not
+# there yet.
+
+# The host's root, for the directories a kubelet is obliged to create.
+#
+# **A hostPath of type DirectoryOrCreate says "create this if it is not
+# there", and the kubelet cannot** — it runs in a container, so a
+# `create_dir_all` on its side makes the directory in its own namespace while
+# the engine mounts from the host's, where it still does not exist. Cilium
+# asks for /opt/cni/bin, /etc/cni/net.d, /var/run/cilium and /run/xtables.lock
+# that way; the first one failed as an ENOENT naming no path and took most of
+# a day to identify.
+#
+# Bound at /hostroot rather than replacing /: the container keeps its own
+# filesystem, and the one place it reaches through is explicit and greppable.
+# A node agent having the node's filesystem is what a kubelet is — upstream
+# runs on the host and has it by default.
+volume  hostroot   /
+spec    rustkube-node
+  domain    container
+  root      nodeagent
+  profile   host
+  share     uts
+  share     pid
+  mount     nodelogs /var/log/stormd
+  mount     hostrun /hostrun
+  mount     hostpallets /pallets ro
+  mount     podlogs /var/log/pods
+  mount     kubeletdir /var/lib/kubelet
+  mount     hostroot /hostroot
+  mount     hostcni /etc/cni/net.d
+  mount     hostcnibin /opt/cni/bin
+  # The host's /run.
+  #
+  # Narrowing this to /run/cilium and /run/stormpump was tried and reverted:
+  # both are created by PID 1 before any asset starts, and the agent still
+  # could not open them at spawn — something between those two points replaces
+  # /run, and finding out what cost more than the grant is worth.
+  #
+  # The privilege argument is weaker than it looks anyway. This container
+  # already has `mount hostroot /` — the node's entire root filesystem,
+  # writable — because a kubelet has to create whatever hostPath a pod
+  # declares. Against that, /run is not the marginal risk; /hostroot is, and
+  # that one is inherent to the job. The narrowing is worth revisiting only
+  # together with /hostroot, not instead of it.
+  mount     hostrun /run
+  mount     stormcertdata /data/stormcert ro
+  # @@NODE_EXTRA_ENV@@
+  logs      combined
+  argv      /stormd
+
+volume  ksch      /pallets/rustkube-scheduler
+volume  kschlogs  /logs/rustkube-scheduler
+spec    rustkube-scheduler
+  domain    container
+  root      ksch
+  profile   host
+  share     uts
+  mount     kschlogs /var/log/stormd
+  mount     stormcertdata /data/stormcert ro
+  logs      combined
+  argv      /stormd
+UNIT
+
+# sno: start them, in dependency order.
+#
+# The order is the manifest's, and it is the only ordering there is here —
+# stormpump starts what it is told in the order it is told. What makes it safe
+# is inside each golden: the apiserver has a ready probe against fastetcd's
+# client port, and the other two have one against the apiserver's /healthz, so
+# each waits for what it needs rather than racing it. Without those a boot
+# would be three crash loops that eventually settle, which works and is
+# unreadable.
+case "$PROFILE" in
+  sno|storage)
+    cat >> "$MNT/etc/stormpump/boot.d/30-kube" << 'UNIT'
+
+start   fastetcd
+start   rustkube-apiserver
+start   rustkube-controller-manager
+start   rustkube-scheduler
+start   rustkube-node
+UNIT
+    ;;
+esac
+
+# A storage node registers tainted, so nothing schedules onto it without an
+# explicit toleration. This is the line that means "no user containers, no user
+# VMs" -- the control plane above is the node running its own cluster, which is
+# a different thing entirely.
+#
+# Applied at registration only, matching upstream: a taint an operator removes
+# later stays removed, which is what makes draining one for maintenance
+# possible at all. The label is the readable half -- `oc get nodes -l
+# storm.io/role=storage` is how you find the shelves.
+if [ "$PROFILE" = storage ]; then
+    sed -i 's|  # @@NODE_EXTRA_ENV@@|  env       REGISTER_WITH_TAINTS=storm.io/dedicated=storage:NoSchedule\n  env       NODE_LABELS=storm.io/role=storage|' \
+        "$MNT/etc/stormpump/boot.d/30-kube"
+else
+    sed -i '/  # @@NODE_EXTRA_ENV@@/d' "$MNT/etc/stormpump/boot.d/30-kube"
+fi
+
+# The node's own web services: stormdrive, stormstorage, stormconsole.
+#
+# Written for every profile, `storage` included — a disk shelf is exactly the
+# thing whose drives someone needs to look at, so stormdrive belongs there most
+# of all. Each is a stormdbase golden, so `argv` is /stormd and what it runs is
+# the config inside the golden.
+#
+# `profile host` because these are node services on the host's network, each on
+# its own port: stormdrive 9092, stormstorage 9093, stormconsole 9094 (stormd
+# itself is 9080 and stormblock 9090). `share uts` so the syslog HOSTNAME is the
+# node and not the container, which is what a viewer groups by.
+#
+# What each keeps is a single JSON file written tmp-and-rename — one writer, no
+# database — which is the easiest thing there is to put on a volume, and why
+# each gets its own rather than a directory inside someone else's.
+: > "$MNT/etc/stormpump/boot.d/40-services"
+if [ -n "${STORMDRIVE_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+# stormdrive — the node's physical drives.
+#
+# The one service here with a hardware dependency: it reads SMART, wear,
+# thermal and enclosure data, so it needs the host's device nodes *and* sysfs,
+# which is where Linux publishes all of that. A container's own /dev and /sys
+# hold none of it. Same reasoning as the stormblock container above, and the
+# same two lines — this is the other container whose job is the hardware.
+#
+# /sys read-only. stormdrive reads health and writes none of it; a locate LED
+# is the one exception and can be revisited when it is implemented, deliberately
+# rather than by having left the whole of sysfs writable from the start.
+volume  sdrv      /pallets/stormdrive
+volume  sdrvdata  /data/stormdrive
+volume  sdrvlogs  /logs/stormdrive
+volume  hostdev2  /dev
+volume  hostsys   /sys
+spec    stormdrive
+  domain    container
+  root      sdrv
+  profile   host
+  share     uts
+  mount     sdrvdata /var/lib/stormdrive
+  mount     sdrvlogs /var/log/stormd
+  mount     hostdev2 /dev
+  mount     hostsys  /sys ro
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
+if [ -n "${STORMSTORAGE_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+# stormstorage — the storage control plane across nodes.
+#
+# Fleet-wide rather than per-node, so it is *defined* everywhere and started
+# where the control plane starts, exactly as 30-kube treats fastetcd. A node
+# that is not running it still carries it, and promoting the node is a start
+# rather than an install.
+#
+# No device access: it decides placement and keeps a registry, and is not in
+# the data path.
+volume  sstor      /pallets/stormstorage
+volume  sstordata  /data/stormstorage
+volume  sstorlogs  /logs/stormstorage
+spec    stormstorage
+  domain    container
+  root      sstor
+  profile   host
+  share     uts
+  mount     sstordata /var/lib/stormstorage
+  mount     sstorlogs /var/log/stormd
+  logs      combined
+  argv      /stormd
+
+# cadvisor — what every container and VM is actually using.
+#
+# Reads the cgroup hierarchy stormpump writes, so it sees every domain the
+# engine runs rather than only the ones a container runtime knows about.
+volume  cadv      /pallets/cadvisor
+volume  cadvdata  /data/cadvisor
+volume  cadvlogs  /logs/cadvisor
+spec    cadvisor
+  domain    container
+  root      cadv
+  profile   host
+  share     uts
+  share     pid
+  mount     cadvdata /var/lib/cadvisor
+  mount     cadvlogs /var/log/stormd
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
+# stormconsole is written only when there is a binary to write.
+#
+# Guarded rather than unconditional because the repo has a design and no code
+# yet. A unit naming a golden that was never built defines a container whose
+# root is an empty directory, and stormpump refuses it at start — a boot that
+# reports a failure for something nobody has written is noise that trains people
+# to ignore the boot.
+# **Started again as of stormconsole v0.3.0** — stormconsole#3 is closed. It
+# exited 1 a few seconds in and was restarted forever; it now declares
+# `no_restart_exit_codes = [78]` so a deliberate refusal to run is not treated
+# as a crash to retry.
+#
+# `STORMCONSOLE_START=0` turns it off again without an edit, because the last
+# time this needed turning off it was a code change and a revert.
+if [ -n "${STORMCONSOLE_BUILT:-}" ] && [ "${STORMCONSOLE_START:-1}" != "0" ]; then
+    cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# stormconsole — the web console, and the aggregator of the others.
+#
+# It is what makes these services *reachable by name* rather than by port: each
+# repo ships a stormd `[process.ui]` proxy declaration and the console renders
+# them as one surface. See stormpump docs/routing.md for how that meets a
+# wildcard domain and a VIP.
+volume  scon      /pallets/stormconsole
+volume  scondata  /data/stormconsole
+volume  sconlogs  /logs/stormconsole
+spec    stormconsole
+  domain    container
+  root      scon
+  profile   host
+  share     uts
+  mount     scondata /var/lib/stormconsole
+  mount     sconlogs /var/log/stormd
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
+if [ -n "${STORMLB_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# stormlb — the router: the L7 half of inbound.
+#
+# The wildcard *.storm1.<zone> resolves to a VIP — on a single node, the
+# node's own address — and this is what stands at it: a Host-header demux
+# over whatever HTTPRoutes the apiserver holds. See docs/routing.md. Port 80,
+# which nothing else on the node claims; the demux target for a node service
+# is the storm.io/backend annotation, so no manifest carries a node address.
+volume  slb      /pallets/stormlb
+volume  slbdata  /data/stormlb
+volume  slblogs  /logs/stormlb
+spec    stormlb
+  domain    container
+  root      slb
+  profile   host
+  share     uts
+  mount     slbdata /var/lib/stormlb
+  mount     slblogs /var/log/stormd
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
+if [ -n "${VMIMAGES_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# vmimages — the cloud-image catalogue and golden lifecycle
+# (vmcloud-image-operator). It answers three questions for the cluster:
+# which public cloud images exist, which of them the fleet has goldened in
+# sbregistry, and which nodes carry a local copy. It writes no image bytes
+# itself — stormblock imports and seals, sbregistry holds and clones — so
+# what it needs on a node is the apiserver and a little state.
+volume  vmi      /pallets/vmimages
+volume  vmidata  /data/vmimages
+volume  vmilogs  /logs/vmimages
+spec    vmimages
+  domain    container
+  root      vmi
+  profile   host
+  share     uts
+  mount     vmidata /var/lib/vmimages
+  mount     vmilogs /var/log/stormd
+  # The CA this node verifies the apiserver with.
+  #
+  # Its config names /data/stormcert/ca.crt and this mount was missing, so
+  # the operator started, could not read the CA, exited 1, and did so ten
+  # times until stormpump gave up — with nothing anywhere saying why, because
+  # stormd captures a process's own stderr to a file inside the container and
+  # only its supervision chatter reaches the log group. The mirror pod
+  # meanwhile still read 1/1 Running for a while, because it lags.
+  #
+  # Read-only, as every other service mounts it: this is the node's tier-0
+  # material and nothing outside stormcert has any business writing it.
+  mount     stormcertdata /data/stormcert ro
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
+if [ -n "${STORMVM_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# stormvm — the console doors.
+#
+# The kubelet starts machines through stormvm's *library*, and every start
+# registers the machine in /run/stormvm: its serial socket, its QMP control
+# socket, its guest-agent socket and where its console log goes. Nothing
+# served those doors, so every VM in the console read
+#
+#   "stormvm is not answering on this node, so there is no console to open"
+#
+# and a machine that had been running for an hour, with a live serial socket
+# and a console log being written to, could not be looked at.
+#
+# It is a *separate* process from whatever starts machines, deliberately:
+# `serve` resolves a VM out of the run directory alone, so it restarts
+# without a cluster to ask and without disturbing a running guest.
+#
+# Loopback, which is stormvm's own default and the right one: the port has no
+# authentication of its own, and everything that legitimately opens a console
+# — the console plugin — is on this node. A door opened from elsewhere needs
+# a token minted here.
+volume  sto      /pallets/stormvm
+volume  stodata  /data/stormvm
+volume  stologs  /logs/stormvm
+spec    stormvm
+  domain    container
+  root      sto
+  profile   host
+  share     uts
+  # `serve` keeps nothing — it reads /run/stormvm and the console logs. The
+  # data volume is here anyway, because every other service has one and a
+  # component shaped unlike all the rest is what surprises somebody later.
+  mount     stodata /var/lib/stormvm
+  mount     stologs /var/log/stormd
+  # The host's /run, because /run/stormvm is written by the kubelet and read
+  # here. Two processes, one directory: that is the whole coupling, and it is
+  # why this can restart on its own.
+  mount     hostrun /run
+  # The console log a machine's serial output is already being appended to.
+  # `serve` replays the tail of it on attach, so a console opened ten minutes
+  # into a boot shows the boot rather than an empty screen.
+  mount     podlogs /var/log/pods
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
+if [ -n "${STORMIMDS_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# stormimds — the instance metadata service, 169.254.169.254.
+#
+# The endpoint a guest asks who it is. Every cloud has one at that address
+# and every cloud image already knows how to ask: cloud-init, Afterburn and
+# our own tinycloudinit all probe it before anything else.
+#
+# It is what a cloud-init *seed* cannot be. A seed is a vfat volume read
+# once at first boot, so a hostname, an SSH key or a network setting can only
+# be changed by recreating the machine — and anything secret in it is
+# readable by whoever can read the VMI. A metadata service answers for the
+# life of the guest, to that guest only, over an address that means "ask
+# whoever is hosting me".
+#
+# Loopback, not a NIC. The address is link-local and identical everywhere by
+# design; putting it on an interface would answer for it on that segment,
+# including for machines this node does not run. Guests reach it because the
+# node routes.
+
+volume  stor      /pallets/stormimds
+volume  stordata  /data/stormimds
+volume  storlogs  /logs/stormimds
+spec    stormimds
+  domain    container
+  root      stor
+  profile   host
+  share     uts
+  mount     stordata /var/lib/stormimds
+  mount     storlogs /var/log/stormd
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
+# What starts at boot, and what merely exists.
+#
+# stormdrive starts everywhere: a node's drives are worth watching whether or
+# not the node is running a control plane, and on a storage appliance it is the
+# point of the machine. stormstorage and the console follow the control plane —
+# one instance decides for a fleet, and a console on every node is three
+# consoles disagreeing.
+# The metadata service starts everywhere a machine might run, which is
+# everywhere: a guest asks *its own node* who it is, over a link-local
+# address that means exactly that. A node whose guests cannot ask has guests
+# with no hostname, no keys and no identity, and there is no cluster-wide
+# instance of this to fall back to — by design. See `stormimds` above.
+[ -n "${STORMIMDS_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   stormimds
+UNIT
+[ -n "${STORMDRIVE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+start   stormdrive
+UNIT
+if [ "$PROFILE" = sno ]; then
+    [ -n "${STORMSTORAGE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   stormstorage
+UNIT
+    [ -n "${STORMCONSOLE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   stormconsole
+UNIT
+    [ -n "${CADVISOR_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   cadvisor
+UNIT
+    # The router follows the control plane: it serves what HTTPRoutes
+    # declare, and the apiserver holding them is the thing sno starts.
+    [ -n "${STORMLB_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   stormlb
+UNIT
+    [ -n "${VMIMAGES_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   vmimages
+UNIT
+    [ -n "${STORMVM_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   stormvm
+UNIT
+    # add-component: new start lines go above this line.
+    #
+    # A named insertion point, because the generator used to anchor on
+    # whichever component happened to be last — `start stormlb\nUNIT\nfi` —
+    # and adding `vmimages` after it moved the anchor, so the next component
+    # could not be generated at all. Anchoring on a marker means adding a
+    # component never breaks adding the one after it.
+fi
+
+# The manifest travels *in* the image.
+#
+# A node that cannot say what it is running is a node whose bug reports are
+# guesses. This is the root filesystem, so /etc/stormcos/build-manifest.tsv is
+# on every node, and `sha256sum` of any golden under /pallets can be checked
+# against it from the node itself.
+#
+# This golden is built first, so what travels in it is the **binary** half of
+# the manifest: every component, its digest and the commit it was built from.
+# That is the half that failed today — the goldens were current and their
+# contents were not — and it is the half a node can check for itself, since the
+# binaries are what it is running. The golden digests are completed after this
+# and land beside the image.
+mkdir -p "$MNT/etc/stormcos"
+cp "$MANIFEST" "$MNT/etc/stormcos/build-manifest.tsv" 2>/dev/null || true
+seal "$MNT"
+stamp_golden stormpump "$GOLDEN_KEY" "$(SRCKEY_PREFIX=SRCPROV_ srckey stormpump)"
+report stormpump
+fi
+
+# --------------------------------------------------------------- stormblock
+#
+# Static musl, so the container needs nothing but the binary — no loader, no
+# libc, nothing to keep in step with it.
+echo "== stormblock — the storage everything clones from =="
+SB_STATIC="$(musl_bin "$STORMBLOCK_SRC" stormblock)"
+if [ ! -x "$SB_STATIC" ]; then
+    echo "   MISSING: $SB_STATIC"
+    echo "   build it: cargo build --release --target x86_64-unknown-linux-musl"
+    exit 1
+fi
+GOLDEN_KEY="$(srckey stormblock)@48M@ro@$(recipe_at $LINENO)"
+if ! golden_unchanged stormblock "$GOLDEN_KEY"; then
+MNT=$(mkfs_golden stormblock 48M ro)
+mkdir -p "$MNT"/{usr/bin,etc/stormblock,data,dev,proc,sys,run/stormblock,tmp}
+cp "$SB_STATIC" "$MNT/usr/bin/stormblock"
+chmod 755 "$MNT/usr/bin/stormblock"
+
+# A config, rather than the defaults.
+#
+# No [[drives]]: this engine is handed the slab by `adopt-ublk`, which opens
+# the disk itself once the previous server has stood down. One slab holds
+# every volume on this node — the goldens, their clones, and the data
+# containers — so there is nothing a second disk would add.
+#
+# /data, not /var/lib/anything. Every container that keeps state gets one data
+# container mounted at the same path, so nothing has to be special-cased.
+cat > "$MNT/etc/stormblock/stormblock.toml" << 'CONF'
+[management]
+listen_addr = "0.0.0.0:9090"
+data_dir = "/data"
+CONF
+seal "$MNT"
+stamp_golden stormblock "$GOLDEN_KEY" "$(SRCKEY_PREFIX=SRCPROV_ srckey stormblock)"
+report stormblock
+fi
+
+# ----------------------------------------------------------------- registry
+echo "== registry — the digest of everything =="
+REG_STATIC="$(musl_bin "$REGISTRY_SRC" sbregistry)"
+if [ ! -x "$REG_STATIC" ]; then
+    ( cd "$REGISTRY_SRC" && cargo build --release --quiet --target x86_64-unknown-linux-musl )
+fi
+GOLDEN_KEY="$(srckey registry)@32M@ro@$(recipe_at $LINENO)"
+if ! golden_unchanged registry "$GOLDEN_KEY"; then
+MNT=$(mkfs_golden registry 32M ro)
+mkdir -p "$MNT"/{usr/bin,etc/registry,data,dev,proc,sys,run,tmp}
+cp "$REG_STATIC" "$MNT/usr/bin/registry"
+chmod 755 "$MNT/usr/bin/registry"
+# The CA bundle the registry needs to talk to anything over TLS. A scratch
+# container has none, and the failure it produces otherwise is a certificate
+# error that looks like a network problem.
+if [ -f "$REGISTRY_SRC/ca-certificates.crt" ]; then
+    mkdir -p "$MNT/etc/ssl/certs"
+    cp "$REGISTRY_SRC/ca-certificates.crt" "$MNT/etc/ssl/certs/ca-certificates.crt"
+fi
+seal "$MNT"
+stamp_golden registry "$GOLDEN_KEY" "$(SRCKEY_PREFIX=SRCPROV_ srckey registry)"
+report registry
+fi
+
+# ------------------------------------------------------------------- fedora
+#
+# The whole container image, exported as a filesystem. `podman export` gives
+# the flattened rootfs — every layer applied, no image metadata — which is
+# exactly what a golden is. It carries no kernel, because a container does not
+# have one; the node's kernel is in the boot pallet.
+echo "== fedora — a full container, no kernel =="
+# A way in that is not the console.
+#
+# Every diagnosis today went through a serial console, and a serial console is
+# the one channel that stops working exactly when something is wrong with it —
+# it blocks when nothing is draining it, and then the shell behind it blocks
+# too. ssh does not share that failure: it is a socket, the node already has an
+# address by the time containers start, and it fails loudly rather than
+# silently.
+#
+# The keys are the build host's own. Whoever can build the image can get into
+# what they built, and no key material is invented or stored in the repo.
+SSH_KEYS="${SSH_PUBKEY_FILE:-$HOME/.ssh/authorized_keys}"
+if [ ! -s "$SSH_KEYS" ]; then
+    echo "   WARNING: no authorized_keys at $SSH_KEYS — the node will have no way in"
+    echo "            but the console. Set SSH_PUBKEY_FILE to a file of public keys."
+    : > /tmp/sc-empty-keys; SSH_KEYS=/tmp/sc-empty-keys
+fi
+
+podman pull -q "$FEDORA_IMAGE" >/dev/null
+# Resolved here, before anything decides whether to rebuild.
+#
+# By digest and not by the tag that was asked for: `fedora:43` is a name
+# Fedora controls and moves, so recording it would make the manifest say
+# something that stops being true without anyone touching this build. It is
+# also the key — what went into this golden is whatever the tag pointed at
+# when it was pulled, so a moved tag rebuilds and an unmoved one does not.
+FEDORA_RESOLVED=$(podman image inspect --format '{{index .RepoDigests 0}}' "$FEDORA_IMAGE" 2>/dev/null)
+FEDORA_RESOLVED="${FEDORA_RESOLVED:-$FEDORA_IMAGE (unresolved)}"
+# Derived, because the base image has no sshd and none of the tools someone
+# logging into a node reaches for first.
+# kmod, pciutils and ethtool because this is the container you get into when
+# hardware has not come up, and without them the questions you need to ask
+# cannot be asked: `lsmod` to see whether a driver loaded, `lspci` to see
+# whether the card is even present, `ethtool` to see whether the link is up.
+# A Mellanox card that produced no interface was diagnosed by reading
+# /proc/modules and /sys by hand, which is not a debugging story anyone
+# should have to repeat on a console over SOL.
+podman build -q -t stormcos-fedora -f - . >/dev/null <<CONTAINERFILE
+FROM $FEDORA_IMAGE
+RUN dnf -y --setopt=install_weak_deps=False install \
+        openssh-server iproute procps-ng hostname less util-linux \
+        curl iputils \
+        kmod pciutils ethtool \
+        net-tools mstflint \
+    && dnf clean all \
+    && ssh-keygen -A
+CONTAINERFILE
+CID=$(podman create stormcos-fedora /bin/bash)
+
+# The CLIs this golden bakes in, named once.
+#
+# The list is read twice — once to key the golden, once to install into it —
+# and those two readings must not be able to disagree. When they did, this
+# golden was the bug: the key covered the base image and the recipe but not
+# the binaries, so a rebuilt `sc` never made the golden stale. The build
+# reported "fedora: unchanged, keeping the existing golden", the release
+# composed cleanly, the node booted, and it was running the previous `sc` —
+# with nothing anywhere saying so. Every input that reaches a golden belongs
+# in its key.
+FEDORA_CLIS="stormblock:$STORMBLOCK_SRC sbregistry:$REGISTRY_SRC stormdrive:$STORMDRIVE_SRC sc:$SC_SRC"
+FEDORA_CLI_KEY=""
+for tool in $FEDORA_CLIS; do
+    name="${tool%%:*}"; src="${tool#*:}"
+    bin="$src/target/$MUSL_TRIPLE/release/$name"
+    # A missing CLI is keyed as absent rather than skipped: going from four
+    # tools to three is a change to the golden, and a key that cannot tell
+    # those apart skips the rebuild that removes one.
+    if [ -x "$bin" ]; then
+        FEDORA_CLI_KEY="$FEDORA_CLI_KEY $name $(sha256sum "$bin" | cut -c1-16)"
+    else
+        FEDORA_CLI_KEY="$FEDORA_CLI_KEY $name absent"
+    fi
+done
+GOLDEN_KEY="container $FEDORA_RESOLVED$FEDORA_CLI_KEY@$(recipe_at $LINENO)"
+if ! golden_unchanged fedora "$GOLDEN_KEY"; then
+MNT=$(mkfs_golden fedora 512M ro)
+podman export "$CID" | tar -x -C "$MNT"
+podman rm -f "$CID" >/dev/null
+
+# The platform's own command line, in the container someone debugs from.
+#
+# Without these the console can inspect Linux but not the node: no way to ask
+# which pallet is active, what the slab holds, whether a volume is mapped, or
+# what the registry has — which are the first questions when a node boots
+# wrong, and they were only answerable by mounting the image on the build box.
+#
+# The static musl builds, because this container has its own root and does not
+# share the host's libraries. Missing ones are a warning rather than a build
+# failure: a debugging convenience must not be able to stop an image being
+# made.
+# `sc` among them, because "list the pods on this node" had no answer at all.
+# Neither kubectl nor crictl is on a node, so the only way to ask the
+# apiserver anything was curl piped through a JSON formatter, by hand, and the
+# only way to ask the block engine which release a machine was running was the
+# same. It is the platform's client: kubernetes, virtual machines, and the
+# node's own daemons under one name.
+# $FEDORA_CLIS, the same list the key above was computed from.
+for tool in $FEDORA_CLIS; do
+    name="${tool%%:*}"; src="${tool#*:}"
+    bin="$src/target/$MUSL_TRIPLE/release/$name"
+    if [ -x "$bin" ]; then
+        cp "$bin" "$MNT/usr/local/bin/$name"
+        chmod 755 "$MNT/usr/local/bin/$name"
+        echo "  cli:         $name ($(du -h "$bin" | cut -f1))"
+    else
+        echo "  WARNING: no static $name at $bin — the console will not have it"
+    fi
+done
+
+# sshd, configured for a node rather than a workstation: keys only, no PAM
+# stack to consult (a container has none), and root, because the only account
+# on a node is the node.
+mkdir -p "$MNT/root/.ssh" "$MNT/run/sshd" "$MNT/var/empty/sshd"
+chmod 700 "$MNT/root/.ssh"
+cat "$SSH_KEYS" > "$MNT/root/.ssh/authorized_keys"
+chmod 600 "$MNT/root/.ssh/authorized_keys"
+# Fedora ships root *locked* — `root:!locked:` in /etc/shadow — and this sshd
+# is a PAM build (the 'UsePAM no' below is warned about and ignored), so it
+# refuses the account before ever looking at a key: "User root not allowed
+# because account is locked", and the client sees only "Permission denied".
+# `*` is the unlocked-but-unusable password: key logins work, password logins
+# cannot, which is exactly what the config above promises.
+sed -i 's/^root:[^:]*:/root:*:/' "$MNT/etc/shadow"
+cat > "$MNT/etc/ssh/sshd_config.d/10-stormcos.conf" << 'SSHD'
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+UsePAM no
+PrintMotd no
+SSHD
+echo "  ssh:         $(grep -c . "$SSH_KEYS") key(s) from $SSH_KEYS"
+
+# What the console container runs: ssh first, so a node that boots is
+# reachable whether or not anyone is watching the console, then the getty.
+cat > "$MNT/usr/local/bin/console-login" << 'LOGIN'
+#!/bin/sh
+# sshd, logging to its own file.
+#
+# Not `-e ... | head`: sshd writes a line per connection to stderr, `head`
+# exits after its count, and from then on every write to that pipe fails —
+# which showed up as ssh connecting and then stalling with no banner, because
+# the connection handler died before it could send one. A log file has no such
+# opinion about how much it will accept.
+/usr/sbin/sshd -E /var/log/sshd.log
+
+# Respawned, not exec'd. agetty runs the login program and *is replaced by it*,
+# so when the shell exits, agetty is gone too. With `exec` that shell was this
+# container's PID 1, so logging out took the container down and the console
+# with it — `exit` and Ctrl-D appeared to hang the session, and on a machine
+# reached over iDRAC SOL there is nothing else to fall back to.
+#
+# Looping here is what every init does for a getty, and it is why a real
+# console gives you a fresh `login:` when you log out rather than silence.
+#
+# On the *real* terminal, not on /dev/console.
+#
+# /dev/console is whichever device the kernel command line named last, and it
+# is not a terminal in its own right — a login shell on it can read EOF and
+# exit for reasons that have nothing to do with anyone logging out. When the
+# serial line became /dev/console the getty began respawning every ten
+# seconds, printing a banner and an automatic login each time into the one log
+# a headless node has. `/sys/class/tty/console/active` names the devices behind
+# it, last one first in precedence, which is the device to open.
+# /sys first, then the command line. This runs inside a container, and the
+# container has /proc but not /sys/class — so the /sys lookup silently fell
+# back to `console` and the loop carried on exactly as before. The banner said
+# so: agetty prints the tty it opened, and it kept printing `(console)`.
+# **Every** console, not the last one.
+#
+# `/sys/class/tty/console/active` reads `tty0 ttyS0` on this hardware: the
+# kernel registered both, and taking `$NF` put the only login on the serial
+# line. So the machine's own screen — and the iDRAC virtual console, which is
+# that screen — showed kernel messages up to the last one the kernel printed
+# and then nothing, for the life of the boot. It looks exactly like a hang at
+# whatever that message happened to be; here it was
+#
+#     ee1004 1-0051: 512 byte EE1004-compliant SPD EEPROM, read-only
+#
+# and the node was up and serving. Everything after `switch_root` goes to
+# `/dev/console`, which is the *last* `console=` on the command line, so a
+# second console with no getty on it is a screen that can never show anything
+# again.
+TTYS=$(cat /sys/class/tty/console/active 2>/dev/null)
+TTY=$(printf '%s' "$TTYS" | awk '{ print $NF }')
+if [ -z "$TTY" ] || [ ! -e "/dev/$TTY" ]; then
+    # The last console= on the command line is the one the kernel made
+    # /dev/console, which is the device to open.
+    TTY=$(tr ' ' '\n' < /proc/cmdline 2>/dev/null | grep '^console=' | tail -1 \
+          | sed 's/^console=//; s/,.*//')
+fi
+# The device node, if the container's /dev does not carry it.
+#
+# A container gets a minimal /dev, and the serial port is not in it — so even
+# with the right name in hand there was nothing to open and this fell back to
+# /dev/console again. The major/minor for ttyS0..3 is 4:64+n, which is fixed
+# and has been since before any of this existed.
+# The device node, for each of them. `tty0` is 4:0 and the virtual terminals
+# follow it; `ttyS0..3` is 4:64+n. Both are fixed and always have been.
+tty_node() {
+    [ -e "/dev/$1" ] && return 0
+    case "$1" in
+        ttyS[0-3]) mknod "/dev/$1" c 4 $(( 64 + ${1#ttyS} )) 2>/dev/null || true ;;
+        tty[0-9]|tty[1-5][0-9]|tty6[0-3]) mknod "/dev/$1" c 4 "${1#tty}" 2>/dev/null || true ;;
+    esac
+    [ -e "/dev/$1" ]
+}
+tty_node "$TTY"
+[ -n "$TTY" ] && [ -e "/dev/$TTY" ] || TTY=console
+
+# The others get a login of their own, in the background. The last console is
+# kept in the foreground because this script *is* the service: it has to stay
+# in the foreground to stay running, and a node whose console unit exited has
+# no way back in at all.
+OTHERS=""
+for t in $TTYS; do
+    [ "$t" = "$TTY" ] && continue
+    tty_node "$t" || continue
+    OTHERS="$OTHERS $t"
+done
+echo "console: login on /dev/$TTY${OTHERS:+, and on$OTHERS}" >&2
+
+# The sleep is a guard, not a delay anyone waits for: if agetty cannot open the
+# terminal it returns immediately, and without this the loop is a spin that
+# takes the node's console and a core with it.
+#
+# It backs off when the session did not last, because a console that cannot
+# hold a shell is a console that will otherwise fill the log with the evidence
+# and bury whatever else the node was trying to say. Two seconds is the test:
+# a person logging out took longer than that.
+# One supervision loop, run once per console.
+getty_loop() {
+    local tty="$1" BACKOFF=0 START
+    while :; do
+    START=$(cut -d. -f1 /proc/uptime)
+    # `-L`: do not wait for, or act on, carrier detect.
+    #
+    # This is a BMC serial line, not a modem. iDRAC's serial-over-LAN toggles
+    # DCD as its own session comes and goes, and agetty reads that as the line
+    # hanging up: it sends the shell a HUP and exits, the loop starts another,
+    # and the console fills with banners and automatic logins every twenty
+    # seconds. Nothing was wrong with the shell or the device — the getty was
+    # being told, repeatedly, that someone had hung up the phone.
+    /sbin/agetty -L --noclear --autologin root \
+        --login-program /bin/bash --login-options -l "$tty" 115200 vt100
+    if [ $(( $(cut -d. -f1 /proc/uptime) - START )) -lt 2 ]; then
+        BACKOFF=$(( BACKOFF < 30 ? BACKOFF + 5 : 30 ))
+        [ "$BACKOFF" = 5 ] && echo "console: the login on $tty is not staying up; backing off" >&2
+        sleep "$BACKOFF"
+    else
+        BACKOFF=0
+        sleep 0.2
+    fi
+    done
+}
+
+# **No shell on a console unless somebody asked for one.**
+#
+# `agetty --autologin root --login-program /bin/bash` is an unauthenticated
+# root shell on whatever console is attached, and there is no version of it
+# that asks for a password: this image has no PAM stack and no shadow entry —
+# root's password field is `*`, which is locked — so `login` has nothing to
+# authenticate against. The shell either exists unauthenticated or it does not
+# exist, and on a node that is meant to be secure it does not.
+#
+# It was tolerable while the only console was a serial line behind a BMC,
+# because iDRAC access is already root-equivalent — it can power-cycle the
+# machine and boot it into anything. It stopped being tolerable the moment the
+# same shell appeared on the VGA port, which is a socket on the front of the
+# machine rather than a credential on a management network.
+#
+# The console still shows everything the boot prints: that goes to
+# /dev/console and needs no getty at all. What it no longer offers is a way to
+# type at it.
+#
+# Break-glass stays possible and has to be asked for, per boot, by name — the
+# same shape as `rd.stormblock.wipe` and `assimilate=force`. The command line
+# is a pallet member, so a node running with this on says so in a place that
+# can be read back and audited.
+case " $(cat /proc/cmdline 2>/dev/null) " in
+    *" stormcos.console=shell "*) ;;
+    *)
+        echo "console: read-only; no login shell (pass stormcos.console=shell to get one)" >&2
+        # Nothing to supervise, but this script is the service and a service
+        # that exits is a service stormpump restarts forever.
+        while :; do sleep 3600; done
+        ;;
+esac
+echo "console: stormcos.console=shell — UNAUTHENTICATED root shell on $TTY${OTHERS:+ and$OTHERS}" >&2
+
+for t in $OTHERS; do
+    getty_loop "$t" &
+done
+getty_loop "$TTY"
+LOGIN
+chmod 755 "$MNT/usr/local/bin/console-login"
+
+# reboot, poweroff, halt, shutdown — the commands an operator actually types.
+#
+# Not an emulation of systemd. `reboot` on Fedora is a symlink to systemctl,
+# which asks systemd over D-Bus; implementing D-Bus and org.freedesktop.systemd1
+# inside PID 1 would be a large surface in the one process that must not crash,
+# to support one verb. The init signal contract is older, smaller, and already
+# implemented: stormpump reads signals through signalfd and maps SIGHUP to
+# reboot and SIGTERM to power off, stopping containers and letting the engine
+# flush before it calls reboot(2).
+#
+# So the whole of this is: send the right signal to PID 1. It works because the
+# fedora spec has `share pid`, which puts stormpump at PID 1 in here too.
+#
+# Written out rather than aliased so that `which reboot` answers, scripts find
+# them on PATH, and someone reading the file can see exactly what happens.
+for verb in reboot poweroff halt shutdown; do
+    cat > "$MNT/usr/local/bin/$verb" << 'CTL'
+#!/bin/sh
+# Ask PID 1 to bring the machine down. See /usr/local/bin/README-shutdown.
+self=$(basename "$0")
+sig=HUP        # SIGHUP: reboot
+what=reboot
+
+case "$self" in
+    poweroff|halt) sig=TERM; what="power off" ;;
+esac
+
+# shutdown(8) argument forms people actually type. A delay is refused rather
+# than ignored: silently rebooting immediately when someone asked for +5 is
+# worse than saying it is not supported.
+if [ "$self" = shutdown ]; then
+    sig=TERM; what="power off"
+    for a in "$@"; do
+        case "$a" in
+            -r|--reboot)  sig=HUP;  what=reboot ;;
+            -h|-P|--poweroff|--halt) sig=TERM; what="power off" ;;
+            now|-f|--force|-t*) ;;
+            +*|[0-9]*:[0-9]*)
+                echo "shutdown: a scheduled time is not supported here; use 'now'" >&2
+                exit 1 ;;
+            -c|--cancel)
+                echo "shutdown: nothing is scheduled, so there is nothing to cancel" >&2
+                exit 1 ;;
+            -k) echo "shutdown: -k (warn only) is not supported" >&2; exit 1 ;;
+            *) echo "shutdown: unrecognised argument '$a'" >&2; exit 1 ;;
+        esac
+    done
+fi
+
+# PID 1 must be stormpump. If this container were started without `share pid`
+# the 1 in here would be console-login, and signalling it would kill the
+# console while the machine kept running — so check rather than assume.
+if [ ! -r /proc/1/comm ]; then
+    echo "$self: cannot read /proc/1 — is /proc mounted?" >&2
+    exit 1
+fi
+init=$(cat /proc/1/comm)
+case "$init" in
+    stormpump) ;;
+    *)
+        echo "$self: PID 1 here is '$init', not stormpump — this container is not" >&2
+        echo "        sharing the host PID namespace, so there is nothing to ask." >&2
+        echo "        Out of band: 'racadm serveraction powercycle', or as a last" >&2
+        echo "        resort: echo s > /proc/sysrq-trigger; echo u > ...; echo b > ..." >&2
+        exit 1 ;;
+esac
+
+echo "$self: asking stormpump (PID 1) to $what — containers are stopped and the"
+echo "$self: storage engine flushed first, so this is not immediate."
+kill -"$sig" 1
+CTL
+    chmod 755 "$MNT/usr/local/bin/$verb"
+done
+
+cat > "$MNT/usr/local/bin/README-shutdown" << 'DOC'
+reboot / poweroff / halt / shutdown
+
+These signal PID 1 (stormpump), which stops the containers, lets the storage
+engine flush, unmounts, and then calls reboot(2). That ordering is the reason
+they exist: `echo b > /proc/sysrq-trigger` resets the machine immediately and
+skips all of it.
+
+  reboot            SIGHUP  to PID 1
+  poweroff, halt    SIGTERM to PID 1
+  shutdown -r now   SIGHUP
+  shutdown -h now   SIGTERM
+
+A scheduled time (`shutdown -h +5`) is refused rather than silently treated as
+`now`. There is no shutdown scheduler here to cancel.
+DOC
+chmod 644 "$MNT/usr/local/bin/README-shutdown"
+# A container needs these to exist even though nothing mounts them here, plus
+# the mount point for the node's logs.
+mkdir -p "$MNT"/{dev,proc,sys,run,var/log/stormpump,var/log/pods,usr/local/bin}
+
+# A console probe, for when the shell on the console will not answer.
+#
+# A shell that echoes and runs nothing has several possible causes and they
+# look identical from the far end of a serial line: input not arriving,
+# the terminal not being this workload's, or the shell itself blocked. This
+# reads lines and echoes them back with no terminal handling, no job control
+# and no readline, so an answer means the path is sound and the shell is the
+# problem, and silence means it never was.
+cat > "$MNT/usr/local/bin/console-probe" << 'PROBE'
+#!/bin/sh
+echo "CONSOLE-PROBE-READY pid $$"
+while IFS= read -r line; do
+    echo "CONSOLE-PROBE-GOT: $line"
+done
+echo "CONSOLE-PROBE-EOF"
+PROBE
+chmod 755 "$MNT/usr/local/bin/console-probe"
+
+# (The console probe stays; the login script is written with sshd, above.)
+seal "$MNT"
+# By digest, not by the tag that was asked for. `registry.fedoraproject.org/
+# fedora:43` is a name Fedora controls and moves; what went into this golden
+# is whatever it resolved to at the moment it was pulled. Recording the tag
+# would make the manifest say something that stops being true without anyone
+# touching this build — the same mistake the pinned images file exists to
+# prevent, and the one CILIUM_VERSION made for days.
+stamp_golden fedora "$GOLDEN_KEY"
+report fedora
+fi
+
+# A golden from a tar, built by stormblock itself.
+#
+# No mkfs, no loop mount, no root. stormblock writes the ext4 directly — the
+# same code the registry uses to lay a container image's layers into a volume —
+# and checks the result before it ships. The shell's job is reduced to
+# producing a tar and naming a size.
+# How a golden is *built*, as a number that is part of every skip key.
+#
+# **The image digest is not the whole input.** It says what went in; it says
+# nothing about what this script does with it. When `golden_from_tar` changed
+# to add the standard mountpoints, every container golden was already stamped
+# with an unchanged digest — so the skip kept goldens built by the *previous*
+# recipe, and the fix silently did not apply. That is exactly the staleness
+# this build exists to prevent, reintroduced by the optimisation meant to be
+# safe.
+#
+# **Bump this whenever golden construction changes.** It costs one rebuild of
+# every container golden, which is the correct price for changing what they
+# contain.
+
+# The registry does the layers-into-a-filesystem work; nothing here shells out
+# to a container runtime any more.
+# The registry's own build, not whatever sits beside the stormblock binary.
+#
+# `dirname "$SB_STATIC"` is stormblock's target directory, and it happens to
+# contain an `sbregistry` too — an old copy, from whenever it was last put
+# there. So a fix to the registry could be built, pushed, pulled and compiled,
+# and the build would still run the stale binary next door: the `/rootfs`
+# layout fix was built at 21:36 and this ran the one from 14:42, and nothing
+# said so. `$REGISTRY_SRC` is where the registry's source is, and
+# `musl_bin` is how every other component here finds its binary.
+SBREG="${SBREG:-$(musl_bin "$REGISTRY_SRC" sbregistry)}"
+SBREG_DATA="${SBREGISTRY_DATA_DIR:-/data/sbregistry}"
+# The engine the registry writes goldens into.
+#
+# sbregistry defaults to the old stormblockmk address, so without this the
+# conversion talks to a machine that is not the appliance and comes back
+# `401 Unauthorized` — which reads as a credentials problem and is a wrong
+# host. Named, not an address, so this file does not pin one.
+export SBREGISTRY_STORMBLOCK_URL="${SBREGISTRY_STORMBLOCK_URL:-http://forge.g16.lo:9090}"
+# The one place a released image version is stated.
+PINS="${PINS:-$(cd "$(dirname "$0")" && pwd)/pinned-images.txt}"
+
+golden_from_tar() {
+    local name="$1" size="$2" tar="$3" source="${4:-}"
+
+    # The mountpoints every container runtime expects to find.
+    #
+    # `podman export` does not emit the empty directories an image declares as
+    # mountpoints, so a golden made from one has no /proc, /sys or /dev at all.
+    # stormpump mounts those best-effort and *silently* — right, because a
+    # minimal image may genuinely not want them — so the mounts fail, nothing
+    # says so, and the failure surfaces inside the container as something else
+    # entirely. Cilium's operator panicked in
+    # `github.com/cilium/ebpf.MustPossibleCPU()` reading
+    # /sys/devices/system/cpu/possible, which reads as an eBPF problem and is
+    # a missing directory.
+    #
+    # Appended to the tar rather than created afterwards: the golden is built
+    # from the tar in one pass, and there is no mounted filesystem to fix up.
+    local mp
+    mp=$(mktemp -d "$TMPDIR/mountpoints-XXXXXX")
+    mkdir -p "$mp/proc" "$mp/sys" "$mp/dev" "$mp/tmp"
+    chmod 1777 "$mp/tmp"
+    # `--ignore-failed-read` and no -z: these are plain tars at this point.
+    tar --append --mtime=@0 --owner=0 --group=0 --numeric-owner \
+        -f "$tar" -C "$mp" ./proc ./sys ./dev ./tmp 2>/dev/null \
+        || echo "   $name: could not add standard mountpoints" >&2
+    rm -rf "$mp"
+
+    # Skip only when the *input* is provably the same — the same rule
+    # golden_from_container already follows, applied to the other half of the
+    # build.
+    #
+    # The stamp written below is already the tar's content hash, so the key
+    # existed and simply was not read. Hashing it is content-addressing in the
+    # sense a container digest is: "the same hash" *is* "the same bytes", so a
+    # skip cannot ship something other than what was asked for. A timestamp
+    # cache could, which is why this is not one — the history this file warns
+    # about is 23 stale goldens and a binary seven hours older than the golden
+    # built around it, and both came from trusting mtimes.
+    #
+    # Worth having because it is most of the build. Rebuilding all 51 goldens
+    # takes 19 minutes, and a release that changes one binary has no business
+    # rewriting the other 50. The cost of not having it is not just time: 10.34
+    # shipped a stormblock golden two and a half hours older than the metadata
+    # version bump it needed, because a 19-minute rebuild is slow enough that
+    # it gets avoided by hand.
+    local key
+    key="tar@sha256:$(sha256sum "$tar" | cut -d' ' -f1)@$size@$(recipe_at $LINENO)"
+    if [ -f "$GOLDEN_STATE/$name.src" ] && [ -f "$GOLDEN_STATE/$name.done" ] \
+       && [ -f "$GOLDEN_STATE/$name.prov" ] \
+       && [ "$(cat "$GOLDEN_STATE/$name.src")" = "$key" ] \
+       && [ -n "$(gv_volume_field "golden-$name" id)" ]; then
+        # The stamp alone is not enough: it describes a volume that has to
+        # still be there. Skipping on the strength of a note about a golden
+        # that was deleted is how a release ships without one.
+        echo "   $name: unchanged, keeping the existing golden"
+        printf '%s\tgolden-%s\t%s\t%s\n' "$name" "$name" \
+            "$(cut -f1 "$GOLDEN_STATE/$name.done")" "$(cut -f2 "$GOLDEN_STATE/$name.done")" >> "$GOLDEN_MAP"
+        report "$name"
+        return 0
+    fi
+
+    # Void the old claim before any byte changes — same reasoning as
+    # mkfs_golden, which this path does not go through (#19).
+    rm -f "$GOLDEN_STATE/$name.src" "$GOLDEN_STATE/$name.done"
+
+    local dev
+    dev=$(gv_open "$name" "$size") || return 1
+    "$SB_STATIC" golden --read-only \
+        --out "$dev" --size "$size" --label "$name" --tar "$tar" \
+        2>&1 | grep -vE "INFO|Config file not found" | sed 's/^/ /'
+    gv_close "$name"
+    # Record it here rather than leaving it to the caller. Every golden built
+    # from a tarball used to need a `report` line beside it, and the cilium
+    # goldens shipped in the image with no manifest entry because that line was
+    # forgotten — a checksum you have to remember to take is one you will not
+    # have. Guarded on the image existing so a failed build records nothing.
+    if [ -f "$GOLDEN_STATE/$name.done" ]; then
+        # Stamped before it is reported, because `report` now refuses a golden
+        # that cannot say where it came from.
+        # The source, when the caller knows it, and the tar's hash otherwise.
+        #
+        # A tar digest says the bytes are these bytes; it does not say what
+        # produced them, which is the question asked when something is wrong.
+        # The `coredns` golden is `stormcoredns` — ours, staged with a
+        # `coredns` symlink so stock manifests need no editing — and it
+        # recorded `tar@sha256:e5d391df…` while the binary in the very same
+        # manifest recorded `stormcoredns@043c7dd`. So nothing about the
+        # shipped golden said whose coredns it was, which is exactly the
+        # confusion that filed an issue against the wrong project (#19).
+        stamp_golden "$name" "$key" "${source:-$key}"
+        report "$name"
+        # Provenance of its own: the input tar's content hash. A source-built
+        # golden used to carry *no* stamp, so one that migrated from upstream
+        # to in-house kept the upstream claim forever — a coredns.img built
+        # from stormcoredns still stamped registry.k8s.io, and a wrong issue
+        # was filed on the strength of it (#19). golden_from_container
+        # overwrites this with its richer ref@digest stamp when the tar came
+        # from an image.
+    fi
+}
+
+# A golden from a released container image.
+#
+# `podman export` flattens the layers and drops the metadata, which is exactly
+# a filesystem — so the image that was released and tested becomes the image
+# that boots, with nothing built from source in between.
+# The digest and repository a name is pinned to, from deploy/pinned-images.txt.
+#
+# A golden with no line in that file does not ship: a version that lives in a
+# build script is a version that can disagree with the one written somewhere
+# else, which is how `CILIUM_VERSION=v1.18.1` outlived the 1.20.1 upgrade by
+# days with nothing able to notice.
+# Bytes from a human size, because build-image takes a number and the golden
+# table is written in the units a person reads.
+size_to_bytes() {
+    case "$1" in
+        *G|*g) echo $(( ${1%[Gg]} * 1024 * 1024 * 1024 ));;
+        *M|*m) echo $(( ${1%[Mm]} * 1024 * 1024 ));;
+        *K|*k) echo $(( ${1%[Kk]} * 1024 ));;
+        *[!0-9]*) echo "   unrecognised size '$1'" >&2; return 1;;
+        *) echo "$1";;
+    esac
+}
+
+# The layer blobs a manifest names, as `--layer <path>` arguments, in order.
+#
+# Order matters and it is the manifest's: later layers overlay earlier ones,
+# and a whiteout in one only means anything against what came before it.
+manifest_layers() {
+    local repo="$1" digest="$2"
+    python3 - "$SBREG_DATA/registry" "$repo" "${digest#sha256:}" <<'PYLAYERS'
+import json, os, sys
+root, repo, digest = sys.argv[1], sys.argv[2], sys.argv[3]
+path = os.path.join(root, "manifests", *repo.split("/"), digest)
+if not os.path.exists(path):
+    sys.exit(f"no manifest at {path}")
+m = json.load(open(path))
+out = []
+for layer in m.get("layers", []):
+    d = layer["digest"]
+    p = os.path.join(root, "blobs", *d.split(":"))
+    if not os.path.exists(p):
+        sys.exit(f"missing layer blob {d}")
+    out += ["--layer", p]
+print(" ".join(out))
+PYLAYERS
+}
+
+pinned_digest() {
+    awk -v n="$1" '$1==n {print $3; found=1} END{exit !found}' "$PINS"
+}
+pinned_repo() {
+    awk -v n="$1" '$1==n {print $2; found=1} END{exit !found}' "$PINS"
+}
+# The fourth column is the tag the digest was resolved from — a comment to the
+# build, which never follows it, and the only thing that knows which *registry*
+# a repository lives in.
+pinned_tag() {
+    awk -v n="$1" '$1==n {print $4; found=1} END{exit !found}' "$PINS"
+}
+pinned_registry() {
+    awk -v n="$1" '$1==n {sub(/:[^:\/]*$/, "", $4); print $4; found=1} END{exit !found}' "$PINS"
+}
+
+golden_from_registry() {
+    local name="$1" size="$2"
+    local repo digest got
+
+    # The registry converts the image; this function decides *which* image and
+    # proves it got that one.
+    #
+    # `sbregistry golden` resolves the reference, creates the volume, streams
+    # the layers into it over NVMe, seals it, then clones the sealed golden
+    # back and checks the content digest reproduces. Pull, write, seal and
+    # verify are one operation because they are one question: is the golden
+    # the image. It is idempotent — an image already converted reports
+    # "already sealed - reused" and does no work — so a steady-state build
+    # does nothing here and an update is a deliberate change to the pin.
+    #
+    # The reference is a **digest**, never a tag. A tag is a name someone else
+    # controls and can move under us. This is not theoretical: CILIUM_VERSION
+    # sat at v1.18.1 for days after the 1.20.1 upgrade was believed done, and
+    # nothing in the build could have said so, because the build recorded what
+    # it made and asserted nothing about what it was asked to make.
+    repo=$(pinned_repo "$name") || {
+        echo "   $name is not in $PINS — a golden that cannot be traced to a"
+        echo "   pinned digest does not ship. Add it with:"
+        echo "     deploy/update-golden.sh $name <registry/repo:tag>"
+        return 1
+    }
+    digest=$(pinned_digest "$name")
+
+    # The pin must be this machine's architecture, and that is worth asserting
+    # because nothing downstream can tell.
+    #
+    # A published tag resolves to a multi-arch index, and the index to one
+    # manifest per architecture. Every pin in this file was written as the
+    # **arm64** child — `sbregistry pull` reports one manifest and picks arm64
+    # on an x86_64 host (stormblock-registry#31) — and the build was perfectly
+    # happy with it: the conversion succeeds, the clone reproduces the content
+    # digest, the golden verifies. A golden is a filesystem, and a filesystem
+    # of ARM binaries is a valid filesystem. The node would have come up with
+    # a cilium agent it cannot exec, and the only thing that could have said
+    # so is a check here, against the image, before it becomes a golden.
+    if command -v skopeo >/dev/null 2>&1; then
+        local host_arch img_arch
+        case "$(uname -m)" in
+            x86_64)  host_arch=amd64 ;;
+            aarch64) host_arch=arm64 ;;
+            *)       host_arch=$(uname -m) ;;
+        esac
+        img_arch=$(skopeo inspect "docker://$(pinned_registry "$name")@$digest" 2>/dev/null \
+            | awk -F'"' '/"Architecture"/ {print $4}')
+        if [ -n "$img_arch" ] && [ "$img_arch" != "$host_arch" ]; then
+            echo "   REFUSED: $name is pinned to a $img_arch image and this is $host_arch."
+            echo "            A tag resolves to an index; the pin must name the"
+            echo "            $host_arch child. Re-pin it:"
+            echo "              deploy/update-golden.sh $name $(pinned_tag "$name")"
+            return 1
+        fi
+    fi
+
+    if ! $SBREG golden --name "$repo" --reference "$digest" \
+            > "$TMPDIR/golden-$name.log" 2>&1; then
+        echo "   FAILED to convert $name ($repo@${digest:0:19}...):"
+        grep -vE "INFO|runtime:" "$TMPDIR/golden-$name.log" | tail -4 | sed 's/^/     /'
+        return 1
+    fi
+    grep -E "^(template|entries|content|digest|verified):|already sealed" \
+        "$TMPDIR/golden-$name.log" | sed 's/^/     /'
+
+    # Assert, do not report — but assert the right thing.
+    #
+    # Two different digests are in play and they are not comparable. The pin is
+    # the image's **manifest** digest: which artefact upstream published. The
+    # `digest:` line is the **content** digest of the filesystem laid down from
+    # it: what the golden holds. An earlier version of this compared the two
+    # and refused every conversion, which looked like a tamper alarm and was a
+    # category error.
+    #
+    # What the pin guarantees is already guaranteed: the conversion was asked
+    # for by digest, so it cannot have resolved to another image. What is worth
+    # checking is that the registry proved the golden reads back as what it
+    # wrote — it clones the sealed golden and recomputes — because that is the
+    # step that catches storage returning something other than what it took.
+    if ! grep -q "already sealed" "$TMPDIR/golden-$name.log" \
+       && ! grep -q "^verified: yes" "$TMPDIR/golden-$name.log"; then
+        echo "   REFUSED: $name was converted but not verified — a clone did not"
+        echo "            reproduce its content digest"
+        return 1
+    fi
+
+    # The golden is the sealed volume `sbregistry golden` just made, and that
+    # is the whole of it. There used to be a second write here — the same
+    # layers into `$GOLDENS/$name.img` — kept only because the file-backed
+    # `image build` could not consume a volume. It composes now, so the file
+    # is gone and the volume is the only artefact, which is what the commit
+    # that added the second write said would happen (#20, #25).
+    #
+    # Both digests are recorded: the manifest digest says which image this is,
+    # the content digest says what the bytes are. A release needs the first to
+    # be traceable and the second to be checkable.
+    local vol content bytes
+    vol=$(sbreg_volume_for "$repo" "$digest")
+    if [ -z "$vol" ]; then
+        echo "   $name: converted, but no sealed volume of it is on $GOLDEN_ENGINE"
+        return 1
+    fi
+    content=$(awk '/^content:/ {print $2}' "$TMPDIR/golden-$name.log" | head -1)
+    bytes=$(gv_volume_field "$vol" virtual_size_bytes)
+    printf '%s\t%s\t%s\t%s\n' "$name" "$vol" "${content:-unknown}" "${bytes:-0}" >> "$GOLDEN_MAP"
+    printf '%s\t%s\t%s\t%s\t%s\n' golden "$name" "${content:-unknown}" "${bytes:-0}" \
+        "$repo@$digest content=${content:-unknown}" >> "$MANIFEST"
+    printf '  %-12s %8s volume  %s\n' "$name" "$(numfmt --to=iec "${bytes:-0}")" "$vol"
+}
+
+# A golden from a released container image.
+#
+# A container image *is* a filesystem plus metadata, and a golden is a
+# filesystem — so the conversion is `podman export`, which flattens the layers
+# and drops the metadata we do not use. Nothing is built from source here: the
+# artifact that was released and tested is the artifact that boots.
+#
+# Docker tarballs rather than a registry: a release asset is a file with a
+# digest, reachable without credentials, and it does not change under us the
+# way a moving tag does.
+golden_from_image() {
+    local name="$1" size="$2" ref="$3"
+    local cid
+    cid=$(podman create "$ref" /bin/true 2>/dev/null) || {
+        echo "   MISSING: cannot create a container from $ref"
+        return 1
+    }
+    local mnt
+    mnt=$(mkfs_golden "$name" "$size")
+    podman export "$cid" | tar -x -C "$mnt" 2>/dev/null
+    podman rm -f "$cid" >/dev/null 2>&1
+    echo "$mnt"
+}
+
+# Fetch a release asset once and load it, echoing the image reference.
+load_release_image() {
+    local repo="$1" tag="$2" asset="$3"
+    local cache="$ASSET_CACHE"
+    mkdir -p "$cache"
+    local f="$cache/$asset"
+    if [ ! -s "$f" ]; then
+        curl -sSL -o "$f" \
+            "https://github.com/$repo/releases/download/$tag/$asset" || return 1
+    fi
+    podman load -q -i "$f" 2>/dev/null | sed -n 's/.*: //p' | tail -1
+}
+
+# --------------------------------------------------------------- stormdbase
+#
+# The base every supervised component golden is built on.
+#
+# A component golden used to be a binary and nothing else: PID 1 of that
+# container *was* the component. That works right up to the first thing that
+# goes wrong with it. Nothing restarts it on a crash beyond stormpump starting
+# the whole container again, nothing knows whether it is *healthy* as opposed
+# to merely running, its output goes wherever the sandbox's log happens to
+# point, and there is no way to ask it anything from outside.
+#
+# stormd is a container init: it supervises the binary, restarts it on the
+# policy the config states, probes it for liveness, captures stdout and stderr
+# into a rotated file on a log volume, puts every line on the fleet's multicast
+# group, and serves a REST API and a web console on its own port. So the
+# component golden becomes *stormd plus one binary plus a config*, and every
+# component gets all of that for free and identically.
+#
+# Static musl, so the golden is two files and a config with no loader, no libc
+# and nothing to keep in step. The busybox applet links come with it — 63
+# commands through argv[0] — which is what makes a component container
+# something a person can look around inside when it is misbehaving.
+#
+# Relative link targets (`../stormd`), never `/stormd`: a golden is mounted as
+# a clone, and an absolute target only resolves when the root is `/`. This cost
+# stormd a whole debugging session once already.
+STORMD_STATIC="$(musl_bin "$STORMD_SRC" stormd)"
+
+STORMD_APPLETS="ls dir cat head tail cp mv rm mkdir touch chmod chown
+  find ln stat pwd wc du readlink file sha256sum tee md5sum
+  ifconfig ip ping curl wget netstat ss nslookup dig hostname route
+  mount df free uname date id kill printenv sleep echo env whoami which
+  true false clear sort uniq cut tr sed rev base64 xxd grep ps"
+
+# The log volume is 64 MiB, so the defaults — rotate at 100 MiB, keep 10
+# generations — would never rotate and would simply fill it. Sized to what is
+# actually there: 8 MiB a file, three generations, five finished runs, which is
+# ~40 MiB worst case and leaves room.
+stormd_log_limits() {
+    cat >> "$1/etc/stormd/config.toml" << 'CONF'
+
+[stormlog.file]
+max_size_bytes = 8388608
+max_files = 3
+max_runs = 5
+CONF
+}
+
+# Stage a stormdbase root at $1. The caller adds the component binary and the
+# config, then calls `golden_stormd`.
+stormdbase_stage() {
+    local stage="$1"
+    mkdir -p "$stage"/{bin,usr/bin,sbin,usr/sbin,etc/stormd,data,dev,proc,sys,run,tmp}
+    # The mount point for the log volume. A directory, so a container whose log
+    # volume failed to mount still starts and logs to its own root — noisily
+    # wrong beats not starting.
+    mkdir -p "$stage/var/log/stormd"
+    cp "$STORMD_STATIC" "$stage/stormd"
+    chmod 755 "$stage/stormd"
+    local cmd
+    for cmd in $STORMD_APPLETS; do
+        ln -sf ../stormd    "$stage/bin/$cmd"
+        ln -sf ../../stormd "$stage/usr/bin/$cmd"
+    done
+}
+
+# Build a golden from a staged stormdbase root: $1 name, $2 size, $3 stage dir.
+golden_stormd() {
+    local name="$1" size="$2" stage="$3"
+    local tarf
+    tarf=$(mktemp "$TMPDIR/stormdbase-XXXXXX.tar")
+    stormd_log_limits "$stage"
+    # Deterministic, or the content key below is a hash of the clock.
+    #
+    # The skip exists to avoid rebuilding a golden nothing changed, and it
+    # keys on the tar's digest — but a tar carries mtimes, ownership and
+    # whatever order readdir returned, so two tars of identical trees hashed
+    # differently and the skip could never fire once. Measured: a second build
+    # with nothing changed rebuilt 45 of 50 goldens.
+    tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf "$tarf" -C "$stage" .
+    golden_from_tar "$name" "$size" "$tarf"   # records the asset itself
+    rm -f "$tarf"
+    rm -rf "$stage"
+}
+
+# ------------------------------------------------------------------ modules
+#
+# The kernel's drivers and firmware, as goldens in the *kernel* pallet — which
+# is what they belong to. A module is built against one kernel and refuses to
+# load into another, so shipping them apart from the kernel ships a mismatch
+# waiting to happen; in the same pallet they are selected, replaced and rolled
+# back together, and an A/B kernel switch brings its own modules with it.
+#
+# This is what lets the initramfs be small. It carries what is needed to
+# *reach* the root — storage drivers, the network drivers it may DHCP on, and
+# the firmware those two need — and everything else waits here until the root
+# is up.
+#
+# Three of them, because a machine is one kind of machine:
+#
+#   modules   every kernel module, plus storage/network/microcode firmware.
+#             Every node mounts this.
+#   gpu       display and compute firmware. 175 MB of nvidia, amdgpu, radeon,
+#             i915 and xe that a headless storage node will never load. A node
+#             that has a GPU mounts it; an image for nodes that do not can
+#             leave the golden out entirely and be that much smaller.
+#   misc      WiFi, Bluetooth, media capture, phone SoCs. Present for the
+#             machine that turns out to have one, mounted by nothing by
+#             default.
+#
+# Anything not named in the gpu or misc lists lands in `modules`. That default
+# is deliberate: a firmware directory nobody has classified is more likely to
+# be some new NIC or HBA than a new GPU, and being present when needed beats
+# being tidy.
+# The kernel this build is for, resolved before anything that needs it.
+#
+# `build-image.sh` used to be the only entry point: it fetched the kernel RPMs,
+# set KVER and MODROOT, built the initramfs, and only then called this script.
+# Builds are run from here now, so those steps happened once and then never
+# again — and nothing said so. A release composed the ordinary way shipped an
+# initramfs from the previous day, with a change to the boot path missing from
+# it, and the build, the manifest and the compose were all silent. The
+# initramfs is the worst artefact to get wrong: it is what finds the slab and
+# exports the root, so a stale one fails in the least legible place there is.
+#
+# So the kernel tree is found here — from what a previous run left, falling
+# back to the build host's own — and the initramfs is built here too.
+#
+# `KERNEL` chooses: `keep` (the default) uses the tree a previous run fetched,
+# `running` uses the build host's own, and a releasever or an n-v-r fetches
+# that one. Keeping is the default deliberately — a kernel is a decision, not
+# something to re-take on every build, and re-downloading one per build would
+# make every build need the network and the mirror to agree.
+#
+# What it must not do is keep one *silently*, which is what happened: the
+# kernel and the initramfs were both inherited with nothing saying so.
+KERNEL="${KERNEL:-keep}"
+KROOT="$BUILD/kernel-root"
+
+if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
+    echo "== kernel — fetching $KERNEL =="
+    rm -rf "$KROOT"; mkdir -p "$KROOT"
+    DL="$BUILD/kernel-rpms"; mkdir -p "$DL"; rm -f "$DL"/*.rpm
+    # Resolve to one exact version first, then download that.
+    #
+    # `dnf download kernel-core` for a releasever brings whatever the repos
+    # offer, and F43 offers both its GA kernel and its updates — one fetch
+    # left three trees on the build box. The old code then took
+    # `ls | head -1`, which is directory order, so it picked 6.17.1 over
+    # 7.2.5 and every image since was built on the GA kernel while the
+    # distribution had moved four releases past it. Nothing reported that,
+    # because a build that picks a kernel and succeeds looks the same either
+    # way.
+    case "$KERNEL" in
+        *-*.*) NVR="$KERNEL"; REL="" ;;
+        *)     REL="--releasever=$KERNEL"
+               # shellcheck disable=SC2086
+               NVR=$(dnf $REL repoquery --quiet --latest-limit=1 --qf '%{version}-%{release}' kernel-core 2>/dev/null | tail -1)
+               [ -n "$NVR" ] || { echo "   ERROR: no kernel-core in '$KERNEL'" >&2; exit 1; }
+               echo "   $KERNEL resolves to $NVR" ;;
+    esac
+    SEL="kernel-core-$NVR kernel-modules-core-$NVR kernel-modules-$NVR"
+    # shellcheck disable=SC2086
+    ( cd "$DL" && dnf $REL download $SEL >/dev/null 2>&1 ) || {
+        echo "   ERROR: cannot download $SEL" >&2; exit 1; }
+    for r in "$DL"/*.rpm; do ( cd "$KROOT" && rpm2cpio "$r" | cpio -idm --quiet ); done
+    # Exactly one tree was asked for; if more than one is here the fetch did
+    # not do what it was told, and guessing which to use is how this went
+    # wrong before.
+    KVER=$(ls "$KROOT/lib/modules")
+    if [ "$(printf '%s\n' "$KVER" | wc -l)" -ne 1 ]; then
+        echo "   ERROR: $KROOT holds more than one kernel after fetching $NVR:" >&2
+        printf '%s\n' "$KVER" | sed 's/^/     /' >&2
+        exit 1
+    fi
+    # A kernel RPM ships no modules.dep — it runs depmod in a scriptlet at
+    # install time, which extracting the payload skips. Without the tables the
+    # initramfs cannot close the driver set, and that ships a node with no
+    # network.
+    depmod -b "$KROOT" "$KVER" 2>/dev/null || { echo "   ERROR: depmod failed for $KVER" >&2; exit 1; }
+    [ -f "$KROOT/lib/modules/$KVER/vmlinuz" ] || { echo "   ERROR: no vmlinuz in $KVER" >&2; exit 1; }
+    cp "$KROOT/lib/modules/$KVER/vmlinuz" "$BUILD/vmlinuz"
+    date -u +%Y-%m-%dT%H:%M:%SZ > "$KROOT/.fetched"
+    MODROOT="$KROOT"
+    KERNEL_FETCHED=1
+    echo "   kernel $KVER (from $KERNEL)"
+elif [ "$KERNEL" = running ]; then
+    KVER="${KVER:-$(uname -r)}"
+    MODROOT=""
+    cp "/boot/vmlinuz-$KVER" "$BUILD/vmlinuz" 2>/dev/null || true
+    echo "== kernel — $KVER, the build host's own =="
+elif [ -d "$KROOT/lib/modules" ]; then
+    MODROOT="${MODROOT:-$KROOT}"
+    # **The kernel the image is already built from, not the newest tree.**
+    #
+    # The tree can hold several — a fetch leaves what it fetched — and picking
+    # by version order picked rawhide 7.2.5 over the 6.17.1 every golden in
+    # the image was built against, which is a modules golden and an initramfs
+    # for two different kernels. A module is built against one kernel and
+    # refuses to load into another, so that is a node with no drivers.
+    #
+    # The modules golden's own stamp says which kernel it holds, and that is
+    # the only authority worth having here: it is what the image *is*.
+    if [ -z "${KVER:-}" ] && [ -f "$GOLDEN_STATE/modules.src" ]; then
+        KVER=$(sed -n 's/^kernel \([^ ]*\) .*/\1/p' "$GOLDEN_STATE/modules.src" | head -1)
+    fi
+    if [ -z "${KVER:-}" ]; then
+        _trees=$(ls "$MODROOT/lib/modules" | wc -l)
+        if [ "$_trees" -gt 1 ]; then
+            echo "== kernel — ERROR: $_trees trees in $KROOT and nothing says which ==" >&2
+            ls "$MODROOT/lib/modules" | sed 's/^/     /' >&2
+            echo "   no modules golden to ask, so name one: KVER=<version> or KERNEL=<releasever>" >&2
+            exit 1
+        fi
+        KVER=$(ls "$MODROOT/lib/modules")
+    fi
+    echo "== kernel — $KVER, kept from $(cat "$KROOT/.fetched" 2>/dev/null || echo "an earlier build") =="
+    # Say when a newer one exists, without fetching it.
+    #
+    # Keeping and being current are different things, and the gap between
+    # them is how an image sat on F43's GA kernel while the distribution was
+    # four releases past it — for weeks, silently, because a build that keeps
+    # a kernel and succeeds looks exactly like a build that is up to date.
+    #
+    # Metadata only, bounded, and best effort: a build box with no network
+    # still builds and simply does not say. This is the whole reason not to
+    # download every time — you can know you are behind without paying for a
+    # kernel you did not ask for.
+    _rv="${KERNEL_RELEASEVER:-$(echo "$KVER" | sed -n 's/.*\.fc\([0-9]*\)\..*/\1/p')}"
+    if [ -n "$_rv" ]; then
+        _latest=$(timeout 25 dnf --releasever="$_rv" repoquery --quiet --latest-limit=1 \
+                    --qf '%{version}-%{release}' kernel-core 2>/dev/null | tail -1)
+        if [ -n "$_latest" ] && [ "${KVER%.x86_64}" != "$_latest.x86_64" ] \
+           && [ "$KVER" != "$_latest.x86_64" ]; then
+            echo "   BEHIND: fc$_rv now offers $_latest — KERNEL=$_rv to move to it"
+        elif [ -n "$_latest" ]; then
+            echo "   latest for fc$_rv"
+        fi
+    fi
+    echo "   KERNEL=<releasever|n-v-r> to fetch another, KERNEL=running for this host's"
+else
+    KVER="${KVER:-$(uname -r)}"
+    MODROOT=""
+    echo "== kernel — $KVER, the build host's own (nothing fetched yet) =="
+fi
+
+# Everything that names a kernel must name the same one.
+#
+# Never a download — the tree is what it is — but the four things that have to
+# agree are checked every build: the modules tree exists for this version, the
+# vmlinuz beside it is the one in the build, the modules golden was built for
+# it, and the initramfs below is built for it. Any of those drifting is a node
+# that boots a kernel whose modules will not load into it, and that failure
+# arrives as missing hardware rather than as a version mismatch.
+echo "== kernel: everything agrees =="
+[ -d "$MODROOT/lib/modules/$KVER/kernel" ] || {
+    echo "   ERROR: no module tree at $MODROOT/lib/modules/$KVER" >&2; exit 1; }
+echo "   modules tree     $KVER"
+if [ -f "$MODROOT/lib/modules/$KVER/vmlinuz" ]; then
+    if [ ! -f "$BUILD/vmlinuz" ] || ! cmp -s "$MODROOT/lib/modules/$KVER/vmlinuz" "$BUILD/vmlinuz"; then
+        # Copied rather than refused: the tree is the authority and the stray
+        # copy is the thing that is wrong. Refusing would strand a build over
+        # a file it can correct.
+        cp "$MODROOT/lib/modules/$KVER/vmlinuz" "$BUILD/vmlinuz"
+        echo "   vmlinuz          replaced — it was not the one in $KVER"
+    else
+        echo "   vmlinuz          matches"
+    fi
+fi
+if [ -f "$GOLDEN_STATE/modules.src" ]; then
+    _mk=$(sed -n 's/^kernel \([^ ]*\) .*/\1/p' "$GOLDEN_STATE/modules.src" | head -1)
+    if [ -n "$_mk" ] && [ "$_mk" != "$KVER" ]; then
+        if [ -n "${KERNEL_FETCHED:-}" ]; then
+            # A kernel was deliberately fetched, so everything built against
+            # the old one is stale by definition. Dropping the stamps is the
+            # point of having asked: refusing here would make a kernel move
+            # impossible without deleting state by hand.
+            #
+            # All three, because all three are built from the module tree —
+            # `gpu` and `misc` are firmware split out of the same fetch, and
+            # leaving them would put one kernel's drivers beside another's.
+            echo "   kernel changed $_mk -> $KVER: rebuilding modules, gpu, misc"
+            rm -f "$GOLDEN_STATE"/modules.src "$GOLDEN_STATE"/gpu.src "$GOLDEN_STATE"/misc.src
+            # And the initramfs, which carries the modules that reach the root.
+            # Its key already contains the kernel version so it would rebuild
+            # anyway; removing the stamp says so rather than leaving it to be
+            # inferred from a key nobody reads.
+            rm -f "$GOLDEN_STATE/initramfs.src"
+        else
+            # Not asked for: the tree and the golden have drifted apart, and
+            # building on would ship modules that cannot load into the kernel
+            # beside them.
+            echo "   ERROR: the modules golden holds $_mk but this build is $KVER" >&2
+            echo "          a module built against one kernel will not load into another" >&2
+            echo "          KERNEL=<releasever|n-v-r> to move deliberately, or KVER=$_mk to stay" >&2
+            exit 1
+        fi
+    else
+        echo "   modules golden   $_mk"
+    fi
+fi
+
+echo "== initramfs — what finds the slab and exports the root =="
+KVER="${KVER:-$(uname -r)}"
+MODROOT="${MODROOT:-}"
+INITRAMFS="$BUILD/initramfs.img"
+INITRD_SCRIPT="$STORMBLOCK_SRC/scripts/build-stormblock-initramfs.sh"
+SB_STATIC="$(musl_bin "$STORMBLOCK_SRC" stormblock)"
+if [ ! -x "$SB_STATIC" ] || [ ! -f "$INITRD_SCRIPT" ]; then
+    # Not fatal: a build box with no stormblock source can still assemble
+    # goldens. It must not quietly ship yesterday's initramfs as though it
+    # were this build's, so it says which.
+    if [ -f "$INITRAMFS" ]; then
+        echo "   WARNING: no stormblock source — keeping the initramfs from $(date -r "$INITRAMFS" '+%Y-%m-%d %H:%M')" >&2
+        echo "            it is NOT built from this build's commits" >&2
+    else
+        echo "   WARNING: no initramfs and no stormblock source to build one" >&2
+    fi
+else
+    # Keyed like a golden: the binary that goes in it, the script that builds
+    # it, and the kernel whose modules it carries. Any of the three moving is
+    # a different initramfs.
+    INITRD_KEY="sb $(sha256sum "$SB_STATIC" | cut -c1-16) script $(sha256sum "$INITRD_SCRIPT" | cut -c1-16) kernel $KVER"
+    INITRD_STAMP="$GOLDEN_STATE/initramfs.src"
+    if [ -f "$INITRAMFS" ] && [ -f "$INITRD_STAMP" ] \
+       && [ "$(cat "$INITRD_STAMP")" = "$INITRD_KEY" ]; then
+        echo "   initramfs: unchanged, keeping the existing one"
+    else
+        ( cd "$STORMBLOCK_SRC" && MODROOT="$MODROOT" \
+            ./scripts/build-stormblock-initramfs.sh "$SB_STATIC" "$KVER" "$INITRAMFS" ) \
+            >"$BUILD/tmp/initramfs.log" 2>&1 || {
+                echo "   ERROR: the initramfs would not build — see $BUILD/tmp/initramfs.log" >&2
+                tail -5 "$BUILD/tmp/initramfs.log" >&2
+                exit 1
+            }
+        printf '%s\n' "$INITRD_KEY" > "$INITRD_STAMP"
+        INITRD_BUILT=yes
+        echo "   initramfs: built for $KVER ($(du -h "$INITRAMFS" | cut -f1))"
+    fi
+fi
+# Named the way every other asset is: the commit it came from, and the
+# kernel it was built for. Those are the two questions anyone asks of an
+# initramfs, and a bare digest answers neither.
+# The commit it was *built* from, which is not always the current one.
+#
+# This read the live stormblock commit, so an initramfs that was kept —
+# "unchanged, keeping the existing one" — was still recorded under whatever
+# commit the tree had moved to since. 11.05 recorded an initramfs as
+# stormblock@2e9528b that had been built the previous evening from 281de3b.
+#
+# The stamp already holds the key the initramfs was built at, so the commit
+# is stored beside it and read back here rather than re-derived.
+INITRD_PROV="$GOLDEN_STATE/initramfs.commit"
+if [ -n "${INITRD_BUILT:-}" ] || [ ! -f "$INITRD_PROV" ]; then
+    printf '%s\n' "$(SRCKEY_PREFIX=SRCPROV_ srckey stormblock 2>/dev/null | cut -d: -f1 | tr -d ' ')" \
+        > "$INITRD_PROV"
+fi
+record_asset initramfs initramfs "$INITRAMFS" \
+    "stormblock@$(cat "$INITRD_PROV" 2>/dev/null) kernel $KVER"
+# The kernel it is paired with, recorded rather than built: the RPM fetch
+# still lives in build-image.sh. Recording it is what lets anyone see that a
+# release's kernel and its modules golden are the same version.
+record_asset kernel vmlinuz "$BUILD/vmlinuz" "kernel $KVER"
+
+echo "== modules — the kernel's drivers and firmware =="
+MODSRC="$MODROOT/lib/modules/$KVER"
+if [ ! -d "$MODSRC/kernel" ]; then
+    echo "   MISSING: $MODSRC — no modules for kernel $KVER"
+    exit 1
+fi
+FWSRC="$(ls -d /usr/lib/firmware /lib/firmware 2>/dev/null | head -1 || true)"
+
+# Firmware is shipped for the hardware the fleet has, not for the hardware
+# Linux knows about.
+#
+# Measured on 10.35: `gpu` was 160 MB used and `misc` 128 MB, out of 1.5 GB for
+# the whole deployment. That is 19% of every node, every clone and every
+# release, spent on:
+#
+#   gpu    nvidia 103M, amdgpu 26M, i915 9.1M, xe 3.4M, radeon 1.8M
+#   misc   mediatek 32M, ath11k 20M, ath12k 15M, ath10k 8.4M, brcm 6.4M,
+#          mrvl 5.5M, rtw89 5.3M, ti-connectivity 4.7M, cirrus 4.5M
+#
+# The fleet is rack servers: Matrox G200eR2 for video, which needs no firmware
+# at all; ConnectX-4 Lx, which carries its own on the card (`mlx5_core
+# firmware version 14.32.1010` — no file is loaded); Broadcom NetXtreme; an LSI
+# SAS3008. No GPU, no WiFi, no Bluetooth, no audio, no SoC media block. None of
+# the above can ever be asked for.
+#
+# `FW_PROFILE=all` restores the old behaviour for a machine that genuinely has
+# a GPU or a wireless NIC. It is a profile rather than a deletion because the
+# right answer is hardware-dependent and should be stated, not assumed.
+#
+# This is the interim shape. Once a release is a composition over sealed
+# goldens rather than a copy of them (stormpump#20), the profile stops being a
+# *build* decision and becomes a *composition* one: the GPU firmware golden is
+# built once, content-addressed, and kept — and a server release simply does
+# not compose it in. Nothing is duplicated between variants, so having the
+# golden costs nothing and only carrying it does.
+#
+# Which is the better shape, and the reason not to over-invest here: today the
+# profile decides what gets built because a release copies what it is given.
+FW_PROFILE="${FW_PROFILE:-server}"
+if [ "$FW_PROFILE" = all ]; then
+    FW_GPU="nvidia amdgpu radeon i915 xe amdnpu"
+    FW_MISC="mediatek ath9k_htc ath10k ath11k ath12k ath6k ar3k brcm cypress rtw88
+             rtw89 rtlwifi iwlwifi cirrus qca ti-connectivity mrvl libertas mwl8k
+             rsi wfx av7110 cpia2 as102 ene-ubox go7007 s2250 s5p-mfc vpu mt76
+             rockchip amlogic sun8i-a83t meson tegra"
+else
+    # Still excluded from `modules` and still given their own goldens, so the
+    # pallet keeps its shape and a profile change is a rebuild rather than an
+    # image restructure. The goldens are simply empty.
+    FW_GPU=""
+    FW_MISC="mediatek ath9k_htc ath10k ath11k ath12k ath6k ar3k brcm cypress rtw88
+             rtw89 rtlwifi iwlwifi cirrus qca ti-connectivity mrvl libertas mwl8k
+             rsi wfx av7110 cpia2 as102 ene-ubox go7007 s2250 s5p-mfc vpu mt76
+             rockchip amlogic sun8i-a83t meson tegra"
+    FW_MISC_SHIP=""
+fi
+FW_GPU_SHIP="${FW_GPU_SHIP-$FW_GPU}"
+FW_MISC_SHIP="${FW_MISC_SHIP-$FW_MISC}"
+
+# Sized from what goes in: a read-only golden that is mostly free space is slab
+# wasted on every node that carries it.
+golden_for() {
+    local name="$1" want_k="$2"; shift 2
+    local size=$(( (want_k * 13 / 10 + 32768) / 1024 ))
+    # Uppercase: `truncate` took either, the engine's size parser takes `M`.
+    mkfs_golden "$name" "${size}M"
+}
+
+# Every helper this script calls must actually exist.
+#
+# `bash -n` does not catch a missing function: a call to one that was never
+# defined parses fine and fails at run time as "command not found", or worse,
+# as whatever the function was guarding silently not happening.
+#
+# This is not hypothetical. Removing the sqlite golden deleted the range
+# `pinned_repo` and `pinned_digest` had been added to, so every golden looked
+# unpinned and the build refused all of them — the assertion firing correctly
+# on a missing *lookup* rather than a missing pin, which is a considerably
+# more confusing thing to read at one in the morning.
+#
+# Cheap, and it fails before anything is written rather than partway through.
+for _fn in pinned_repo pinned_digest golden_from_registry golden_from_tar \
+           mkfs_golden blank_golden golden_for seal report record_asset audit_source \
+           srckey golden_unchanged stamp_golden \
+           audit_goldens preflight drop_stale_golden size_to_bytes \
+           manifest_layers; do
+    if ! declare -F "$_fn" >/dev/null 2>&1; then
+        echo "internal error: $_fn is called by this script and is not defined." >&2
+        echo "               An edit removed it. Nothing was written." >&2
+        exit 1
+    fi
+done
+unset _fn
+
+# --- modules: everything, minus the two sets below ---
+MOD_K=$(du -sk "$MODSRC" | cut -f1)
+FW_K=0; [ -n "$FWSRC" ] && FW_K=$(du -sk "$FWSRC" | cut -f1)
+EXCL_K=0
+for d in $FW_GPU $FW_MISC; do
+    [ -e "$FWSRC/$d" ] && EXCL_K=$(( EXCL_K + $(du -sk "$FWSRC/$d" | cut -f1) ))
+done
+GOLDEN_KEY="kernel $KVER tree $(tree_key "$MODSRC" "$FWSRC")@$(recipe_at $LINENO)"
+if ! golden_unchanged modules "$GOLDEN_KEY"; then
+MNT=$(golden_for modules $(( MOD_K + FW_K - EXCL_K )))
+mkdir -p "$MNT/lib/modules" "$MNT/lib/firmware"
+cp -a "$MODSRC" "$MNT/lib/modules/"
+# Copied selectively, not copied-then-pruned: the golden is sized for what it
+# keeps, so staging the whole 310 MB inside it first runs it out of space
+# before the delete ever happens.
+if [ -n "$FWSRC" ]; then
+    for entry in "$FWSRC"/* "$FWSRC"/.[!.]*; do
+        [ -e "$entry" ] || continue
+        base=$(basename "$entry")
+        skip=""
+        for d in $FW_GPU $FW_MISC; do
+            [ "$base" = "$d" ] && { skip=yes; break; }
+        done
+        [ -n "$skip" ] && continue
+        cp -a "$entry" "$MNT/lib/firmware/"
+    done
+fi
+# depmod against this tree, so the tables describe what is actually here.
+depmod -b "$MNT" "$KVER" 2>/dev/null || true
+seal "$MNT"
+golden_source modules "kernel $KVER modules + storage firmware"
+stamp_golden modules "$GOLDEN_KEY"
+report modules
+fi
+
+# --- gpu: display and compute ---
+echo "== gpu — display and compute firmware =="
+GPU_K=0
+for d in $FW_GPU_SHIP; do
+    [ -e "$FWSRC/$d" ] && GPU_K=$(( GPU_K + $(du -sk "$FWSRC/$d" | cut -f1) ))
+done
+GOLDEN_KEY="kernel $KVER gpu $(tree_key "$FWSRC")@$(recipe_at $LINENO)"
+if ! golden_unchanged gpu "$GOLDEN_KEY"; then
+MNT=$(golden_for gpu $(( GPU_K > 0 ? GPU_K : 1024 )))
+mkdir -p "$MNT/lib/firmware"
+for d in $FW_GPU_SHIP; do
+    [ -e "$FWSRC/$d" ] && cp -a "$FWSRC/$d" "$MNT/lib/firmware/"
+done
+[ -z "$FW_GPU_SHIP" ] && echo "   FW_PROFILE=$FW_PROFILE — no GPU firmware shipped"
+seal "$MNT"
+golden_source gpu "kernel $KVER GPU firmware"
+stamp_golden gpu "$GOLDEN_KEY"
+report gpu
+fi
+
+# --- misc: wifi, bluetooth, media, SoCs ---
+echo "== misc — wifi, bluetooth, media, SoC firmware =="
+MISC_K=0
+for d in $FW_MISC_SHIP; do
+    [ -e "$FWSRC/$d" ] && MISC_K=$(( MISC_K + $(du -sk "$FWSRC/$d" | cut -f1) ))
+done
+GOLDEN_KEY="kernel $KVER misc $(tree_key "$FWSRC")@$(recipe_at $LINENO)"
+if ! golden_unchanged misc "$GOLDEN_KEY"; then
+MNT=$(golden_for misc $(( MISC_K > 0 ? MISC_K : 1024 )))
+mkdir -p "$MNT/lib/firmware"
+for d in $FW_MISC_SHIP; do
+    [ -e "$FWSRC/$d" ] && cp -a "$FWSRC/$d" "$MNT/lib/firmware/"
+done
+[ -z "$FW_MISC_SHIP" ] && echo "   FW_PROFILE=$FW_PROFILE — no wifi/media firmware shipped"
+seal "$MNT"
+golden_source misc "kernel $KVER misc firmware"
+stamp_golden misc "$GOLDEN_KEY"
+report misc
+fi
+
+# ----------------------------------------------------------- control plane
+#
+# fastetcd and the three rustkube components, each a stormdbase golden: stormd
+# supervises the binary, restarts it, probes it, and keeps its output on a log
+# volume and on the fleet's multicast group.
+#
+# A golden like any other, so the slab takes a CoW clone and the clone is what
+# runs — which means a node *carries* the control plane whether or not it is
+# running it. Promoting a node is then four container starts rather than an
+# install (stormcos/docs/CLUSTER.md), and that is why the boot manifest defines
+# these without starting them.
+#
+# Ports, all on the host's network because every container here uses
+# `profile host`:
+#
+#   fastetcd           2379 client, 2380 peer      stormd API 9081
+#   apiserver          6443                        stormd API 9082
+#   controller-manager -                           stormd API 9083
+#   scheduler          -                           stormd API 9084
+#
+# The last two listen on nothing, so there is no liveness probe to write: a
+# probe against a port that does not exist would fail forever and restart a
+# healthy process. Restart-on-exit still covers them, which is the whole of
+# what can honestly be known about a process with no interface.
+RUSTKUBE_VERSION="${RUSTKUBE_VERSION:-v0.7.35}"
+# v1.2.0: the volume sizing model and --expected-nodes, after v1.0.7 filled
+# 512 MB in a day of single-node control-plane churn and wedged the store in
+# both directions at ENOSPC (fastetcd#14) — the cluster was down with every
+# process healthy. The datastore's growth is now bounded; the 1G data golden
+# below is headroom on top of that, not the fix.
+FASTETCD_VERSION="${FASTETCD_VERSION:-v1.2.0}"
+
+if [ "$PROFILE" = storage ]; then
+    echo "== control plane — not in a storage appliance =="
+elif [ ! -x "$STORMD_STATIC" ]; then
+    echo "== control plane — SKIPPED: no stormd at $STORMD_STATIC =="
+    echo "   build it: cd $STORMD_SRC && cargo build --release --target x86_64-unknown-linux-musl"
+else
+
+# qemu, for a VM that needs what a microVM has not got.
+#
+# The measurement is the reason this is here rather than assumed impossible:
+# qemu-system-x86_64's **whole shared-library closure is about 11 MB**, plus
+# 1.8 MB of BIOS images and VGA ROMs and two 2 MB OVMF builds. Tens of
+# megabytes, not the hundreds "ship qemu in an image" is usually taken to mean
+# — and with it come the things cloud-hypervisor does not have at all: a
+# framebuffer and VNC, a BIOS guest, secure boot with SMM, and every emulated
+# device (SATA, NVMe, USB, audio).
+#
+# A machine domain runs in the node's mount view rather than a chroot, so the
+# golden's libraries are on no search path. stormvm starts it through the
+# pallet's **own loader** —
+# `/pallets/qemu/lib64/ld-linux-x86-64.so.2 --library-path /pallets/qemu/lib64 …`
+# — with `-L /pallets/qemu/share/qemu` so it finds its ROMs. The closure is
+# copied from this build host, which is why the golden records what it was
+# taken from.
+echo "== qemu — the full-VM hypervisor =="
+QEMU_BIN="${QEMU_BIN:-/usr/bin/qemu-system-x86_64}"
+if [ -x "$QEMU_BIN" ]; then
+GOLDEN_KEY="qemu $(sha256sum "$QEMU_BIN" | cut -d' ' -f1) mods $(cat /usr/lib64/qemu/*.so /usr/share/seavgabios/*.bin 2>/dev/null | sha256sum | cut -c1-16) fedora $FEDORA_RESOLVED@$(recipe_at $LINENO)"
+if ! golden_unchanged qemu "$GOLDEN_KEY"; then
+    QEMU_MNT=$(mkfs_golden qemu 112M ro)
+    mkdir -p "$QEMU_MNT/usr/bin" "$QEMU_MNT/lib64" "$QEMU_MNT/share/qemu" "$QEMU_MNT/share/edk2"
+    cp "$QEMU_BIN" "$QEMU_MNT/usr/bin/qemu-system-x86_64"
+    # Every library it names, plus the loader itself — resolved with ldd rather
+    # than listed, because a list goes stale silently and the failure is an
+    # exec that fails at boot on the node.
+    # Split on tabs as well as spaces. ldd indents every line with a tab, and
+    # the **loader's** line is a bare path — so splitting on spaces alone
+    # leaves it as "<tab>/lib64/ld-linux-x86-64.so.2", which does not start
+    # with a slash and is dropped. Every library came across and the one file
+    # that runs them did not; the VM then failed to start with ENOENT at the
+    # exec step, which names no path at all.
+    ldd "$QEMU_BIN" | tr ' \t' '\n\n' | grep '^/' | sort -u \
+        | while read -r lib; do cp -L "$lib" "$QEMU_MNT/lib64/"; done
+    # The interpreter is the one file whose absence is not a missing symbol
+    # but a start that never happens. Checked rather than assumed, because
+    # that failure arrives as a bare errno on a node with no shell.
+    # The display modules.
+    #
+    # Fedora splits every adapter past plain VGA into a loadable module under
+    # /usr/lib64/qemu — `hw-display-virtio-gpu.so` and friends — and the
+    # golden copied the binary and its libraries and not these. So qemu ran,
+    # and answered `-device virtio-gpu-pci: 'virtio-gpu-pci' is not a valid
+    # device`, which reads as a qemu built without it rather than a module
+    # nobody shipped. Every machine that asked for a virtio display died at
+    # start.
+    #
+    # Their own libraries too: a module is a shared object with its own
+    # dependencies, and one that cannot resolve them is a device that is
+    # still not valid, for a second reason.
+    if [ -d /usr/lib64/qemu ]; then
+        mkdir -p "$QEMU_MNT/lib64/qemu"
+        for m in /usr/lib64/qemu/*.so; do
+            [ -e "$m" ] || continue
+            cp -L "$m" "$QEMU_MNT/lib64/qemu/"
+            # `|| true` on the pipeline, not decoration.
+            #
+            # `set -o pipefail` is on, and `grep` exits 1 when it matches
+            # nothing — which happens for a module whose dependencies are all
+            # already listed. That failed the pipeline, `set -e` killed the
+            # script, and the build ended mid-qemu with no error printed
+            # anywhere: the log simply stopped.
+            ldd "$m" 2>/dev/null | tr ' \t' '\n\n' | grep '^/' | sort -u \
+                | while read -r lib; do
+                    [ -e "$QEMU_MNT/lib64/$(basename "$lib")" ] || cp -L "$lib" "$QEMU_MNT/lib64/" 2>/dev/null || true
+                done || true
+        done
+        echo "   qemu: $(ls "$QEMU_MNT/lib64/qemu" | wc -l | tr -d ' ') display/device module(s)"
+    fi
+    QEMU_INTERP=$(readelf -p .interp "$QEMU_BIN" 2>/dev/null | grep -o '/[^ ]*ld-[^ ]*')
+    if [ -n "$QEMU_INTERP" ] && [ ! -e "$QEMU_MNT/lib64/$(basename "$QEMU_INTERP")" ]; then
+        cp -L "$QEMU_INTERP" "$QEMU_MNT/lib64/" 2>/dev/null || true
+    fi
+    if [ ! -e "$QEMU_MNT/lib64/$(basename "${QEMU_INTERP:-ld-linux-x86-64.so.2}")" ]; then
+        echo "   MISSING: the dynamic loader is not in the golden — qemu could not start"
+        seal "$QEMU_MNT"
+        drop_stale_golden qemu
+        false
+    fi
+    # BIOS images, VGA ROMs, keymaps: qemu compiles its prefix in, and without
+    # -L pointing here a guest gets no BIOS and the error names a ROM.
+    cp -a /usr/share/qemu/. "$QEMU_MNT/share/qemu/" 2>/dev/null || true
+    [ -d /usr/share/seabios ] && cp -a /usr/share/seabios/. "$QEMU_MNT/share/qemu/" 2>/dev/null
+    # The VGA BIOS ROMs, which are not in /usr/share/seabios.
+    #
+    # Fedora ships them in `seavgabios-bin` under /usr/share/seavgabios —
+    # vgabios-stdvga.bin, vgabios-cirrus.bin, vgabios-virtio.bin and the
+    # rest — and the golden copied seabios and not these. A VGA adapter then
+    # names a romfile that is not in the one directory `-L` points at, and
+    # the VM dies at start with `failed to find romfile vgabios-stdvga.bin`.
+    #
+    # The same failure as the virtio NIC option ROM above, one adapter
+    # along, and for the same reason: qemu finds these through a
+    # distro-patched search path the golden does not reproduce.
+    [ -d /usr/share/seavgabios ] && cp -aL /usr/share/seavgabios/. "$QEMU_MNT/share/qemu/" 2>/dev/null
+    # The NIC option ROMs. On Fedora they are not under /usr/share/qemu at
+    # all — qemu finds them through a distro-patched search path that also
+    # looks in /usr/share/ipxe/qemu — and the golden's -L names one directory,
+    # so a ROM that is not in it does not exist. A device that names a romfile
+    # it cannot find is a VM that never starts: the first VM with a virtio NIC
+    # died at "failed to find romfile efi-virtio.rom". Dereferenced (-L), so a
+    # symlink farm comes across as files rather than as dangling links.
+    [ -d /usr/share/ipxe/qemu ] && cp -aL /usr/share/ipxe/qemu/. "$QEMU_MNT/share/qemu/" 2>/dev/null
+    # UEFI: the plain build and the secure-boot build, plus the variable
+    # template a VM gets its own writable copy of.
+    for fw in OVMF_CODE.fd OVMF_CODE.secboot.fd OVMF_VARS.fd; do
+        for d in /usr/share/edk2/ovmf /usr/share/OVMF; do
+            [ -f "$d/$fw" ] && cp "$d/$fw" "$QEMU_MNT/share/edk2/$fw" && break
+        done
+    done
+    record_asset binary qemu-system-x86_64 "$QEMU_MNT/usr/bin/qemu-system-x86_64" \
+        "$(rpm -q --qf '%{NAME}-%{VERSION}' qemu-system-x86-core 2>/dev/null || echo qemu)"
+    # The ROMs are copied; check they arrived.
+    #
+    # Each copy above is `[ -d X ] && cp ... 2>/dev/null`: on a host without
+    # the package it copies nothing, says nothing, and returns success. The
+    # golden is then sealed, recorded in the manifest and shipped, and the
+    # first sign of trouble is a VM that will not start on a node —
+    # `failed to find romfile vgabios-stdvga.bin` — a day later and a machine
+    # away from the build that caused it. Both halves have happened.
+    #
+    # That is the shape of most of what goes wrong here: not a step that
+    # fails, a step that quietly does nothing. A golden is sealed and cloned
+    # by every node, so the cheap moment to find a file missing is now, while
+    # it is still a mounted directory.
+    #
+    # This check belongs *after* every copy. Placed after the VGA block alone
+    # it failed on the NIC ROM that the next block had not copied yet — a
+    # guard that reports a problem it created is worse than none.
+    for _rom in vgabios-stdvga.bin vgabios-virtio.bin efi-virtio.rom; do
+        [ -s "$QEMU_MNT/share/qemu/$_rom" ] || {
+            echo "   qemu: $_rom is not in the golden." >&2
+            echo "   qemu needs it to start a VM with a display or a virtio NIC;" >&2
+            echo "   a device naming a romfile qemu cannot find is a VM that never" >&2
+            echo "   starts. The VGA ROMs come from seavgabios-bin and the NIC ROMs" >&2
+            echo "   from ipxe-roms-qemu — install what is missing on this host." >&2
+            umount "$QEMU_MNT" 2>/dev/null; exit 1
+        }
+    done
+    printf '   %s libs, %s firmware\n' \
+        "$(ls "$QEMU_MNT/lib64" | wc -l)" "$(ls "$QEMU_MNT/share/edk2" | wc -l)"
+    seal "$QEMU_MNT"
+    golden_source qemu "qemu@$(sha256sum "$QEMU_BIN" | cut -c1-16) + fedora libs"
+stamp_golden qemu "$GOLDEN_KEY"
+report qemu
+fi
+else
+    echo "   MISSING: no qemu at $QEMU_BIN — a full VM (framebuffer, BIOS, secure boot) cannot start"
+    drop_stale_golden qemu
+fi
+
+# The hypervisor a virtual machine on this node is actually started with.
+#
+# **Not qemu**, and the reason is what a machine domain is. stormpump runs a
+# hypervisor in the *node's* mount view — no chroot, deliberately, because a
+# VMM needs /dev/kvm and the node's device nodes and the guest's isolation is
+# its own kernel. So a golden full of qemu's shared libraries would not be on
+# the loader's path: qemu is a couple of hundred megabytes of glib, pixman,
+# seabios, edk2 and keymaps that would all have to be *on the node* rather than
+# in a pallet. cloud-hypervisor is one statically linked binary of about 6 MB,
+# and it needs nothing.
+#
+# What it gives up is a framebuffer, a BIOS guest and secure boot.
+# `VmSpec::resolve_vmm` routes any spec that needs those to qemu, so nothing is
+# silently downgraded — a VM asking for a screen is refused on the node that
+# has no screen rather than started without one.
+#
+# Pinned, not "latest": an image has to be able to answer "which hypervisor is
+# this" from the manifest, and a moving download is the staleness this build
+# exists to prevent.
+CHV_VERSION="${CHV_VERSION:-v53.0}"
+echo "== cloud-hypervisor $CHV_VERSION — the VMM =="
+CHV_BIN="$ASSET_CACHE/cloud-hypervisor-static-$CHV_VERSION"
+[ -s "$CHV_BIN" ] || curl -sSL -o "$CHV_BIN" \
+    "https://github.com/cloud-hypervisor/cloud-hypervisor/releases/download/$CHV_VERSION/cloud-hypervisor-static"
+if [ -s "$CHV_BIN" ]; then
+GOLDEN_KEY="chv $(sha256sum "$CHV_BIN" | cut -d' ' -f1)@$(recipe_at $LINENO)"
+if ! golden_unchanged cloud-hypervisor "$GOLDEN_KEY"; then
+    CHV_MNT=$(mkfs_golden cloud-hypervisor 32M ro)
+    cp "$CHV_BIN" "$CHV_MNT/cloud-hypervisor"
+    chmod 755 "$CHV_MNT/cloud-hypervisor"
+    record_asset binary cloud-hypervisor "$CHV_MNT/cloud-hypervisor" "cloud-hypervisor@$CHV_VERSION"
+    seal "$CHV_MNT"
+    golden_source cloud-hypervisor "cloud-hypervisor@$CHV_VERSION"
+stamp_golden cloud-hypervisor "$GOLDEN_KEY"
+report cloud-hypervisor
+fi
+else
+    echo "   MISSING: could not fetch cloud-hypervisor $CHV_VERSION — VMs will not start"
+    drop_stale_golden cloud-hypervisor
+fi
+
+echo "== fastetcd — the datastore =="
+FE_TGZ="$ASSET_CACHE/fastetcd-$FASTETCD_VERSION-x86_64-linux-musl.tar.gz"
+mkdir -p "$(dirname "$FE_TGZ")"
+[ -s "$FE_TGZ" ] || curl -sSL -o "$FE_TGZ" \
+    "https://github.com/glennswest/fastetcd/releases/download/$FASTETCD_VERSION/fastetcd-$FASTETCD_VERSION-x86_64-linux-musl.tar.gz"
+FE_STAGE=$(mktemp -d)
+stormdbase_stage "$FE_STAGE"
+FE_UNPACK=$(mktemp -d)
+tar xzf "$FE_TGZ" -C "$FE_UNPACK"
+find "$FE_UNPACK" -type f -name "fastetcd*" ! -name "*.md" ! -name "*.example" ! -name "*.service" \
+    -exec cp {} "$FE_STAGE/usr/bin/" ';'
+chmod 755 "$FE_STAGE"/usr/bin/fastetcd* 2>/dev/null || true
+rm -rf "$FE_UNPACK"
+cat > "$FE_STAGE/etc/stormd/config.toml" << 'CONF'
+# fastetcd under stormd.
+[general]
+name = "fastetcd"
+log_dir = "/var/log/stormd"
+
+[api]
+# The node's address, not loopback: a component nothing off the node can reach
+# cannot be asked what is wrong with it, and that is the moment someone wants
+# to ask. Each component has its own port because they share the host's
+# network.
+bind = "0.0.0.0:9081"
+
+[[process]]
+name = "fastetcd"
+command = "/usr/bin/fastetcd"
+args = [
+  "--data-dir", "/data/fastetcd",
+  # Every address, not 127.0.0.1: the default binds loopback, and an apiserver
+  # on another node then cannot reach it. A single-node cluster still works.
+  "--listen-client-urls", "http://0.0.0.0:2379",
+  "--listen-peer-urls", "http://0.0.0.0:2380",
+  # What a peer is told to dial. A wildcard is what to *listen* on and says
+  # nothing about how to be reached; advertising one would hand every member a
+  # address that means "itself".
+  "--advertise-client-urls", "http://${NODE_IP}:2379",
+  "--initial-advertise-peer-urls", "http://${NODE_IP}:2380",
+]
+on_failure = "restart"
+on_exit = "restart"
+
+# It answers on the client port or it is not a datastore. TCP rather than
+# HTTP because the client port speaks gRPC.
+[process.liveness]
+type = "tcp"
+port = 2379
+initial_delay_secs = 5
+CONF
+golden_stormd fastetcd 64M "$FE_STAGE"
+
+# The control plane, static, with no distribution under it.
+#
+# The released images are Distroless — Debian — and the binary inside them is a
+# dynamically linked PIE, so the base has to be there: 12 MB of apiserver on
+# 26 MB and 1,280 files of glibc, documentation, licences and dictionaries that
+# a control-plane process never opens. Built for musl instead, the same
+# apiserver is a 12 MB static binary that needs nothing at all, which is the
+# choice stormblock, stormpump and stormd already made.
+#
+# It is not only size. A dynamically linked binary boots if and only if its
+# loader and libraries are exactly where it expects them, and this stack has
+# spent a day on failures of that shape. A static binary in a golden has one
+# file to be wrong about.
+#
+# Built from source here because the *release* ships Distroless images. When
+# rustkube publishes static musl artifacts this goes back to consuming them —
+# see rustkube#50.
+if [ -d "$RUSTKUBE_SRC" ]; then
+    ( cd "$RUSTKUBE_SRC" && cargo build --release --quiet --target x86_64-unknown-linux-musl )
+
+    echo "== rustkube-apiserver =="
+    bin="$(musl_bin "$RUSTKUBE_SRC" kube-apiserver)"
+    if [ -x "$bin" ]; then
+        stage=$(mktemp -d); stormdbase_stage "$stage"
+        cp "$bin" "$stage/usr/bin/kube-apiserver"; chmod 755 "$stage/usr/bin/kube-apiserver"
+        cat > "$stage/etc/stormd/config.toml" << 'CONF'
+[general]
+name = "rustkube-apiserver"
+log_dir = "/var/log/stormd"
+
+[api]
+bind = "0.0.0.0:9082"
+
+# Mint this node's own certificate authority and the apiserver's serving
+# certificate, once, before anything can use them.
+#
+# `stormcert-agent init` is idempotent: a node that already has tier-0 keeps
+# it, so this runs on every boot and issues on the first. The key is generated
+# here and never leaves — that is the whole point of tier-0, and why the
+# certificate cannot be built into the image.
+#
+# The SANs are what make it usable rather than merely valid. `10.96.0.1` is the
+# `kubernetes` Service address that client-go dials from inside a pod, and it
+# is an *IP* SAN: a certificate with DNS names alone fails hostname
+# verification for every in-cluster caller, and reports a TLS error rather than
+# a missing name.
+#
+# on_exit = "stop" because this is a task, not a service. The apiserver waits
+# for it by name.
+[[process]]
+name = "stormcert-init"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "apiserver",
+  "--dns", "kubernetes,kubernetes.default,kubernetes.default.svc,kubernetes.default.svc.cluster.local,localhost",
+  "--ip", "10.96.0.1,${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+# `fail` rather than `restart`: if the node cannot mint its own certificate,
+# the apiserver must not start. Serving without TLS is the thing this replaces,
+# and retrying a deterministic failure forever only hides it.
+on_failure = "fail"
+on_exit = "stop"
+
+# The ServiceAccount token signing key.
+#
+# Without a durable one the apiserver mints an ephemeral per-process key, so
+# every token in the cluster stops validating the moment it restarts — and the
+# pods holding them fail authentication against a control plane that looks
+# healthy. A key, not a certificate: nothing here has an identity to prove.
+[[process]]
+name = "stormcert-sa"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "keypair",
+  "--name", "sa-token",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "fail"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
+# The certificate plane, running.
+#
+# Everything above this is a one-shot: `stormcert-agent` mints what the
+# apiserver needs and exits, which is right for a task and leaves nobody
+# minding the result. A certificate issued at first boot with a year's
+# validity is fine on day one and a silent outage on day three hundred and
+# sixty six, and the count of certificates on a node only goes up — every
+# service that gains an identity gains one of these.
+#
+# So the server runs: it holds the cluster CA, renews before expiry, and
+# exposes the API the rest of the platform asks through. `--tier cluster`
+# because a node is not the site: the site tier signs intermediates rarely and
+# sits on no critical path, and putting it here would make every node a root.
+#
+# It shares `/data/stormcert` with the agent deliberately — that is tier-0,
+# the release-independent volume opened before the network, holding the key
+# that never leaves this node. The agent creates it on first boot; this keeps
+# it current afterwards.
+#
+# `restart` rather than `fail`: unlike the initial mint, a renewal plane that
+# is briefly down is not a reason to refuse to serve. What is already issued
+# stays valid, and the node keeps working while this comes back.
+[[process]]
+name = "stormcert"
+command = "/usr/bin/stormcert"
+# `--data-dir`, not `--tier0`: the agent and the server name the same
+# directory with different flags, and the server rejects the agent's spelling.
+args = [
+  "--tier", "cluster",
+  "--data-dir", "/data/stormcert",
+  "--listen", "0.0.0.0:9098",
+]
+on_failure = "restart"
+on_exit = "restart"
+depends_on = ["stormcert-init"]
+
+[[process]]
+name = "apiserver"
+command = "/usr/bin/kube-apiserver"
+# The node's own address, not loopback.
+#
+# --advertise-address is what the apiserver registers as the endpoint of the
+# default/kubernetes Service, and it is what every other component reads to
+# find it. Advertise 127.0.0.1 and each node hands out its own loopback: a
+# peer that reads the endpoint talks to itself, and a leader election run
+# against a loopback apiserver elects one leader per machine — so three
+# masters are three leaders and none of them is wrong from where it stands.
+# The apiserver says so itself if you leave it out, which is how this was
+# caught: "no --advertise-address (and --bind-addr is a wildcard): this
+# apiserver will not register itself".
+#
+# ${NODE_IP} is filled in by stormd at spawn (see its `nodevars`), because an
+# image built once and run on every node cannot contain the address of any of
+# them.
+#
+# TLS, from the certificate this node minted for itself at first boot.
+#
+# **Plain HTTP is not a smaller version of this; it is a different contract.**
+# client-go builds https://$KUBERNETES_SERVICE_HOST from the ServiceAccount
+# environment unconditionally, so every in-cluster workload failed with "server
+# gave HTTP response to HTTPS client" and each one needed a bespoke override —
+# Cilium's k8s-api-server, CoreDNS's endpoint. Two workarounds for one missing
+# thing, and the next workload would have needed a third.
+args = [
+  "--etcd-servers", "http://127.0.0.1:2379",
+  "--bind-addr", "0.0.0.0",
+  "--advertise-address", "${NODE_IP}",
+  "--tls-cert-file", "/data/stormcert/apiserver.crt",
+  "--tls-private-key-file", "/data/stormcert/apiserver.key",
+  "--service-account-signing-key-file", "/data/stormcert/sa-token.key",
+  "--service-account-key-file", "/data/stormcert/sa-token.pub",
+  "--manifest-dir", "/etc/kubernetes/manifests.d"APISERVER_EXTRA
+]
+on_failure = "restart"
+on_exit = "restart"
+depends_on = ["stormcert-sa"]
+
+# Waits for the datastore rather than crash-looping against it. The apiserver
+# exits when etcd is unreachable, and a restart loop in the first seconds of a
+# boot is indistinguishable in the log from one that will never succeed.
+ready_probe = { type = "tcp", port = 2379, interval_secs = 1 }
+
+# The probe stays on loopback: it is asking whether the process on *this*
+# machine is alive, which is a different question from whether the cluster can
+# reach it, and a probe that fails when the network does would restart a
+# healthy apiserver during an outage.
+[process.liveness]
+type = "http"
+url = "https://127.0.0.1:6443/healthz"
+initial_delay_secs = 10
+CONF
+        # sno is a test rig, and a test rig nobody can point kubectl at is not
+        # one. The flag says DEV ONLY in rustkube's own help and it means it:
+        # it binds anonymous requests to cluster-admin. It goes in this image
+        # and no other, which is why it is here rather than in the config
+        # heredoc above.
+        if [ "$PROFILE" = sno ]; then
+            sed -i 's|APISERVER_EXTRA|, "--dev-anonymous-admin", "true"|' \
+                "$stage/etc/stormd/config.toml"
+            echo "   sno: anonymous requests are cluster-admin (test images only)"
+        else
+            sed -i 's|APISERVER_EXTRA||' "$stage/etc/stormd/config.toml"
+        fi
+        # The cluster manifests the apiserver applies at startup.
+        #
+        # **They ship inside the apiserver's own golden**, not beside it. The
+        # applier runs before the HTTP server accepts a connection, so the
+        # manifests have to be on the same filesystem the apiserver already
+        # has — a separate volume would have to be attached and mounted before
+        # PID 1 started it, and would let the two versions drift. In the golden
+        # they are replaced by the same pallet activation that replaces the
+        # binary, which is what makes a Cilium bump an A/B switch rather than
+        # a second thing to remember.
+        # Where the Cilium half of these comes from.
+        #
+        # `{10,20,30,40,50,55,60,70}-cilium-*.yaml` are **generated**, by
+        # stormcos-cilium's `scripts/render-manifests.sh` from its pinned chart
+        # and its `values.yaml`. Editing them here is editing output: the next
+        # render puts it back, and `scripts/qe.sh` in that repo fails while
+        # stormpump and the render disagree.
+        #
+        # They are generated because hand-editing them cost a whole release.
+        # The set was rendered once from the 1.18.1 chart and then edited, the
+        # values were never written down, and when the images moved to 1.20.1
+        # the configuration could not be re-rendered and stayed on 1.18.1 —
+        # including `k8s-service-host`, which 1.20.1 renamed and therefore did
+        # not read. Nothing reports a key an agent does not know: the ConfigMap
+        # is valid, the applier applies it, the agent starts, and the setting
+        # is simply gone. That is #31, and it survived two minor releases.
+        #
+        # `75-hubble-relay.yaml` is **not** generated and must not be replaced
+        # by the chart's relay: it is hostNetwork, peers over the agent's unix
+        # socket rather than the hubble-peer Service, and carries the boot
+        # tolerations. `hubble.relay.enabled` is false in those values
+        # deliberately. Same for 80-coredns, 85-routes and 90-*.
+        if [ -d "$STORMPUMP_SRC/deploy/manifests" ]; then
+            mkdir -p "$stage/usr/bin"
+            # The certificate plane, in the apiserver's own image.
+            #
+            # **The apiserver's serving certificate is minted on the node at
+            # first boot, not baked into the image.** A baked certificate names
+            # one node's addresses, so it is wrong on the second node and stale
+            # after the first renewal — and it puts a private key in an artifact
+            # that gets copied around. stormcert's tier-0 is exactly this case:
+            # a node is its own CA until it joins, so it has working TLS having
+            # contacted nothing.
+            if [ -d "$STORMCERT_SRC" ]; then
+                # The server too, not only the one-shot agent.
+                #
+                # `stormcert-agent` mints certificates and exits — `on_exit =
+                # "stop"`, correctly, because it is a task. But that left a
+                # node whose certificates are issued once at first boot with a
+                # year's validity and **nothing that renews them**, on a
+                # platform whose own README says the certificate plane
+                # "renews them before they expire, drives the consumer to
+                # actually pick up the new one, and tells you when it can't".
+                # None of that ran, because the binary that does it was never
+                # shipped.
+                #
+                # It is going to matter more, not less: every service added
+                # here needs its own identity, and the count only goes up.
+                ( cd "$STORMCERT_SRC" && cargo build --release --quiet \
+                    --target "$MUSL_TRIPLE" -p stormcert-agent -p stormcertctl -p stormcert ) \
+                  && for b in stormcert-agent stormcertctl stormcert; do
+                        cp "$STORMCERT_SRC/target/$MUSL_TRIPLE/release/$b" "$stage/usr/bin/$b" \
+                          && record_asset binary "$b" "$stage/usr/bin/$b" \
+                               "stormcert@$(git -C "$STORMCERT_SRC" rev-parse --short HEAD 2>/dev/null)"
+                     done
+            else
+                echo "   WARNING: no stormcert at $STORMCERT_SRC — the apiserver will have no TLS"
+            fi
+            # Strict-parse before baking, duplicate keys included. The
+            # applier is serde_yaml, which refuses a document PyYAML would
+            # shrug at — a duplicate `enable-hubble` key made the whole
+            # cilium ConfigMap silently not apply, and the failure surfaced
+            # three causes away as the operator crash-looping on a literal
+            # "$(CILIUM_DEBUG)". A manifest the applier will refuse must
+            # refuse the build instead, here, with the file named.
+            python3 - "$STORMPUMP_SRC"/deploy/manifests/*.yaml << 'STRICT' || exit 1
+import sys, yaml
+class Strict(yaml.SafeLoader): pass
+def mapping(loader, node, deep=False):
+    seen = set()
+    for k, _ in node.value:
+        key = loader.construct_object(k, deep=deep)
+        if key in seen:
+            raise yaml.YAMLError(f"duplicate key: {key}")
+        seen.add(key)
+    return yaml.SafeLoader.construct_mapping(loader, node, deep)
+Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
+bad = 0
+for f in sys.argv[1:]:
+    try:
+        for _ in yaml.load_all(open(f), Loader=Strict):
+            pass
+    except Exception as e:
+        print(f"   MANIFEST REFUSED: {f}: {e}")
+        bad += 1
+if bad:
+    sys.exit(1)
+STRICT
+            mkdir -p "$stage/etc/kubernetes/manifests.d"
+            cp "$STORMPUMP_SRC"/deploy/manifests/*.yaml "$stage/etc/kubernetes/manifests.d/" 2>/dev/null || true
+            n=$(ls "$stage/etc/kubernetes/manifests.d" 2>/dev/null | wc -l)
+            echo "   apiserver: $n cluster manifest file(s) baked in"
+        fi
+
+        golden_stormd rustkube-apiserver 48M "$stage"
+    else
+        echo "   MISSING: $bin"
+    fi
+
+    # Neither of these listens on anything, so neither gets a liveness probe.
+    # They do get a ready probe against the apiserver: starting before it is up
+    # means a leader election against nothing.
+    for comp in controller-manager scheduler; do
+        echo "== rustkube-$comp =="
+        bin="$(musl_bin "$RUSTKUBE_SRC" "kube-$comp")"
+        if [ ! -x "$bin" ]; then
+            echo "   MISSING: $bin"
+            continue
+        fi
+        case "$comp" in
+            controller-manager) port=9083 ;;
+            scheduler)          port=9084 ;;
+        esac
+        stage=$(mktemp -d); stormdbase_stage "$stage"
+        cp "$bin" "$stage/usr/bin/kube-$comp"; chmod 755 "$stage/usr/bin/kube-$comp"
+        cat > "$stage/etc/stormd/config.toml" << CONF
+[general]
+name = "rustkube-$comp"
+log_dir = "/var/log/stormd"
+
+[api]
+bind = "0.0.0.0:$port"
+
+[[process]]
+name = "$comp"
+command = "/usr/bin/kube-$comp"
+# The node's address, not loopback, because the lease this takes identifies
+# the holder to every other candidate. Against a loopback apiserver each node
+# would elect itself and mean it.
+args = [
+  "--apiserver", "https://\${NODE_IP}:6443",
+  # The node's own CA, from tier-0. Every component verifies the same anchor,
+  # so there is one answer to "is this the apiserver" on this node.
+  "--certificate-authority", "/data/stormcert/ca.crt",
+]
+on_failure = "restart"
+on_exit = "restart"
+# But it waits on loopback: what has to be up before this starts is the
+# apiserver on this machine.
+ready_probe = { type = "http", url = "https://127.0.0.1:6443/healthz", interval_secs = 2 }
+CONF
+        golden_stormd "rustkube-$comp" 64M "$stage"
+    done
+else
+    echo "== rustkube — SKIPPED (no source at $RUSTKUBE_SRC) =="
+fi
+
+fi   # stormd present
+
+# ------------------------------------------------------------- busybox
+#
+# A standard image on every node, because it is the one that is always wanted
+# and never there. A shell, the ordinary tools, and 4 MB of them — enough to
+# get inside a failing pod, test a mount, resolve a name or hold a sandbox
+# open while something else is debugged.
+#
+# It is a golden like any other, so `image: busybox` on a pod needs no pull and
+# no registry: the filesystem is already mounted on the node and the "pull" is
+# a lookup. That is the property worth having — a node with no network can
+# still start a container.
+echo "== busybox — the image that is always wanted =="
+golden_from_registry busybox 32M || exit 1
+
+# ------------------------------------------------------------- stormbox
+#
+# A node's own userland: every busybox applet, and `sc`.
+#
+# Distinct from the `busybox` golden above, which is the upstream image a pod
+# gets from `image: busybox` and must stay exactly that. This one is ours, and
+# it exists because of where the node is heading: a secure node has no business
+# carrying half a gigabyte of Fedora it never runs. Fedora is 512 MB of the
+# content set, and what a node actually uses out of it is a shell, coreutils, a
+# getty and sshd.
+#
+# So this is the replacement being assembled in the open. Busybox brings the
+# shell and the ordinary tools in about a megabyte — every applet linked, not
+# the handful the upstream image ships — and `sc` brings the only commands that
+# are actually about *this* system: the apiserver, the block engine, the
+# registry, the drives, virtual machines.
+#
+# What it deliberately does not have yet, and what has to be answered before
+# Fedora can go: sshd (busybox has no ssh server, and ssh is now the only
+# authenticated way in), and the iptables/nft userland that kube-proxy and
+# Cilium shell out to. Naming them here rather than discovering them on a node
+# that will not come up.
+echo "== stormbox — every busybox applet, and sc =="
+BB_BIN=""
+for cand in /usr/bin/busybox /bin/busybox /usr/sbin/busybox; do
+    [ -x "$cand" ] && { BB_BIN="$cand"; break; }
+done
+if [ -z "$BB_BIN" ]; then
+    echo "   no busybox on the build host — skipping stormbox" >&2
+else
+    SC_BIN="$SC_SRC/target/$MUSL_TRIPLE/release/sc"
+    BB_KEY="busybox $(sha256sum "$BB_BIN" | cut -c1-16)"
+    [ -x "$SC_BIN" ] && BB_KEY="$BB_KEY sc $(sha256sum "$SC_BIN" | cut -c1-16)"
+    GOLDEN_KEY="$BB_KEY@$(recipe_at $LINENO)"
+    if ! golden_unchanged stormbox "$GOLDEN_KEY"; then
+    MNT=$(mkfs_golden stormbox 48M ro)
+    mkdir -p "$MNT"/{bin,sbin,usr/bin,usr/sbin,etc,dev,proc,sys,run,tmp,root,var/log}
+    cp "$BB_BIN" "$MNT/bin/busybox"
+    chmod 755 "$MNT/bin/busybox"
+    # Every applet, by name.
+    #
+    # `busybox --install` writes into the *running* system's PATH, which is the
+    # build host and not this golden, so the links are made by hand from the
+    # list busybox itself reports. A name that busybox does not implement
+    # cannot appear, because the list is busybox's own answer.
+    applets=0
+    for a in $("$BB_BIN" --list 2>/dev/null); do
+        case "$a" in busybox) continue ;; esac
+        ln -sf /bin/busybox "$MNT/bin/$a" 2>/dev/null && applets=$((applets + 1))
+    done
+    ln -sf /bin/busybox "$MNT/bin/sh"
+    echo "  applets:     $applets linked"
+    if [ -x "$SC_BIN" ]; then
+        cp "$SC_BIN" "$MNT/usr/bin/sc"
+        chmod 755 "$MNT/usr/bin/sc"
+        echo "  sc:          $(du -h "$SC_BIN" | cut -f1)"
+    else
+        echo "  WARNING: no static sc at $SC_BIN — stormbox will not have it" >&2
+    fi
+    # The CA bundle, because `sc` speaks TLS to an apiserver and a client with
+    # no roots cannot verify anything it is told.
+    if [ -d /etc/pki/tls/certs ]; then
+        mkdir -p "$MNT/etc/pki/tls/certs" "$MNT/etc/ssl/certs"
+        cp -a /etc/pki/tls/certs/ca-bundle.crt "$MNT/etc/pki/tls/certs/" 2>/dev/null || true
+        ln -sf /etc/pki/tls/certs/ca-bundle.crt "$MNT/etc/ssl/certs/ca-certificates.crt" 2>/dev/null || true
+    fi
+    printf 'root:x:0:0:root:/root:/bin/sh\n' > "$MNT/etc/passwd"
+    printf 'root:x:0:\n' > "$MNT/etc/group"
+    printf 'hosts: files dns\n' > "$MNT/etc/nsswitch.conf"
+    seal "$MNT"
+    stamp_golden stormbox "$GOLDEN_KEY" "$BB_KEY"
+    report stormbox
+    fi
+fi
+
+# -------------------------------------------------------------- cilium
+#
+# The pod network, as a standard component rather than an add-on.
+#
+# Cilium is what gives a pod an identity and a NetworkPolicy that is enforced
+# rather than advisory, and it is the reason a microVM or a container is
+# reachable at all when it is not on the host network. So it ships in the
+# system pallet with the control plane, not as something installed afterwards:
+# a node that cannot bring up its own pod network is not a node that is
+# waiting for an operator, it is a node that does not work.
+#
+# The agent runs as a hostNetwork DaemonSet, which is what resolves the
+# chicken-and-egg — it needs no CNI itself, so it can start and then provide
+# CNI for everything that does. bpffs is already mounted by PID 1
+# (`stormpump: mounted /sys/fs/cgroup, /sys/fs/bpf, /dev/shm`), which is the
+# other thing it needs from the node.
+#
+# Sizes are measured, not guessed: the exported rootfs is 725 MB for the agent
+# and 111 MB for the operator, and a golden needs room for the filesystem on
+# top of its contents. These are distribution images rather than our static
+# binaries, which is most of why they are the biggest things in the image.
+# The version is not stated here. It is a digest in deploy/pinned-images.txt,
+# because a version written next to the thing that uses it is a version that
+# can disagree with the one written next to something else — which is exactly
+# what happened: this line read v1.18.1 for days after 1.20.1 was believed
+# shipped.
+if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ]; then
+    # flowsdn — the pod network, built rather than pulled.
+    #
+    # The whole argument for the edition in one comparison: cilium is 944 MB
+    # of agent image plus 192 MB of operator, pulled from quay as pinned
+    # digests and converted; flowsdn is a 3.7 MB agent and a 3.0 MB CNI
+    # plugin, static musl, from a tree beside every other component. Nothing
+    # is pulled, so the "no remote pulls" rule stops being something the
+    # build has to work around.
+    #
+    # Boundary-compatible by design — same CRDs, same Hubble gRPC API, same
+    # agent REST API — which is what lets the manifests, the console's flow
+    # view and the `cilium`/`hubble` CLIs keep working across the swap.
+    #
+    # No operator golden: flowsdn has no operator binary yet. Said here
+    # rather than silently omitted, because "the operator is missing" and
+    # "this edition does not have one" look identical on a node and are not
+    # the same problem.
+    echo "== flowsdn — the pod network, ours =="
+    fsd_stage=$(mktemp -d "$TMPDIR/flowsdn-XXXXXX")
+    mkdir -p "$fsd_stage/opt/cni/bin"
+    cp "$(musl_bin "$FLOWSDN_SRC" flowsdn-agent)" "$fsd_stage/flowsdn-agent"
+    # The CNI plugin ships *inside* the golden rather than being copied into
+    # /opt/cni/bin by an init container at runtime, which is how cilium does
+    # it. That copy is what filled a 64 MiB root and took a node down, and
+    # it is only necessary because the plugin arrives in a container image
+    # that cannot be mounted where the kubelet looks. Ours is a file we
+    # built, so it can simply be in the right place.
+    cp "$(musl_bin "$FLOWSDN_SRC" flowsdn-cni)" "$fsd_stage/opt/cni/bin/flowsdn"
+    chmod 755 "$fsd_stage/flowsdn-agent" "$fsd_stage/opt/cni/bin/flowsdn"
+    fsd_tar=$(mktemp "$TMPDIR/flowsdn-XXXXXX.tar")
+    tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+        -cf "$fsd_tar" -C "$fsd_stage" .
+    # Named for what it is.
+    #
+    # This was briefly named `cilium`, so that every mount path, manifest and
+    # boot.d line would be identical across the two editions and none of them
+    # would need changing. That was wrong twice over: `cilium` is another
+    # project's name and not ours to put on a golden we built, and a node
+    # running flowsdn would have reported a component called cilium to
+    # everyone who looked — an operator, a support case, a bug report. Being
+    # compatible with something is not being it.
+    #
+    # The cost of the honest name is that the mount path and the manifests
+    # differ by edition, which is a real cost and the right one to pay.
+    golden_from_tar flowsdn 64M "$fsd_tar" \
+        "flowsdn@$(src_commit flowsdn)"
+    rm -rf "$fsd_stage" "$fsd_tar"
+    # The other edition's network goldens are not in this image.
+    #
+    # The manifest is written from $GOLDEN_STATE, which survives between
+    # builds, so a golden built by the *previous* run is reported by this one
+    # unless its stamp is dropped. Building cilium and then flowsdn in the
+    # same tree produced a flowsdn release that also claimed cilium, and the
+    # row count climbed run over run — 83, then 105, then 147 — as one
+    # edition's goldens accumulated in the other's manifest.
+    #
+    # Each edition therefore drops what it does not build, which is what
+    # `drop_stale_golden` is for and what the SKIPPED branches already do.
+    drop_stale_golden cilium
+    drop_stale_golden cilium-operator
+    drop_stale_golden hubble-relay
+fi
+if [ "$PROFILE" != storage ] && [ "$EDITION" = cilium ]; then
+    echo "== cilium — the pod network =="
+    golden_from_registry cilium 944M || exit 1
+    echo "== cilium-operator =="
+    golden_from_registry cilium-operator 192M || exit 1
+
+    # Hubble relay — the flow API (#11).
+    #
+    # The agent already runs the Hubble server on :4244; the relay is the
+    # aggregation front the tooling expects, and it is what the console reads
+    # for "who talked to whom, allowed or denied". 75-hubble-relay.yaml is the
+    # Deployment; this is the image it runs.
+    #
+    # It is baked rather than left to the registry's pull-through for the
+    # reason everything else here is baked: a node with no route to quay.io
+    # must still be able to start every component of itself. Pull-through is
+    # what lets the relay land on a *running* node without a rebuild; it is
+    # not a shipping story. Same recorded-asset path as the two above — a
+    # digest in deploy/pinned-images.txt, converted by the registry, verified
+    # by a clone reproducing its content digest, and written into the build
+    # manifest.
+    #
+    # 73 MiB of rootfs measured from the pinned manifest's layers.
+    echo "== hubble-relay — the flow API =="
+    golden_from_registry hubble-relay 128M || exit 1
+    # Symmetrically: a cilium image does not carry flowsdn's golden, and the
+    # state directory would otherwise let the previous flowsdn build's stamp
+    # be reported as part of this one.
+    drop_stale_golden flowsdn
+fi
+
+# Cluster DNS — every edition, not just cilium's.
+#
+# This used to sit inside the block above, which was fine while that block
+# was "if this is not a storage node". Gating the same block on the edition
+# took cluster DNS out of the flowsdn image with it, and the failure landed
+# three steps later as a compose looking for a coredns.img that was never
+# built. Nothing in the edition's own output said anything was missing.
+#
+# DNS has nothing to do with which pod network is running.
+if [ "$PROFILE" != storage ]; then
+    # Cluster DNS.
+    #
+    # stormcoredns rather than upstream CoreDNS: same Corefile, same plugin
+    # names and directives, same flags, so the manifest is unchanged apart from
+    # the image and the path to the binary. A static musl build is ~1/10th the
+    # size of the distribution image and carries no userland to keep patched.
+    #
+    # Built from source like every other Storm component, so it is one golden
+    # with one manifest entry naming the commit it came from — a pulled image
+    # can only ever name a digest somebody else made.
+    # `USE_UPSTREAM_COREDNS=1` falls back without editing anything.
+    #
+    # There is a live defect — stormcoredns#1, plugin/kubernetes reports synced
+    # and answers NXDOMAIN for every cluster.local name — and a cluster with no
+    # service discovery is not usable. The switch is here so the fallback is a
+    # decision somebody makes rather than a patch somebody reverts.
+    if [ -d "$STORMCOREDNS_SRC" ] && [ -z "${USE_UPSTREAM_COREDNS:-}" ]; then
+        echo "== stormcoredns =="
+        if ( cd "$STORMCOREDNS_SRC" && cargo build --release --quiet --target "$MUSL_TRIPLE" ); then
+            scd_stage=$(mktemp -d "$TMPDIR/stormcoredns-XXXXXX")
+            mkdir -p "$scd_stage/etc/coredns"
+            cp "$STORMCOREDNS_SRC/target/$MUSL_TRIPLE/release/stormcoredns" "$scd_stage/stormcoredns"
+            chmod 755 "$scd_stage/stormcoredns"
+            # Under both names: the manifest invokes /coredns so it reads the
+            # same whichever implementation is in the image, and /stormcoredns
+            # is there so somebody looking at the node can tell which one it
+            # got without going back to the build manifest.
+            ln -sf stormcoredns "$scd_stage/coredns"
+            record_asset binary stormcoredns "$scd_stage/stormcoredns" \
+                "stormcoredns@$(git -C "$STORMCOREDNS_SRC" rev-parse --short HEAD 2>/dev/null)"
+            scd_tar=$(mktemp "$TMPDIR/stormcoredns-XXXXXX.tar")
+            tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf "$scd_tar" -C "$scd_stage" .
+            # Named `coredns` so the manifest, the pallet mount and every
+            # reference stay the same whichever implementation is in the image.
+            golden_from_tar coredns 32M "$scd_tar" \
+                "stormcoredns@$(git -C "$STORMCOREDNS_SRC" rev-parse --short HEAD 2>/dev/null)"
+            rm -rf "$scd_stage" "$scd_tar"
+        else
+            echo "   SKIPPED: stormcoredns did not build"
+        fi
+    else
+        echo "== coredns (upstream${USE_UPSTREAM_COREDNS:+: USE_UPSTREAM_COREDNS is set}) =="
+    fi
+
+    # No upstream CoreDNS fallback. The `coredns` golden is stormcoredns —
+    # ours — and pulling registry.k8s.io when the build of ours fails does not
+    # produce a working image, it produces a confusing one: a golden named
+    # coredns holding something nobody here tests, shipped because a build
+    # failed quietly.
+    #
+    # It has already cost a day. A stale `.coredns.src` stamp from this
+    # fallback said registry.k8s.io while the golden held stormcoredns, and an
+    # issue was filed against the wrong project on the strength of it (#19).
+    #
+    # If stormcoredns does not build, that is the thing to fix.
+    if [ ! -f "$GOLDEN_STATE/coredns.done" ]; then
+        echo "   no coredns golden — stormcoredns did not build, and there is"
+        echo "   deliberately no upstream substitute"
+    fi
+fi
+
+# ----------------------------------------------------------- node agent
+#
+# The kubelet and kube-proxy, on stormdbase like every other component.
+#
+# This one is different from the control-plane three in what it talks to: not
+# just the apiserver, but *this node's engine*. It drives stormpump over the
+# ring — `--runtime stormpump` — rather than through a CRI socket and a shim,
+# because both sides are Rust and stormpump is driven by shared memory rather
+# than by a socket protocol. See rustkube-node's `stormpump_runtime` for the
+# argument.
+if [ "$PROFILE" != storage ] && [ -x "$STORMD_STATIC" ] && [ -d "$RUSTKUBE_NODE_SRC" ]; then
+    echo "== rustkube-node — the kubelet and kube-proxy =="
+    ( cd "$RUSTKUBE_NODE_SRC" && cargo build --release --quiet --target x86_64-unknown-linux-musl )
+    NB="$(target_dir "$RUSTKUBE_NODE_SRC")/x86_64-unknown-linux-musl/release"
+    if [ -x "$NB/kubelet" ] && [ -x "$NB/kube-proxy" ]; then
+        stage=$(mktemp -d); stormdbase_stage "$stage"
+        cp "$NB/kubelet" "$NB/kube-proxy" "$stage/usr/bin/"
+        chmod 755 "$stage/usr/bin/kubelet" "$stage/usr/bin/kube-proxy"
+        # Where the host's /run is bound in, so the kubelet can reach the
+        # engine's socket. Its own /run stays its own.
+        # Mount targets. A bind mount whose target does not exist fails with
+        # ENOENT at setup, and the container never starts — which reads as
+        # "the node agent is broken" rather than "one directory is missing".
+        mkdir -p "$stage/hostrun" "$stage/pallets" "$stage/var/log/pods" \
+                 "$stage/var/lib/kubelet" \
+                 "$stage/etc/cni/net.d" "$stage/opt/cni/bin" \
+                 "$stage/run/cilium" "$stage/run/stormpump" "$stage/hostroot"
+        # /var/run is /run here too, so that cilium-cni — which the kubelet
+        # execs, in this mount namespace — resolves /var/run/cilium/cilium.sock
+        # to the host's /run/cilium, where the agent actually created it.
+        # Relative, so it still points inside whatever root it is read from.
+        rm -rf "$stage/var/run"
+        ln -sfn ../run "$stage/var/run"
+        cat > "$stage/etc/stormd/config.toml" << 'CONF'
+[general]
+name = "rustkube-node"
+log_dir = "/var/log/stormd"
+
+[api]
+bind = "0.0.0.0:9085"
+
+[[process]]
+name = "kubelet"
+command = "/usr/bin/kubelet"
+# The node agent is the newest thing here and the one still being brought up.
+env = { RUST_LOG = "info,kubelet=debug" }
+args = [
+  "--runtime", "stormpump",
+  # The engine's socket, on the host's /run bound in at /hostrun. Not a CRI
+  # socket — the flag is shared with the CRI runtime, and what is behind it
+  # here is stormpump's ring.
+  "--cri-socket", "/hostrun/stormpump.sock",
+  "--apiserver", "https://${NODE_IP}:6443",
+  # The CA this node minted for itself, so the kubelet can verify the
+  # apiserver — and so that every pod's ca.crt is the same anchor rather than
+  # a copy that can drift from it.
+  "--apiserver-ca", "/data/stormcert/ca.crt",
+  "--node-name", "${NODE_NAME}",
+  "--registry", "http://127.0.0.1:5100",
+]
+on_failure = "restart"
+on_exit = "restart"
+# Waits for the apiserver: a kubelet that starts first spends its opening
+# minute failing to register, and the log of that buries the real first error.
+ready_probe = { type = "http", url = "https://127.0.0.1:6443/healthz", interval_secs = 2 }
+
+# kube-proxy is not run: Cilium replaces it.
+#
+# `kube-proxy-replacement: "true"` puts service load balancing in eBPF, which
+# removes the whole iptables service dataplane — and with it the module hunt
+# that cost several boots, since every xt_ extension kube-proxy reached for had
+# to exist on a node that could not load one. Two implementations of the same
+# thing, one of them programming rules the other would fight over, is worse
+# than either.
+CONF
+        golden_stormd rustkube-node 64M "$stage"
+    else
+        echo "   MISSING: kubelet or kube-proxy in $NB"
+    fi
+elif [ "$PROFILE" != storage ]; then
+    if [ ! -d "$RUSTKUBE_NODE_SRC" ]; then
+        echo "== rustkube-node — SKIPPED: no source at $RUSTKUBE_NODE_SRC =="
+    else
+        echo "== rustkube-node — SKIPPED: no stormd at $STORMD_STATIC =="
+    fi
+    drop_stale_golden rustkube-node
+fi
+
+# ------------------------------------------------------- node web services
+#
+# stormdrive, stormstorage and stormconsole: three axum daemons, each a
+# stormdbase golden like every other component here. None of them has ever been
+# built as a container — they ship a systemd unit and nothing else — so this is
+# the whole of the packaging, and it replaces the unit rather than wrapping it.
+#
+# Built from a checkout, statically against musl, for the reason the control
+# plane gives at length: a dynamically linked binary boots if and only if its
+# loader and libraries are exactly where it expects them, and a static binary in
+# a golden has one file to be wrong about.
+#
+# Each keeps a single JSON file written tmp-and-rename. That is one writer and
+# no database engine, which is the easiest thing there is to put on a volume —
+# and it is why `data_dir` is set here at all: unset, both daemons keep their
+# state in memory and forget it on restart, which for a drive inventory means
+# forgetting every disk it has ever seen.
+service_golden() {
+    # $6 is the health path — **not** assumed.
+    #
+    # stormdrive and stormstorage serve /api/v1/health; stormconsole serves
+    # /healthz. A probe against a path a service does not have fails for ever
+    # and restarts a process that is working, which is the failure the control
+    # plane's comment above already warns about — and the one where the
+    # symptom, a service that will not stay up, points at the service.
+    local name="$1" size="$2" src="$3" port="$4" conf_body="$5" health="${6:-/api/v1/health}"
+    # $7 is the argv, for a service that is not configured by a TOML file.
+    # cadvisor takes flags and no config; assuming --config gave it an argument
+    # it does not understand, and a service that exits on its own command line
+    # looks like a service that is broken.
+    local argv="${7:-\"--config\", \"/etc/$name/$name.toml\"}"
+    echo "== $name — a node web service =="
+    ( cd "$src" && cargo build --release --quiet --target x86_64-unknown-linux-musl )
+    local bin; bin="$(musl_bin "$src" "$name")"
+    if [ ! -x "$bin" ]; then
+        echo "   MISSING: $name in $(dirname "$bin")"
+        return 1
+    fi
+    local stage; stage=$(mktemp -d)
+    stormdbase_stage "$stage"
+    cp "$bin" "$stage/usr/sbin/$name"
+    chmod 755 "$stage/usr/sbin/$name"
+    # Its own config and state directories. A daemon told to write a data dir
+    # that does not exist fails at start, and a mount target that does not exist
+    # fails earlier and less clearly — the bind returns ENOENT and the container
+    # never starts, which reads as "the service is broken".
+    mkdir -p "$stage/etc/$name" "$stage/var/lib/$name"
+    printf '%s\n' "$conf_body" > "$stage/etc/$name/$name.toml"
+    cat > "$stage/etc/stormd/config.toml" << CONF
+[general]
+name = "$name"
+log_dir = "/var/log/stormd"
+
+[api]
+# stormd's own API, on the node's address rather than loopback: a service
+# nothing off the node can reach cannot be asked what is wrong with it, and
+# that is the moment someone wants to ask.
+bind = "0.0.0.0:$((port + 100))"
+
+[[process]]
+name = "$name"
+command = "/usr/sbin/$name"
+args = [$argv]
+on_failure = "restart"
+on_exit = "restart"
+# A config it cannot run on is not a restart's problem (stormpump#7).
+# stormconsole exits 78 (EX_CONFIG) with one fatal line on stderr for exactly
+# that; restarting it loops for ever and buries the reason under the next
+# attempt. stormd >= 0.7.0 marks the process failed once and leaves the
+# container up for somebody to read it. Harmless on a service that never
+# exits 78.
+no_restart_exit_codes = [78]
+
+# It answers on its port or it is not serving. HTTP rather than TCP, because
+# these are HTTP servers and an accepted connection is not an answer.
+[process.liveness]
+type = "http"
+url = "http://127.0.0.1:$port$health"
+initial_delay_secs = 5
+CONF
+    golden_stormd "$name" "$size" "$stage"
+}
+
+if [ -n "${STORMDRIVE_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    service_golden stormdrive 32M "$STORMDRIVE_SRC" 9092 \
+'# stormdrive under stormd, in a golden.
+#
+# listen_addr is every address, not loopback: this container uses the host
+# network and the console reaches it across the fleet.
+listen_addr = "0.0.0.0:9092"
+# Without this the inventory is in memory only, and a restart forgets every
+# drive it has ever seen — including the wear and thermal history, which is the
+# part that cannot be re-derived by looking again.
+data_dir = "/var/lib/stormdrive"'
+else
+    # Say which precondition failed. "no source" when the source is
+    # present and stormd is not sent you looking in the wrong place.
+    if [ -z "${STORMDRIVE_BUILT:-}" ]; then
+        echo "== stormdrive — SKIPPED: no source at $STORMDRIVE_SRC =="
+    else
+        echo "== stormdrive — SKIPPED: no stormd at $STORMD_STATIC =="
+        echo "   build it: cd $STORMD_SRC && cargo build --release --target x86_64-unknown-linux-musl"
+    fi
+    drop_stale_golden stormdrive
+    drop_stale_golden stormdrive-data
+    drop_stale_golden stormdrive-logs
+fi
+
+if [ -n "${STORMSTORAGE_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # cadvisor — per-container and per-VM resource metrics.
+    #
+    # The measurement half of stormpump#8: limits without measurement are
+    # guesses, and "which workload is hammering the disk" has no answer here
+    # today. cgroup v2 native, so it reads the same hierarchy stormpump writes,
+    # and API-compatible with google/cadvisor so anything that already scrapes
+    # cadvisor works unchanged.
+    #
+    # 9096, not 9095: stormvm has 9095 by its own conventions and predates
+    # this. Two services on one port is a boot that half works.
+    #
+    # Flags, not a config file — hence the argv override.
+    if [ -n "${CADVISOR_BUILT:-}" ]; then
+        service_golden cadvisor 32M "$CADVISOR_SRC" 9096 \
+'# cadvisor takes flags; this file exists so the mount target does.' \
+            /healthz \
+            '"--port", "9096", "--listen-ip", "0.0.0.0"'
+    fi
+
+    service_golden stormstorage 32M "$STORMSTORAGE_SRC" 9093 \
+'# stormstorage under stormd, in a golden.
+listen_addr = "0.0.0.0:9093"
+data_dir    = "/var/lib/stormstorage"'
+else
+    # Say which precondition failed. "no source" when the source is
+    # present and stormd is not sent you looking in the wrong place.
+    if [ -z "${STORMSTORAGE_BUILT:-}" ]; then
+        echo "== stormstorage — SKIPPED: no source at $STORMSTORAGE_SRC =="
+    else
+        echo "== stormstorage — SKIPPED: no stormd at $STORMD_STATIC =="
+        echo "   build it: cd $STORMD_SRC && cargo build --release --target x86_64-unknown-linux-musl"
+    fi
+    drop_stale_golden stormstorage
+    drop_stale_golden stormstorage-data
+    drop_stale_golden stormstorage-logs
+fi
+
+if [ -n "${STORMCONSOLE_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # /healthz, not /api/v1/health — stormconsole's own, confirmed by the
+    # session that built it. The SPA is embedded in the binary, so the golden
+    # is one file plus its config, and it runs on defaults if the config is
+    # absent.
+    service_golden stormconsole 32M "$STORMCONSOLE_SRC" 9094 \
+'# stormconsole under stormd, in a golden.
+listen_addr = "0.0.0.0:9094"
+data_dir    = "/var/lib/stormconsole"' /admin/healthz
+else
+    # Say which precondition failed. "no source" when the source is
+    # present and stormd is not sent you looking in the wrong place.
+    if [ -z "${STORMCONSOLE_BUILT:-}" ]; then
+        echo "== stormconsole — SKIPPED: no source at $STORMCONSOLE_SRC =="
+    else
+        echo "== stormconsole — SKIPPED: no stormd at $STORMD_STATIC =="
+        echo "   build it: cd $STORMD_SRC && cargo build --release --target x86_64-unknown-linux-musl"
+    fi
+    drop_stale_golden stormconsole
+    drop_stale_golden stormconsole-data
+    drop_stale_golden stormconsole-logs
+fi
+
+if [ -n "${STORMLB_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # The L7 half of inbound: the Host-header router over HTTPRoutes that
+    # docs/routing.md calls "the one remaining piece". [router] alone is a
+    # complete config — on a single node the VIP is the node's own address —
+    # and the apiserver, poll interval and TLS posture are its defaults.
+    # /healthz is the router's own, answered for any host no route claims;
+    # 127.0.0.1 is never a route's hostname, so the probe is stable.
+    service_golden stormlb 32M "$STORMLB_SRC" 80 \
+'# stormlb under stormd, in a golden. Router only: the wildcard
+# *.storm1.<zone> resolves to this node, and this demuxes the Host header
+# onto whatever HTTPRoutes declare.
+# `auto`, not the wildcard: 0.0.0.0:80 includes 169.254.169.254, which the
+# metadata service binds, and whichever started second crash-looped on
+# EADDRINUSE with neither log saying they were fighting over a port.
+[router]
+listen = "auto:80"' /healthz
+else
+    if [ -z "${STORMLB_BUILT:-}" ]; then
+        echo "== stormlb — SKIPPED: no source at $STORMLB_SRC =="
+    else
+        echo "== stormlb — SKIPPED: no stormd at $STORMD_STATIC =="
+    fi
+    drop_stale_golden stormlb
+    drop_stale_golden stormlb-data
+    drop_stale_golden stormlb-logs
+fi
+
+if [ -n "${VMIMAGES_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # /healthz, not /api/v1/health: this daemon answers the first and not
+    # the second, and a probe on a path it does not serve restarts a
+    # working process for ever. /readyz is the other door — it reports
+    # whether sbregistry answers — and is deliberately not the liveness
+    # probe: an operator whose registry is down is not a process to kill.
+    #
+    # The registry endpoint is the one thing here that is a site's fact and
+    # not the image's. It is written per cluster; an image cannot know it.
+    service_golden vmimages 32M "$VMIMAGES_SRC" 9099 \
+'# vmimages — the cloud-image catalogue and golden lifecycle, under stormd.
+listen = "0.0.0.0:9099"
+resyncSeconds = 30
+
+[registry]
+# The sbregistry on this node, which is where an imported image belongs.
+#
+# It pointed at forge, the build appliance. That is where goldens are built
+# for the *image*, and it is the wrong place for one imported on a running
+# cluster: this node already runs sbregistry on :5100, the VM that clones the
+# golden runs here, and sending the bytes to another machine means they cross
+# the network twice — out to forge and back as a clone — to land on the disk
+# they started beside. It also makes importing depend on a build box being
+# reachable, which is not a dependency a running cluster should carry.
+#
+# Override per site if goldens really are meant to land centrally.
+endpoint = "http://127.0.0.1:5100"
+
+# No ServiceAccount here — this is a stormd service, not a Pod — so the
+# apiserver is named, and verified against the same CA every other
+# component on this node verifies.
+[kube]
+apiserver = "https://127.0.0.1:6443"
+ca = "/data/stormcert/ca.crt"
+
+[defaults]
+arch = "x86_64"
+# A node that is not this one is found from its Node object
+# (storm.io/stormblock-endpoint) or reached on its address at this port.
+stormblockPort = 9090' /healthz
+else
+    echo "== vmimages — SKIPPED: no source at $VMIMAGES_SRC =="
+    drop_stale_golden vmimages
+    drop_stale_golden vmimages-data
+    drop_stale_golden vmimages-logs
+fi
+
+if [ -n "${STORMVM_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # The console doors: serial, VNC, and the verbs that act on a machine.
+    #
+    # `/healthz` is real — `stormvm-console`'s router serves it beside
+    # `/api/v1/vms` — which matters because a probe on a path a service does
+    # not have restarts a working process for ever.
+    #
+    # Flags, not a config file: `serve` is a subcommand with arguments and
+    # would exit on `--config`, which reads as a service that is broken. The
+    # address is stormvm's own default, spelled out here so changing it is an
+    # edit to this line rather than a surprise from a default moving.
+    #
+    # The run directory is the coupling to the kubelet, which registers every
+    # machine it starts there. Both mount the host's /run, so this restarts
+    # without disturbing a guest and without a cluster to ask.
+    service_golden stormvm 32M "$STORMVM_SRC" 9095 \
+'# stormvm serve takes flags, not this file. Kept so the golden has the
+# same shape as every other service golden.' /healthz \
+'"serve", "--addr", "127.0.0.1:9095", "--run-dir", "/run/stormvm"'
+else
+    echo "== stormvm — SKIPPED: no source at $STORMVM_SRC =="
+    drop_stale_golden stormvm
+    drop_stale_golden stormvm-data
+    drop_stale_golden stormvm-logs
+fi
+
+if [ -n "${STORMIMDS_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # `/admin/health` on 8169, not `/health`.
+    #
+    # stormimds serves two listeners: the metadata API on
+    # 169.254.169.254:80, which has `/health` beside `/latest/meta-data/`,
+    # and the admin API on 127.0.0.1:8169, which has `/admin/health`. The
+    # probe goes to the port this golden declares — 8169 — where `/health`
+    # does not exist, so a working service failed liveness every fifteen
+    # seconds and was restarted with a doubling backoff for ever.
+    #
+    # Which is exactly the failure `service_golden`'s own comment warns
+    # about, on a service that had two health paths and I picked the one on
+    # the other port.
+    # The config stormimds actually reads: two listeners, named.
+    #
+    # The generated `[server] listen` is not a key it has. Its own defaults
+    # are `metadata_bind = 169.254.169.254:80` and `admin_bind =
+    # 127.0.0.1:8169`, and both are stated here rather than left to a default
+    # so the golden says what it binds.
+    service_golden stormimds 32M "$STORMIMDS_SRC" 8169 \
+'# stormimds under stormd, in a golden.
+#
+# Two listeners. The metadata API answers guests on the link-local address
+# every cloud image asks; the admin API is loopback-only, because it is how
+# this node is told things and no guest may reach it.
+[server]
+metadata_bind = "169.254.169.254:80"
+admin_bind = "127.0.0.1:8169"' /admin/health
+else
+    echo "== stormimds — SKIPPED: no source at $STORMIMDS_SRC =="
+    drop_stale_golden stormimds
+    drop_stale_golden stormimds-data
+    drop_stale_golden stormimds-logs
+fi
+
+# ------------------------------------------------------- data containers
+#
+# A data container is a CoW of an empty golden. That is the whole difference
+# between it and a scratch one: the same mechanism, kept rather than thrown
+# away. An empty golden costs almost nothing in the pallet — the builder skips
+# runs of zeros — and every clone of it costs nothing until written.
+#
+# One per service that keeps state, because a container's data is its own.
+#
+# `-data` is what the service writes; `-logs` is what stormd writes about it.
+# Separate volumes rather than a directory inside the data one, because the log
+# volume is meant to be handled on its own: rotated per boot, and scraped into
+# a must-gather before it is reused.
+#
+# One writer each, always. A single shared log volume would be several
+# containers writing one ext4 filesystem at once, which corrupts it — the same
+# rule that governs every other volume on this node.
+for who in stormblock registry; do
+    echo "== $who data — an empty filesystem to be kept =="
+    blank_golden "$who-data" 64M
+done
+
+# Blank goldens for PersistentVolumeClaims, one per size class.
+#
+# A PVC is a CoW clone of one of these — the same mechanism as a data
+# container, kept rather than thrown away. That is what makes a claim cost
+# nothing: the filesystem was made once here, at build time, and every claim
+# after that is a clone that occupies no space until it is written.
+#
+# The alternative is mkfs per claim, which is the slowest thing in a pod start
+# and pointless when the result is byte-identical every time.
+#
+# Sizes are classes, not exact sizes: a claim takes the smallest golden that
+# holds it. Round numbers because a claim for 100 MiB should not mint a new
+# golden — that would put an mkfs back on the pod-start path by the back door.
+# The ladder starts small on purpose.
+#
+# A 1 MiB claim is not a rounding error: a volume holding one config file or
+# one small state file is a real and common shape, and giving it 64 MiB wastes
+# nothing in space — a blank is sparse — but it does waste the *class*. The
+# classes are also the **quota**: a claim rounds up to one and that class is
+# its ceiling, so the ladder is how a claim's size is limited without anyone
+# writing a quota system.
+#
+# Cheap at the bottom, expensive at the top: a blank is carried twice, as the
+# golden and as the slab's clone of it, so 1M+16M+64M+256M+1G costs about
+# 2.6 GB while adding 5G and 10G costs 32 GB — which is what overflowed a
+# 32 GB image. The large classes belong on a node whose data drive is sized
+# for them, not in a test image.
+# Named the way the registry looks them up.
+#
+# sbregistry finds a blank by *name*, derived from its size:
+# `pvc-ext4j-<mib>m`. The image called them `pvc-1M`, so a node with five
+# sealed blanks in front of it reported "0 of 5 blank size(s) sealed — BUILD
+# DEFECT" and formatted every claim on demand. Nothing was missing; the two
+# sides had different names for the same thing and neither could see the
+# other's.
+#
+# The `j` is for the journal these keep, which they do because a blank is
+# cloned and then written.
+for spec in 1M:1 16M:16 64M:64 256M:256 1G:1024; do
+    size=${spec%%:*}; mib=${spec##*:}
+    echo "== blank PVC golden $size =="
+    blank_golden "pvc-ext4j-${mib}m" "$size"
+done
+
+# The engine's own state.
+#
+# An ordinary ext4 filesystem, and the engine reads it *itself* — the same
+# library that builds these goldens, in-process, with no mount, no loop device
+# and no ublk export. So it is the one volume on the node that is never served,
+# which is exactly the point: a data directory on a volume the engine exports
+# is a cycle, and it wedged this node four seconds into every boot.
+#
+# Not in rd.stormblock.mount= for the same reason. Nothing mounts this.
+echo "== stormblock state — what the engine remembers =="
+# The CNI plugin directory, on its own volume.
+#
+# **A hostPath write lands on the node's root filesystem, and that root is a
+# golden sized for the engine, not for payloads.** Cilium's install-cni-binaries
+# copies ~40 MB of plugins into /opt/cni/bin; on a 64 MiB root with 49 MB free
+# it wrote until the filesystem was full, and a full root is a node-down
+# condition — the kubelet could no longer create pod log directories, so every
+# subsequent pod failed to spawn with an error that named neither space nor
+# this path.
+#
+# 256 MiB because the plugins are tens of megabytes and a second CNI alongside
+# Cilium is an ordinary thing to want.
+blank_golden cni-bin 256M
+
+# Tier-0: this node's own certificate authority and the certificates it issues.
+#
+# **A local volume, mounted before the network, and never in the image.** The
+# private key is generated on the node at first boot and never leaves it, so it
+# cannot be baked into an artifact that gets copied to other nodes. Small: a CA
+# and a handful of leaves.
+blank_golden stormcert-data 64M
+
+blank_golden stormblock-state 64M
+
+# What the node is *declared* to be: /state/config/stormcos.toml.
+#
+# `stormcos-manifest` has defined this file since it was written — hostname,
+# pool, labels, [boot], [network] — and no image ever carried a volume for it,
+# so a node's name came from whatever DHCP said and its addressing from the
+# kernel command line. Neither could be *stated*, and the hostname is the node
+# CA's subject CN, so a node that took a different lease came back with an
+# identity that no longer matched its certificate.
+#
+# **Empty, and that is deliberate.** The manifest is per node. Baking one into
+# a golden every node clones would give a fleet one hostname, which is the
+# failure this is meant to end rather than a shortcut to it. `config/` is made
+# here so that whatever writes the manifest — the installer, cloud-init, an
+# operator with an editor — has somewhere to put it on a volume that survives
+# the image.
+#
+# Ships on every profile: a storage appliance has a hostname too.
+echo "== stormcos state — the node's own declaration =="
+GOLDEN_KEY="blank ext4 64M with /config@$(recipe_at $LINENO)"
+if ! golden_unchanged stormcos-state "$GOLDEN_KEY"; then
+MNT=$(mkfs_golden stormcos-state 64M)
+mkdir -p "$MNT/config"
+seal "$MNT"
+golden_source stormcos-state "blank ext4 64M with /config"
+stamp_golden stormcos-state "$GOLDEN_KEY"
+report stormcos-state
+fi
+
+if [ "$PROFILE" != storage ]; then
+# fastetcd keeps a real datastore; the rest keep nothing but their logs.
+#
+# 1 GiB. Sizing is not "how big is the data" — a fastetcd volume has to hold
+# the database *and*, transiently, a raft snapshot, which is a full copy of it,
+# plus the raft log between snapshots. So the floor is roughly
+# 2 x (live data + retained history) + log headroom. For a 100-node cluster
+# the live data is order 100-200 MiB, which puts the working set near 500 MiB
+# before any headroom at all; 512 MiB left nothing for the peaks and a smaller
+# volume filled outright (fastetcd#14). The image is sparse, so an oversized
+# blank costs nothing until it is written.
+echo "== fastetcd data =="
+blank_golden fastetcd-data 1G
+
+for who in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
+    echo "== $who logs =="
+    blank_golden "$who-logs" 64M
+done
+fi
+
+# The web services keep state as well as logs, and both on every profile — a
+# storage appliance is precisely the machine whose drive history matters.
+#
+# One writer each. A single shared volume would be several containers writing
+# one ext4 filesystem at once, which corrupts it: the rule that governs every
+# other volume on this node.
+for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds; do
+    var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
+    [ -n "${!var:-}" ] || continue
+    echo "== $who data and logs =="
+    blank_golden "$who-data" 64M
+    blank_golden "$who-logs" 64M
+done
+
+echo
+echo "goldens in $GOLDENS:"
+ls -la "$GOLDENS"
+
+# Everything this build produced, with a digest each.
+#
+# Printed rather than merely written, because the question it answers — "is the
+# artefact I am testing the one this source produces" — is asked while looking
+# at a build log, not afterwards.
+echo
+echo "== build manifest ($(grep -c . "$MANIFEST") assets) =="
+printf '   %-8s %-28s %-18s %12s  %s\n' KIND NAME DIGEST BYTES FROM
+while IFS=$'\t' read -r kind name sum bytes prov; do
+    [ -n "$kind" ] || continue
+    printf '   %-8s %-28s %-18s %12s  %s\n' "$kind" "$name" "$sum" "$bytes" "$prov"
+done < "$MANIFEST"
+echo "   full manifest: $MANIFEST"
+
+# Keep it. This is the copy that survives the next build.
+#
+# Named by the build it describes and never overwritten: a ledger entry that
+# can be rewritten is not a record, and the entire point is to be able to ask
+# later what a release actually contained rather than what its commits suggest
+# it should have.
+cp "$MANIFEST" "$LEDGER/$BUILD_ID.tsv"
+printf '%s\t%s\t%s\t%s\t%s\n' "$BUILD_ID" "$BUILD_COMMIT" "$BUILD_STARTED" \
+    "$(awk -F'\t' '$1 == "golden"' "$MANIFEST" | wc -l | tr -d ' ')" \
+    "$(awk -F'\t' '$1 == "binary"' "$MANIFEST" | wc -l | tr -d ' ')" \
+    >> "$LEDGER/index.tsv"
+echo "   kept as:        $LEDGER/$BUILD_ID.tsv"
+echo "   ledger holds:   $(grep -c . "$LEDGER/index.tsv" 2>/dev/null || echo 0) build(s)"
+
+# The audit, last, so it sees everything the build produced.
+#
+# **Every build, not on request.** The two failures that made this necessary
+# were both visible in output nobody read: a component at a stale commit
+# printed in the preflight table, and a golden retained by a skip whose key
+# did not cover how it was built. A check that has to be remembered is a check
+# that will be skipped on the run that needed it.
+echo
+if ! audit_goldens; then
+    echo
+    echo "ERROR: the goldens do not match the manifest that describes them."
+    echo "       An image assembled from these would ship something other than"
+    echo "       what this build recorded, which is the failure the manifest exists"
+    echo "       to prevent."
+    exit 1
+fi

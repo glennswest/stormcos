@@ -1,0 +1,61 @@
+# The node services, advertised by name through the router.
+#
+# The universal shape (docs/routing.md): the wildcard *.storm1.g8.lo resolves
+# to the VIP — on a single node, the node itself — and stormlb's router
+# demuxes the Host header using these objects. Nothing here names a node
+# address: `storm.io/backend` is loopback-plus-port, which means "this
+# node's own service" on whichever node the router runs.
+#
+# HTTPRoute rather than an invented kind, because rustkube already serves and
+# status-reconciles gateway.networking.k8s.io — an OpenShift-style Route can
+# become sugar for this later. A route for a *pod* service omits the
+# annotation and names a backendRef; the router resolves it to the Service's
+# clusterIP, which Cilium's kube-proxy replacement makes reachable.
+#
+# Known blocker for real clients: microdns#12 — wildcard answers carry the
+# wildcard as owner name, and strict stub resolvers (macOS, glibc) discard
+# the mismatch. `curl -H 'Host: …' http://<node>/` proves the path until
+# that lands.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: console
+  namespace: default
+  annotations:
+    storm.io/backend: "127.0.0.1:9094"
+spec:
+  hostnames:
+    - console.storm1.g8.lo
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: stormdrive
+  namespace: default
+  annotations:
+    storm.io/backend: "127.0.0.1:9092"
+spec:
+  hostnames:
+    - drive.storm1.g8.lo
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: stormstorage
+  namespace: default
+  annotations:
+    storm.io/backend: "127.0.0.1:9093"
+spec:
+  hostnames:
+    - storage.storm1.g8.lo
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: cadvisor
+  namespace: default
+  annotations:
+    storm.io/backend: "127.0.0.1:9096"
+spec:
+  hostnames:
+    - cadvisor.storm1.g8.lo
