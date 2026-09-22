@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 ### 2026-09-22
+- **feat:** `scripts/check-secrets.py` — a commit carrying key material is
+  refused, as a pre-commit hook (`scripts/install-hooks.sh`, via committed
+  `.githooks/`) and as a CI job. Catches private keys, SSH public keys and
+  certificates, AWS/GitHub/Slack tokens, kubeconfig client keys, JWTs, PKCS#12,
+  key-shaped filenames, and high-entropy `password`/`token`/`secret`
+  assignments — while letting through env references, placeholders, sha256s and
+  argon2 hashes, which a repo documenting authentication has to be able to
+  write. `--self-test` asserts both halves. Verified against the real case: it
+  flags `keys/qe.pub` and `keys/stormcos.pub` as they existed before removal.
+  The rule was already written down; what was missing was anything that
+  noticed, which is why those two sat in the tree for a month. See
+  `docs/SECRETS.md`.
 - **docs:** the golden build process is written down, once, in
   `stormpump/docs/goldens.md` — phases, what the golden key does and does not
   cover, editions, and the failure modes. An audit found that document

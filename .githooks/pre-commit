@@ -1,0 +1,6 @@
+#!/bin/sh
+# Refuse a commit that carries key material. Installed by scripts/install-hooks.sh.
+#
+# Scans the *index*, not the working tree: `git add` followed by an edit leaves
+# the two different, and the commit contains the index.
+exec python3 "$(git rev-parse --show-toplevel)/scripts/check-secrets.py" --staged
