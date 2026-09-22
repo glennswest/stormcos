@@ -13,10 +13,17 @@
 - **chore:** `scripts/build-base-rootfs.sh` and `scripts/build-edition-layer.sh`
   removed. Both were executable and undeprecated, and described the Rocky 10 /
   systemd PID1 / erofs image superseded on 2026-08-23 — the first thing found
-  by anyone grepping this repo for how an image is built. `keys/README.md` said
-  the first of them installed the QE ssh key; it no longer does, and nothing
-  else does either, which the file now says rather than implying the key is
-  live.
+  by anyone grepping this repo for how an image is built.
+- **chore:** `keys/` removed — `qe.pub`, `stormcos.pub` and their README. The
+  README stated that every stormcos image bakes `qe.pub` as `storm`'s
+  `authorized_keys`, so QA could always reach a booted node over SSH with
+  passwordless `sudo`. `build-base-rootfs.sh` was the only thing that ever did
+  that, and it built the superseded image; nothing in the golden build took the
+  job over. The keys were public, so nothing leaked — what was wrong is that
+  the repo documented a live access path for a node that has not had one for a
+  month. A dead credential that claims to be live is worse than no credential:
+  it is relied on, and it is the last thing anyone thinks to check. The only
+  remaining references are in `stormcos_builder`, which is marked obsolete.
 - **feat:** a machine's boothost key is read from SMBIOS — serial first, UUID
   second (#46). A Dell's serial *is* its service tag, so nothing about the
   hardware path changes; a VM has no serial and now boots on its UUID with no
