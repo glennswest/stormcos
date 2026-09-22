@@ -56,10 +56,12 @@ fi
 echo "$NODES" | while IFS='|' read -r id name ed; do
     [ -n "$id" ] || continue
     if ssh -n "$PVE" "qm status $id >/dev/null 2>&1"; then
-        echo "  $id $name already exists — leaving it alone"
-        continue
+        echo "  $id $name exists — checking its identity"
+    else
+        echo "  creating $id $name ($ed)"
+        make_it=yes
     fi
-    echo "  creating $id $name ($ed)"
+    if [ "${make_it:-}" = yes ]; then
     # UEFI, because that is how a stormcos node boots: stormuefi reads the
     # ESP and the boot pallet. A SeaBIOS VM cannot boot one of these images
     # at all, and the failure is a black screen rather than a message.
@@ -82,17 +84,48 @@ echo "$NODES" | while IFS='|' read -r id name ed; do
     # nothing on its disk and falls through to PXE; once it has a release it
     # boots that without asking the network. Same order as the Dell.
     ssh -n "$PVE" "qm set $id --boot order='scsi0;net0'"
+    fi
+    unset make_it
+    # The machine's identity, which is what `boothost/<key>` is keyed on.
+    #
+    # On a Dell that key is the service tag, read from SMBIOS type 1 serial.
+    # Proxmox leaves that field empty and sets only a uuid, so a VM had no
+    # key at all and could not be assigned a release (#46). The initramfs
+    # now falls back to the UUID, which means these boot without this line —
+    # but `boothost/28bae105-e4e5-4a83-99ff-f20f0aecde8e` is not something a
+    # person can read in a list, and this testbed exists to be read.
+    #
+    # So the serial is set to the VM's own name. It lands in exactly the
+    # field a service tag occupies on hardware, so the node reads it the
+    # same way with no special case for virtualisation, and the synonym
+    # becomes `boothost/stormcos-flow-1`.
+    #
+    # base64 because Proxmox requires it for this field. The uuid is carried
+    # forward rather than re-set: replacing smbios1 wholesale would give the
+    # machine a new uuid, and a machine whose identity changes when you name
+    # it is not one you can point a release at.
+    uuid=$(ssh -n "$PVE" "qm config $id | sed -n 's/^smbios1:.*uuid=\([^,]*\).*/\1/p'")
+    b64=$(printf %s "$name" | base64 | tr -d '\n')
+    if [ -n "$uuid" ]; then
+        ssh -n "$PVE" "qm set $id --smbios1 uuid=$uuid,serial=$b64,base64=1"
+    else
+        ssh -n "$PVE" "qm set $id --smbios1 serial=$b64,base64=1"
+    fi
 done
 
 echo
-echo "created. Each VM still needs a boothost synonym before it can boot a release:"
+echo "created. Each carries its name as its SMBIOS serial, which is the field a"
+echo "service tag occupies on hardware — so the node reads its own key the same"
+echo "way whether it is a Dell or a VM (#46)."
 echo
-echo "  the synonym is keyed on the Dell's *service tag*, and a VM has none."
-echo "  Its stable identity here is the MAC on net0:"
+echo "Point each one at a release:"
 echo
-ssh -n "$PVE" "for id in 140 141 142 143; do
-    qm config \$id 2>/dev/null | sed -n \"s/^net0: virtio=\\([^,]*\\).*/  \$id \\1/p\"
-done"
+echo "$NODES" | while IFS='|' read -r id name ed; do
+    [ -n "$id" ] || continue
+    echo "  curl -s -X PUT -H 'Content-Type: application/json' \\"
+    echo "    -d '{\"volume\":\"stormcos-sno-<version>\",\"label\":\"<version>\"}' \\"
+    echo "    \$ENGINE/api/v1/synonyms/boothost/$name"
+done
 echo
-echo "  Decide what a VM's boothost key is (stormcos#46) before pointing"
-echo "  releases at these, rather than inventing one per machine by hand."
+echo "The two editions need two releases: build each with EDITION=cilium and"
+echo "EDITION=flowsdn, and give each pair the matching one."

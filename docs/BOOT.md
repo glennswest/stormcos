@@ -197,9 +197,43 @@ A machine has to be told, and the honest question is where that decision lives.
 It is a fleet decision — *this box runs 10.22* — so it belongs next to the
 images, not in the network.
 
-It is keyed on the **service tag**, because that identifies the machine rather
-than one of its network cards and survives a card being swapped, which a MAC
-does not. A synonym in a `boothost` namespace is the decision written down:
+It is keyed on the machine's **identity**, which the node reads for itself from
+SMBIOS in this order:
+
+| | where | who has one |
+|---|---|---|
+| 1 | SMBIOS type 1 **serial** — `/sys/class/dmi/id/product_serial` | a Dell: this *is* the service tag |
+| 2 | SMBIOS type 1 **UUID** — `/sys/class/dmi/id/product_uuid` | every hypervisor sets one |
+| 3 | nothing — the boot stops and says so | |
+
+Serial first, so a name somebody assigned wins over a generated one:
+`boothost/stormcos-flow-1` is readable in a list and
+`boothost/28bae105-e4e5-4a83-99ff-f20f0aecde8e` is not.
+
+**Not a MAC**, on purpose. A MAC identifies one of the machine's network cards
+rather than the machine: a box with two NICs has two identities, and replacing
+a card changes who the machine is for no reason anybody would expect. The
+serial and the UUID are both one per machine and survive a card being swapped.
+
+Placeholder serials — `Not Specified`, `Default string`, `To Be Filled By
+O.E.M.` — are rejected rather than used. They are what firmware writes when it
+has nothing to say, and every VM from one hypervisor answering the same string
+would have them claiming each other's images.
+
+**Giving a VM a readable key.** Proxmox sets only a UUID, so a VM boots on
+rule 2 with no configuration at all. To get a name instead, put it in the same
+field a service tag occupies on hardware — then nothing on the node special-
+cases virtualisation:
+
+```
+qm set <id> --smbios1 uuid=<its existing uuid>,serial=$(printf %s <name> | base64),base64=1
+```
+
+Carry the existing `uuid=` forward rather than replacing `smbios1` wholesale: a
+machine that is given a new UUID when you name it is not one you can point a
+release at. `scripts/make-testbed.sh` does this for the testbed VMs.
+
+A synonym in a `boothost` namespace is the decision written down:
 
 ```
 POST /api/v1/synonyms                  boothost/C2NR0Q2 -> stormcos-sno-10.22

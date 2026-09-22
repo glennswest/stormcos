@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 ### 2026-09-22
+- **feat:** a machine's boothost key is read from SMBIOS — serial first, UUID
+  second (#46). A Dell's serial *is* its service tag, so nothing about the
+  hardware path changes; a VM has no serial and now boots on its UUID with no
+  configuration at all. `make-testbed.sh` additionally sets each VM's name as
+  its serial, in the same field a service tag occupies, so `boothost/` keys are
+  readable and the node needs no special case for virtualisation.
+- **docs:** BOOT.md says what identifies a machine, in one place, for hardware
+  and VMs both — including why it is not a MAC.
 - **feat:** `scripts/make-testbed.sh` — four VMs on pve, two per edition, for
   the multi-node case a single node cannot test. A pod network on one node is
   a bridge and some veths; on two it is encapsulation, two agents that have to
