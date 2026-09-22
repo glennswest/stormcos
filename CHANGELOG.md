@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 ### 2026-09-22
+- **feat:** stormipmi joins the image as an **optional** component — golden
+  (64M), `spec` stanza with the `stormcertdata` mount, `-data`/`-logs` in the
+  data and system halves, cmdline mounts — and no start line: bare-metal host
+  management runs only on a node given `start stormipmi`. Port 9097, probe
+  `/healthz`.
 - **feat:** `add-component.py --optional` — bundle a component (golden,
   `spec`, `-data`/`-logs`) without a start line, so it ships in every standard
   image and runs only on a node given `start <name>`. Tested in

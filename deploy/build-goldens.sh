@@ -98,6 +98,7 @@ VMIMAGES_SRC="${VMIMAGES_SRC:-/root/vmcloud-image-operator}"
 STORMVM_SRC="${STORMVM_SRC:-/root/stormvm}"
 FLOWSDN_SRC="${FLOWSDN_SRC:-/root/flowsdn}"
 STORMIMDS_SRC="${STORMIMDS_SRC:-/root/stormimds}"
+STORMIPMI_SRC="${STORMIPMI_SRC:-/root/stormipmi}"
 
 # Which pod network this image carries.
 #
@@ -287,6 +288,7 @@ sc|$SC_SRC|sc|no
 vmimages|$VMIMAGES_SRC|vmimages|no
 stormvm|$STORMVM_SRC|stormvm|no
 stormimds|$STORMIMDS_SRC|stormimds|no
+stormipmi|$STORMIPMI_SRC|stormipmi|no
 "
 if [ "$EDITION" = flowsdn ]; then
     # Two binaries from one tree: the agent that runs on every node and the
@@ -896,6 +898,7 @@ STORMLB_BUILT="$HAVE_stormlb"
 VMIMAGES_BUILT="$HAVE_vmimages"
 STORMVM_BUILT="$HAVE_stormvm"
 STORMIMDS_BUILT="$HAVE_stormimds"
+STORMIPMI_BUILT="$HAVE_stormipmi"
 GOLDENS="$BUILD/goldens"
 
 mkdir -p "$GOLDENS"
@@ -2469,6 +2472,36 @@ spec    stormimds
   share     uts
   mount     stordata /var/lib/stormimds
   mount     storlogs /var/log/stormd
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
+if [ -n "${STORMIPMI_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# stormipmi — bare-metal host management: the metal3-compatible
+# BareMetalHost controller (Redfish, IPMI 2.0), power and boot for the
+# fleet's physical machines, and (Phase 3) the always-on SOL console. It
+# needs the apiserver and UDP 623 / HTTPS to the BMC networks, which is why
+# it is `profile host`. Opt-in: a cluster that manages bare metal starts it
+# on one node.
+volume  storm      /pallets/stormipmi
+volume  stormdata  /data/stormipmi
+volume  stormlogs  /logs/stormipmi
+# Optional: bundled, NOT started by default. A node that runs it is
+# given `start   stormipmi` in a boot.d file.
+spec    stormipmi
+  domain    container
+  root      storm
+  profile   host
+  share     uts
+  mount     stormdata /var/lib/stormipmi
+  mount     stormlogs /var/log/stormd
+  # The CA this node verifies the apiserver with — its config names
+  # /data/stormcert/ca.crt. vmimages crash-looped without this mount, with
+  # nothing saying why; read-only, as every service mounts it.
+  mount     stormcertdata /data/stormcert ro
   logs      combined
   argv      /stormd
 UNIT
@@ -5254,6 +5287,34 @@ else
     drop_stale_golden stormimds-logs
 fi
 
+if [ -n "${STORMIPMI_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # The REST API (host power, the stormview feed, later the console) on
+    # :9097. /healthz, not /readyz: /readyz says whether its CRDs are in yet,
+    # and an operator waiting on the apiserver is not a process to restart.
+    # 64M: the static binary is ~16 MB and ext4 wants ~2.2x.
+    service_golden stormipmi 64M "$STORMIPMI_SRC" 9097 \
+'# stormipmi — bare-metal host management, under stormd.
+# Top-level keys are its config file (camelCase), not a [server] table: the
+# binary refuses unknown fields and exits 78 on a config it cannot run.
+listen = "0.0.0.0:9097"
+dataDir = "/var/lib/stormipmi"
+
+# No ServiceAccount — a stormd service, not a Pod — so the apiserver is
+# named and verified against the node CA, as vmimages does.
+[kube]
+apiserver = "https://127.0.0.1:6443"
+ca = "/data/stormcert/ca.crt"
+
+[power]
+softOffTimeoutSeconds = 180
+pollSeconds = 30' /healthz
+else
+    echo "== stormipmi — SKIPPED: no source at $STORMIPMI_SRC =="
+    drop_stale_golden stormipmi
+    drop_stale_golden stormipmi-data
+    drop_stale_golden stormipmi-logs
+fi
+
 # ------------------------------------------------------- data containers
 #
 # A data container is a CoW of an empty golden. That is the whole difference
@@ -5408,7 +5469,7 @@ fi
 # One writer each. A single shared volume would be several containers writing
 # one ext4 filesystem at once, which corrupts it: the rule that governs every
 # other volume on this node.
-for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds; do
+for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi; do
     var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
     [ -n "${!var:-}" ] || continue
     echo "== $who data and logs =="
