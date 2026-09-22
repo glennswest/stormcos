@@ -1,6 +1,16 @@
 # Changelog
 
 ## [Unreleased]
+### 2026-09-22
+- **feat:** `scripts/make-testbed.sh` — four VMs on pve, two per edition, for
+  the multi-node case a single node cannot test. A pod network on one node is
+  a bridge and some veths; on two it is encapsulation, two agents that have to
+  agree about who owns which address, and a datapath that has to survive one
+  of them restarting. Two per edition and both editions at once, because a
+  difference seen between two runs on one pair is as likely to be the run as
+  the edition. They cannot boot a release yet: the boothost synonym is keyed
+  on a service tag and a VM has none (#46).
+
 ### 2026-09-21
 - **docs:** 11.03 — the node has a pod network again. 11.02 booted, took a
   lease and reported `Ready` while Cilium sat at "unable to determine direct
