@@ -66,6 +66,30 @@ STORMLB_SRC="${STORMLB_SRC:-/root/stormlb}"
 # Defined here rather than beside the section that uses them: the preflight
 # table below names every source, so every source has to exist by then.
 RUSTKUBE_SRC="${RUSTKUBE_SRC:-/root/rustkube}"
+# The manifests this build installs, in this repo beside the script.
+#
+# This was `$STORMPUMP_SRC/deploy/manifests`, and when the build system moved
+# from stormpump to stormcos that directory stopped existing. The reference
+# was a *guard* — `if [ -d ... ]` around the whole certificate plane — so
+# nothing failed: stormcert-agent, stormcertctl and the apiserver's static
+# manifests were silently not built, the release composed and published
+# without them, and the node booted with an apiserver that came up and never
+# bound a port, because it had no certificates and nothing said so.
+#
+# Named once, and checked below rather than assumed, so moving it again
+# breaks loudly instead of quietly.
+MANIFESTS_DIR="${MANIFESTS_DIR:-$(cd "$(dirname "$0")" && pwd)/manifests}"
+if [ ! -d "$MANIFESTS_DIR" ] || [ -z "$(ls "$MANIFESTS_DIR"/*.yaml 2>/dev/null)" ]; then
+    echo "ERROR: no manifests at $MANIFESTS_DIR" >&2
+    echo "       The apiserver golden carries the certificate plane" >&2
+    echo "       (stormcert-agent, stormcertctl) and the static manifests from" >&2
+    echo "       there. Without them a node boots an apiserver that never binds" >&2
+    echo "       a port, because it has no certificates -- and that is what" >&2
+    echo "       shipped as 11.24, silently, when this path still named a" >&2
+    echo "       directory in the stormpump repo that the build had moved out of." >&2
+    echo "       Set MANIFESTS_DIR, or check out this repo properly." >&2
+    exit 1
+fi
 STORMCERT_SRC="${STORMCERT_SRC:-/root/stormcert}"
 STORMCOREDNS_SRC="${STORMCOREDNS_SRC:-/root/stormcoredns}"
 CADVISOR_SRC="${CADVISOR_SRC:-/root/cadvisor}"
@@ -4403,7 +4427,7 @@ CONF
         # socket rather than the hubble-peer Service, and carries the boot
         # tolerations. `hubble.relay.enabled` is false in those values
         # deliberately. Same for 80-coredns, 85-routes and 90-*.
-        if [ -d "$STORMPUMP_SRC/deploy/manifests" ]; then
+        if [ -d "$MANIFESTS_DIR" ]; then
             mkdir -p "$stage/usr/bin"
             # The certificate plane, in the apiserver's own image.
             #
@@ -4446,7 +4470,7 @@ CONF
             # three causes away as the operator crash-looping on a literal
             # "$(CILIUM_DEBUG)". A manifest the applier will refuse must
             # refuse the build instead, here, with the file named.
-            python3 - "$STORMPUMP_SRC"/deploy/manifests/*.yaml << 'STRICT' || exit 1
+            python3 - "$MANIFESTS_DIR"/*.yaml << 'STRICT' || exit 1
 import sys, yaml
 class Strict(yaml.SafeLoader): pass
 def mapping(loader, node, deep=False):
@@ -4470,7 +4494,7 @@ if bad:
     sys.exit(1)
 STRICT
             mkdir -p "$stage/etc/kubernetes/manifests.d"
-            cp "$STORMPUMP_SRC"/deploy/manifests/*.yaml "$stage/etc/kubernetes/manifests.d/" 2>/dev/null || true
+            cp "$MANIFESTS_DIR"/*.yaml "$stage/etc/kubernetes/manifests.d/" 2>/dev/null || true
             n=$(ls "$stage/etc/kubernetes/manifests.d" 2>/dev/null | wc -l)
             echo "   apiserver: $n cluster manifest file(s) baked in"
         fi

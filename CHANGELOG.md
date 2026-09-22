@@ -558,3 +558,13 @@
 - **fix:** the test fixture named port 9099, which `vmimages` later claimed,
   so every test failed on "port already in use" for a reason unrelated to what
   it checks. It finds a free port instead.
+- **fix(goldens):** the manifests directory is named once, resolved against
+  this repo, and its absence is now a hard failure. It was
+  `$STORMPUMP_SRC/deploy/manifests`, and moving the build system out of
+  stormpump deleted that directory — but the reference was a *guard*
+  (`if [ -d … ]`) wrapped around the whole certificate plane, so nothing
+  failed. `stormcert-agent`, `stormcertctl` and the apiserver's static
+  manifests were silently not built, and 11.24 composed, published and booted
+  with an apiserver that came up and never bound a port because it had no
+  certificates. Same shape as every other bad day here: not a step that fails,
+  a step that quietly does nothing.
