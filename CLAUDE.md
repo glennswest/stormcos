@@ -48,9 +48,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 0. In flight — 2026-09-23 (owner's asks, in this order)
 
-- [ ] **Disk layout**: data half last and growable (stormblock, committed); 11.34
-      building; reinstall the R230 onto it (wipe OK'd: "nothing matters on the
-      node") and re-verify persistence.
+- [x] **Disk layout** (stormblock v16.1.0, release 11.34): system 116 GiB at the
+      front, data 1.7 TB last with 4x in-place growth room. Reinstalled on the
+      R230; a hard power cut kept a ConfigMap; boots local. Local cold-boot
+      (ESP/kernel on disk) is stormblock#123; A/B is the running-upgrade path.
 - [ ] **PVCs**: service data containers (`*-data`, `*-state`) must be listed as
       PVCs, and ordinary Kubernetes PVCs must bind and mount ("it makes it
       impossible to use normal kube applications"). Found: 1 StorageClass, 0 PV,
