@@ -13,95 +13,48 @@ python3 deploy/compose-release.py --version <v> --publish --boothost <tag>
 
 Builds run on `dev.g8.lo`, never on the Mac. See the cross-project `CLAUDE.md`.
 
-## Where things stand — 2026-09-22
+## Where things stand — 2026-09-23
 
-**11.28** is the last release booted and verified on the Dell (`C2NR0Q2`,
-`192.168.30.2`). **11.29 is built and published but has never booted**, and
-`boothost/C2NR0Q2` is deliberately still pointing at 11.28 so that tomorrow's
-first test — a boot from local disk — is not confounded by a new release
-arriving underneath it. Repoint it only after that test has an answer.
+**Persistence works.** The Dell (`C2NR0Q2`, `192.168.30.2`) runs **11.33**,
+installed on its own `sda`, and boots from it without claiming from forge. A
+ConfigMap written 15 s before a hard BMC power cut survived, and fastetcd reads
+back its raft state. `boothost/C2NR0Q2` → 11.33.
 
-The node is **powered off** and is to stay off.
+What it took (stormblock v16.0.1, #118 closed): the survey refused a drive with
+a lone system slab; a seeded data half's records were never written locally;
+`volumes.dat` could not decode a volume with no owner; seeding persisted per
+extent (383 s, past the 300 s root wait); ublk devices were write-through, so
+`fsync` never flushed (fastetcd's redb corrupted on the first real power cut).
 
-11.29 carries **rustkube b694194 (v0.14.0 + Cross.toml)**, which is a large
-step for the VM story and has not been exercised at all:
+11.29 and 11.30 were built on kernel 6.17.1 by accident (#56). Every build since
+pins `KERNEL=7.2.5-100.fc43`, and the signed RPMs are in
+`/build/cache/kernel/7.2.5-100.fc43`. Build with:
 
-- a **VirtualMachine controller** with start/stop/restart verbs (`66b774b`) —
-  until now nothing turned a definition into an instance, which is what the
-  console's "wanted running, no instance" detail was reporting
-- the **scheduler places VirtualMachineInstances** (`b3337a0`)
-- **custom resources are keyed by API group, with migration** (`2cc19ec`) —
-  this rewrites `/registry/...` key layout, so it interacts directly with the
-  persistence question below and should be kept in mind when reading it
-- a CRD written by apply is registered and established (`9837250`)
+```bash
+EDITION=cilium KERNEL=7.2.5-100.fc43 ./deploy/build-goldens.sh
+```
 
-It also carries the qemu display fix: the golden now has six display modules
-rather than two.
+Watching a boot: `/build/assets/sol/capture.sh` on dev (one capture at a time;
+a leftover session exhausts the iDRAC and even `chassis power` is refused).
+`/build/assets/sol/type.sh` types into the console. The ssh session on the node
+is a container: the real disk is `/proc/<adopt-ublk pid>/root/dev/sda`, and
+PID 1's mounts are under `/proc/1/root`. Never `pgrep -f`/`pkill -f` a string
+that is in your own command line.
 
-Landed today: the build system moved here from stormpump; `--locked` builds; a
-secrets pre-commit gate; VGA ROMs and `virtio-vga` (display works); stormlb's
-loopback bind; `/api/version` and `StormCOS <release>` in the masthead, sourced
-from `nodeInfo.osImage`; one row per machine in the console; the display,
-secure boot, node pin and network binding all editable; Console on the row with
-right-click for doors and full screen; stormrfb selectable beside noVNC.
+fastetcd's corrupted DB from the first test is kept at
+`/data/fastetcd/corrupt-20260923-152848`.
 
 ## Next — in order
 
-### 1. Does anything survive a boot? (blocking everything else)
+### 1. Changing release on an installed node (stormblock#122, stormbootx#11)
 
-**Diagnosis settled 2026-09-23, from a boot captured on SOL (stormblock#118).**
-The node never ran from its disk. The initramfs said:
-
-    /dev/sda has no 'stormpump' volume - asking http://192.168.31.202:9090 instead
-      /dev/sda is already a stormblock slab - leaving it
-      no local drive to take; writes stay on the appliance
-
-`sda` carries one empty *system* slab across the whole 2 TB, left by an older
-flow-over, and the survey refused any drive that was not both halves. So every
-boot ran from a fresh `boothost-C2NR0Q2` claim on forge, and every `-data`
-volume started as it was built.
-
-Fixed in stormblock (commits 6560468..): the survey takes a drive with no data
-slab (no identity on it); a freshly laid data half is seeded, with its records
-written to the local data slab; `volumes.dat` could not decode a volume with no
-owner (bincode + `skip_serializing_if`); the drain never freed what it moved.
-**11.31 is being built with these** — first boot will lay `sda` and flow over;
-the *second* boot should come up from local disk with data intact. Test: write a
-marker ConfigMap after the first boot, wait for `Flow-over complete` in the
-engine log, power-cycle, check the marker.
-
-Watching a boot: `/build/assets/sol/capture.sh` on dev attaches SOL (cipher
-suite 17) and logs to `/build/assets/sol/`, *before* the power event. The ssh
-session on the node is a container whose `/dev/sda` is **not** the disk (it
-was an empty file); use `/proc/<adopt-ublk pid>/root/dev/sda`.
-
-Still open: upgrading onto an already-laid disk (the update path keeps the data
-slab but does not adopt its records over the new release's clones — seeding is
-off there); stormblock#119 claim clones never collected; #120, #121.
-
-**Nothing persists across a power cycle today.** A marker ConfigMap written and
-then cycled on the *same* release (11.28 → 11.28) was gone afterwards, along
-with every VM, VMI and Secret.
-
-Two candidate causes, not yet separated:
-
-1. **The install re-clones blank data volumes every boot.** Every release
-   composes a blank `fastetcd-data` golden; if the install clones it over the
-   existing volume, etcd starts empty and fastetcd is behaving correctly. This
-   would be a bug here, in the install path.
-2. **fastetcd does not read back its raft state.** On start it logs
-   `get_initial_state ... last_applied=None committed=None last_log_id=None`
-   and then `Initialize`s a fresh cluster, while
-   `/data/fastetcd/fastetcd/fastetcd.redb` is 8.1 MB on a slab that does
-   persist (sibling directories carry mtimes from earlier boots).
-
-**This machine has never booted from local disk** — every power cycle is a
-network boot that installs the release fresh, so "reboot" and "reinstall" have
-so far been the same event. The test that separates the two causes is a boot
-from local disk with no install. Run that first.
-
-Tracked as fastetcd#25, with the attribution corrected in a comment: do not
-treat it as fastetcd's bug until (1) is ruled out.
+Once a node has flowed over, the probe boots its disk whenever the volume names
+match, while stormbootx still loads the *new* release's kernel and initramfs
+from its claim. So a release change is currently half-applied, and the update
+path does not adopt the kept data half. Build the boot intent (install / local /
+auto, stormbootx#11) and the data-half adoption (stormblock#122) before
+repointing boothost to a different release. Test the way #118 was tested: a
+marker, a release change, a power cycle, and the marker still there.
 
 ### 2. Upgrades have never been tested
 

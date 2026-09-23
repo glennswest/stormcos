@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 ### 2026-09-23
+- **fix:** persistence across a power cycle, verified on the R230 (stormblock#118,
+  fixed in stormblock v16.0.1). 11.31 through 11.33 were built to test it; 11.33 is
+  the release the node runs. The node now installs itself onto its disk (flow-over)
+  and boots from it: a ConfigMap written 15 s before a hard power cut survives,
+  and fastetcd reads back its raft state. All builds pin kernel 7.2.5-100.fc43
+  (#56).
 - **fix(goldens):** a kernel fetch stages beside the tree and swaps only once
   the RPMs are in hand, signature-verified, unpacked and depmod'ed. It used to
   clear `kernel-root` and `kernel-rpms` first, so a fetch the mirrors could no
