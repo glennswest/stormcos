@@ -46,6 +46,19 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 0. In flight — 2026-09-23 (owner's asks, in this order)
+
+- [ ] **Disk layout**: data half last and growable (stormblock, committed); 11.34
+      building; reinstall the R230 onto it (wipe OK'd: "nothing matters on the
+      node") and re-verify persistence.
+- [ ] **PVCs**: service data containers (`*-data`, `*-state`) must be listed as
+      PVCs, and ordinary Kubernetes PVCs must bind and mount ("it makes it
+      impossible to use normal kube applications"). Found: 1 StorageClass, 0 PV,
+      0 PVC, 0 CSIDriver on the node.
+- [ ] **VM disks**: adding a drive does not work, is not hotplug, and the VM never
+      comes back after the "reboot required".
+- [ ] **VM snapshots**, in preparation for live migration.
+
 ### 1. Changing release on an installed node (stormblock#122, stormbootx#11)
 
 Once a node has flowed over, the probe boots its disk whenever the volume names
