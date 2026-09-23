@@ -1,6 +1,13 @@
 # Changelog
 
 ## [Unreleased]
+### 2026-09-23
+- **fix(goldens):** a kernel fetch stages beside the tree and swaps only once
+  the RPMs are in hand, signature-verified, unpacked and depmod'ed. It used to
+  clear `kernel-root` and `kernel-rpms` first, so a fetch the mirrors could no
+  longer satisfy (7.2.5, the kernel 11.28 runs) destroyed the only copy. It
+  now looks in `/build/cache/kernel/<nvr>` first and keeps what it built on
+  there (#56).
 ### 2026-09-22
 - **feat:** stormipmi joins the image as an **optional** component — golden
   (64M), `spec` stanza with the `stormcertdata` mount, `-data`/`-logs` in the

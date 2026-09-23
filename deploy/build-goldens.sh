@@ -3562,8 +3562,14 @@ KROOT="$BUILD/kernel-root"
 
 if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     echo "== kernel — fetching $KERNEL =="
-    rm -rf "$KROOT"; mkdir -p "$KROOT"
-    DL="$BUILD/kernel-rpms"; mkdir -p "$DL"; rm -f "$DL"/*.rpm
+    # **Nothing is removed until its replacement is in hand.** This cleared the
+    # tree and the RPMs first and downloaded second, so a fetch that failed —
+    # the mirrors had moved past 7.2.5, the kernel the Dell runs — destroyed
+    # the only copy of that kernel on the box and left a build that could not
+    # go forward or back (stormcos#56). Staged beside it, swapped on success.
+    KSTAGE="$BUILD/kernel-root.new"
+    DL="$BUILD/kernel-rpms.new"
+    rm -rf "$KSTAGE" "$DL"; mkdir -p "$KSTAGE" "$DL"
     # Resolve to one exact version first, then download that.
     #
     # `dnf download kernel-core` for a releasever brings whatever the repos
@@ -3583,16 +3589,33 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
                echo "   $KERNEL resolves to $NVR" ;;
     esac
     SEL="kernel-core-$NVR kernel-modules-core-$NVR kernel-modules-$NVR"
-    # shellcheck disable=SC2086
-    ( cd "$DL" && dnf $REL download $SEL >/dev/null 2>&1 ) || {
-        echo "   ERROR: cannot download $SEL" >&2; exit 1; }
-    for r in "$DL"/*.rpm; do ( cd "$KROOT" && rpm2cpio "$r" | cpio -idm --quiet ); done
+    # The cache first: a kernel a release shipped has to stay buildable after
+    # the mirrors drop it, and /build/cache is where fetched assets live.
+    # Koji keeps every build (data/signed/<key>/) when the mirrors do not.
+    KCACHE="/build/cache/kernel/$NVR"
+    if [ -f "$KCACHE/kernel-core-$NVR.x86_64.rpm" ]; then
+        cp "$KCACHE"/kernel-core-"$NVR".x86_64.rpm "$KCACHE"/kernel-modules-core-"$NVR".x86_64.rpm \
+           "$KCACHE"/kernel-modules-"$NVR".x86_64.rpm "$DL"/ \
+            || { echo "   ERROR: $KCACHE is incomplete for $NVR" >&2; exit 1; }
+        echo "   from $KCACHE"
+    else
+        # shellcheck disable=SC2086
+        ( cd "$DL" && dnf $REL download $SEL >/dev/null 2>&1 ) || {
+            echo "   ERROR: cannot download $SEL — if the mirrors have dropped it, put the" >&2
+            echo "          signed RPMs from kojipkgs .../data/signed/<key>/x86_64/ in $KCACHE" >&2
+            rm -rf "$KSTAGE" "$DL"; exit 1; }
+    fi
+    # Signed by a key this host trusts, or not used. A kernel is the one
+    # artefact every other byte of the image runs under.
+    rpm -K "$DL"/*.rpm | grep -v "digests signatures OK" | grep . && {
+        echo "   ERROR: kernel RPMs failed signature verification" >&2; rm -rf "$KSTAGE" "$DL"; exit 1; }
+    for r in "$DL"/*.rpm; do ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ); done
     # Exactly one tree was asked for; if more than one is here the fetch did
     # not do what it was told, and guessing which to use is how this went
     # wrong before.
-    KVER=$(ls "$KROOT/lib/modules")
+    KVER=$(ls "$KSTAGE/lib/modules")
     if [ "$(printf '%s\n' "$KVER" | wc -l)" -ne 1 ]; then
-        echo "   ERROR: $KROOT holds more than one kernel after fetching $NVR:" >&2
+        echo "   ERROR: $KSTAGE holds more than one kernel after fetching $NVR:" >&2
         printf '%s\n' "$KVER" | sed 's/^/     /' >&2
         exit 1
     fi
@@ -3600,8 +3623,14 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # install time, which extracting the payload skips. Without the tables the
     # initramfs cannot close the driver set, and that ships a node with no
     # network.
-    depmod -b "$KROOT" "$KVER" 2>/dev/null || { echo "   ERROR: depmod failed for $KVER" >&2; exit 1; }
-    [ -f "$KROOT/lib/modules/$KVER/vmlinuz" ] || { echo "   ERROR: no vmlinuz in $KVER" >&2; exit 1; }
+    depmod -b "$KSTAGE" "$KVER" 2>/dev/null || { echo "   ERROR: depmod failed for $KVER" >&2; exit 1; }
+    [ -f "$KSTAGE/lib/modules/$KVER/vmlinuz" ] || { echo "   ERROR: no vmlinuz in $KVER" >&2; exit 1; }
+    # Everything checked: now, and only now, the old tree goes.
+    rm -rf "$KROOT" "$BUILD/kernel-rpms"
+    mv "$KSTAGE" "$KROOT"
+    mv "$DL" "$BUILD/kernel-rpms"
+    # And the cache keeps what this release is built on.
+    mkdir -p "$KCACHE" && cp -n "$BUILD/kernel-rpms"/*.rpm "$KCACHE"/ 2>/dev/null || true
     cp "$KROOT/lib/modules/$KVER/vmlinuz" "$BUILD/vmlinuz"
     date -u +%Y-%m-%dT%H:%M:%SZ > "$KROOT/.fetched"
     MODROOT="$KROOT"
