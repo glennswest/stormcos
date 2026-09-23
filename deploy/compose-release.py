@@ -159,6 +159,19 @@ def detach(engine, export_id):
 BLOB_DIGESTS = {}
 
 
+def default_build_root():
+    """Where the build writes, resolved exactly as `build-goldens.sh` does.
+
+    Kept identical to that script on purpose. Two places deciding this
+    independently is what let a build and a compose disagree about which
+    goldens a release was made from.
+    """
+    for p in ("/build/stormcos", "/build/stormpump"):
+        if os.path.isdir(p):
+            return p
+    return "/build/stormcos" if os.path.isdir("/build") else os.getcwd()
+
+
 def built_goldens(build_root, engine):
     """The goldens this build wrote, as volumes.
 
@@ -701,8 +714,15 @@ def main():
     # not an edit.
     ap.add_argument("--subsystem",
                     default=os.environ.get("STORMBLOCK_NQN", "nqn.2026-09.lo.g16:stormcos"))
-    ap.add_argument("--build-root",
-                    default=os.environ.get("STORM_BUILD_ROOT", "/build/stormpump"))
+    # The root the build actually wrote to, resolved the same way it resolves
+    # it. These were two separate constants -- the build preferring
+    # /build/stormcos and this defaulting to /build/stormpump -- and they
+    # diverged silently the moment the first directory came into existence:
+    # the build wrote its goldens and its map to one root while the compose
+    # read a map from the other, left over from the previous day. A release
+    # then composed from stale goldens and said nothing, because every name it
+    # looked up was present in the old map.
+    ap.add_argument("--build-root", default=os.environ.get("STORM_BUILD_ROOT", default_build_root()))
     ap.add_argument("--layout", choices=("full", "slim"), default="full",
                     help="slim: lay down only the pallet firmware reads, and put "
                          "everything else in the slabs once")
@@ -766,6 +786,29 @@ def main():
                 member_vol[(p["name"], m["name"])] = (g["id"], None)
                 blob_of[(p["name"], m["name"])] = g["id"]
                 continue
+            # A golden is a volume. There is no image file to fall back to.
+            #
+            # `build-goldens.sh` writes every golden straight into its volume;
+            # nothing produces `build/goldens/<name>.img` any more. So a golden
+            # missing from the map means the build did not make it -- and
+            # reaching for the file turned that into `FileNotFoundError:
+            # build/goldens/stormipmi.img`, which names a path that is not
+            # supposed to exist and sends you looking for a missing file
+            # instead of a missing golden.
+            #
+            # It hid a worse thing than it reported: the build and the compose
+            # had diverged about which root they use, so the map being read was
+            # the previous day's. Every name still in that map resolved
+            # happily, and only the one golden added since failed -- as a file
+            # error. A release composed from stale goldens and said nothing.
+            if "/goldens/" in f or os.path.basename(os.path.dirname(f)) == "goldens":
+                sys.exit(
+                    f"golden '{m['name']}' is not in {args.build_root}/build/"
+                    f"golden-volumes.tsv, so this build did not make it.\n"
+                    f"  A golden is a volume; there is no image file to use instead.\n"
+                    f"  Either build it, or check that the build wrote to the root this\n"
+                    f"  compose is reading -- they must be the same one."
+                )
             if f not in blobs:
                 blobs[f] = blob_volume(engine, f, args.subsystem)
             member_vol[(p["name"], m["name"])] = (blobs[f][0], blobs[f][1])

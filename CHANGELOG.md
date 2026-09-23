@@ -587,3 +587,16 @@
   as though it were a complete answer. `qemu-device-display-virtio-gpu-pci` and
   `-qxl` are now installed on dev; the check names the packages when one is
   missing.
+- **fix(compose):** the composer resolves `--build-root` the same way
+  `build-goldens.sh` does. They were two independent constants — the build
+  preferring `/build/stormcos`, the composer hardcoding `/build/stormpump` —
+  and diverged silently the moment the first directory existed: the build
+  wrote goldens and its map to one root while the compose read the previous
+  day's map from the other. Every name still in the old map resolved happily,
+  so **11.29 was composed from stale goldens** and said nothing.
+- **fix(compose):** a golden missing from the volume map is now a hard error
+  naming the golden. Goldens are volumes — nothing produces
+  `build/goldens/<name>.img` any more — and reaching for the file turned a
+  stale-map bug into `FileNotFoundError: build/goldens/stormipmi.img`, which
+  names a path that is not supposed to exist and sends you looking for a
+  missing file instead of a missing golden.
