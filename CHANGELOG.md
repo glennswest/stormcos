@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 ### 2026-09-23
+- **fix(release):** repointing boothost retries and is verified by reading it
+  back (`set_boothost`, also `deploy/boothost.py <tag> <version>`). A single
+  PUT timed out while the engine was busy after a publish, and twice the node
+  was wiped and booted the previous release.
+- **feat(release):** `deploy/release.sh <version> [--boothost TAG]` builds and
+  composes in one foreground run, with timings and a real exit status,
+  instead of a marker file polled from outside.
 - **revert(image):** `sg3_utils`, `lsscsi` and `smartmontools` are out of the
   fedora login container again. Formatting and partitioning drives belong to a
   stormdrive worker with an API, built for shelves of hundreds of drives, not

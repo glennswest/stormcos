@@ -668,6 +668,38 @@ def components_of(manifest):
     return components, conflicts
 
 
+def set_boothost(engine, tag, volume_name, label, deadline_s=240):
+    """Point boothost/<tag> at a release, and prove it.
+
+    Retried, and verified by reading it back. Right after a publish the
+    engine's API stalls for a minute or two, and a single PUT with a long
+    timeout either hung the build or failed it -- twice a release was built,
+    the node wiped and power-cycled, and it booted the *previous* release
+    because the repoint had silently not happened. Success is only ever a
+    read-back that names the new label.
+    """
+    import urllib.request as _u
+    path = f"/synonyms/boothost/{tag}"
+    body = json.dumps({"volume": volume_name, "label": label}).encode()
+    start, wait, last = time.time(), 2, "no attempt"
+    while time.time() - start < deadline_s:
+        try:
+            req = _u.Request(engine.api + path, data=body, method="PUT")
+            req.add_header("Content-Type", "application/json")
+            _u.urlopen(req, timeout=20).read()
+            with _u.urlopen(engine.api + path, timeout=20) as r:
+                got = json.loads(r.read().decode()).get("label")
+            if got == label:
+                print(f"  boothost/{tag} -> {label}  (verified after {time.time() - start:.0f}s)")
+                return
+            last = f"read back {got!r}"
+        except Exception as e:  # timeouts and 5xx while the engine is busy
+            last = str(e)
+        time.sleep(wait)
+        wait = min(wait * 2, 20)
+    raise RuntimeError(f"boothost/{tag} was not repointed to {label} within {deadline_s}s: {last}")
+
+
 def publish(engine, version, volume_name, notes, build_root, boothost, demote, spec):
     manifest = manifest_entries(build_root, spec)
     components, conflicts = components_of(manifest)
@@ -696,8 +728,7 @@ def publish(engine, version, volume_name, notes, build_root, boothost, demote, s
         for name, c in sorted(components.items()):
             print(f"     {name:<22} {c['commit']}")
     if boothost:
-        engine._req("PUT", f"/synonyms/boothost/{boothost}", {"volume": volume_name, "label": version})
-        print(f"  boothost/{boothost} -> {version}")
+        set_boothost(engine, boothost, volume_name, version)
 
 
 def main():
