@@ -58,6 +58,12 @@ fastetcd's corrupted DB from the first test is kept at
 - [ ] **VM disks**: adding a drive does not work, is not hotplug, and the VM never
       comes back after the "reboot required".
 - [ ] **VM snapshots**, in preparation for live migration.
+- [ ] **NetApp shelf (owner turning it on soon)**: low-level format the drives
+      (NetApp ships 520/528-byte sectors; `sg_format --format --size=512`,
+      hours per drive, run in parallel), enrol them as data, make one drive the
+      alternative boot device, and test RAID-1 of volumes across drives.
+      Before power-on: confirm the image carries sg3_utils and the SAS HBA
+      driver, and that stormdrive shows the drives.
 
 ### 1. Changing release on an installed node (stormblock#122, stormbootx#11)
 
