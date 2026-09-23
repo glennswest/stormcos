@@ -2681,6 +2681,11 @@ FEDORA_RESOLVED="${FEDORA_RESOLVED:-$FEDORA_IMAGE (unresolved)}"
 # A Mellanox card that produced no interface was diagnosed by reading
 # /proc/modules and /sys by hand, which is not a debugging story anyone
 # should have to repeat on a console over SOL.
+#
+# sg3_utils, lsscsi and smartmontools for drives that arrive from somewhere
+# else: a NetApp shelf's disks come formatted with 520- or 528-byte sectors
+# and are unusable until `sg_format --format --size=512` rewrites them, and
+# `sg_ses` talks to the shelf's enclosure (slots, LEDs, fault state).
 podman build -q -t stormcos-fedora -f - . >/dev/null <<CONTAINERFILE
 FROM $FEDORA_IMAGE
 RUN dnf -y --setopt=install_weak_deps=False install \
@@ -2688,6 +2693,7 @@ RUN dnf -y --setopt=install_weak_deps=False install \
         curl iputils \
         kmod pciutils ethtool \
         net-tools mstflint \
+        sg3_utils lsscsi smartmontools \
     && dnf clean all \
     && ssh-keygen -A
 CONTAINERFILE
