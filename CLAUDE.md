@@ -49,6 +49,17 @@ right-click for doors and full screen; stormrfb selectable beside noVNC.
 
 ### 1. Does anything survive a boot? (blocking everything else)
 
+**Diagnosis settled 2026-09-23 (stormblock#118, comment of that date). Read that before anything below.** The node
+does not run from its disk. Every slab, goldens *and* data, lives inside a
+per-boot `boothost-C2NR0Q2` CoW claim on forge, so each boot starts from the
+release as it was built. `sda` is zeroed at both ends with no GPT: the
+flow-over is chosen (`assimilate=any` picks it) but fails, and the reason is
+printed only on the initramfs console, which has never been captured. Next:
+capture a boot with SOL attached *before* power-on, and read the
+`Flow-over: not taking /dev/sda — ...` line. The two candidate causes below are
+superseded. Also: superseded claim clones are not collected (about 60 on forge).
+
+
 **Nothing persists across a power cycle today.** A marker ConfigMap written and
 then cycled on the *same* release (11.28 → 11.28) was gone afterwards, along
 with every VM, VMI and Secret.
