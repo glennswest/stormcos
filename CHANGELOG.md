@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 ### 2026-09-23
+- **revert(image):** `sg3_utils`, `lsscsi` and `smartmontools` are out of the
+  fedora login container again. Formatting and partitioning drives belong to a
+  stormdrive worker with an API, built for shelves of hundreds of drives, not
+  to a command line (stormdrive issue).
 - **feat(storage):** PVCs work on the built-in class: a claim is a CoW clone of
   a blank, of another claim, or of a golden (`dataSource`); sizes up to 1 TiB;
   the node's data containers are listed as bound claims in `kube-system`; the
