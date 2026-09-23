@@ -17,9 +17,16 @@
 # released clone left behind is space nobody will ever identify again.
 #
 # `allowVolumeExpansion: false` — a claim gets the size class that holds it
-# and no more (`class_for` refuses a claim larger than the largest class
+# and no more (`class_for` refuses a claim larger than the largest class, 1T,
 # rather than rounding down). Growing one means a bigger class, which means a
 # new clone.
+#
+# **A claim is a clone.** With `dataSource` (another claim, or across
+# namespaces with `dataSourceRef.namespace`) or `dataSourceRef: {apiGroup:
+# storm.io, kind: Golden, name: <golden>}` the claim is a copy-on-write clone
+# of it; without one, a clone of the blank filesystem for its size class. The
+# node's own data containers are listed as claims in kube-system and can be
+# cloned the same way.
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
@@ -29,7 +36,7 @@ metadata:
     # The ladder a claim is rounded up to. Stated here because a claim for
     # 100Mi becoming a 256M volume is otherwise only discoverable by looking
     # at what was made.
-    storm.io/size-classes: "1M, 16M, 64M, 256M, 1G"
+    storm.io/size-classes: "1M, 16M, 64M, 256M, 1G, 4G, 16G, 64G, 256G, 1T"
 provisioner: stormblock.storm.io
 reclaimPolicy: Delete
 volumeBindingMode: WaitForFirstConsumer

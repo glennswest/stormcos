@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 ### 2026-09-23
+- **feat(storage):** PVCs work on the built-in class: a claim is a CoW clone of
+  a blank, of another claim, or of a golden (`dataSource`); sizes up to 1 TiB;
+  the node's data containers are listed as bound claims in `kube-system`; the
+  node reclaims released claims. A `CSIDriver` for `stormblock.storm.io`
+  (`attachRequired: false`) stops VolumeAttachments nobody would handle.
+  (rustkube 7dfae5c, rustkube-node 3f1f7d2.)
 - **fix:** persistence across a power cycle, verified on the R230 (stormblock#118,
   fixed in stormblock v16.0.1). 11.31 through 11.33 were built to test it; 11.33 is
   the release the node runs. The node now installs itself onto its disk (flow-over)
