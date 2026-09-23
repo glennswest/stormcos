@@ -46,16 +46,27 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+**Releasing and reinstalling (2026-09-23):**
+`deploy/release.sh <v> --boothost C2NR0Q2` on dev builds, publishes and
+repoints (verified by read-back), with timings and a real exit status: about
+8–10 minutes. Run it as a background task that reports when it ends. Never poll
+a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
+credentials) verifies boothost, captures SOL, wipes the node disk and
+power-cycles; the node is back on its own disk about 12 minutes later.
+
 ### 0. In flight — 2026-09-23 (owner's asks, in this order)
 
 - [x] **Disk layout** (stormblock v16.1.0, release 11.34): system 116 GiB at the
       front, data 1.7 TB last with 4x in-place growth room. Reinstalled on the
       R230; a hard power cut kept a ConfigMap; boots local. Local cold-boot
       (ESP/kernel on disk) is stormblock#123; A/B is the running-upgrade path.
-- [ ] **PVCs**: service data containers (`*-data`, `*-state`) must be listed as
-      PVCs, and ordinary Kubernetes PVCs must bind and mount ("it makes it
-      impossible to use normal kube applications"). Found: 1 StorageClass, 0 PV,
-      0 PVC, 0 CSIDriver on the node.
+- [x] **PVCs** (verified 11.36): a claim binds and mounts (one PV, WFFC, node
+      affinity, data role, 1M–1T ladder); `dataSource`/`dataSourceRef` clones
+      another claim (across namespaces) or a golden; the node's data containers
+      are bound claims in `kube-system`; delete reclaims. 11.37 adds a flush
+      before cloning. Still open: external StorageClasses through the CSI node
+      client (kubelet `csi.rs` exists, not wired); VM disks from claims
+      (stormvm#27).
 - [ ] **VM disks**: adding a drive does not work, is not hotplug, and the VM never
       comes back after the "reboot required".
 - [ ] **VM snapshots**, in preparation for live migration.
