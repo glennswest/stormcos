@@ -49,16 +49,35 @@ right-click for doors and full screen; stormrfb selectable beside noVNC.
 
 ### 1. Does anything survive a boot? (blocking everything else)
 
-**Diagnosis settled 2026-09-23 (stormblock#118, comment of that date). Read that before anything below.** The node
-does not run from its disk. Every slab, goldens *and* data, lives inside a
-per-boot `boothost-C2NR0Q2` CoW claim on forge, so each boot starts from the
-release as it was built. `sda` is zeroed at both ends with no GPT: the
-flow-over is chosen (`assimilate=any` picks it) but fails, and the reason is
-printed only on the initramfs console, which has never been captured. Next:
-capture a boot with SOL attached *before* power-on, and read the
-`Flow-over: not taking /dev/sda — ...` line. The two candidate causes below are
-superseded. Also: superseded claim clones are not collected (about 60 on forge).
+**Diagnosis settled 2026-09-23, from a boot captured on SOL (stormblock#118).**
+The node never ran from its disk. The initramfs said:
 
+    /dev/sda has no 'stormpump' volume - asking http://192.168.31.202:9090 instead
+      /dev/sda is already a stormblock slab - leaving it
+      no local drive to take; writes stay on the appliance
+
+`sda` carries one empty *system* slab across the whole 2 TB, left by an older
+flow-over, and the survey refused any drive that was not both halves. So every
+boot ran from a fresh `boothost-C2NR0Q2` claim on forge, and every `-data`
+volume started as it was built.
+
+Fixed in stormblock (commits 6560468..): the survey takes a drive with no data
+slab (no identity on it); a freshly laid data half is seeded, with its records
+written to the local data slab; `volumes.dat` could not decode a volume with no
+owner (bincode + `skip_serializing_if`); the drain never freed what it moved.
+**11.31 is being built with these** — first boot will lay `sda` and flow over;
+the *second* boot should come up from local disk with data intact. Test: write a
+marker ConfigMap after the first boot, wait for `Flow-over complete` in the
+engine log, power-cycle, check the marker.
+
+Watching a boot: `/build/assets/sol/capture.sh` on dev attaches SOL (cipher
+suite 17) and logs to `/build/assets/sol/`, *before* the power event. The ssh
+session on the node is a container whose `/dev/sda` is **not** the disk (it
+was an empty file); use `/proc/<adopt-ublk pid>/root/dev/sda`.
+
+Still open: upgrading onto an already-laid disk (the update path keeps the data
+slab but does not adopt its records over the new release's clones — seeding is
+off there); stormblock#119 claim clones never collected; #120, #121.
 
 **Nothing persists across a power cycle today.** A marker ConfigMap written and
 then cycled on the *same* release (11.28 → 11.28) was gone afterwards, along
