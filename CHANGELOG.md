@@ -1,6 +1,15 @@
 # Changelog
 
 ## [Unreleased]
+### 2026-09-24
+- **feat(login):** `sc` on a node's ssh login is configured for the node on
+  first login (#60). The fedora container mounts `stormcert-data` read-only at
+  `/data/stormcert`, and `/etc/profile.d/sc.sh` writes `~/.sc/config.toml`
+  (context `node`, `https://127.0.0.1:6443`, `ca = /data/stormcert/ca.crt`,
+  the token from `node-admin.token`) when it is absent and the token exists.
+  The `stormcertdata` volume moved to its own unit, `15-stormcert`, ahead of
+  every unit that mounts it. Needs stormcert#5 (the token), rustkube#79 (the
+  ServiceAccount) and sc#3 (the `ca` field) before `sc get nodes` works.
 ### 2026-09-23
 - **fix(release):** repointing boothost retries and is verified by reading it
   back (`set_boothost`, also `deploy/boothost.py <tag> <version>`). A single

@@ -122,6 +122,12 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   (0718bd1), stormpump unmounts on the last release (23aaab7), the kubelet
   releases a container's volumes on removal (c3d7d0b). 11.38 carries them;
   the PVC test now ends with a node-wide `sync` check.
+- **ssh login gets `sc` configured (#60):** the stormcos half is in (read-only
+  `stormcert-data` in the fedora container, `/etc/profile.d/sc.sh` writes
+  `~/.sc/config.toml` on first login). It does nothing useful until
+  stormcert#5 (node-admin token), rustkube#79 (the ServiceAccount) and sc#3
+  (`ca` per cluster) land; close #60 only when `ssh` + `sc get nodes` works
+  on a fresh install with no insecure flag.
 - Never pipe a long-running check through `grep` inside a loop: the output
   was lost when the loop never ended. `cycle.sh` in the session scratchpad
   writes each line as it happens.

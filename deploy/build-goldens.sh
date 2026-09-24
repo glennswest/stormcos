@@ -1883,6 +1883,22 @@ spec    registry
 start   registry
 UNIT
 
+cat > "$MNT/etc/stormpump/boot.d/15-stormcert" << 'UNIT'
+# Tier-0, shared by the process that mints and the processes that verify.
+#
+# The apiserver reads its serving pair from here; the node agent reads the
+# trust anchor, so every pod's ca.crt is the CA this node actually signs with.
+# One directory, so the two can never disagree about what the CA is.
+#
+# Its own unit, ahead of every one that mounts it. The steps of all units are
+# one list in lexical order, so a volume must be declared before the first
+# spec that names it — and the first is now the login container (20-fedora),
+# which reads the CA and the node-admin token for `sc` (stormcos#60). Declared
+# there instead, disabling the login container would take the apiserver's
+# certificates with it.
+volume  stormcertdata /data/stormcert
+UNIT
+
 cat > "$MNT/etc/stormpump/boot.d/20-fedora" << 'UNIT'
 # A full Fedora container — no kernel, because a container does not have one.
 # Somewhere for a human or an API to get in and take over, which is the last
@@ -1912,6 +1928,11 @@ spec    fedora
   share     pid
   mount     splogs /var/log/stormpump ro
   mount     podlogs /var/log/pods ro
+  # The node's CA and its node-admin token, so `sc` in here reaches the
+  # apiserver with no setup (/etc/profile.d/sc.sh, stormcos#60). Read-only:
+  # this is the container people type into, and nothing typed here may
+  # rewrite the node's PKI. stormcert is the only writer.
+  mount     stormcertdata /data/stormcert ro
   # The console, not a file. Every other unit logs to its own file so a
   # failure can be quoted back; this one is a shell on the console, and a
   # shell whose output goes to a file looks like a shell that has hung.
@@ -1997,14 +2018,8 @@ spec    fastetcd
   logs      combined
   argv      /stormd
 
-# Tier-0, shared by the process that mints and the processes that verify.
-#
-# The apiserver reads its serving pair from here; the node agent reads the
-# trust anchor, so every pod's ca.crt is the CA this node actually signs with.
-# One directory, so the two can never disagree about what the CA is.
-#
-# Declared before the specs that use it: this file is read in one pass.
-volume  stormcertdata /data/stormcert
+# Tier-0 (`stormcertdata`) is declared in 15-stormcert, above: the login
+# container in 20-fedora reads it too, and units are read in lexical order.
 volume  kapi      /pallets/rustkube-apiserver
 volume  kapilogs  /logs/rustkube-apiserver
 spec    rustkube-apiserver
@@ -3052,6 +3067,56 @@ done
 echo "CONSOLE-PROBE-EOF"
 PROBE
 chmod 755 "$MNT/usr/local/bin/console-probe"
+
+# `sc` configured for this node on first login (stormcos#60).
+#
+# Before this, `sc` in here had no config and nothing to authenticate with:
+# the apiserver is TLS on :6443 with a certificate from the node's own CA, and
+# only the `sno` test profile lets anyone in anonymously. So the platform's
+# client was on every node and could not ask the node anything.
+#
+# stormcert mints a token for kube-system/node-admin (bound to cluster-admin by
+# rustkube) beside the CA, and the fedora unit mounts that directory read-only.
+# This writes the context from them. At login rather than at container start,
+# because the container starts before the apiserver and stormcert have run: on
+# a first boot the token does not exist yet, and a login that finds it missing
+# writes nothing and tries again next time.
+#
+# Only if absent. A config someone has changed — another cluster added, a
+# different context made current — is theirs, and is never rewritten.
+#
+# The token is copied into ~/.sc/config.toml (0600, in a 0700 directory),
+# because a token *value* is what `sc` reads. It stays on the node: this
+# container's root is a volume on the node's own disk.
+cat > "$MNT/etc/profile.d/sc.sh" << 'PROFILE'
+# Configure `sc` for this node, once (stormcos#60). Sourced: no exit, no set -e.
+if [ -n "${HOME:-}" ] && [ ! -e "$HOME/.sc/config.toml" ] \
+    && [ -r /data/stormcert/node-admin.token ] && [ -r /data/stormcert/ca.crt ]; then
+    __sc_token=$(tr -d ' \t\r\n' < /data/stormcert/node-admin.token 2>/dev/null)
+    # A JWT is base64url and dots. Anything else is not a token, and must not
+    # be pasted into a TOML string where a quote would end it.
+    case "$__sc_token" in
+        '' | *[!A-Za-z0-9._-]*) ;;
+        *)
+            ( umask 077
+              mkdir -p "$HOME/.sc" && chmod 700 "$HOME/.sc" \
+              && printf '%s\n' \
+                  'current = "node"' \
+                  '' \
+                  '[[cluster]]' \
+                  'name = "node"' \
+                  'server = "https://127.0.0.1:6443"' \
+                  "token = \"$__sc_token\"" \
+                  'namespace = "default"' \
+                  'ca = "/data/stormcert/ca.crt"' \
+                  > "$HOME/.sc/config.toml.new" \
+              && mv -f "$HOME/.sc/config.toml.new" "$HOME/.sc/config.toml" ) 2>/dev/null
+            ;;
+    esac
+    unset __sc_token
+fi
+PROFILE
+chmod 644 "$MNT/etc/profile.d/sc.sh"
 
 # (The console probe stays; the login script is written with sshd, above.)
 seal "$MNT"
