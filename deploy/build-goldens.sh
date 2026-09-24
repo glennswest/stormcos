@@ -4447,6 +4447,28 @@ on_failure = "fail"
 on_exit = "stop"
 depends_on = ["stormcert-init"]
 
+# A token for kube-system/node-admin (cluster-admin, bootstrapped by rustkube),
+# signed with the key above, for `sc` in the node's ssh login (stormcos#60).
+# The fedora container reads it read-only and /etc/profile.d/sc.sh puts it in
+# ~/.sc/config.toml. It never leaves the node.
+#
+# Idempotent (stormcert#5): a token that still verifies is kept; it is
+# re-minted only when the SA key changed or it has used 80% of its ten-year
+# life, and written 0600 by rename, so a login never reads half of one.
+# `stormcertctl node-admin-token --tier0 /data/stormcert --write` rotates it.
+#
+# `ignore`, not `fail`: failing here would fail this container, and an
+# apiserver refused because a login convenience could not be minted is the
+# wrong trade. The failure is in this container's log, and the login simply
+# gets no config.
+[[process]]
+name = "stormcert-node-admin"
+command = "/usr/bin/stormcert-agent"
+args = ["--tier0", "/data/stormcert", "node-admin-token"]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # The certificate plane, running.
 #
 # Everything above this is a one-shot: `stormcert-agent` mints what the

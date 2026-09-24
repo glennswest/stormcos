@@ -8,8 +8,11 @@
   (context `node`, `https://127.0.0.1:6443`, `ca = /data/stormcert/ca.crt`,
   the token from `node-admin.token`) when it is absent and the token exists.
   The `stormcertdata` volume moved to its own unit, `15-stormcert`, ahead of
-  every unit that mounts it. Needs stormcert#5 (the token), rustkube#79 (the
-  ServiceAccount) and sc#3 (the `ca` field) before `sc get nodes` works.
+  every unit that mounts it. The apiserver golden runs
+  `stormcert-agent node-admin-token` as a one-shot after `stormcert-sa`
+  (`on_failure = "ignore"`: a failed mint leaves the login unconfigured, not
+  the apiserver down). Needs stormcert ≥ ec56d7b (stormcert#5), rustkube ≥
+  eea726b (rustkube#79) and sc ≥ e269386 (sc#3) in the build's sources.
 ### 2026-09-23
 - **fix(release):** repointing boothost retries and is verified by reading it
   back (`set_boothost`, also `deploy/boothost.py <tag> <version>`). A single

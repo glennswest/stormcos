@@ -51,4 +51,19 @@ echo '# mine' >> "$CFG"
 login
 [ "$(tail -1 "$CFG")" = '# mine' ] || fail "rewrote an existing config"
 
-echo "PASS: sc login config (4 cases)"
+# And the token is minted: the apiserver golden's stormd config runs
+# stormcert's one-shot after the SA key, without failing the container.
+awk "/<< 'CONF'/{f=1;next} /^CONF\$/{f=0} f" deploy/build-goldens.sh \
+    | grep -q stormcert-node-admin || fail "no stormcert-node-admin in any stormd config"
+awk "/<< 'CONF'/{n++} n && /stormcert-node-admin/{print n; exit}" deploy/build-goldens.sh > "$T/n"
+awk -v want="$(cat "$T/n")" "/<< 'CONF'/{n++; f=(n==want); next} /^CONF\$/{f=0} f" deploy/build-goldens.sh \
+    | sed 's/APISERVER_EXTRA//' | python3 -c '
+import sys, tomllib
+p = {x["name"]: x for x in tomllib.loads(sys.stdin.read())["process"]}
+na = p["stormcert-node-admin"]
+assert na["args"] == ["--tier0", "/data/stormcert", "node-admin-token"], na
+assert na["depends_on"] == ["stormcert-sa"] and na["on_exit"] == "stop", na
+assert na["on_failure"] == "ignore", na
+' || fail "stormcert-node-admin one-shot is not as expected"
+
+echo "PASS: sc login config (4 cases) and the node-admin one-shot"
