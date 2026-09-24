@@ -39,6 +39,15 @@ stormcentral component goldens stormlb $U         # a component's goldens, newes
 # Priorities on any component's issues (P0 blocks a release … P3 when there is time)
 stormcentral prioritize --project rustkube --issue 78 --priority P1 --why "…" $U
 
+# Releases: every release composes every flavor (cilium, flowsdn, …) from the
+# newest release of that flavor plus picks. Everything not picked is the base's
+# own volume, verified by digest, so a z-stream changes only what it names.
+# stormcentral records every member's volume and sha256.
+stormcentral release compose --pick stormlb $U              # latest golden of stormlb
+stormcentral release compose --pick stormlb=golden-stormlb-… $U
+stormcentral release list $U ; stormcentral release show 11.40 $U   # show = release notes
+stormcentral release publish 11.40 $U                       # publish (per flavor version)
+# Repointing a machine (--boothost TAG) is a person's decision, from the UI or CLI.
 # Ask a component's own session to validate its open issues. It closes what is
 # fixed or obsolete, with evidence, prioritises the rest, and fixes nothing.
 stormcentral validate --project stormblock $U     # --issue N for one; no --project = all
