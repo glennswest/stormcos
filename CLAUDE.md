@@ -111,6 +111,17 @@ power-cycles; the node is back on its own disk about 12 minutes later.
 
 ### 0a. 2026-09-24 — core first: fallback and PVC
 
+- **Verified on 11.43 (built and installed by stormcentral):** a claim binds,
+  its pod runs, deleting the claim reclaims it (volume and PV gone), and a
+  system-wide `sync` returns afterwards. On 11.39/11.40 the reclaim never
+  completed and `sync` wedged the node. Root cause: stormblock's ublk teardown
+  stopped its queue workers before STOP_DEV, so the kernel's writeback during
+  teardown was never answered (fixed in aa4e8cc); with stormpump 88209c7 and
+  rustkube-node b60b189.
+- **Releases and installs go through stormcentral**, not root scripts
+  (see memory builds-through-stormcentral); 11.43 images carry only
+  stormcentral's ssh key, so tests go through the API (:6443, :9090).
+
 - **Boot chain, as captured on SOL:** stormbootx (USB) claims `boothost/<tag>`
   and attaches the image over NVMe/TCP; it then starts `BOOTX64.EFI` from the
   image, which is **stormuefi 0.6.0**. stormuefi lists the pallets, verifies
