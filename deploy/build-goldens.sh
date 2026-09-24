@@ -5703,7 +5703,7 @@ fi   # wanted: a node web service
 # containers writing one ext4 filesystem at once, which corrupts it — the same
 # rule that governs every other volume on this node.
 for who in stormblock registry; do
-    echo "== $who data — an empty filesystem to be kept =="
+    wanted "$who-data" && echo "== $who data — an empty filesystem to be kept =="
     blank_golden "$who-data" 64M
 done
 
@@ -5747,7 +5747,7 @@ done
 # cloned and then written.
 for spec in 1M:1 16M:16 64M:64 256M:256 1G:1024; do
     size=${spec%%:*}; mib=${spec##*:}
-    echo "== blank PVC golden $size =="
+    wanted "pvc-ext4j-${mib}m" && echo "== blank PVC golden $size =="
     blank_golden "pvc-ext4j-${mib}m" "$size"
 done
 
@@ -5760,7 +5760,7 @@ done
 # is a cycle, and it wedged this node four seconds into every boot.
 #
 # Not in rd.stormblock.mount= for the same reason. Nothing mounts this.
-echo "== stormblock state — what the engine remembers =="
+wanted_any cni-bin stormcert-data stormblock-state && echo "== stormblock state — what the engine remembers =="
 # The CNI plugin directory, on its own volume.
 #
 # **A hostPath write lands on the node's root filesystem, and that root is a
@@ -5802,7 +5802,7 @@ blank_golden stormblock-state 64M
 # the image.
 #
 # Ships on every profile: a storage appliance has a hostname too.
-echo "== stormcos state — the node's own declaration =="
+wanted stormcos-state && echo "== stormcos state — the node's own declaration =="
 GOLDEN_KEY="blank ext4 64M with /config@$(recipe_at $LINENO)"
 if wanted stormcos-state && ! golden_unchanged stormcos-state "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden stormcos-state 64M)
@@ -5824,11 +5824,11 @@ if [ "$PROFILE" != storage ]; then
 # before any headroom at all; 512 MiB left nothing for the peaks and a smaller
 # volume filled outright (fastetcd#14). The image is sparse, so an oversized
 # blank costs nothing until it is written.
-echo "== fastetcd data =="
+wanted fastetcd-data && echo "== fastetcd data =="
 blank_golden fastetcd-data 1G
 
 for who in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
-    echo "== $who logs =="
+    wanted "$who-logs" && echo "== $who logs =="
     blank_golden "$who-logs" 64M
 done
 fi
@@ -5842,7 +5842,7 @@ fi
 for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi; do
     var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
     [ -n "${!var:-}" ] || continue
-    echo "== $who data and logs =="
+    wanted_any "$who-data" "$who-logs" && echo "== $who data and logs =="
     blank_golden "$who-data" 64M
     blank_golden "$who-logs" 64M
 done
