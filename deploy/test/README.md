@@ -46,3 +46,9 @@ stormblock volume is behind it. See `docs/pvc.md`.
 
 `busybox` needs no registry: it ships as a golden, so the image resolves to a
 mounted filesystem on the node.
+
+## Scripts
+
+| file | what it proves |
+|---|---|
+| `check-sc-login.sh` | the fedora login's `/etc/profile.d/sc.sh` (#60), extracted from `build-goldens.sh`: no config without a token, a malformed token refused, context `node` written 0600 when the token exists, and an existing config never rewritten. Runs anywhere: `sc-build deploy/test/check-sc-login.sh` |

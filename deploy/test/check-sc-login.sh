@@ -1,0 +1,53 @@
+#!/bin/sh
+# Checks /etc/profile.d/sc.sh, the login script that configures `sc` for the
+# node (#60), as build-goldens.sh writes it into the fedora golden.
+#
+# Extracted from the build script rather than kept as a copy, so this tests
+# the text that ships. /data/stormcert is replaced with a scratch directory.
+#
+#   deploy/test/check-sc-login.sh
+set -eu
+cd "$(dirname "$0")/../.."
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/home" "$T/cert"
+awk "/<< 'PROFILE'/{f=1;next} /^PROFILE\$/{f=0} f" deploy/build-goldens.sh \
+    | sed "s#/data/stormcert#$T/cert#g" > "$T/sc.sh"
+[ -s "$T/sc.sh" ] || { echo "FAIL: no sc.sh in build-goldens.sh"; exit 1; }
+CFG="$T/home/.sc/config.toml"
+login() { HOME="$T/home" sh -c ". '$T/sc.sh'; echo sourced" >/dev/null; }
+fail() { echo "FAIL: $*"; exit 1; }
+
+# No token yet (first boot, before stormcert has run): nothing written.
+login
+[ ! -e "$CFG" ] || fail "wrote a config with no token"
+
+# Something that is not a JWT: refused, never pasted into TOML.
+: > "$T/cert/ca.crt"
+printf 'eyJ"bad\n' > "$T/cert/node-admin.token"
+login
+[ ! -e "$CFG" ] || fail "wrote a config from a malformed token"
+
+# A token: context `node`, owner-only.
+TOKEN=eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln-_A1
+printf '%s\n' "$TOKEN" > "$T/cert/node-admin.token"
+login
+[ -f "$CFG" ] || fail "no config with a token present"
+[ "$(stat -c %a "$T/home/.sc")" = 700 ] || fail "~/.sc is not 0700"
+[ "$(stat -c %a "$CFG")" = 600 ] || fail "config.toml is not 0600"
+python3 - "$CFG" "$TOKEN" "$T/cert/ca.crt" << 'EOF'
+import sys, tomllib
+cfg = tomllib.load(open(sys.argv[1], "rb"))
+c = cfg["cluster"][0]
+want = {"name": "node", "server": "https://127.0.0.1:6443",
+        "token": sys.argv[2], "namespace": "default", "ca": sys.argv[3]}
+assert cfg["current"] == "node", cfg
+assert c == want, c
+EOF
+
+# Someone's own config: never rewritten.
+echo '# mine' >> "$CFG"
+login
+[ "$(tail -1 "$CFG")" = '# mine' ] || fail "rewrote an existing config"
+
+echo "PASS: sc login config (4 cases)"
