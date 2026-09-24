@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 ### 2026-09-24
+- **test(build):** `deploy/test/stage-build.sh` passes for all five goldens
+  stormcentral stages, fedora included, now that rootless podman runs on dev
+  (#58).
 - **feat(build):** staged builds (#58). `STAGE_DIR` + `ONLY` build only the
   named goldens, as the build user, from trees fetched at a commit, into
   `$STAGE_DIR/<name>.tar` with `.size`, `.kind` and `manifest.tsv`. No forge,

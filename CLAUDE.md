@@ -131,9 +131,11 @@ power-cycles; the node is back on its own disk about 12 minutes later.
 - **Staged builds (#58, P0):** `STAGE_DIR` + `ONLY` in `build-goldens.sh`
   build named goldens as `stormbuild` from fetched trees into tars for
   stormcentral to seal (docs/goldens.md, "Staged builds"). Test:
-  `sc-build deploy/test/stage-build.sh`. Done when stormcentral's builder
-  stages `stormpump fedora rustkube-*` and those goldens boot the Dell with
-  #60 working.
+  `sc-build deploy/test/stage-build.sh`. All five (`stormpump fedora
+  rustkube-*`) staged and checked as stormbuild on 09-24 (1731 s, no lockfile
+  workaround; rootless podman works since stormcentral#12's relabel). In
+  progress: `stormcentral component stage` of the same five. Done when those
+  goldens boot the Dell with #60 working (compose + boothost is the owner's).
 - **ssh login gets `sc` configured (#60):** the stormcos half is in (read-only
   `stormcert-data` in the fedora container, `/etc/profile.d/sc.sh` writes
   `~/.sc/config.toml` on first login; the apiserver golden mints the token
