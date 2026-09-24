@@ -128,6 +128,12 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   (0718bd1), stormpump unmounts on the last release (23aaab7), the kubelet
   releases a container's volumes on removal (c3d7d0b). 11.38 carries them;
   the PVC test now ends with a node-wide `sync` check.
+- **Staged builds (#58, P0):** `STAGE_DIR` + `ONLY` in `build-goldens.sh`
+  build named goldens as `stormbuild` from fetched trees into tars for
+  stormcentral to seal (docs/goldens.md, "Staged builds"). Test:
+  `sc-build deploy/test/stage-build.sh`. Done when stormcentral's builder
+  stages `stormpump fedora rustkube-*` and those goldens boot the Dell with
+  #60 working.
 - **ssh login gets `sc` configured (#60):** the stormcos half is in (read-only
   `stormcert-data` in the fedora container, `/etc/profile.d/sc.sh` writes
   `~/.sc/config.toml` on first login; the apiserver golden mints the token

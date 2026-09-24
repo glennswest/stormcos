@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 ### 2026-09-24
+- **feat(build):** staged builds (#58). `STAGE_DIR` + `ONLY` build only the
+  named goldens, as the build user, from trees fetched at a commit, into
+  `$STAGE_DIR/<name>.tar` with `.size`, `.kind` and `manifest.tsv`. No forge,
+  no mounts, no root: the script re-execs under `podman unshare`, so the fedora
+  export keeps its owners and modes. Preflight builds only what the named
+  goldens need; under `ONLY` every node service counts as carried by the
+  release (`ABSENT` to say otherwise), so a staged stormpump's boot.d matches
+  a full build's. Registry-converted goldens (busybox, cilium) cannot be
+  staged. `deploy/test/stage-build.sh` fetches and stages the five goldens
+  stormcentral asks for. Also: stormpump, the fedora CLIs, stormcert, sc
+  and stormcoredns are found through `target_dir`, not `<src>/target`.
+  Every golden's recipe digest moves once (the helpers changed), so the next
+  release build rebuilds all of them.
 - **feat(login):** `sc` on a node's ssh login is configured for the node on
   first login (#60). The fedora container mounts `stormcert-data` read-only at
   `/data/stormcert`, and `/etc/profile.d/sc.sh` writes `~/.sc/config.toml`
