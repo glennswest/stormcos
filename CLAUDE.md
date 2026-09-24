@@ -51,8 +51,14 @@ stormcentral release publish 11.40 $U                       # publish (per flavo
 # Ask a component's own session to validate its open issues. It closes what is
 # fixed or obsolete, with evidence, prioritises the rest, and fixes nothing.
 stormcentral validate --project stormblock $U     # --issue N for one; no --project = all
-# Propose work for a component's session. A person approves it.
-stormcentral propose --project rustkube --issue 78 --why "…" $U
+# Propose work for a component's session. Your proposals at P0/P1 are approved by
+# rule (the autopilot); others wait for a person. --after holds it until those
+# issues are closed. The scheduler hands work off when the session is free,
+# one task per session, highest priority first.
+stormcentral propose --project rustkube --issue 78 --why "…" --after stormcert#5 $U
+# The watcher types "[stormcentral watcher]" reports into this session when a
+# component session stops working. Spot undeclared dependencies there: file the
+# blocking issue, prioritise it, re-propose the blocked work with --after.
 ```
 
 **Service components are built today** (stormdrive, stormstorage, stormconsole,
