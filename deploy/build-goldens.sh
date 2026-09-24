@@ -626,6 +626,10 @@ SOURCES_UPDATED=0
                 > "$TMPDIR/build-$name.log" 2>&1; then
             echo "        build FAILED in $src:"
             tail -12 "$TMPDIR/build-$name.log" | sed 's/^/        /'
+            # Said plainly, because cargo's message is about a flag. A tree
+            # fetched at a commit has only what the repo commits, and a repo
+            # that ignores its lockfile cannot be built --locked from one.
+            [ -f "$src/Cargo.lock" ] || echo "        $name commits no Cargo.lock: a fetched tree cannot be built --locked until it does"
             built=""
         fi
         ok=yes

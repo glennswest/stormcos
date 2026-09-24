@@ -37,6 +37,14 @@ while read -r name repo var; do
     git -C "$d" fetch -q --depth 1 "https://github.com/glennswest/$repo.git" "$rev"
     git -C "$d" checkout -q FETCH_HEAD
     echo "   $name at $(git -C "$d" log --format=%h -1)"
+    # A repo that does not commit its lockfile cannot be built --locked from a
+    # fetch (stormpump, stormblock, sc and stormlb, as of 2026-09-24). The
+    # test makes one so the rest of the path can be checked, and says so;
+    # the builder itself does not, and fails.
+    if [ ! -f "$d/Cargo.lock" ] && [ -z "${NO_LOCK_WORKAROUND:-}" ]; then
+        ( cd "$d" && cargo generate-lockfile -q )
+        echo "   WORKAROUND: $repo commits no Cargo.lock; generated one for this test only"
+    fi
     export "$var=$d"
 done <<< "$REPOS"
 
