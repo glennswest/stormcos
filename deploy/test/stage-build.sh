@@ -13,7 +13,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ONLY="${ONLY:-stormpump fedora rustkube-apiserver rustkube-controller-manager rustkube-scheduler}"
-WORK="${WORK:-$PWD/.stage-build.$$}"
+# Outside the checkout: stormcos is a Cargo workspace, and a single-package
+# repo fetched inside it is taken for an unlisted member and refused.
+WORK="${WORK:-$HOME/work/stage-build.$$}"
 # Some staged files belong to subuids; only the namespace can remove them.
 trap 'podman unshare rm -rf "$WORK" 2>/dev/null || rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/src"
