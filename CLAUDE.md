@@ -30,7 +30,9 @@ U=--url=http://stormcentral.g8.lo
 # as build-goldens.sh's service_golden did, seals, and records every sha256. On
 # success it files "Release request: <name>@<sha7>" here in stormcos. On failure
 # it files a P1 build-failure issue on the component.
-stormcentral component build stormlb $U           # --commit <sha> for a specific one
+stormcentral component build stormlb $U           # only builds if there is a new commit
+                                                  # (component, stormd or stormblock);
+                                                  # --commit <sha> for one; --force to rebuild
 stormcentral component list $U                    # every component + its latest golden
 stormcentral component goldens stormlb $U         # a component's goldens, newest first
 
