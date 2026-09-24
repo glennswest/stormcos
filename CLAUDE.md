@@ -54,6 +54,29 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 0a. 2026-09-24 — core first: fallback and PVC
+
+- **Boot chain, as captured on SOL:** stormbootx (USB) claims `boothost/<tag>`
+  and attaches the image over NVMe/TCP; it then starts `BOOTX64.EFI` from the
+  image, which is **stormuefi 0.6.0**. stormuefi lists the pallets, verifies
+  them, selects from its boot ladder and starts the kernel. **The ladder is the
+  A/B mechanism.** Today it has one candidate (`kernel1`, `tries=3 ok=0`, never
+  marked ok), and the installed disk has no ESP or pallets, so falling back to
+  local boots nothing (stormblock#123). Fallback = the flow-over lays ESP +
+  stormuefi + pallets on the disk, the running node marks a boot ok, an
+  upgrade writes a second candidate; stormbootx only falls through (#3, #11).
+- **Second drive:** BIOS failover, owner's call; not a project.
+- **Found and fixed 09-24:** the PVC reclaim left a claim's filesystem mounted
+  by the engine, detached the recoverable ublk device under it, and every
+  `sync` hung for ever (D state, `submit_bio_wait`); the 11.37 reinstall hung
+  on it. Fix in three parts: stormblock refuses a detach under a mount
+  (0718bd1), stormpump unmounts on the last release (23aaab7), the kubelet
+  releases a container's volumes on removal (c3d7d0b). 11.38 carries them;
+  the PVC test now ends with a node-wide `sync` check.
+- Never pipe a long-running check through `grep` inside a loop: the output
+  was lost when the loop never ended. `cycle.sh` in the session scratchpad
+  writes each line as it happens.
+
 ### 0. In flight — 2026-09-23 (owner's asks, in this order)
 
 - [x] **Disk layout** (stormblock v16.1.0, release 11.34): system 116 GiB at the
