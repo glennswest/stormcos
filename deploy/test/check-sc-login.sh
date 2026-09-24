@@ -8,7 +8,8 @@
 #   deploy/test/check-sc-login.sh
 set -eu
 cd "$(dirname "$0")/../.."
-T=$(mktemp -d)
+# Inside the checkout: /tmp is not writable for the build user on dev.
+T=$(mktemp -d "$PWD/.check-sc-login.XXXXXX")
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/home" "$T/cert"
 awk "/<< 'PROFILE'/{f=1;next} /^PROFILE\$/{f=0} f" deploy/build-goldens.sh \
