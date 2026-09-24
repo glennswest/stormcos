@@ -65,10 +65,11 @@ for g in $ONLY; do
     prov=$(awk -F'\t' -v g="$g" '$1=="golden" && $2==g {print $5}' "$STAGE/manifest.tsv")
     [ -n "$prov" ] || fail "no manifest row for $g"
     # Whose binary is in it, not only which bytes: a component and a commit.
-    case "$prov" in
-        *@[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*|[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]:*) ;;
-        *) fail "$g: provenance names no commit: $prov" ;;
-    esac
+    # The shape compose-release.py reads components from. fedora is an image
+    # plus CLIs, and says so in its own form.
+    if [ "$g" != fedora ] && ! grep -qE '^[A-Za-z0-9_.-]+@[0-9a-f]{7,40}\b' <<< "$prov"; then
+        fail "$g: provenance is not <component>@<commit>: '$prov'"
+    fi
     sum=$(awk -F'\t' -v g="$g" '$1=="golden" && $2==g {print $3}' "$STAGE/manifest.tsv")
     [ "$sum" = "$(sha256sum "$STAGE/$g.tar" | cut -d' ' -f1)" ] || fail "$g: manifest digest is not the tar's"
     echo "   $g: $(cat "$STAGE/$g.size") $(cat "$STAGE/$g.kind")  $prov"

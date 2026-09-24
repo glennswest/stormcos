@@ -1694,6 +1694,12 @@ report() {
 }
 
 # What a golden was built from. Recorded beside it, and required by `report`.
+#
+# `<component>@<commit>` first, and `<component>@<commit>:<digest>` where the
+# binary digest travels too — the shape compose-release.py reads a release's
+# components from. stormpump, stormblock and registry stamped a bare
+# ` <commit>:<digest>`, with no name and a leading space, so a release could
+# not say which commit of any of the three it carried (#58).
 golden_source() {
     printf '%s\n' "$2" > "$GOLDEN_STATE/$1.prov"
 }
@@ -2782,7 +2788,7 @@ fi
 mkdir -p "$MNT/etc/stormcos"
 cp "$MANIFEST" "$MNT/etc/stormcos/build-manifest.tsv" 2>/dev/null || true
 seal "$MNT"
-stamp_golden stormpump "$GOLDEN_KEY" "$(SRCKEY_PREFIX=SRCPROV_ srckey stormpump)"
+stamp_golden stormpump "$GOLDEN_KEY" "stormpump@$(SRCKEY_PREFIX=SRCPROV_ srckey stormpump | tr -d ' ')"
 report stormpump
 fi
 fi   # wanted stormpump
@@ -2823,7 +2829,7 @@ listen_addr = "0.0.0.0:9090"
 data_dir = "/data"
 CONF
 seal "$MNT"
-stamp_golden stormblock "$GOLDEN_KEY" "$(SRCKEY_PREFIX=SRCPROV_ srckey stormblock)"
+stamp_golden stormblock "$GOLDEN_KEY" "stormblock@$(SRCKEY_PREFIX=SRCPROV_ srckey stormblock | tr -d ' ')"
 report stormblock
 fi
 fi   # wanted stormblock
@@ -2849,7 +2855,7 @@ if [ -f "$REGISTRY_SRC/ca-certificates.crt" ]; then
     cp "$REGISTRY_SRC/ca-certificates.crt" "$MNT/etc/ssl/certs/ca-certificates.crt"
 fi
 seal "$MNT"
-stamp_golden registry "$GOLDEN_KEY" "$(SRCKEY_PREFIX=SRCPROV_ srckey registry)"
+stamp_golden registry "$GOLDEN_KEY" "registry@$(SRCKEY_PREFIX=SRCPROV_ srckey registry | tr -d ' ')"
 report registry
 fi
 fi   # wanted registry
