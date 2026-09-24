@@ -64,6 +64,11 @@ for g in $ONLY; do
     grep -qE '^[0-9]+[KMG]$' "$STAGE/$g.size" || fail "$g.size is '$(cat "$STAGE/$g.size")'"
     prov=$(awk -F'\t' -v g="$g" '$1=="golden" && $2==g {print $5}' "$STAGE/manifest.tsv")
     [ -n "$prov" ] || fail "no manifest row for $g"
+    # Whose binary is in it, not only which bytes: a component and a commit.
+    case "$prov" in
+        *@[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*|[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]:*) ;;
+        *) fail "$g: provenance names no commit: $prov" ;;
+    esac
     sum=$(awk -F'\t' -v g="$g" '$1=="golden" && $2==g {print $3}' "$STAGE/manifest.tsv")
     [ "$sum" = "$(sha256sum "$STAGE/$g.tar" | cut -d' ' -f1)" ] || fail "$g: manifest digest is not the tar's"
     echo "   $g: $(cat "$STAGE/$g.size") $(cat "$STAGE/$g.kind")  $prov"

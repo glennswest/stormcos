@@ -3773,9 +3773,11 @@ stormdbase_stage() {
     done
 }
 
-# Build a golden from a staged stormdbase root: $1 name, $2 size, $3 stage dir.
+# Build a golden from a staged stormdbase root: $1 name, $2 size, $3 stage dir,
+# $4 what it was built from (`<component>@<commit>`). Without $4 the golden can
+# only say which tar it is, not whose binary is in it (#19, #58).
 golden_stormd() {
-    local name="$1" size="$2" stage="$3"
+    local name="$1" size="$2" stage="$3" source="${4:-}"
     local tarf
     tarf=$(mktemp "$TMPDIR/stormdbase-XXXXXX.tar")
     stormd_log_limits "$stage"
@@ -3787,7 +3789,7 @@ golden_stormd() {
     # differently and the skip could never fire once. Measured: a second build
     # with nothing changed rebuilt 45 of 50 goldens.
     tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf "$tarf" -C "$stage" .
-    golden_from_tar "$name" "$size" "$tarf"   # records the asset itself
+    golden_from_tar "$name" "$size" "$tarf" "$source"   # records the asset itself
     rm -f "$tarf"
     rm -rf "$stage"
 }
@@ -4592,7 +4594,7 @@ type = "tcp"
 port = 2379
 initial_delay_secs = 5
 CONF
-golden_stormd fastetcd 64M "$FE_STAGE"
+golden_stormd fastetcd 64M "$FE_STAGE" "fastetcd@$FASTETCD_VERSION"
 fi   # wanted fastetcd
 
 # The control plane, static, with no distribution under it.
@@ -4920,7 +4922,8 @@ STRICT
             echo "   apiserver: $n cluster manifest file(s) baked in"
         fi
 
-        golden_stormd rustkube-apiserver 48M "$stage"
+        golden_stormd rustkube-apiserver 48M "$stage" \
+            "rustkube@$(src_commit rustkube) stormcert@$(git -C "$STORMCERT_SRC" rev-parse --short HEAD 2>/dev/null || echo none)"
     else
         echo "   MISSING: $bin"
     fi
@@ -4968,7 +4971,7 @@ on_exit = "restart"
 # apiserver on this machine.
 ready_probe = { type = "http", url = "https://127.0.0.1:6443/healthz", interval_secs = 2 }
 CONF
-        golden_stormd "rustkube-$comp" 64M "$stage"
+        golden_stormd "rustkube-$comp" 64M "$stage" "rustkube@$(src_commit rustkube)"
     done
 else
     echo "== rustkube — SKIPPED (no source at $RUSTKUBE_SRC) =="
@@ -5338,7 +5341,7 @@ ready_probe = { type = "http", url = "https://127.0.0.1:6443/healthz", interval_
 # thing, one of them programming rules the other would fight over, is worse
 # than either.
 CONF
-        golden_stormd rustkube-node 64M "$stage"
+        golden_stormd rustkube-node 64M "$stage" "rustkube-node@$(src_commit rustkube-node)"
     else
         echo "   MISSING: kubelet or kube-proxy in $NB"
     fi
@@ -5432,7 +5435,7 @@ type = "http"
 url = "http://127.0.0.1:$port$health"
 initial_delay_secs = 5
 CONF
-    golden_stormd "$name" "$size" "$stage"
+    golden_stormd "$name" "$size" "$stage" "$name@$(src_commit "$name")"
 }
 
 # Under ONLY, the services region is entered only for a service it names. Its
