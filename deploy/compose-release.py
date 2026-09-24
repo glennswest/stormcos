@@ -679,6 +679,12 @@ def set_boothost(engine, tag, volume_name, label, deadline_s=240):
     read-back that names the new label.
     """
     import urllib.request as _u
+    # The release has to exist before anything points at it. The read-back
+    # below only proves the *label* moved: a repoint to a release whose build
+    # had failed passed it, the node was wiped, and it booted the previous
+    # release while everything reported the new one.
+    if engine.volume_named(volume_name) is None:
+        raise RuntimeError(f"no volume {volume_name} on {engine.base}: release {label} is not published")
     path = f"/synonyms/boothost/{tag}"
     body = json.dumps({"volume": volume_name, "label": label}).encode()
     start, wait, last = time.time(), 2, "no attempt"

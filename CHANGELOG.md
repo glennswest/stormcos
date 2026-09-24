@@ -29,6 +29,11 @@
   (`on_failure = "ignore"`: a failed mint leaves the login unconfigured, not
   the apiserver down). Needs stormcert ≥ ec56d7b (stormcert#5), rustkube ≥
   eea726b (rustkube#79) and sc ≥ e269386 (sc#3) in the build's sources.
+### 2026-09-24
+- **fix(release):** `set_boothost` refuses a release whose volume does not
+  exist. The label read-back passed for a release whose build had been killed,
+  the node was wiped, and it booted the previous release.
+
 ### 2026-09-23
 - **fix(release):** repointing boothost retries and is verified by reading it
   back (`set_boothost`, also `deploy/boothost.py <tag> <version>`). A single
