@@ -13,6 +13,44 @@ python3 deploy/compose-release.py --version <v> --publish --boothost <tag>
 
 Builds run on `dev.g8.lo`, never on the Mac. See the cross-project `CLAUDE.md`.
 
+## Driving the platform from this session (stormcentral)
+
+This session is **stormcos's master session in stormcentral**
+(<http://stormcentral.g8.lo>). stormcos drives testing and checks for every
+component. Every component has its own Claude session and checkout on the
+stormcentral VM (`~stormcentral/src/<name>`). These commands talk to
+stormcentral with this session's token and are allowed from here:
+
+```bash
+U=--url=http://stormcentral.g8.lo
+# Build a component into a NEW golden on forge. Goldens are immutable and never
+# overwritten, and are named by content: golden-<name>-<sha12>. The build fetches
+# the pushed commit onto the build box (stormbuild@dev.g8.lo), runs
+# `cargo build --release --locked` (musl), stages stormdbase + the binary exactly
+# as build-goldens.sh's service_golden did, seals, and records every sha256. On
+# success it files "Release request: <name>@<sha7>" here in stormcos. On failure
+# it files a P1 build-failure issue on the component.
+stormcentral component build stormlb $U           # --commit <sha> for a specific one
+stormcentral component list $U                    # every component + its latest golden
+stormcentral component goldens stormlb $U         # a component's goldens, newest first
+
+# Priorities on any component's issues (P0 blocks a release … P3 when there is time)
+stormcentral prioritize --project rustkube --issue 78 --priority P1 --why "…" $U
+
+# Ask a component's own session to validate its open issues. It closes what is
+# fixed or obsolete, with evidence, prioritises the rest, and fixes nothing.
+stormcentral validate --project stormblock $U     # --issue N for one; no --project = all
+# Propose work for a component's session. A person approves it.
+stormcentral propose --project rustkube --issue 78 --why "…" $U
+```
+
+**Service components are built today** (stormdrive, stormstorage, stormconsole,
+cadvisor, stormlb, vmimages, stormvm, stormimds, stormipmi). The special
+recipes still come from `deploy/build-goldens.sh`: stormpump, stormblock,
+registry, rustkube, rustkube-node, flowsdn, the kernel and modules, and the
+upstream images. So does release composition (`deploy/release.sh`), until
+stormcentral takes it over. See stormcentral's `docs/automation-plan.md`.
+
 ## Where things stand — 2026-09-23
 
 **Persistence works.** The Dell (`C2NR0Q2`, `192.168.30.2`) runs **11.33**,
