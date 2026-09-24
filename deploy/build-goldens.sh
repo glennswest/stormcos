@@ -19,8 +19,12 @@
 # sectors. The kernel refuses that outright: "EXT4-fs: bad block size 1024"
 # (stormblock#40). stormblock now refuses it at build time too.
 #
-# Run on the build box against checkouts under /root. Needs: podman, mkfs.ext4,
-# loop mounts, and the three sibling repos built.
+# A release build runs as root on the build box against checkouts under /root,
+# writing goldens into forge. Needs: podman, mkfs.ext4, nvme-cli, mounts.
+#
+# A staged build (STAGE_DIR and ONLY, below) runs as the build user against
+# trees fetched at a commit, and writes tars for a builder to seal: no root,
+# no forge, no mounts (stormcos#58).
 set -euo pipefail
 
 # What this image is for. The profile decides what is built and what starts —
@@ -51,21 +55,124 @@ case "$PROFILE" in
     *) echo "unknown PROFILE '$PROFILE' (node|sno|storage)"; exit 1 ;;
 esac
 
-STORMPUMP_SRC="${STORMPUMP_SRC:-/root/stormpump}"
-STORMD_SRC="${STORMD_SRC:-/root/stormd}"
-STORMBLOCK_SRC="${STORMBLOCK_SRC:-/root/stormblock}"
-REGISTRY_SRC="${REGISTRY_SRC:-/root/stormblock-registry}"
+# Stage mode: build named goldens into a directory, as a build user, from
+# sources fetched at a commit (stormcos#58).
+#
+#   ONLY="stormpump fedora rustkube-apiserver" STAGE_DIR=$HOME/work/job/stage \
+#   STORMPUMP_SRC=... (fetched trees, never /root) deploy/build-goldens.sh
+#
+# The build box keeps no code: a builder fetches a component at a commit, runs
+# this, and seals what it produced into forge itself. So with STAGE_DIR set
+# nothing here touches forge, mounts anything or needs root:
+#
+#   mkfs_golden   returns a plain directory, $STAGE_DIR/<name>/
+#   seal          tars it deterministically to $STAGE_DIR/<name>.tar
+#   golden_from_tar  copies its tar there
+#
+# beside $STAGE_DIR/<name>.size (the size the recipe asks for, e.g. 32M) and
+# $STAGE_DIR/<name>.kind (ro: sealed read-only content, no journal; blank: a
+# template that is cloned and written, journal kept). $STAGE_DIR/manifest.tsv
+# holds the rows this run produced. A blank golden is a tar of an empty tree;
+# the builder makes the filesystem.
+#
+# ONLY names the goldens to build, and nothing else is built, checked or
+# reported missing. The two go together: a stage without ONLY would reach the
+# goldens that are converted by the registry straight into forge, and ONLY
+# without a stage would truncate the golden map a release is composed from.
+STAGE_DIR="${STAGE_DIR:-}"
+ONLY="${ONLY:-}"
+if [ -n "$STAGE_DIR" ] && [ -z "$ONLY" ]; then
+    echo "STAGE_DIR needs ONLY: name the goldens to stage" >&2; exit 1
+fi
+if [ -n "$ONLY" ] && [ -z "$STAGE_DIR" ]; then
+    echo "ONLY needs STAGE_DIR: a partial build into forge would truncate the" >&2
+    echo "golden map every release is composed from" >&2; exit 1
+fi
+if [ -n "$STAGE_DIR" ]; then
+    mkdir -p "$STAGE_DIR"
+    STAGE_DIR=$(cd "$STAGE_DIR" && pwd)
+    export STAGE_DIR ONLY
+    # Root in a user namespace of our own, not root.
+    #
+    # The fedora golden is an exported container, and its files are not all
+    # ours to write: /root is 0550 and /etc/shadow is 0000, both owned by root.
+    # As uid 0 in `podman unshare` the build user owns what it extracts and can
+    # still change it, and files owned by other users keep their owners in the
+    # tar. Nothing outside the namespace changes. Needs a subuid range for the
+    # build user (stormbuild has 65536 on dev).
+    if [ "$(id -u)" != 0 ]; then
+        command -v podman >/dev/null 2>&1 || {
+            echo "STAGE_DIR as a user needs podman (podman unshare)" >&2; exit 1; }
+        exec podman unshare bash "$(readlink -f "$0")" "$@"
+    fi
+fi
+
+# Is this golden to be built? Always, unless ONLY says otherwise.
+wanted() {
+    [ -z "$ONLY" ] && return 0
+    case " $ONLY " in *" $1 "*) return 0 ;; esac
+    return 1
+}
+wanted_any() {
+    local n
+    for n in "$@"; do wanted "$n" && return 0; done
+    return 1
+}
+
+# Which components a golden is built from, for preflight under ONLY. A `?`
+# marks one the golden carries if it can and warns without, as it always has.
+# A golden not listed here needs no component (blanks, qemu, the hypervisor).
+golden_needs() {
+    case "$1" in
+        stormpump|stormblock|registry|flowsdn) echo "$1" ;;
+        fedora)    echo "stormblock? registry? stormdrive? sc?" ;;
+        stormbox)  echo "sc?" ;;
+        fastetcd)  echo "stormd" ;;
+        rustkube-apiserver|rustkube-controller-manager|rustkube-scheduler)
+                   echo "stormd rustkube" ;;
+        rustkube-node) echo "stormd rustkube-node" ;;
+        modules|gpu|misc) echo "stormblock" ;;
+        stormdrive|stormstorage|stormconsole|cadvisor|stormlb|vmimages|stormvm|stormimds|stormipmi)
+                   echo "stormd $1" ;;
+    esac
+}
+# What ONLY needs of a component: `yes`, `optional`, or nothing.
+component_need() {
+    local g c need=""
+    for g in $ONLY; do
+        for c in $(golden_needs "$g"); do
+            [ "$c" = "$1" ] && { echo yes; return; }
+            [ "$c" = "$1?" ] && need=optional
+        done
+    done
+    echo "$need"
+}
+
+# Where a component's source is when nothing says. In stage mode, nowhere: the
+# builder passes every tree it fetched, and a component it did not pass is one
+# this build does not have, rather than whatever sits in /root.
+if [ -n "$STAGE_DIR" ]; then
+    SRC_DEFAULT="$STAGE_DIR/no-source"
+    # Fetched at one commit, with no origin to compare against.
+    NO_FETCH="${NO_FETCH:-1}"
+else
+    SRC_DEFAULT=/root
+fi
+STORMPUMP_SRC="${STORMPUMP_SRC:-$SRC_DEFAULT/stormpump}"
+STORMD_SRC="${STORMD_SRC:-$SRC_DEFAULT/stormd}"
+STORMBLOCK_SRC="${STORMBLOCK_SRC:-$SRC_DEFAULT/stormblock}"
+REGISTRY_SRC="${REGISTRY_SRC:-$SRC_DEFAULT/stormblock-registry}"
 FEDORA_IMAGE="${FEDORA_IMAGE:-registry.fedoraproject.org/fedora:43}"
 # The node's web services. Each is built from a checkout on the build box, the
 # same as everything else here.
-STORMDRIVE_SRC="${STORMDRIVE_SRC:-/root/stormdrive}"
-STORMSTORAGE_SRC="${STORMSTORAGE_SRC:-/root/stormstorage}"
-STORMCONSOLE_SRC="${STORMCONSOLE_SRC:-/root/stormconsole}"
-SC_SRC="${SC_SRC:-/root/sc}"
-STORMLB_SRC="${STORMLB_SRC:-/root/stormlb}"
+STORMDRIVE_SRC="${STORMDRIVE_SRC:-$SRC_DEFAULT/stormdrive}"
+STORMSTORAGE_SRC="${STORMSTORAGE_SRC:-$SRC_DEFAULT/stormstorage}"
+STORMCONSOLE_SRC="${STORMCONSOLE_SRC:-$SRC_DEFAULT/stormconsole}"
+SC_SRC="${SC_SRC:-$SRC_DEFAULT/sc}"
+STORMLB_SRC="${STORMLB_SRC:-$SRC_DEFAULT/stormlb}"
 # Defined here rather than beside the section that uses them: the preflight
 # table below names every source, so every source has to exist by then.
-RUSTKUBE_SRC="${RUSTKUBE_SRC:-/root/rustkube}"
+RUSTKUBE_SRC="${RUSTKUBE_SRC:-$SRC_DEFAULT/rustkube}"
 # The manifests this build installs, in this repo beside the script.
 #
 # This was `$STORMPUMP_SRC/deploy/manifests`, and when the build system moved
@@ -90,15 +197,15 @@ if [ ! -d "$MANIFESTS_DIR" ] || [ -z "$(ls "$MANIFESTS_DIR"/*.yaml 2>/dev/null)"
     echo "       Set MANIFESTS_DIR, or check out this repo properly." >&2
     exit 1
 fi
-STORMCERT_SRC="${STORMCERT_SRC:-/root/stormcert}"
-STORMCOREDNS_SRC="${STORMCOREDNS_SRC:-/root/stormcoredns}"
-CADVISOR_SRC="${CADVISOR_SRC:-/root/cadvisor}"
-RUSTKUBE_NODE_SRC="${RUSTKUBE_NODE_SRC:-/root/rustkube-node}"
-VMIMAGES_SRC="${VMIMAGES_SRC:-/root/vmcloud-image-operator}"
-STORMVM_SRC="${STORMVM_SRC:-/root/stormvm}"
-FLOWSDN_SRC="${FLOWSDN_SRC:-/root/flowsdn}"
-STORMIMDS_SRC="${STORMIMDS_SRC:-/root/stormimds}"
-STORMIPMI_SRC="${STORMIPMI_SRC:-/root/stormipmi}"
+STORMCERT_SRC="${STORMCERT_SRC:-$SRC_DEFAULT/stormcert}"
+STORMCOREDNS_SRC="${STORMCOREDNS_SRC:-$SRC_DEFAULT/stormcoredns}"
+CADVISOR_SRC="${CADVISOR_SRC:-$SRC_DEFAULT/cadvisor}"
+RUSTKUBE_NODE_SRC="${RUSTKUBE_NODE_SRC:-$SRC_DEFAULT/rustkube-node}"
+VMIMAGES_SRC="${VMIMAGES_SRC:-$SRC_DEFAULT/vmcloud-image-operator}"
+STORMVM_SRC="${STORMVM_SRC:-$SRC_DEFAULT/stormvm}"
+FLOWSDN_SRC="${FLOWSDN_SRC:-$SRC_DEFAULT/flowsdn}"
+STORMIMDS_SRC="${STORMIMDS_SRC:-$SRC_DEFAULT/stormimds}"
+STORMIPMI_SRC="${STORMIPMI_SRC:-$SRC_DEFAULT/stormipmi}"
 
 # Which pod network this image carries.
 #
@@ -466,6 +573,17 @@ SOURCES_UPDATED=0
     while IFS='|' read -r name src bins req; do
         [ -n "$name" ] || continue
         local var="HAVE_$(printf '%s' "$name" | tr -c 'A-Za-z0-9' '_')"
+        # Under ONLY, what the named goldens need and nothing else: a
+        # component nobody asked for is neither built nor missing.
+        if [ -n "$ONLY" ]; then
+            case "$(component_need "$name")" in
+                yes)      req=yes ;;
+                optional) req=no ;;
+                *)        printf '   %-16s %-34s %s\n' "$name" "-" "not needed by ONLY"
+                          eval "$var=''"
+                          continue ;;
+            esac
+        fi
         if [ ! -f "$src/Cargo.toml" ]; then
             printf '   %-16s %-34s %s\n' "$name" "$src" "no source"
             eval "$var=''"
@@ -822,13 +940,25 @@ STORM_BUILD_ROOT="${STORM_BUILD_ROOT:-$(
     elif [ -d /build ]; then echo /build/stormcos
     else (cd "$(dirname "$0")" && pwd); fi)}"
 BUILD="$STORM_BUILD_ROOT/build"
+# The kernel tree a previous run fetched, which KERNEL=keep reads. Named from
+# the release build's directory even in stage mode, where $BUILD is the stage.
+KROOT="${KROOT:-$BUILD/kernel-root}"
 # Downloaded release tarballs: slow to fetch, never change, and the exact
 # thing a spinning drive is for.
 ASSET_CACHE="${ASSET_CACHE:-$([ -d /build ] && echo /build/cache || echo /var/cache/stormcos-images)}"
+# A stage keeps its state, scratch and record to itself: fresh every job, so
+# nothing is skipped as unchanged, and nothing written where the release
+# build keeps its stamps. The asset cache is the build user's own, because
+# /build/cache is root's.
+if [ -n "$STAGE_DIR" ]; then
+    BUILD="$STAGE_DIR/.build"
+    ASSET_CACHE="${STAGE_ASSET_CACHE:-$HOME/.cache/stormcos-assets}"
+fi
 mkdir -p "$BUILD" "$ASSET_CACHE"
 # Set here, not beside record_asset: $BUILD is defined above and a manifest
 # path expanded any earlier would be "/manifest.tsv".
 MANIFEST="$BUILD/manifest.tsv"
+[ -n "$STAGE_DIR" ] && MANIFEST="$STAGE_DIR/manifest.tsv"
 : > "$MANIFEST"
 
 # Every build is kept. The manifest describes what this build produced; the
@@ -874,6 +1004,7 @@ BUILD_ID="${BUILD_STARTED//[:-]/}-$BUILD_COMMIT"
 # real directory a leaked mount costs disk instead of memory, and shows up in
 # `findmnt` under one predictable path rather than among every other tmp file.
 export TMPDIR="$BUILD/tmp"
+[ -n "$STAGE_DIR" ] && export TMPDIR="$STAGE_DIR/tmp"
 mkdir -p "$TMPDIR"
 # Clear it, but unmount before deleting. A leaked loop mount from a previous
 # run is exactly what is being cleaned up here, and `rm -rf` over one deletes
@@ -899,6 +1030,24 @@ VMIMAGES_BUILT="$HAVE_vmimages"
 STORMVM_BUILT="$HAVE_stormvm"
 STORMIMDS_BUILT="$HAVE_stormimds"
 STORMIPMI_BUILT="$HAVE_stormipmi"
+# Under ONLY these mean "the release carries it", not "this run built it".
+#
+# They decide the stormpump golden's boot.d start lines and each service's
+# data and log blanks, and a staged build composes into a release whose other
+# goldens are already there. Deciding them from what this run happened to
+# build would stage a stormpump that starts none of the node's services.
+# Every service is carried unless ABSENT names it.
+if [ -n "$ONLY" ]; then
+    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi; do
+        _v="$(echo "$_svc" | tr "[:lower:]" "[:upper:]")_BUILT"
+        case " ${ABSENT:-} " in
+            *" $_svc "*) eval "$_v=''" ;;
+            *)           eval "$_v=carried" ;;
+        esac
+    done
+    unset _svc _v
+    echo "   services carried by the release: every one${ABSENT:+ but $ABSENT}"
+fi
 GOLDENS="$BUILD/goldens"
 
 mkdir -p "$GOLDENS"
@@ -1389,6 +1538,7 @@ stamp_golden() {
 
 blank_golden() {
     local name="$1" size="$2"
+    wanted "$name" || return 0
     local key="blank@$size@$(recipe_at $LINENO)"
     if [ -f "$GOLDEN_STATE/$name.src" ] && [ -f "$GOLDEN_STATE/$name.done" ] \
        && [ -f "$GOLDEN_STATE/$name.prov" ] \
@@ -1449,8 +1599,6 @@ mkfs_golden() {
     # not marked keeps a journal it does not need, which costs a few megabytes.
     # A blank that is not marked would lose one it does need.
     local name="$1" size="$2" kind="${3:-blank}"
-    local dev
-    dev=$(gv_open "$name" "$size") || return 1
     # A rebuild that has begun voids the old provenance claim now, not when
     # it finishes: a failed or migrated build must leave *no* stamp — absent
     # says "unknown", which is honest — never the previous golden's stamp
@@ -1465,6 +1613,17 @@ mkfs_golden() {
         blank) ;;
         *)     echo "   mkfs_golden $name: unknown kind '$kind' (ro|blank)" >&2; return 1 ;;
     esac
+    # Staged: a directory, and what the filesystem is to be said beside it.
+    if [ -n "$STAGE_DIR" ]; then
+        local dir="$STAGE_DIR/$name"
+        rm -rf "$dir"; mkdir -p "$dir"
+        stage_describe "$name" "$size" "$kind"
+        printf '%s\n' "$name" > "$GOLDEN_STATE/$name.owner"
+        echo "$dir"
+        return 0
+    fi
+    local dev
+    dev=$(gv_open "$name" "$size") || return 1
     # shellcheck disable=SC2086
     mkfs.ext4 $mkfs_opts -L "${name:0:16}" "$dev"
     local mnt
@@ -1478,6 +1637,17 @@ mkfs_golden() {
 
 seal() {
     local mnt="$1" owner="$GOLDEN_STATE/$(basename "$1").owner" name
+    if [ -n "$STAGE_DIR" ]; then
+        name=$(cat "$owner"); rm -f "$owner"
+        # Deterministic, like golden_stormd's, so the same tree is the same
+        # tar. As uid 0 in the namespace the owners are left as they are —
+        # every file this build wrote is root's already, and the fedora
+        # export keeps the owners its image gave it.
+        tar --sort=name --mtime=@0 --numeric-owner -cf "$STAGE_DIR/$name.tar" -C "$mnt" .
+        rm -rf "$mnt"
+        stage_record "$name"
+        return 0
+    fi
     sync
     umount "$mnt"
     rmdir "$mnt"
@@ -1524,12 +1694,33 @@ golden_source() {
     printf '%s\n' "$2" > "$GOLDEN_STATE/$1.prov"
 }
 
+# Stage mode: what the filesystem is to be — its size, and ro or blank —
+# beside the tar, for the builder that makes it.
+stage_describe() {
+    printf '%s\n' "$(echo "$2" | tr 'kmgt' 'KMGT')" > "$STAGE_DIR/$1.size"
+    printf '%s\n' "$3" > "$STAGE_DIR/$1.kind"
+}
+
+# Stage mode's gv_close: the tar's digest and size are the golden's record,
+# in the same two places a volume's are.
+stage_record() {
+    local name="$1" sum bytes
+    sum=$(sha256sum "$STAGE_DIR/$name.tar" | cut -d' ' -f1)
+    bytes=$(stat -c %s "$STAGE_DIR/$name.tar")
+    printf '%s\t%s\t%s\t%s\n' "$name" "$name.tar" "$sum" "$bytes" >> "$GOLDEN_MAP"
+    printf '%s\t%s\n' "$sum" "$bytes" > "$GOLDEN_STATE/$name.done"
+}
+
 # ---------------------------------------------------------------- stormpump
 #
 # The root filesystem, and the smallest of the four: one binary, its
 # libraries, and the boot manifest that starts everything else.
+if wanted stormpump; then
 echo "== stormpump — PID 1 =="
 ( cd "$STORMPUMP_SRC" && cargo build --release --quiet )
+# Where cargo put it, asked rather than assumed: a builder's CARGO_TARGET_DIR
+# is not the tree's own target/.
+STORMPUMP_BIN="$(target_dir "$STORMPUMP_SRC")/release/stormpump"
 GOLDEN_KEY="$(srckey stormpump)@32M@ro@$(recipe_at $LINENO)"
 if ! golden_unchanged stormpump "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden stormpump 32M ro)
@@ -1700,7 +1891,7 @@ ln -sfn ../run "$MNT/var/run"
 mkdir -p "$MNT/lib"
 ln -sfn ../usr/lib/kernel/lib/modules "$MNT/lib/modules"
 mkdir -p "$MNT"/etc/stormpump/boot.d
-cp "$STORMPUMP_SRC/target/release/stormpump" "$MNT/sbin/init"
+cp "$STORMPUMP_BIN" "$MNT/sbin/init"
 # The kernel's module auto-loader.
 #
 # `request_module()` execs whatever /proc/sys/kernel/modprobe names —
@@ -1721,7 +1912,7 @@ cp "$STORMPUMP_SRC/target/release/stormpump" "$MNT/sbin/init"
 mkdir -p "$MNT/usr/sbin"
 ln -sf init "$MNT/sbin/modprobe"
 ln -sf ../../sbin/init "$MNT/usr/sbin/modprobe"
-for lib in $(ldd "$STORMPUMP_SRC/target/release/stormpump" | grep -o '/[^ ]*\.so[^ ]*'); do
+for lib in $(ldd "$STORMPUMP_BIN" | grep -o '/[^ ]*\.so[^ ]*'); do
     cp -L "$lib" "$MNT/lib64/" 2>/dev/null || true
 done
 cp -L /lib64/ld-linux-x86-64.so.2 "$MNT/lib64/" 2>/dev/null || true
@@ -2590,13 +2781,17 @@ seal "$MNT"
 stamp_golden stormpump "$GOLDEN_KEY" "$(SRCKEY_PREFIX=SRCPROV_ srckey stormpump)"
 report stormpump
 fi
+fi   # wanted stormpump
 
 # --------------------------------------------------------------- stormblock
 #
 # Static musl, so the container needs nothing but the binary — no loader, no
 # libc, nothing to keep in step with it.
-echo "== stormblock — the storage everything clones from =="
+# Named whether or not this golden is built: golden_from_tar writes every
+# other golden with it.
 SB_STATIC="$(musl_bin "$STORMBLOCK_SRC" stormblock)"
+if wanted stormblock; then
+echo "== stormblock — the storage everything clones from =="
 if [ ! -x "$SB_STATIC" ]; then
     echo "   MISSING: $SB_STATIC"
     echo "   build it: cargo build --release --target x86_64-unknown-linux-musl"
@@ -2627,8 +2822,10 @@ seal "$MNT"
 stamp_golden stormblock "$GOLDEN_KEY" "$(SRCKEY_PREFIX=SRCPROV_ srckey stormblock)"
 report stormblock
 fi
+fi   # wanted stormblock
 
 # ----------------------------------------------------------------- registry
+if wanted registry; then
 echo "== registry — the digest of everything =="
 REG_STATIC="$(musl_bin "$REGISTRY_SRC" sbregistry)"
 if [ ! -x "$REG_STATIC" ]; then
@@ -2651,6 +2848,7 @@ seal "$MNT"
 stamp_golden registry "$GOLDEN_KEY" "$(SRCKEY_PREFIX=SRCPROV_ srckey registry)"
 report registry
 fi
+fi   # wanted registry
 
 # ------------------------------------------------------------------- fedora
 #
@@ -2658,6 +2856,9 @@ fi
 # the flattened rootfs — every layer applied, no image metadata — which is
 # exactly what a golden is. It carries no kernel, because a container does not
 # have one; the node's kernel is in the boot pallet.
+# The base image, as resolved below. The qemu golden's key names it too.
+FEDORA_RESOLVED=""
+if wanted fedora; then
 echo "== fedora — a full container, no kernel =="
 # A way in that is not the console.
 #
@@ -2674,7 +2875,7 @@ SSH_KEYS="${SSH_PUBKEY_FILE:-$HOME/.ssh/authorized_keys}"
 if [ ! -s "$SSH_KEYS" ]; then
     echo "   WARNING: no authorized_keys at $SSH_KEYS — the node will have no way in"
     echo "            but the console. Set SSH_PUBKEY_FILE to a file of public keys."
-    : > /tmp/sc-empty-keys; SSH_KEYS=/tmp/sc-empty-keys
+    : > "$TMPDIR/sc-empty-keys"; SSH_KEYS="$TMPDIR/sc-empty-keys"
 fi
 
 podman pull -q "$FEDORA_IMAGE" >/dev/null
@@ -2722,7 +2923,7 @@ FEDORA_CLIS="stormblock:$STORMBLOCK_SRC sbregistry:$REGISTRY_SRC stormdrive:$STO
 FEDORA_CLI_KEY=""
 for tool in $FEDORA_CLIS; do
     name="${tool%%:*}"; src="${tool#*:}"
-    bin="$src/target/$MUSL_TRIPLE/release/$name"
+    bin="$(musl_bin "$src" "$name")"
     # A missing CLI is keyed as absent rather than skipped: going from four
     # tools to three is a change to the golden, and a key that cannot tell
     # those apart skips the rebuild that removes one.
@@ -2758,7 +2959,7 @@ podman rm -f "$CID" >/dev/null
 # $FEDORA_CLIS, the same list the key above was computed from.
 for tool in $FEDORA_CLIS; do
     name="${tool%%:*}"; src="${tool#*:}"
-    bin="$src/target/$MUSL_TRIPLE/release/$name"
+    bin="$(musl_bin "$src" "$name")"
     if [ -x "$bin" ]; then
         cp "$bin" "$MNT/usr/local/bin/$name"
         chmod 755 "$MNT/usr/local/bin/$name"
@@ -3129,6 +3330,7 @@ seal "$MNT"
 stamp_golden fedora "$GOLDEN_KEY"
 report fedora
 fi
+fi   # wanted fedora
 
 # A golden from a tar, built by stormblock itself.
 #
@@ -3220,6 +3422,16 @@ golden_from_tar() {
     # it gets avoided by hand.
     local key
     key="tar@sha256:$(sha256sum "$tar" | cut -d' ' -f1)@$size@$(recipe_at $LINENO)"
+    # Staged: the tar is the golden. `--read-only` below is what makes it a
+    # content golden, so its kind is ro.
+    if [ -n "$STAGE_DIR" ]; then
+        cp "$tar" "$STAGE_DIR/$name.tar"
+        stage_describe "$name" "$size" ro
+        stage_record "$name"
+        stamp_golden "$name" "$key" "${source:-$key}"
+        report "$name"
+        return 0
+    fi
     if [ -f "$GOLDEN_STATE/$name.src" ] && [ -f "$GOLDEN_STATE/$name.done" ] \
        && [ -f "$GOLDEN_STATE/$name.prov" ] \
        && [ "$(cat "$GOLDEN_STATE/$name.src")" = "$key" ] \
@@ -3340,6 +3552,11 @@ pinned_registry() {
 golden_from_registry() {
     local name="$1" size="$2"
     local repo digest got
+    # The registry writes these straight into forge; there is nothing to stage.
+    if [ -n "$STAGE_DIR" ]; then
+        echo "   $name: converted by the registry into forge, and cannot be staged" >&2
+        return 1
+    fi
 
     # The registry converts the image; this function decides *which* image and
     # proves it got that one.
@@ -3623,8 +3840,11 @@ golden_stormd() {
 # What it must not do is keep one *silently*, which is what happened: the
 # kernel and the initramfs were both inherited with nothing saying so.
 KERNEL="${KERNEL:-keep}"
-KROOT="$BUILD/kernel-root"
 
+# The kernel, the initramfs and the three module goldens, together: under
+# ONLY they are built when one of the goldens is named, and otherwise not
+# looked at — a staged stormpump has no business resolving a kernel.
+if wanted_any modules gpu misc; then
 if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     echo "== kernel — fetching $KERNEL =="
     # **Nothing is removed until its replacement is in hand.** This cleared the
@@ -4047,6 +4267,7 @@ golden_source misc "kernel $KVER misc firmware"
 stamp_golden misc "$GOLDEN_KEY"
 report misc
 fi
+fi   # wanted modules, gpu or misc
 
 # ----------------------------------------------------------- control plane
 #
@@ -4080,7 +4301,9 @@ RUSTKUBE_VERSION="${RUSTKUBE_VERSION:-v0.7.35}"
 # below is headroom on top of that, not the fix.
 FASTETCD_VERSION="${FASTETCD_VERSION:-v1.2.0}"
 
-if [ "$PROFILE" = storage ]; then
+if ! wanted_any qemu cloud-hypervisor fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; then
+    :   # ONLY names none of these
+elif [ "$PROFILE" = storage ]; then
     echo "== control plane — not in a storage appliance =="
 elif [ ! -x "$STORMD_STATIC" ]; then
     echo "== control plane — SKIPPED: no stormd at $STORMD_STATIC =="
@@ -4106,7 +4329,9 @@ else
 # taken from.
 echo "== qemu — the full-VM hypervisor =="
 QEMU_BIN="${QEMU_BIN:-/usr/bin/qemu-system-x86_64}"
-if [ -x "$QEMU_BIN" ]; then
+if ! wanted qemu; then
+    :
+elif [ -x "$QEMU_BIN" ]; then
 GOLDEN_KEY="qemu $(sha256sum "$QEMU_BIN" | cut -d' ' -f1) mods $(cat /usr/lib64/qemu/*.so /usr/share/seavgabios/*.bin 2>/dev/null | sha256sum | cut -c1-16) fedora $FEDORA_RESOLVED@$(recipe_at $LINENO)"
 if ! golden_unchanged qemu "$GOLDEN_KEY"; then
     QEMU_MNT=$(mkfs_golden qemu 112M ro)
@@ -4288,6 +4513,7 @@ fi
 # this" from the manifest, and a moving download is the staleness this build
 # exists to prevent.
 CHV_VERSION="${CHV_VERSION:-v53.0}"
+if wanted cloud-hypervisor; then
 echo "== cloud-hypervisor $CHV_VERSION — the VMM =="
 CHV_BIN="$ASSET_CACHE/cloud-hypervisor-static-$CHV_VERSION"
 [ -s "$CHV_BIN" ] || curl -sSL -o "$CHV_BIN" \
@@ -4308,7 +4534,9 @@ else
     echo "   MISSING: could not fetch cloud-hypervisor $CHV_VERSION — VMs will not start"
     drop_stale_golden cloud-hypervisor
 fi
+fi   # wanted cloud-hypervisor
 
+if wanted fastetcd; then
 echo "== fastetcd — the datastore =="
 FE_TGZ="$ASSET_CACHE/fastetcd-$FASTETCD_VERSION-x86_64-linux-musl.tar.gz"
 mkdir -p "$(dirname "$FE_TGZ")"
@@ -4361,6 +4589,7 @@ port = 2379
 initial_delay_secs = 5
 CONF
 golden_stormd fastetcd 64M "$FE_STAGE"
+fi   # wanted fastetcd
 
 # The control plane, static, with no distribution under it.
 #
@@ -4379,12 +4608,16 @@ golden_stormd fastetcd 64M "$FE_STAGE"
 # Built from source here because the *release* ships Distroless images. When
 # rustkube publishes static musl artifacts this goes back to consuming them —
 # see rustkube#50.
-if [ -d "$RUSTKUBE_SRC" ]; then
+if ! wanted_any rustkube-apiserver rustkube-controller-manager rustkube-scheduler; then
+    :
+elif [ -d "$RUSTKUBE_SRC" ]; then
     ( cd "$RUSTKUBE_SRC" && cargo build --release --quiet --target x86_64-unknown-linux-musl )
 
-    echo "== rustkube-apiserver =="
     bin="$(musl_bin "$RUSTKUBE_SRC" kube-apiserver)"
-    if [ -x "$bin" ]; then
+    if ! wanted rustkube-apiserver; then
+        :
+    elif [ -x "$bin" ]; then
+        echo "== rustkube-apiserver =="
         stage=$(mktemp -d); stormdbase_stage "$stage"
         cp "$bin" "$stage/usr/bin/kube-apiserver"; chmod 755 "$stage/usr/bin/kube-apiserver"
         cat > "$stage/etc/stormd/config.toml" << 'CONF'
@@ -4633,10 +4866,17 @@ CONF
                 ( cd "$STORMCERT_SRC" && cargo build --release --quiet \
                     --target "$MUSL_TRIPLE" -p stormcert-agent -p stormcertctl -p stormcert ) \
                   && for b in stormcert-agent stormcertctl stormcert; do
-                        cp "$STORMCERT_SRC/target/$MUSL_TRIPLE/release/$b" "$stage/usr/bin/$b" \
+                        cp "$(musl_bin "$STORMCERT_SRC" "$b")" "$stage/usr/bin/$b" \
                           && record_asset binary "$b" "$stage/usr/bin/$b" \
                                "stormcert@$(git -C "$STORMCERT_SRC" rev-parse --short HEAD 2>/dev/null)"
                      done
+            elif [ -n "$STAGE_DIR" ]; then
+                # Refused, not warned, when staging: a builder that forgot to
+                # pass STORMCERT_SRC would otherwise get an apiserver golden
+                # that never binds a port (11.24), and nothing downstream
+                # reads a warning.
+                echo "   ERROR: no stormcert at $STORMCERT_SRC — the apiserver would have no TLS" >&2
+                exit 1
             else
                 echo "   WARNING: no stormcert at $STORMCERT_SRC — the apiserver will have no TLS"
             fi
@@ -4685,6 +4925,7 @@ STRICT
     # They do get a ready probe against the apiserver: starting before it is up
     # means a leader election against nothing.
     for comp in controller-manager scheduler; do
+        wanted "rustkube-$comp" || continue
         echo "== rustkube-$comp =="
         bin="$(musl_bin "$RUSTKUBE_SRC" "kube-$comp")"
         if [ ! -x "$bin" ]; then
@@ -4742,8 +4983,10 @@ fi   # stormd present
 # no registry: the filesystem is already mounted on the node and the "pull" is
 # a lookup. That is the property worth having — a node with no network can
 # still start a container.
+if wanted busybox; then
 echo "== busybox — the image that is always wanted =="
 golden_from_registry busybox 32M || exit 1
+fi
 
 # ------------------------------------------------------------- stormbox
 #
@@ -4767,15 +5010,17 @@ golden_from_registry busybox 32M || exit 1
 # authenticated way in), and the iptables/nft userland that kube-proxy and
 # Cilium shell out to. Naming them here rather than discovering them on a node
 # that will not come up.
-echo "== stormbox — every busybox applet, and sc =="
+wanted stormbox && echo "== stormbox — every busybox applet, and sc =="
 BB_BIN=""
 for cand in /usr/bin/busybox /bin/busybox /usr/sbin/busybox; do
     [ -x "$cand" ] && { BB_BIN="$cand"; break; }
 done
-if [ -z "$BB_BIN" ]; then
+if ! wanted stormbox; then
+    :
+elif [ -z "$BB_BIN" ]; then
     echo "   no busybox on the build host — skipping stormbox" >&2
 else
-    SC_BIN="$SC_SRC/target/$MUSL_TRIPLE/release/sc"
+    SC_BIN="$(musl_bin "$SC_SRC" sc)"
     BB_KEY="busybox $(sha256sum "$BB_BIN" | cut -c1-16)"
     [ -x "$SC_BIN" ] && BB_KEY="$BB_KEY sc $(sha256sum "$SC_BIN" | cut -c1-16)"
     GOLDEN_KEY="$BB_KEY@$(recipe_at $LINENO)"
@@ -4846,7 +5091,7 @@ fi
 # can disagree with the one written next to something else — which is exactly
 # what happened: this line read v1.18.1 for days after 1.20.1 was believed
 # shipped.
-if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ]; then
+if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
     # flowsdn — the pod network, built rather than pulled.
     #
     # The whole argument for the edition in one comparison: cilium is 944 MB
@@ -4909,7 +5154,8 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ]; then
     drop_stale_golden cilium-operator
     drop_stale_golden hubble-relay
 fi
-if [ "$PROFILE" != storage ] && [ "$EDITION" = cilium ]; then
+if [ "$PROFILE" != storage ] && [ "$EDITION" = cilium ] \
+   && wanted_any cilium cilium-operator hubble-relay; then
     echo "== cilium — the pod network =="
     golden_from_registry cilium 944M || exit 1
     echo "== cilium-operator =="
@@ -4949,7 +5195,7 @@ fi
 # built. Nothing in the edition's own output said anything was missing.
 #
 # DNS has nothing to do with which pod network is running.
-if [ "$PROFILE" != storage ]; then
+if [ "$PROFILE" != storage ] && wanted coredns; then
     # Cluster DNS.
     #
     # stormcoredns rather than upstream CoreDNS: same Corefile, same plugin
@@ -4971,7 +5217,7 @@ if [ "$PROFILE" != storage ]; then
         if ( cd "$STORMCOREDNS_SRC" && cargo build --release --quiet --target "$MUSL_TRIPLE" ); then
             scd_stage=$(mktemp -d "$TMPDIR/stormcoredns-XXXXXX")
             mkdir -p "$scd_stage/etc/coredns"
-            cp "$STORMCOREDNS_SRC/target/$MUSL_TRIPLE/release/stormcoredns" "$scd_stage/stormcoredns"
+            cp "$(musl_bin "$STORMCOREDNS_SRC" stormcoredns)" "$scd_stage/stormcoredns"
             chmod 755 "$scd_stage/stormcoredns"
             # Under both names: the manifest invokes /coredns so it reads the
             # same whichever implementation is in the image, and /stormcoredns
@@ -5021,7 +5267,9 @@ fi
 # because both sides are Rust and stormpump is driven by shared memory rather
 # than by a socket protocol. See rustkube-node's `stormpump_runtime` for the
 # argument.
-if [ "$PROFILE" != storage ] && [ -x "$STORMD_STATIC" ] && [ -d "$RUSTKUBE_NODE_SRC" ]; then
+if ! wanted rustkube-node; then
+    :
+elif [ "$PROFILE" != storage ] && [ -x "$STORMD_STATIC" ] && [ -d "$RUSTKUBE_NODE_SRC" ]; then
     echo "== rustkube-node — the kubelet and kube-proxy =="
     ( cd "$RUSTKUBE_NODE_SRC" && cargo build --release --quiet --target x86_64-unknown-linux-musl )
     NB="$(target_dir "$RUSTKUBE_NODE_SRC")/x86_64-unknown-linux-musl/release"
@@ -5130,6 +5378,7 @@ service_golden() {
     # it does not understand, and a service that exits on its own command line
     # looks like a service that is broken.
     local argv="${7:-\"--config\", \"/etc/$name/$name.toml\"}"
+    wanted "$name" || return 0
     echo "== $name — a node web service =="
     ( cd "$src" && cargo build --release --quiet --target x86_64-unknown-linux-musl )
     local bin; bin="$(musl_bin "$src" "$name")"
@@ -5182,6 +5431,10 @@ CONF
     golden_stormd "$name" "$size" "$stage"
 }
 
+# Under ONLY, the services region is entered only for a service it names. Its
+# SKIPPED branches read "not built" as "not carried", which under ONLY is not
+# what *_BUILT means.
+if wanted_any stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi; then
 if [ -n "${STORMDRIVE_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
     service_golden stormdrive 32M "$STORMDRIVE_SRC" 9092 \
 '# stormdrive under stormd, in a golden.
@@ -5430,6 +5683,7 @@ else
     drop_stale_golden stormipmi-data
     drop_stale_golden stormipmi-logs
 fi
+fi   # wanted: a node web service
 
 # ------------------------------------------------------- data containers
 #
@@ -5550,7 +5804,7 @@ blank_golden stormblock-state 64M
 # Ships on every profile: a storage appliance has a hostname too.
 echo "== stormcos state — the node's own declaration =="
 GOLDEN_KEY="blank ext4 64M with /config@$(recipe_at $LINENO)"
-if ! golden_unchanged stormcos-state "$GOLDEN_KEY"; then
+if wanted stormcos-state && ! golden_unchanged stormcos-state "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden stormcos-state 64M)
 mkdir -p "$MNT/config"
 seal "$MNT"
@@ -5640,4 +5894,27 @@ if ! audit_goldens; then
     echo "       what this build recorded, which is the failure the manifest exists"
     echo "       to prevent."
     exit 1
+fi
+
+# Every golden ONLY named is staged, or the build failed.
+#
+# A name this script does not build — a typo, or a golden the registry makes
+# in forge — would otherwise be skipped by every section and come back as a
+# clean run with nothing in it.
+if [ -n "$STAGE_DIR" ]; then
+    echo
+    echo "== staged in $STAGE_DIR =="
+    _missing=""
+    for _g in $ONLY; do
+        if [ -f "$STAGE_DIR/$_g.tar" ] && [ -f "$STAGE_DIR/$_g.size" ]; then
+            printf '   %-28s %6s %-5s %s\n' "$_g.tar" "$(cat "$STAGE_DIR/$_g.size")" \
+                "$(cat "$STAGE_DIR/$_g.kind")" "$(grep -P "^golden\t$_g\t" "$MANIFEST" | cut -f5 | head -1)"
+        else
+            _missing="$_missing $_g"
+        fi
+    done
+    if [ -n "$_missing" ]; then
+        echo "ERROR: named in ONLY and not staged:$_missing" >&2
+        exit 1
+    fi
 fi

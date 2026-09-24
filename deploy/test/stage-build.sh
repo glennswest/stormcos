@@ -1,0 +1,90 @@
+#!/bin/bash
+# Build goldens the way stormcentral's builder does (stormcos#58), and check
+# what comes out.
+#
+#   deploy/test/stage-build.sh                      # ONLY below, each at main
+#   ONLY="stormpump" deploy/test/stage-build.sh
+#   PIN="rustkube=eea726b sc=e269386" deploy/test/stage-build.sh
+#
+# Every component is fetched at one commit into a scratch tree (never /root),
+# built as the calling user, and staged under $WORK/stage; the whole of $WORK
+# is deleted at the end, pass or fail. Runs as a user with a subuid range
+# (build-goldens.sh re-execs under `podman unshare`).
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+ONLY="${ONLY:-stormpump fedora rustkube-apiserver rustkube-controller-manager rustkube-scheduler}"
+WORK="${WORK:-$PWD/.stage-build.$$}"
+# Some staged files belong to subuids; only the namespace can remove them.
+trap 'podman unshare rm -rf "$WORK" 2>/dev/null || rm -rf "$WORK"' EXIT
+mkdir -p "$WORK/src"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/target/stormcos-stage}"
+
+# component  repo  env var
+REPOS="stormpump stormpump STORMPUMP_SRC
+stormd stormd STORMD_SRC
+stormblock stormblock STORMBLOCK_SRC
+registry stormblock-registry REGISTRY_SRC
+stormdrive stormdrive STORMDRIVE_SRC
+sc sc SC_SRC
+rustkube rustkube RUSTKUBE_SRC
+stormcert stormcert STORMCERT_SRC"
+while read -r name repo var; do
+    rev=main
+    for p in ${PIN:-}; do [ "${p%%=*}" = "$name" ] && rev="${p#*=}"; done
+    d="$WORK/src/$repo"
+    mkdir -p "$d"
+    git -C "$d" init -q
+    git -C "$d" fetch -q --depth 1 "https://github.com/glennswest/$repo.git" "$rev"
+    git -C "$d" checkout -q FETCH_HEAD
+    echo "   $name at $(git -C "$d" log --format=%h -1)"
+    export "$var=$d"
+done <<< "$REPOS"
+
+# The keys the fedora golden bakes in: a throwaway one here.
+printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIStageBuildTestKeyNotARealOne0000000000 stage-test\n' > "$WORK/keys"
+STAGE="$WORK/stage"
+ONLY="$ONLY" STAGE_DIR="$STAGE" SSH_PUBKEY_FILE="$WORK/keys" \
+    KERNEL=keep EDITION=cilium PROFILE=sno deploy/build-goldens.sh
+
+fail() { echo "FAIL: $*"; exit 1; }
+listing() { tar -tvf "$STAGE/$1.tar"; }
+echo "== checks =="
+for g in $ONLY; do
+    [ -s "$STAGE/$g.tar" ] || fail "$g.tar missing"
+    grep -qE '^[0-9]+[KMG]$' "$STAGE/$g.size" || fail "$g.size is '$(cat "$STAGE/$g.size")'"
+    prov=$(awk -F'\t' -v g="$g" '$1=="golden" && $2==g {print $5}' "$STAGE/manifest.tsv")
+    [ -n "$prov" ] || fail "no manifest row for $g"
+    sum=$(awk -F'\t' -v g="$g" '$1=="golden" && $2==g {print $3}' "$STAGE/manifest.tsv")
+    [ "$sum" = "$(sha256sum "$STAGE/$g.tar" | cut -d' ' -f1)" ] || fail "$g: manifest digest is not the tar's"
+    echo "   $g: $(cat "$STAGE/$g.size") $(cat "$STAGE/$g.kind")  $prov"
+done
+# Nothing but the named goldens, and no directories left behind.
+extra=$(cd "$STAGE" && ls | grep -vE '\.(tar|size|kind)$|^manifest\.tsv$|^tmp$' || true)
+[ -z "$extra" ] || fail "left in the stage: $extra"
+case " $ONLY " in *" stormpump "*)
+    listing stormpump | grep -q ' ./sbin/init$' || fail "stormpump: no /sbin/init"
+    tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/15-stormcert | grep -q '^volume  stormcertdata' \
+        || fail "stormpump: no 15-stormcert unit"
+    tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/40-services | grep -q '^start   stormdrive' \
+        || fail "stormpump: services not started — *_BUILT read as 'built this run'"
+    grep -qP '^binary\tstormpump\t' "$STAGE/manifest.tsv" || fail "no stormpump binary row"
+esac
+case " $ONLY " in *" fedora "*)
+    l=$(listing fedora)
+    grep -q ' ./etc/profile.d/sc.sh$' <<< "$l" || fail "fedora: no sc.sh"
+    grep -q ' ./usr/local/bin/sc$' <<< "$l" || fail "fedora: no sc"
+    # The image's own modes and owners survive a build with no root.
+    grep -qE '^dr-xr-x--- 0/0 .* \./root/$' <<< "$l" || fail "fedora: /root is not 0550 root: $(grep ' ./root/$' <<< "$l")"
+    grep -qE '^---------- 0/0 .* \./etc/shadow$' <<< "$l" || fail "fedora: /etc/shadow is not 0000 root"
+    tar -xOf "$STAGE/fedora.tar" ./root/.ssh/authorized_keys | grep -q stage-test || fail "fedora: keys not baked"
+    tar -xOf "$STAGE/fedora.tar" ./etc/shadow | grep -q '^root:\*:' || fail "fedora: root is still locked"
+esac
+case " $ONLY " in *" rustkube-apiserver "*)
+    l=$(listing rustkube-apiserver)
+    for b in kube-apiserver stormcert-agent stormcertctl stormcert; do
+        grep -q " ./usr/bin/$b\$" <<< "$l" || fail "apiserver: no $b"
+    done
+    tar -xOf "$STAGE/rustkube-apiserver.tar" ./etc/stormd/config.toml | grep -q stormcert-node-admin \
+        || fail "apiserver: no node-admin one-shot"
+esac
+echo "PASS: staged $(echo $ONLY | wc -w) golden(s) without root"
