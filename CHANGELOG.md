@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased]
+
+### 2026-09-25
+- **docs:** `docs/storage-story.md` — the storage story for market: one storage system from a disk to an exabyte rack (160 × 256 TB shelves, 1 PB drives), instant CoW volumes, per-volume redundancy across drives/shelves/racks, ext4 and XFS in our own Rust, Kubernetes-native claims, every drive known, the bastion, secure by default — with a status table tying each claim to shipping code or its issue
 ### 2026-09-25
 - **fix(build):** the rustkube-apiserver golden is 80M, not 48M: its 46.5 MB
   of content left no room, and the first write at attach hit ENOSPC (#75).
