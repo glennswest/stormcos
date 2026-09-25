@@ -78,6 +78,7 @@ What ships today and what is being built, so every claim above is backed.
 | Per-host sealed boot images, claimable only by that host | building | stormblock#107 |
 | Built-in PVC driver, PV/PVC objects | **shipping**; placement info on PVs building | rustkube-node#59, #60 |
 | Per-volume redundancy, placement across drive/shelf/rack, parallel rebuild | building | stormblock#146, #142 |
+| A volume mirrored onto other servers (RAID1 over NVMe/TCP, live leg move) | **shipping** in stormstorage; as a Kubernetes claim, building | stormstorage#1, #2, rustkube-node#68 |
 | Real drive identity, one failure domain per disk | building | stormblock#140 |
 | ext4 in Rust (format, check, read/write) | **shipping** | mkfs.ext4.rs, fio.ext4.rs |
 | XFS in Rust (format, check, read/write) | building | mkfs.xfs.rs#1, fio.xfs.rs#1, stormblock#147 |
