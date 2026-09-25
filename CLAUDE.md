@@ -144,9 +144,14 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   stormcentral to seal (docs/goldens.md, "Staged builds"). Test:
   `sc-build deploy/test/stage-build.sh`. All five (`stormpump fedora
   rustkube-*`) staged and checked as stormbuild on 09-24 (1731 s, no lockfile
-  workaround; rootless podman works since stormcentral#12's relabel). In
-  progress: `stormcentral component stage` of the same five. Done when those
-  goldens boot the Dell with #60 working (compose + boothost is the owner's).
+  workaround; rootless podman works since stormcentral#12's relabel).
+  stormcentral's builder staged them (build c233d70f4810, stormcos 4354529)
+  and 11.43 carries them; 11.43 installed on the Dell and passed stormcentral's
+  checks on 09-24. The apiserver's 48M was too small (#75, now 80M). Left for
+  done-when, i.e. #60 working: the node-admin one-shot ran before
+  stormcert-sa finished (stormd#16, P1). After a cold power-on on 09-25 the
+  Dell brought up only stormblock (#85). stormcentral has no ssh +
+  `sc get nodes` check yet.
 - **ssh login gets `sc` configured (#60):** the stormcos half is in (read-only
   `stormcert-data` in the fedora container, `/etc/profile.d/sc.sh` writes
   `~/.sc/config.toml` on first login; the apiserver golden mints the token
