@@ -1,6 +1,10 @@
 # Changelog
 
 ## [Unreleased]
+### 2026-09-25
+- **fix(build):** the rustkube-apiserver golden is 80M, not 48M: its 46.5 MB
+  of content left no room, and the first write at attach hit ENOSPC (#75).
+
 ### 2026-09-24
 - **test(build):** `deploy/test/stage-build.sh` passes for all five goldens
   stormcentral stages, fedora included, now that rootless podman runs on dev

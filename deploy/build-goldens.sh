@@ -4928,7 +4928,10 @@ STRICT
             echo "   apiserver: $n cluster manifest file(s) baked in"
         fi
 
-        golden_stormd rustkube-apiserver 48M "$stage" \
+        # 46.5 MB of content (with the stormcert binaries): 48M left no room
+        # and the first write at attach hit ENOSPC (#75). 80M is stormcentral's
+        # 1.3x + 8 MiB, in 16 MiB steps.
+        golden_stormd rustkube-apiserver 80M "$stage" \
             "rustkube@$(src_commit rustkube) stormcert@$(git -C "$STORMCERT_SRC" rev-parse --short HEAD 2>/dev/null || echo none)"
     else
         echo "   MISSING: $bin"
