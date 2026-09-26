@@ -128,9 +128,12 @@ Dell.
   stormconsole's `[stormblock] token_file` live in stormcentral's
   components/stormcos.toml; the kubelet sends no engine token
   (rustkube-node#66); stormdrive and stormvm call the engine without a token.
-- **#105, fastetcd power-cut corruption.** Root cause stormblock#171,
-  recovery fastetcd#37. The stormcos side: give fastetcd a backup volume when
-  #37 lands.
+- **#105, fastetcd power-cut corruption.** Root cause stormblock#171 (P0),
+  recovery fastetcd#37 (raised to P0 on 09-26). **Waiting on #37.** When it
+  lands, one commit: a `fastetcd-backup` blank golden (data1, image.toml
+  pallet + volume + `rd.stormblock.mount`), mounted in `30-kube`'s fastetcd
+  unit, with #37's `--backup-dir` in fastetcd's config. Not before #37: a
+  mount of a volume the release lacks stops fastetcd starting. Plan is on #105.
 
 ### 0a. 2026-09-24 — core first: fallback and PVC
 
