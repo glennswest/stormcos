@@ -109,6 +109,29 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 0. 2026-09-26 — P0s from the master: #104, then #105
+
+The master composes, installs and power-cycles; this session builds goldens
+and reports. #58 closed 09-26 (the stage path works); #60 stays open for the
+Dell.
+
+- **#104, the engine token for every consumer (in progress).** 11.44's
+  stormblock (v19, `auth: required`) mints `<data_dir>/api_token`, and its
+  data dir on a node is `/run/stormblock/engine` (host tmpfs, mirrored to
+  `stormblock-state`). Plan: every consumer's stormpump unit mounts the host's
+  `/run/stormblock` read-only (the parent always exists, because the initramfs writes
+  handover.json there; `engine/` appears in the bind once the engine starts), so
+  the token is at `/run/stormblock/engine/api_token` everywhere, with
+  `STORMBLOCK_TOKEN_FILE` set to it. The registry is told with
+  `SBREGISTRY_STORMBLOCK_TOKEN_PATH`. The kubelet and stormvm already have the
+  host's /run. The rest is in other repos: stormstorage's `token_file` and
+  stormconsole's `[stormblock] token_file` live in stormcentral's
+  components/stormcos.toml; the kubelet sends no engine token
+  (rustkube-node#66); stormdrive and stormvm call the engine without a token.
+- **#105, fastetcd power-cut corruption.** Root cause stormblock#171,
+  recovery fastetcd#37. The stormcos side: give fastetcd a backup volume when
+  #37 lands.
+
 ### 0a. 2026-09-24 — core first: fallback and PVC
 
 - **Verified on 11.43 (built and installed by stormcentral):** a claim binds,
