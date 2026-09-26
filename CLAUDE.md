@@ -115,7 +115,7 @@ The master composes, installs and power-cycles; this session builds goldens
 and reports. #58 closed 09-26 (the stage path works); #60 stays open for the
 Dell.
 
-- **#104, the engine token for every consumer (in progress).** 11.44's
+- **#104, the engine token for every consumer (stormcos half done: fce3ddb, golden-stormpump-9c89f4268f38, release request #113; open for the consumers: rustkube-node#66, stormblock-registry#48 and stormcentral#43 at P0, stormdrive#14 and stormvm#44 at P1).** 11.44's
   stormblock (v19, `auth: required`) mints `<data_dir>/api_token`, and its
   data dir on a node is `/run/stormblock/engine` (host tmpfs, mirrored to
   `stormblock-state`). Plan: every consumer's stormpump unit mounts the host's
