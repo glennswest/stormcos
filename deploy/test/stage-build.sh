@@ -51,7 +51,7 @@ while read -r name repo var; do
 done <<< "$REPOS"
 
 # The keys the fedora golden bakes in: a throwaway one here.
-printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIStageBuildTestKeyNotARealOne0000000000 stage-test\n' > "$WORK/keys"
+printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIStageBuildTestKeyNotARealOne0000000000 stage-test\n' > "$WORK/keys"  # allow-secret: a made-up test key, not a real one
 STAGE="$WORK/stage"
 ONLY="$ONLY" STAGE_DIR="$STAGE" SSH_PUBKEY_FILE="$WORK/keys" \
     KERNEL=keep EDITION=cilium PROFILE=sno deploy/build-goldens.sh
@@ -84,6 +84,14 @@ case " $ONLY " in *" stormpump "*)
     tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/40-services | grep -q '^start   stormdrive' \
         || fail "stormpump: services not started — *_BUILT read as 'built this run'"
     grep -qP '^binary\tstormpump\t' "$STAGE/manifest.tsv" || fail "no stormpump binary row"
+    # Every caller of the engine can read its token (#104).
+    reg=$(tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/10-registry)
+    grep -q '^  mount     sbrun /run/stormblock ro$' <<< "$reg" || fail "registry: no read-only /run/stormblock"
+    grep -q '^  env       SBREGISTRY_STORMBLOCK_TOKEN_PATH=/run/stormblock/engine/api_token$' <<< "$reg" \
+        || fail "registry: not told where the engine token is"
+    n=$(tar -xOf "$STAGE/stormpump.tar" --wildcards './etc/stormpump/boot.d/*' \
+        | grep -c '^  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token$' || true)
+    [ "$n" -ge 6 ] || fail "only $n unit(s) set STORMBLOCK_TOKEN_FILE; want registry, kubelet, stormdrive, stormstorage, stormconsole, stormvm"
 esac
 case " $ONLY " in *" fedora "*)
     l=$(listing fedora)

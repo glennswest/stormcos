@@ -2067,6 +2067,16 @@ spec    registry
   profile   host
   mount     regdata /data
   env       SBREGISTRY_STORMBLOCK_URL=http://127.0.0.1:9090
+  # The engine's token (#104). Since stormblock 19 the engine refuses every
+  # call without one, and it mints its own at boot into its data directory,
+  # /run/stormblock/engine/api_token, on the host's tmpfs. The parent is
+  # bound rather than engine/ itself, because the parent exists from the
+  # initramfs on (handover.json), while engine/ exists only once the engine
+  # has started. A bind of the parent sees it appear. Read-only: a consumer
+  # reads the token, and nothing here writes the engine's state.
+  mount     sbrun /run/stormblock ro
+  env       SBREGISTRY_STORMBLOCK_TOKEN_PATH=/run/stormblock/engine/api_token
+  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   # The size ladder the image actually cuts.
   #
   # sbregistry defaults to 1M,64M,256M,1G,5G,10G and reports every size it
@@ -2362,6 +2372,10 @@ spec    rustkube-node
   # together with /hostroot, not instead of it.
   mount     hostrun /run
   mount     stormcertdata /data/stormcert ro
+  # The engine's token, through the host's /run above (#104). The kubelet
+  # provisions claims and VM disks through the engine and must present it
+  # (rustkube-node#66).
+  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   # @@NODE_EXTRA_ENV@@
   logs      combined
   argv      /stormd
@@ -2460,6 +2474,10 @@ spec    stormdrive
   mount     sdrvlogs /var/log/stormd
   mount     hostdev2 /dev
   mount     hostsys  /sys ro
+  # The engine's token (#104): stormdrive enrols drives and pushes health
+  # to the engine. Same bind as the registry's.
+  mount     sbrun /run/stormblock ro
+  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
   argv      /stormd
 UNIT
@@ -2486,6 +2504,9 @@ spec    stormstorage
   share     uts
   mount     sstordata /var/lib/stormstorage
   mount     sstorlogs /var/log/stormd
+  # The engine's token (#104), for /v1/nodes/capacity and placement.
+  mount     sbrun /run/stormblock ro
+  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
   argv      /stormd
 
@@ -2542,6 +2563,9 @@ spec    stormconsole
   share     uts
   mount     scondata /var/lib/stormconsole
   mount     sconlogs /var/log/stormd
+  # The engine's token (#104), for the stormblock plugin's reads.
+  mount     sbrun /run/stormblock ro
+  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
   argv      /stormd
 UNIT
@@ -2648,6 +2672,9 @@ spec    stormvm
   # here. Two processes, one directory: that is the whole coupling, and it is
   # why this can restart on its own.
   mount     hostrun /run
+  # The engine's token (#104), through the host's /run: stormvm resolves VM
+  # disks through the engine.
+  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   # The console log a machine's serial output is already being appended to.
   # `serve` replays the tail of it on attach, so a console opened ten minutes
   # into a boot shows the boot rather than an empty screen.

@@ -1,6 +1,18 @@
 # Changelog
 
 ## [Unreleased]
+### 2026-09-26
+- **fix(node):** every caller of the storage engine can read its token
+  (#104). Since stormblock 19 the engine refuses unauthenticated calls, and on
+  11.44 the registry, kubelet, stormstorage and stormconsole all got 401. The
+  registry, stormdrive, stormstorage and stormconsole units mount the host's
+  `/run/stormblock` read-only. Those four plus the kubelet and stormvm (which
+  already have the host's `/run`) set
+  `STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token`, and the registry
+  is also given `SBREGISTRY_STORMBLOCK_TOKEN_PATH`. The kubelet, stormdrive and
+  stormvm still have to present the token; that is tracked in their own repos.
+  docs/SECRETS.md, "Credentials a node mints for itself".
+
 
 ### 2026-09-25
 - **docs:** `docs/storage-story.md` — the storage story for market: one storage system from a disk to an exabyte rack (160 × 256 TB shelves, 1 PB drives), instant CoW volumes, per-volume redundancy across drives/shelves/racks, ext4 and XFS in our own Rust, Kubernetes-native claims, every drive known, the bastion, secure by default — with a status table tying each claim to shipping code or its issue

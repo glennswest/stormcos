@@ -62,3 +62,29 @@ wrong answer to a true positive — CI runs the same check on the branch.
 Environment variables, an untracked file the deployment supplies, or a secrets
 manager. Add the path to `.gitignore` in the same commit that introduces it,
 not after.
+
+## Credentials a node mints for itself
+
+Some credentials exist only on the node that made them, and no image carries
+them.
+
+**The storage engine's API token** (#104, stormblock#107). Since stormblock
+19, the engine refuses every call to `:9090` without a bearer token, apart
+from the health probes and the boot claim. It mints its own token at boot
+into its data directory, `/run/stormblock/engine/api_token` (mode 0600, on
+the host's tmpfs, mirrored to the `stormblock-state` volume so it survives a
+restart). A minted token is local: it means nothing to another node.
+
+Every container that calls the engine gets the host's `/run/stormblock`
+read-only, and `STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token`
+(`deploy/build-goldens.sh`, the stormpump units):
+
+| consumer | how it sees the file | how it is told |
+|---|---|---|
+| registry (sbregistry) | `mount sbrun /run/stormblock ro` | `SBREGISTRY_STORMBLOCK_TOKEN_PATH` |
+| stormdrive, stormstorage, stormconsole | `mount sbrun /run/stormblock ro` | `STORMBLOCK_TOKEN_FILE`; stormstorage and stormconsole also take `token_file` in their config |
+| kubelet (rustkube-node), stormvm | the host's `/run`, already mounted | `STORMBLOCK_TOKEN_FILE` |
+
+The parent directory is bound, not `engine/`. The parent exists from the
+initramfs on, while `engine/` exists only once the engine has started, and a
+bind of the parent sees it appear.
