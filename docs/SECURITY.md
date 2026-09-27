@@ -12,6 +12,20 @@ on any listener that breaks it:
 NODE=192.168.30.2 deploy/test/check-security.sh
 ```
 
+## Latest run: C2NR0Q2 on 11.51, 2026-09-27
+
+`check-security.sh`: 36 open ports, 35 break the rule (only 22 passes).
+Changes since the 11.50 table below:
+
+- **5100 (registry), 9093 and 9193 (stormstorage) are back.** All three are
+  plaintext, and the registry serves `/metrics` and stormstorage serves `/`
+  anonymously.
+- **4245 (hubble-relay, gRPC) is new.** It is plaintext, and hostNetwork by
+  design (`75-hubble-relay.yaml`).
+- **4222 is open and unidentified.** It answers no HTTP, and nothing in the
+  platform's repos names the port. It is listed as a gap until its owner is
+  found.
+
 ## Inventory: C2NR0Q2 on 11.50, 2026-09-27
 
 Measured from stormcentral.g8.lo with a TCP connect scan of every port, then
