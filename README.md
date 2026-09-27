@@ -278,6 +278,9 @@ visible in today's initramfs. The boot chain **as built** is in
 **[docs/BOOT.md](docs/BOOT.md)**, with the benched firmware constraints behind
 it and an honest record of what was superseded on the way.
 
+The build farm (server1–8 as stormcos nodes, each running a buildbox2 VM that
+builds on the blade's own drives) is in **[docs/BUILD-FARM.md](docs/BUILD-FARM.md)**.
+
 Open questions, not yet designed:
 
 - **systemd.** What PID1 and the unit model look like when the launcher is
