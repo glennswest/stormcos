@@ -280,6 +280,8 @@ it and an honest record of what was superseded on the way.
 
 The build farm (server1–8 as stormcos nodes, each running a buildbox2 VM that
 builds on the blade's own drives) is in **[docs/BUILD-FARM.md](docs/BUILD-FARM.md)**.
+A bastion (a node that is forge and fleet management: every BMC, boothost,
+releases) is `PROFILE=bastion`, in **[docs/BASTION.md](docs/BASTION.md)**.
 
 Open questions, not yet designed:
 

@@ -13,7 +13,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ONLY="${ONLY:-stormpump fedora rustkube-apiserver rustkube-controller-manager rustkube-scheduler}"
-# sno is what stormcentral stages; PROFILE=storage checks the appliance (#77).
+# sno is what stormcentral stages; PROFILE=storage checks the appliance (#77),
+# PROFILE=bastion the fleet manager (#90).
 PROFILE="${PROFILE:-sno}"
 # Outside the checkout: stormcos is a Cargo workspace, and a single-package
 # repo fetched inside it is taken for an unlisted member and refused.
@@ -94,13 +95,27 @@ case " $ONLY " in *" stormpump "*)
         || fail "registry: not told where the engine token is"
     n=$(tar -xOf "$STAGE/stormpump.tar" --wildcards './etc/stormpump/boot.d/*' \
         | grep -c '^  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token$' || true)
-    [ "$n" -ge 7 ] || fail "only $n unit(s) set STORMBLOCK_TOKEN_FILE; want registry, kubelet, stormdrive, stormstorage, stormconsole, stormvm, vmimages"
+    [ "$n" -ge 8 ] || fail "only $n unit(s) set STORMBLOCK_TOKEN_FILE; want registry, kubelet, stormdrive, stormstorage, stormconsole, stormvm, vmimages, stormipmi"
     # vmimages places cloud images through the engine (#147): the bind and the token.
     svc=$(tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/40-services)
     awk '/^spec    vmimages/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  mount     sbrun /run/stormblock ro$' \
         || fail "vmimages: no read-only /run/stormblock (#147)"
     awk '/^spec    vmimages/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token$' \
         || fail "vmimages: no STORMBLOCK_TOKEN_FILE (#147)"
+    # A bastion (#90): control plane, tainted, and the fleet services only.
+    if [ "$PROFILE" = bastion ]; then
+        kube=$(tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/30-kube)
+        grep -q '^start   rustkube-apiserver$' <<< "$kube" || fail "bastion: no control plane"
+        grep -q 'REGISTER_WITH_TAINTS=storm.io/dedicated=bastion:NoSchedule' <<< "$kube" || fail "bastion: not tainted"
+        for want in stormdrive stormconsole stormipmi; do
+            grep -q "^start   $want\$" <<< "$svc" || fail "bastion: $want not started"
+        done
+        for never in stormvm vmimages stormstorage; do
+            ! grep -q "^start   $never\$" <<< "$svc" || fail "bastion: $never started"
+        done
+        awk '/^spec    stormipmi/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  mount     sbrun /run/stormblock ro$' \
+            || fail "bastion: stormipmi cannot read the engine token"
+    fi
     # Every start line names goldens this profile's image mounts (#77).
     spec=deploy/image.toml; [ "$PROFILE" = storage ] && spec=deploy/image-storage.toml
     mkdir -p "$WORK/bootd"

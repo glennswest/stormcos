@@ -51,8 +51,8 @@ set -euo pipefail
 # in either direction, on a machine that is already up.
 PROFILE="${PROFILE:-sno}"
 case "$PROFILE" in
-    node|sno|storage) ;;
-    *) echo "unknown PROFILE '$PROFILE' (node|sno|storage)"; exit 1 ;;
+    node|sno|storage|bastion) ;;
+    *) echo "unknown PROFILE '$PROFILE' (node|sno|storage|bastion)"; exit 1 ;;
 esac
 
 # Stage mode: build named goldens into a directory, as a build user, from
@@ -2403,7 +2403,7 @@ UNIT
 # would be three crash loops that eventually settle, which works and is
 # unreadable.
 case "$PROFILE" in
-  sno|storage)
+  sno|storage|bastion)
     cat >> "$MNT/etc/stormpump/boot.d/30-kube" << 'UNIT'
 
 start   fastetcd
@@ -2426,6 +2426,12 @@ esac
 # storm.io/role=storage` is how you find the shelves.
 if [ "$PROFILE" = storage ]; then
     sed -i 's|  # @@NODE_EXTRA_ENV@@|  env       REGISTER_WITH_TAINTS=storm.io/dedicated=storage:NoSchedule\n  env       NODE_LABELS=storm.io/role=storage|' \
+        "$MNT/etc/stormpump/boot.d/30-kube"
+elif [ "$PROFILE" = bastion ]; then
+    # A bastion (#90, docs/BASTION.md) runs its own control plane because the
+    # fleet's machines are BareMetalHost objects stormipmi keeps there, and it
+    # runs nothing else: no user containers, no user VMs.
+    sed -i 's|  # @@NODE_EXTRA_ENV@@|  env       REGISTER_WITH_TAINTS=storm.io/dedicated=bastion:NoSchedule\n  env       NODE_LABELS=storm.io/role=bastion|' \
         "$MNT/etc/stormpump/boot.d/30-kube"
 else
     sed -i '/  # @@NODE_EXTRA_ENV@@/d' "$MNT/etc/stormpump/boot.d/30-kube"
@@ -2750,6 +2756,10 @@ spec    stormipmi
   # /data/stormcert/ca.crt. vmimages crash-looped without this mount, with
   # nothing saying why; read-only, as every service mounts it.
   mount     stormcertdata /data/stormcert ro
+  # The engine's token (#90): on a bastion stormipmi drives boothost through
+  # the engine next door, which refuses every call without it.
+  mount     sbrun /run/stormblock ro
+  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
   argv      /stormd
 UNIT
@@ -2802,6 +2812,17 @@ UNIT
     # and adding `vmimages` after it moved the anchor, so the next component
     # could not be generated at all. Anchoring on a marker means adding a
     # component never breaks adding the one after it.
+fi
+
+# A bastion (#90): fleet management, not workloads. The console and the
+# router so the Machines page is reachable by name, cadvisor for its own
+# metrics, and stormipmi: every BMC, power, serial console and boothost.
+# No stormstorage, vmimages or stormvm: it runs no volumes or VMs of its own.
+if [ "$PROFILE" = bastion ]; then
+    for svc in STORMCONSOLE:stormconsole CADVISOR:cadvisor STORMLB:stormlb STORMIPMI:stormipmi; do
+        var="${svc%%:*}_BUILT"
+        [ -n "${!var:-}" ] && printf 'start   %s\n' "${svc#*:}" >> "$MNT/etc/stormpump/boot.d/40-services"
+    done
 fi
 
 # The manifest travels *in* the image.
@@ -4924,7 +4945,10 @@ CONF
         # it binds anonymous requests to cluster-admin. It goes in this image
         # and no other, which is why it is here rather than in the config
         # heredoc above.
-        if [ "$PROFILE" = sno ]; then
+        # A bastion too, for now: stormipmi and the console have no identity
+        # of their own yet (#76 step 2), and without this they cannot read
+        # a BareMetalHost. docs/BASTION.md lists it as a gap.
+        if [ "$PROFILE" = sno ] || [ "$PROFILE" = bastion ]; then
             sed -i 's|APISERVER_EXTRA|, "--dev-anonymous-admin", "true"|' \
                 "$stage/etc/stormd/config.toml"
             echo "   sno: anonymous requests are cluster-admin (test images only)"
@@ -5834,7 +5858,14 @@ ca = "/data/stormcert/ca.crt"
 
 [power]
 softOffTimeoutSeconds = 180
-pollSeconds = 30' /healthz
+pollSeconds = 30
+
+# The forge it repoints boothost on and lists releases from: the engine on
+# the same node, since stormipmi is started only on a bastion, which is the
+# forge (#90). Its token is the one the engine mints for itself.
+[stormblock]
+endpoint = "http://127.0.0.1:9090"
+tokenFile = "/run/stormblock/engine/api_token"' /healthz
 else
     echo "== stormipmi — SKIPPED: no source at $STORMIPMI_SRC =="
     drop_stale_golden stormipmi
