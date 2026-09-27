@@ -109,6 +109,25 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 00. 2026-09-27 evening — owner: #144 (P0) first; #64 parked at P2
+
+- **#144, build farm (P0, owner 09-27).** The master brings server1 up through its BMC
+  (stormbootx ISO via minismbd, `boothost/<serial>` → 11.50). stormcos's side is what a
+  build-farm node needs once it boots: the buildbox2 VM from the golden, with /work on the
+  blade's local drives. Plan: `deploy/build-farm/buildvm.sh <node>` (idempotent; namespace
+  `build-farm`, a `work` claim of the stormblock class, cloud-init with the build key, VM
+  `buildbox2` sized from the node's allocatable minus a reserve, a fixed MAC per node for a
+  DHCP reservation), `DRY_RUN=1` prints the objects; `docs/build-farm.md` says what exists and
+  what each remaining step waits on (buildbox2#2 seal, golden distribution #129, VM address
+  stormvm#40, blades' extra drives). buildbox2's own session makes the golden.
+- **#64 parked (P2).** The ironprom work stays and ships with the next release.
+- **#135 (P0) diagnosed 09-27 ~18:00, waiting on stormpump#54 (P0, proposed).** Not the #104
+  mount: the node never rebooted since 14:02; registry and stormstorage left stormpump's
+  running set at 14:14–14:17 and were never restarted (beacon 17→15 running, 0 failed;
+  PID 1 EMFILE at 14:39). Read through the console's logs plugin:
+  `curl 'http://192.168.30.2:9094/api/plugins/logs/events?app=<app>&last=N'`. Left: the
+  install check "sbregistry answers on :5100"; close when stormpump#54 lands in a release.
+
 ### 0. 2026-09-26 — P0s from the master: #104, then #105
 
 The master composes, installs and power-cycles; this session builds goldens
