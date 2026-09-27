@@ -2627,6 +2627,11 @@ spec    vmimages
   # Read-only, as every other service mounts it: this is the node's tier-0
   # material and nothing outside stormcert has any business writing it.
   mount     stormcertdata /data/stormcert ro
+  # The engine's token (#147, missed by #104). vmimages asks the engine to
+  # import and place cloud images, and since stormblock 19 every such call
+  # without the token is 401: placements never finish and no VM starts.
+  mount     sbrun /run/stormblock ro
+  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
   argv      /stormd
 UNIT

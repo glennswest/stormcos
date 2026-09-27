@@ -94,7 +94,13 @@ case " $ONLY " in *" stormpump "*)
         || fail "registry: not told where the engine token is"
     n=$(tar -xOf "$STAGE/stormpump.tar" --wildcards './etc/stormpump/boot.d/*' \
         | grep -c '^  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token$' || true)
-    [ "$n" -ge 6 ] || fail "only $n unit(s) set STORMBLOCK_TOKEN_FILE; want registry, kubelet, stormdrive, stormstorage, stormconsole, stormvm"
+    [ "$n" -ge 7 ] || fail "only $n unit(s) set STORMBLOCK_TOKEN_FILE; want registry, kubelet, stormdrive, stormstorage, stormconsole, stormvm, vmimages"
+    # vmimages places cloud images through the engine (#147): the bind and the token.
+    svc=$(tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/40-services)
+    awk '/^spec    vmimages/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  mount     sbrun /run/stormblock ro$' \
+        || fail "vmimages: no read-only /run/stormblock (#147)"
+    awk '/^spec    vmimages/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token$' \
+        || fail "vmimages: no STORMBLOCK_TOKEN_FILE (#147)"
     # Every start line names goldens this profile's image mounts (#77).
     spec=deploy/image.toml; [ "$PROFILE" = storage ] && spec=deploy/image-storage.toml
     mkdir -p "$WORK/bootd"
