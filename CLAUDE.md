@@ -111,6 +111,11 @@ power-cycles; the node is back on its own disk about 12 minutes later.
 
 ### 00. 2026-09-27 evening — owner: #144 (P0) first; #64 parked at P2
 
+- **#69 (stormrdp in the image), 09-27:** c9c8f74. Generator (`scripts/add-component.py`) plus
+  the host /run and tier-0 mounts, the `sa-token` mint for kube-system/stormrdp, and
+  86-stormrdp.yaml (tokenreviews only). Stage test running (tmp/stage69.log). stormcentral#114:
+  its config's CA/token paths. Ships only once compose reads the current image.toml
+  (stormcentral#86).
 - **#92 (emulated PB drives), 09-27: waiting on stormblock#208 (P1, the emulated drive) and the
   owner's choice of where the 160 drives live** (C2NR0Q2's own engine / a second machine over
   NVMe-TCP / dev-only for now; recommended dev now, a blade later). Engine-level numbers so far:
