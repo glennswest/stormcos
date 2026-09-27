@@ -111,6 +111,13 @@ power-cycles; the node is back on its own disk about 12 minutes later.
 
 ### 00. 2026-09-27 evening — owner: #144 (P0) first; #64 parked at P2
 
+- **#147 (P0, master 09-27 late): vmimages had no engine token.** Fixed dc1a7a4/7342775 (mount
+  `sbrun` + `STORMBLOCK_TOKEN_FILE`); no other engine caller lacked it. Stage test passed at 7342775
+  (2872 s) together with #81's kubelet serving cert. Goldens staging: `stormcentral component stage
+  stormpump rustkube-apiserver rustkube-node` (tmp/stage-golden.log). Done-when (VM gate on
+  C2NR0Q2 in a release) is the master's.
+- **#144:** server1 will not come up soon (BIOS has the UEFI network stack off: owner). Do not wait
+  on it. The live check on C2NR0Q2 waits on the owner's go-ahead.
 - **#144, build farm (P0, owner 09-27).** The master brings server1 up through its BMC
   (stormbootx ISO via minismbd, `boothost/<serial>` → 11.50). stormcos's side is what a
   build-farm node needs once it boots: the buildbox2 VM from the golden, with /work on the
