@@ -1,6 +1,14 @@
 # Changelog
 
 ## [Unreleased]
+### 2026-09-27
+- **fix(node):** stormconsole and stormstorage are given the engine's token in
+  the config each one reads (#94). The #104 mount and `STORMBLOCK_TOKEN_FILE`
+  were not enough: the console reads only `[stormblock] token_file` and
+  stormstorage only `[local] token_file`, so on a v18+ engine the console's
+  Storage section read 401. `deploy/build-goldens.sh` sets both;
+  `deploy/test/service-configs.sh` checks them.
+
 ### 2026-09-26
 - **fix(node):** every caller of the storage engine can read its token
   (#104). Since stormblock 19 the engine refuses unauthenticated calls, and on

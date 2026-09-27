@@ -5526,7 +5526,13 @@ if [ -n "${STORMSTORAGE_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
     service_golden stormstorage 32M "$STORMSTORAGE_SRC" 9093 \
 '# stormstorage under stormd, in a golden.
 listen_addr = "0.0.0.0:9093"
-data_dir    = "/var/lib/stormstorage"'
+data_dir    = "/var/lib/stormstorage"
+
+# The engine'"'"'s minted token (stormblock 19, #104). stormstorage reads it from
+# [local], not the top level, and not from STORMBLOCK_TOKEN_FILE; unset, it
+# looks in /etc/stormblock/api_token, which a node does not have.
+[local]
+token_file = "/run/stormblock/engine/api_token"'
 else
     # Say which precondition failed. "no source" when the source is
     # present and stormd is not sent you looking in the wrong place.
@@ -5549,7 +5555,14 @@ if [ -n "${STORMCONSOLE_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
     service_golden stormconsole 32M "$STORMCONSOLE_SRC" 9094 \
 '# stormconsole under stormd, in a golden.
 listen_addr = "0.0.0.0:9094"
-data_dir    = "/var/lib/stormconsole"' /admin/healthz
+data_dir    = "/var/lib/stormconsole"
+
+# The engine refuses reads without its minted token (stormblock 19, #94,
+# #104). The unit mounts the host'"'"'s /run/stormblock read-only; the console
+# reads this file once at startup and sends it as a bearer. It does not read
+# STORMBLOCK_TOKEN_FILE, so the env in its unit is not enough on its own.
+[stormblock]
+token_file = "/run/stormblock/engine/api_token"' /admin/healthz
 else
     # Say which precondition failed. "no source" when the source is
     # present and stormd is not sent you looking in the wrong place.

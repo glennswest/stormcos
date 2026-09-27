@@ -82,9 +82,15 @@ read-only, and `STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token`
 | consumer | how it sees the file | how it is told |
 |---|---|---|
 | registry (sbregistry) | `mount sbrun /run/stormblock ro` | `SBREGISTRY_STORMBLOCK_TOKEN_PATH` |
-| stormdrive, stormstorage, stormconsole | `mount sbrun /run/stormblock ro` | `STORMBLOCK_TOKEN_FILE`; stormstorage and stormconsole also take `token_file` in their config |
+| stormdrive | `mount sbrun /run/stormblock ro` | `STORMBLOCK_TOKEN_FILE` |
+| stormstorage | `mount sbrun /run/stormblock ro` | `[local] token_file` in its config (it does not read `STORMBLOCK_TOKEN_FILE`) |
+| stormconsole | `mount sbrun /run/stormblock ro` | `[stormblock] token_file` in its config, read once at startup (it does not read `STORMBLOCK_TOKEN_FILE`) |
 | kubelet (rustkube-node), stormvm | the host's `/run`, already mounted | `STORMBLOCK_TOKEN_FILE` |
 
 The parent directory is bound, not `engine/`. The parent exists from the
 initramfs on, while `engine/` exists only once the engine has started, and a
 bind of the parent sees it appear.
+
+A `token_file` in the wrong TOML table is ignored without a word, and the
+service gets 401. `deploy/test/service-configs.sh` parses both configs and
+checks the key is where each service reads it (#94).

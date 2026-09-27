@@ -52,3 +52,10 @@ mounted filesystem on the node.
 | file | what it proves |
 |---|---|
 | `check-sc-login.sh` | the fedora login's `/etc/profile.d/sc.sh` (#60), extracted from `build-goldens.sh`: no config without a token, a malformed token refused, context `node` written 0600 when the token exists, and an existing config never rewritten. Runs anywhere: `sc-build deploy/test/check-sc-login.sh` |
+
+## Scripts
+
+| script | what it proves |
+|---|---|
+| `stage-build.sh` | staged goldens build as stormbuild; every engine consumer's unit mounts the token (#58, #104) |
+| `service-configs.sh` | stormconsole's and stormstorage's configs name the engine token in the table each one reads (#94) |

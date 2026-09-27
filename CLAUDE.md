@@ -128,6 +128,11 @@ Dell.
   stormconsole's `[stormblock] token_file` live in stormcentral's
   components/stormcos.toml; the kubelet sends no engine token
   (rustkube-node#66); stormdrive and stormvm call the engine without a token.
+- **#94 (09-27), the console's engine token.** The #104 mount was not enough: stormconsole
+  reads only `[stormblock] token_file`, stormstorage only `[local] token_file`.
+  Both set in `build-goldens.sh`, checked by `deploy/test/service-configs.sh`.
+  stormcentral's components/stormcos.toml has the console right, but puts
+  stormstorage's `token_file` at the top level, where it is ignored (filed there).
 - **#105, fastetcd power-cut corruption.** Root cause stormblock#171 (P0),
   recovery fastetcd#37 (raised to P0 on 09-26). **Waiting on #37.** When it
   lands, one commit: a `fastetcd-backup` blank golden (data1, image.toml
