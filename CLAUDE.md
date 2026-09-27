@@ -198,6 +198,16 @@ Dell.
   3. A per-component issue for each gap. Known: #76, stormblock#107, stormstorage#6, stormcert#14,
      cadvisor#4 and #143.
   Then the standing `short` test via the stormcos test container (docs/test-standard.md).
+  **09-27 evening, in progress:** check-security.sh run on 11.51: 36 open, 35 break the rule
+  (new: 4222 unidentified, 4245 hubble-relay; 5100/9093/9193 back). Doing now, in order:
+  (a) commit the check as verified + refresh the inventory for 11.51; (b) kubelet :10250 serving
+  cert from the node CA (apiserver golden mints `kubelet-serving`, kubelet waits for it and takes
+  `--tls-cert-file`); (c) file the component issues that do not exist (stormd, stormdrive,
+  stormconsole TLS + its fastetcd plugin as a TLS client, vmcloud-image-operator, registry,
+  stormlb ingress TLS, stormcos-cilium metrics/Hubble TLS); (d) fastetcd mTLS (fastetcd and the
+  apiserver both support it) waits on the console's fastetcd plugin speaking TLS, or the console's
+  etcd page breaks; (e) the standing short test: whether it gates publish while known gaps are
+  open is the owner's call.
 - **#105, fastetcd power-cut corruption.** Root cause stormblock#171 (P0),
   recovery fastetcd#37 (raised to P0 on 09-26). **Waiting on #37.** When it
   lands, one commit: a `fastetcd-backup` blank golden (data1, image.toml
