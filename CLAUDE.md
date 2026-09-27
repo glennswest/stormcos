@@ -136,6 +136,12 @@ Dell.
 - **#60 (09-27), ssh login gets sc: blocked on stormcentral#73 (P1).** Everything is
   in 11.50, which runs on the Dell. The Dell's checks never ssh in, and sessions may
   not `ssh root@`. Close #60 on #73's `ssh root@node sc get nodes` result.
+- **#62 (09-27), one component one golden: blocked on stormcentral#86 (P1) and two owner
+  decisions** (a `<component>-bin` member name for binaries goldens; fedora's CLIs from the
+  daemons' own goldens vs new per-CLI goldens). Compose reads image.toml at f2af020 for ever
+  and silently drops picks with no member (11.44's sc/stormcert/rustkube/stormrdp never
+  shipped). Landing #62 before #86 would stage goldens that expect `/opt` mounts no release
+  has. Plan on #62.
 - **#105, fastetcd power-cut corruption.** Root cause stormblock#171 (P0),
   recovery fastetcd#37 (raised to P0 on 09-26). **Waiting on #37.** When it
   lands, one commit: a `fastetcd-backup` blank golden (data1, image.toml
