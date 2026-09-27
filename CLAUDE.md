@@ -111,6 +111,15 @@ power-cycles; the node is back on its own disk about 12 minutes later.
 
 ### 00. 2026-09-27 evening — owner: #144 (P0) first; #64 parked at P2
 
+- **#91 (ext4 at PB scale), 09-27:** measuring first, as the issue says. `tools/fs-scale/` (own
+  crate): mkfs.ext4.rs v3.0.0 format + fsck on a sparse in-memory device at 1T–1P (dev's /build is
+  ext4, files stop at 16 TiB), plus mke2fs/e2fsck and mkfs.xfs/xfs_repair on sparse files to 16T.
+  `sc-build 'tools/fs-scale/run.py'`; the table goes in docs/STORAGE.md and on #91. Mount/fill/
+  snapshot need a node (#92). Raw block is rustkube-node#67. mkfs.ext4.rs has no bigalloc.
+- **#90 (bastion), 09-27:** research done. A node's `adopt-ublk` engine has no NVMe-oF target,
+  no :3260/:4420 and no discovery, so it cannot answer boot claims as forge (stormblock
+  README:33). stormipmi needs the apiserver (BareMetalHost CRs). minismbd is not a golden
+  (stormcentral#98). Next: decide the profile shape, file stormblock "forge mode on a node".
 - **#82 (install-config.yaml), 09-27: waiting on the owner.** Two designs disagree: #82's
   OpenShift-shaped file delivered at first boot (stormbootx, sealed config volume) vs stormpump
   docs/install.md (`install.storm.io/v1` InstallConfig, nodes by `match`, pushed to running nodes,

@@ -1,0 +1,17 @@
+[package]
+name = "fs-scale"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Measure mkfs.ext4.rs format and fsck at PB sizes on a sparse in-memory device (stormcos#91)"
+
+# Not a member of the stormcos workspace: it pulls in only mkfs-ext4.
+[workspace]
+
+[dependencies]
+mkfs-ext4 = { git = "https://github.com/glennswest/mkfs.ext4.rs", tag = "v3.0.0", default-features = false, features = ["std"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+async-trait = "0.1"
+
+[profile.release]
+lto = true
