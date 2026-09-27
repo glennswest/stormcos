@@ -24,7 +24,10 @@ git clone -q https://github.com/glennswest/ironprom "$W/src"
 git -C "$W/src" checkout -q "${IRONPROM_REF:-main}"
 echo "== ironprom $(git -C "$W/src" rev-parse --short HEAD)"
 ( cd "$W/src" && cargo build --release --quiet -p ironprom )
-BIN="$W/src/target/release/ironprom"
+# The build box may set CARGO_TARGET_DIR (a shared cache): ask cargo.
+TD=$(cd "$W/src" && cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
+BIN="$TD/release/ironprom"
+[ -x "$BIN" ] || { echo "FAIL no ironprom binary at $BIN"; exit 1; }
 
 run() { # config, port -> pid
     "$BIN" --config.file="$1" --web.listen-address="127.0.0.1:$2" \
