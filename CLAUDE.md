@@ -156,6 +156,15 @@ Dell.
 - **#77 (09-27), storage profile start lines:** `check-boot-starts.py` (run by stage-build.sh)
   checks every start line against the profile's image spec. Which the storage profile is
   (own control plane, as image-storage.toml's header says, vs storage only) is the owner's call.
+- **Session restart 2026-09-27 ~12:40: where things stand.**
+  - #76 step 1 pushed (81f5a10): certificate mints plus consumer flags. Not verified: its stage
+    run (`ONLY="rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node"
+    deploy/test/stage-build.sh`) timed out waiting for a dev slot. Re-run it; close step 1 on a
+    pass. Step 2 (anonymous admin off) waits on identities for stormconsole#33, vmimages,
+    stormipmi, stormlb and stormcentral's checks, and on the owner's choice of RBAC role for them.
+  - #77: check-boot-starts.py pushed (1c79493). Not run yet: `ONLY=stormpump PROFILE=sno` and
+    `PROFILE=storage deploy/test/stage-build.sh`. Needs the owner's decision: storage profile
+    with its own control plane (image-storage.toml's header; recommended) vs storage only.
 - **#105, fastetcd power-cut corruption.** Root cause stormblock#171 (P0),
   recovery fastetcd#37 (raised to P0 on 09-26). **Waiting on #37.** When it
   lands, one commit: a `fastetcd-backup` blank golden (data1, image.toml
