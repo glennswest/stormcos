@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### 2026-09-27
+- **docs:** `docs/SCALE.md`, PB/EB scale level by level (#93). Each level's state, what is measured, what is left, and the owner decisions it waits on (stormblock#156, #158; stormcos#92).
 - **fix(node):** stormrdp is in the list of services a staged build treats as carried by the release, so a staged stormpump defines and starts it (#69). `scripts/add-component.py` now makes that edit too, and `stage-build.sh` fails when the stormrdp unit is missing.
 - **feat(node):** stormrdp is in the image (#69). Its three goldens are in image.toml and the command line, and its unit gets the host's `/run` (for `/run/stormvm`) and tier-0 read-only. It starts on sno. Its config reads the node CA and `/data/stormcert/stormrdp.token`, which the apiserver golden mints with `stormcert-agent sa-token` for `kube-system/stormrdp`. `deploy/manifests/86-stormrdp.yaml` binds that ServiceAccount to `create tokenreviews` only. `stage-build.sh` checks the unit, the start line and the token.
 - **docs(storage):** PB-scale measurements in `docs/STORAGE.md` (#91). ext4 (mkfs.ext4.rs) formats and checks clean to 256 TiB. The default inode count wraps at 256 TiB (mkfs.ext4.rs#9) and format RAM grows about 8 KiB per group, so 1 PiB does not fit in 32 GiB (mkfs.ext4.rs#10). e2fsprogs and XFS are compared to 16 TiB. Nothing forces XFS.

@@ -111,6 +111,8 @@ power-cycles; the node is back on its own disk about 12 minutes later.
 
 ### 00. 2026-09-27 evening — owner: #144 (P0) first; #64 parked at P2
 
+- **#93 (PB/EB umbrella), 09-27:** docs/SCALE.md tracks every level. It stays open until the
+  levels hold. Owner decisions: stormblock#156, #158 (via #192), stormcos#92.
 - **#85 (cold power-on brings up only stormblock, 11.43): needs the master's captured cold
   power-on on a current release** (asked on #85, 09-27). Every boot since has been an install
   boot through the claim; 11.51 came up complete. Related: stormpump#54, stormd#16, stormbootx#11/#3.
