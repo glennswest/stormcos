@@ -4741,6 +4741,63 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# Client identities for the control plane (#76, stormcert#27). Without them
+# the controller-manager, scheduler and kubelet reach the apiserver as
+# system:anonymous, which only works because sno makes anonymous
+# cluster-admin. Each is a client certificate signed by the node CA, 0600 in
+# tier-0's directory; the consumers mount it read-only and read as root.
+#
+# Idempotent: a pair is kept while it verifies against the CA, names the same
+# subject, matches its key and is short of 80% of its 365 days, and is
+# re-issued otherwise, so a renamed node gets a new system:node: certificate
+# at its next boot. Renewal is at boot only (stormcert#14).
+#
+# `ignore`, and nothing here depends on them: a one-shot that fails under
+# ignore never satisfies a depends_on (stormd), so an apiserver waiting on one
+# would never start. They run beside it and finish long before it answers
+# /healthz, which is what every consumer waits for. A consumer whose pair is
+# missing fails loudly and is restarted (the kubelet instead falls back to
+# anonymous, rustkube-node#69).
+#
+# ${NODE_NAME} is the hostname, and the kubelet's container shares this one's
+# UTS namespace, so the certificate names the node the kubelet registers.
+[[process]]
+name = "stormcert-client-kube-controller-manager"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "kube-controller-manager", "--cn", "system:kube-controller-manager",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
+[[process]]
+name = "stormcert-client-kube-scheduler"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "kube-scheduler", "--cn", "system:kube-scheduler",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
+[[process]]
+name = "stormcert-client-kubelet"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "kubelet", "--cn", "system:node:${NODE_NAME}",
+  "--org", "system:nodes",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
 # The certificate plane, running.
 #
 # Everything above this is a one-shot: `stormcert-agent` mints what the
@@ -4812,6 +4869,10 @@ args = [
   "--tls-private-key-file", "/data/stormcert/apiserver.key",
   "--service-account-signing-key-file", "/data/stormcert/sa-token.key",
   "--service-account-key-file", "/data/stormcert/sa-token.pub",
+  # Ask for a client certificate and verify it against the node CA (#76).
+  # Optional at the TLS layer, so token and anonymous callers are unchanged;
+  # without it the server never asks, and every client certificate is ignored.
+  "--client-ca-file", "/data/stormcert/ca.crt",
   "--manifest-dir", "/etc/kubernetes/manifests.d"APISERVER_EXTRA
 ]
 on_failure = "restart"
@@ -5000,6 +5061,9 @@ args = [
   # The node's own CA, from tier-0. Every component verifies the same anchor,
   # so there is one answer to "is this the apiserver" on this node.
   "--certificate-authority", "/data/stormcert/ca.crt",
+  # Who it is (#76): system:kube-$comp, minted by the apiserver golden.
+  "--client-certificate", "/data/stormcert/kube-$comp.crt",
+  "--client-key", "/data/stormcert/kube-$comp.key",
 ]
 on_failure = "restart"
 on_exit = "restart"
@@ -5359,6 +5423,10 @@ args = [
   # apiserver — and so that every pod's ca.crt is the same anchor rather than
   # a copy that can drift from it.
   "--apiserver-ca", "/data/stormcert/ca.crt",
+  # Who it is (#76): system:node:<name> in system:nodes, minted by the
+  # apiserver golden for this hostname.
+  "--client-certificate", "/data/stormcert/kubelet.crt",
+  "--client-key", "/data/stormcert/kubelet.key",
   "--node-name", "${NODE_NAME}",
   "--registry", "http://127.0.0.1:5100",
 ]

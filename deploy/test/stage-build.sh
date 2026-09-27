@@ -29,6 +29,7 @@ registry stormblock-registry REGISTRY_SRC
 stormdrive stormdrive STORMDRIVE_SRC
 sc sc SC_SRC
 rustkube rustkube RUSTKUBE_SRC
+rustkube-node rustkube-node RUSTKUBE_NODE_SRC
 stormcert stormcert STORMCERT_SRC"
 while read -r name repo var; do
     rev=main
@@ -110,5 +111,53 @@ case " $ONLY " in *" rustkube-apiserver "*)
     done
     tar -xOf "$STAGE/rustkube-apiserver.tar" ./etc/stormd/config.toml | grep -q stormcert-node-admin \
         || fail "apiserver: no node-admin one-shot"
+    # The control plane's client identities (#76), for real: the golden's own
+    # stormcert-agent runs every one-shot its config lists, in order, against
+    # a scratch tier-0, and the pairs are checked with openssl.
+    T="$WORK/tier0"; B="$WORK/apibin"; mkdir -p "$T" "$B"
+    tar -xf "$STAGE/rustkube-apiserver.tar" -C "$B" ./usr/bin/stormcert-agent ./etc/stormd/config.toml
+    python3 - "$B" "$T" << 'PY' || fail "apiserver: a stormcert one-shot failed"
+import subprocess, sys, tomllib
+b, t = sys.argv[1], sys.argv[2]
+c = tomllib.load(open(f"{b}/etc/stormd/config.toml", "rb"))
+args = [x for x in c["process"] if x["command"] == "/usr/bin/stormcert-agent"]
+assert any("client" in p["args"] for p in args), "no client one-shots"
+apiserver = next(p for p in c["process"] if p["name"] == "apiserver")["args"]
+assert "--client-ca-file" in apiserver, "apiserver does not ask for client certificates"
+for p in args:
+    a = [x.replace("/data/stormcert", t).replace("${NODE_NAME}", "stage-node") for x in p["args"]]
+    r = subprocess.run([f"{b}/usr/bin/stormcert-agent", *a], capture_output=True, text=True)
+    print(f"   {p['name']}: exit {r.returncode}")
+    if r.returncode:
+        print(r.stderr[-800:]); sys.exit(1)
+PY
+    for who in "kube-controller-manager:CN=system:kube-controller-manager" \
+               "kube-scheduler:CN=system:kube-scheduler" \
+               "kubelet:O=system:nodes, CN=system:node:stage-node"; do
+        n=${who%%:*}; want=${who#*:}
+        openssl verify -CAfile "$T/ca.crt" "$T/$n.crt" > /dev/null || fail "$n.crt does not verify against the node CA"
+        subj=$(openssl x509 -in "$T/$n.crt" -noout -subject -nameopt RFC2253 | sed 's/^subject=//')
+        case "$want" in
+            *", "*) grep -q "CN=system:node:stage-node" <<< "$subj" && grep -q "O=system:nodes" <<< "$subj" \
+                        || fail "$n.crt subject is $subj" ;;
+            *)      [ "$subj" = "$want" ] || fail "$n.crt subject is $subj, want $want" ;;
+        esac
+        openssl x509 -in "$T/$n.crt" -noout -purpose | grep -q '^SSL client : Yes' || fail "$n.crt is not a client certificate"
+        [ "$(stat -c %a "$T/$n.key")" = 600 ] || fail "$n.key is not 0600"
+        echo "   $n: $subj"
+    done
+esac
+# Each consumer presents the pair a mint writes (#76).
+for comp in controller-manager scheduler; do
+    case " $ONLY " in *" rustkube-$comp "*)
+        cfg=$(tar -xOf "$STAGE/rustkube-$comp.tar" ./etc/stormd/config.toml)
+        grep -q "\"--client-certificate\", \"/data/stormcert/kube-$comp.crt\"" <<< "$cfg" || fail "$comp: no client certificate"
+        grep -q "\"--client-key\", \"/data/stormcert/kube-$comp.key\"" <<< "$cfg" || fail "$comp: no client key"
+    esac
+done
+case " $ONLY " in *" rustkube-node "*)
+    cfg=$(tar -xOf "$STAGE/rustkube-node.tar" ./etc/stormd/config.toml)
+    grep -q '"--client-certificate", "/data/stormcert/kubelet.crt"' <<< "$cfg" || fail "kubelet: no client certificate"
+    grep -q '"--client-key", "/data/stormcert/kubelet.key"' <<< "$cfg" || fail "kubelet: no client key"
 esac
 echo "PASS: staged $(echo $ONLY | wc -w) golden(s) without root"

@@ -94,3 +94,22 @@ bind of the parent sees it appear.
 A `token_file` in the wrong TOML table is ignored without a word, and the
 service gets 401. `deploy/test/service-configs.sh` parses both configs and
 checks the key is where each service reads it (#94).
+
+**The control plane's client identities** (#76, stormcert#27). The apiserver
+golden mints a client certificate for each component that calls the apiserver,
+signed by the node CA and written 0600 into `/data/stormcert` (tier-0):
+
+| file | subject | presented by |
+|---|---|---|
+| `kube-controller-manager.{crt,key}` | `CN=system:kube-controller-manager` | kube-controller-manager `--client-certificate/--client-key` |
+| `kube-scheduler.{crt,key}` | `CN=system:kube-scheduler` | kube-scheduler |
+| `kubelet.{crt,key}` | `CN=system:node:<hostname>, O=system:nodes` | the kubelet |
+
+The apiserver verifies them with `--client-ca-file /data/stormcert/ca.crt`.
+Client certificates are optional at the TLS layer, so token and anonymous
+callers are unaffected. Each pair is re-issued at boot when it no longer
+verifies, names another subject, or has used 80% of its year.
+
+Anonymous is still cluster-admin on `sno` (`--dev-anonymous-admin`), and it
+stays so until every anonymous caller has an identity: the console
+(stormconsole#33), vmimages, stormipmi, and stormcentral's install checks.
