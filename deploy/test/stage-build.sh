@@ -133,7 +133,8 @@ assert any("client" in p["args"] for p in args), "no client one-shots"
 apiserver = next(p for p in c["process"] if p["name"] == "apiserver")["args"]
 assert "--client-ca-file" in apiserver, "apiserver does not ask for client certificates"
 for p in args:
-    a = [x.replace("/data/stormcert", t).replace("${NODE_NAME}", "stage-node") for x in p["args"]]
+    a = [x.replace("/data/stormcert", t).replace("${NODE_NAME}", "stage-node")
+          .replace("${NODE_IP}", "192.0.2.10") for x in p["args"]]
     r = subprocess.run([f"{b}/usr/bin/stormcert-agent", *a], capture_output=True, text=True)
     print(f"   {p['name']}: exit {r.returncode}")
     if r.returncode:
@@ -154,6 +155,17 @@ PY
         [ "$(stat -c %a "$T/$n.key")" = 600 ] || fail "$n.key is not 0600"
         echo "   $n: $subj"
     done
+    # The kubelet's serving pair (#81): the node CA, a server certificate,
+    # for the node's name and address.
+    openssl verify -CAfile "$T/ca.crt" "$T/kubelet-serving.crt" > /dev/null \
+        || fail "kubelet-serving.crt does not verify against the node CA"
+    openssl x509 -in "$T/kubelet-serving.crt" -noout -purpose | grep -q '^SSL server : Yes' \
+        || fail "kubelet-serving.crt is not a server certificate"
+    san=$(openssl x509 -in "$T/kubelet-serving.crt" -noout -ext subjectAltName)
+    for want in DNS:stage-node "IP Address:192.0.2.10" "IP Address:127.0.0.1"; do
+        grep -q "$want" <<< "$san" || fail "kubelet-serving.crt has no $want: $san"
+    done
+    echo "   kubelet-serving: $(tr -d '\n' <<< "$san" | sed 's/.*Alternative Name: *//')"
 esac
 # Each consumer presents the pair a mint writes (#76).
 for comp in controller-manager scheduler; do
@@ -167,5 +179,7 @@ case " $ONLY " in *" rustkube-node "*)
     cfg=$(tar -xOf "$STAGE/rustkube-node.tar" ./etc/stormd/config.toml)
     grep -q '"--client-certificate", "/data/stormcert/kubelet.crt"' <<< "$cfg" || fail "kubelet: no client certificate"
     grep -q '"--client-key", "/data/stormcert/kubelet.key"' <<< "$cfg" || fail "kubelet: no client key"
+    grep -q '"--tls-cert-file", "/data/stormcert/kubelet-serving.crt"' <<< "$cfg" || fail "kubelet: no serving certificate (#81)"
+    grep -q '"--tls-private-key-file", "/data/stormcert/kubelet-serving.key"' <<< "$cfg" || fail "kubelet: no serving key (#81)"
 esac
 echo "PASS: staged $(echo $ONLY | wc -w) golden(s) without root"

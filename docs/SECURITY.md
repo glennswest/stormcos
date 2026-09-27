@@ -39,7 +39,7 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 | 2379 | fastetcd client | **no** | the whole datastore, every Secret included, on the node's address | the apiserver (over loopback) | #81: mTLS needs rustkube etcd TLS flags and the CA minted before fastetcd starts |
 | 2380 | fastetcd peer | **no** | raft, on the node's address | other members | #81 (same) |
 | 9090 | storage engine | **no** | nothing (401, bearer required) | registry, kubelet, stormstorage, console, stormdrive, stormvm | stormblock#107 (token done; TLS open) |
-| 10250 | kubelet | yes, **self-signed** (`rcgen`), not the node CA | nothing (401) | apiserver, metrics | #81: serving cert from stormcert |
+| 10250 | kubelet | yes, **self-signed** (`rcgen`), not the node CA | nothing (401) | apiserver, metrics | fixed in source (#81): the apiserver golden mints `kubelet-serving` from the node CA and the kubelet serves it; not yet in a release. A first boot can still race to the fallback (rustkube-node#89, stormd#31) |
 | 10257, 10259 | controller-manager, scheduler metrics | **no** | `/metrics` | scrapers | rustkube#90 |
 | 9098 | stormcert cluster tier | **no** | `/metrics` | nodes asking for certificates | #81 |
 | 9081–9085 | stormd of fastetcd, apiserver, controller-manager, scheduler, kubelet | **no** | **`/api/v1/processes`, `/api/v1/logs`**, and the unauthenticated POST start/stop/restart of every process | stormconsole, people | #81: stormd auth is off, and only takes an inline token |

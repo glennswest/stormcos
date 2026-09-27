@@ -4798,6 +4798,27 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-init"]
 
+# The kubelet's serving certificate (#81). Without it the kubelet serves
+# :10250 with a self-signed pair it makes at start (rcgen), which nothing can
+# verify, so the apiserver and every scraper either skip verification or fail.
+# From the node CA like every other listener here, named for what callers dial:
+# the node's address and name. `kubelet-serving`, not `kubelet`: a serving pair
+# is written under its CN, and kubelet.crt is already the kubelet's client pair.
+[[process]]
+name = "stormcert-serving-kubelet"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "kubelet-serving",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
 # The certificate plane, running.
 #
 # Everything above this is a one-shot: `stormcert-agent` mints what the
@@ -5427,6 +5448,14 @@ args = [
   # apiserver golden for this hostname.
   "--client-certificate", "/data/stormcert/kubelet.crt",
   "--client-key", "/data/stormcert/kubelet.key",
+  # What it serves :10250 with (#81): from the node CA, minted by the
+  # apiserver golden. Not waited for: stormd's `stat` and friends exit 0 on a
+  # missing file (stormd#31), so there is no wait to write. A first
+  # boot where the kubelet starts before the mint gets the self-signed
+  # fallback until its next restart (rustkube-node#89), and
+  # deploy/test/check-security.sh reports it.
+  "--tls-cert-file", "/data/stormcert/kubelet-serving.crt",
+  "--tls-private-key-file", "/data/stormcert/kubelet-serving.key",
   "--node-name", "${NODE_NAME}",
   "--registry", "http://127.0.0.1:5100",
 ]
