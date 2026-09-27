@@ -119,7 +119,9 @@ power-cycles; the node is back on its own disk about 12 minutes later.
 - **#90 (bastion), 09-27:** research done. A node's `adopt-ublk` engine has no NVMe-oF target,
   no :3260/:4420 and no discovery, so it cannot answer boot claims as forge (stormblock
   README:33). stormipmi needs the apiserver (BareMetalHost CRs). minismbd is not a golden
-  (stormcentral#98). Next: decide the profile shape, file stormblock "forge mode on a node".
+  (stormcentral#98). **Done c7e4ea8:** `PROFILE=bastion` + docs/BASTION.md, stage check passed
+  (304 s). Open: stormblock#206 (forge mode), stormcentral#112 (staging + stormipmi config),
+  #76 step 2 (anonymous admin), the server8 install (master).
 - **#82 (install-config.yaml), 09-27: waiting on the owner.** Two designs disagree: #82's
   OpenShift-shaped file delivered at first boot (stormbootx, sealed config volume) vs stormpump
   docs/install.md (`install.storm.io/v1` InstallConfig, nodes by `match`, pushed to running nodes,
