@@ -132,7 +132,7 @@ Dell.
   reads only `[stormblock] token_file`, stormstorage only `[local] token_file`.
   Both set in `build-goldens.sh`, checked by `deploy/test/service-configs.sh`.
   stormcentral's components/stormcos.toml has the console right, but puts
-  stormstorage's `token_file` at the top level, where it is ignored (filed there).
+  stormstorage's `token_file` at the top level, where it is ignored (stormcentral#72, P1).
 - **#105, fastetcd power-cut corruption.** Root cause stormblock#171 (P0),
   recovery fastetcd#37 (raised to P0 on 09-26). **Waiting on #37.** When it
   lands, one commit: a `fastetcd-backup` blank golden (data1, image.toml
