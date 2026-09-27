@@ -13,6 +13,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ONLY="${ONLY:-stormpump fedora rustkube-apiserver rustkube-controller-manager rustkube-scheduler}"
+# sno is what stormcentral stages; PROFILE=storage checks the appliance (#77).
+PROFILE="${PROFILE:-sno}"
 # Outside the checkout: stormcos is a Cargo workspace, and a single-package
 # repo fetched inside it is taken for an unlisted member and refused.
 WORK="${WORK:-$HOME/work/stage-build.$$}"
@@ -55,7 +57,7 @@ done <<< "$REPOS"
 printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIStageBuildTestKeyNotARealOne0000000000 stage-test\n' > "$WORK/keys"  # allow-secret: a made-up test key, not a real one
 STAGE="$WORK/stage"
 ONLY="$ONLY" STAGE_DIR="$STAGE" SSH_PUBKEY_FILE="$WORK/keys" \
-    KERNEL=keep EDITION=cilium PROFILE=sno deploy/build-goldens.sh
+    KERNEL=keep EDITION=cilium PROFILE="$PROFILE" deploy/build-goldens.sh
 
 fail() { echo "FAIL: $*"; exit 1; }
 listing() { tar -tvf "$STAGE/$1.tar"; }
@@ -93,6 +95,12 @@ case " $ONLY " in *" stormpump "*)
     n=$(tar -xOf "$STAGE/stormpump.tar" --wildcards './etc/stormpump/boot.d/*' \
         | grep -c '^  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token$' || true)
     [ "$n" -ge 6 ] || fail "only $n unit(s) set STORMBLOCK_TOKEN_FILE; want registry, kubelet, stormdrive, stormstorage, stormconsole, stormvm"
+    # Every start line names goldens this profile's image mounts (#77).
+    spec=deploy/image.toml; [ "$PROFILE" = storage ] && spec=deploy/image-storage.toml
+    mkdir -p "$WORK/bootd"
+    tar -xf "$STAGE/stormpump.tar" -C "$WORK/bootd" ./etc/stormpump/boot.d
+    python3 deploy/test/check-boot-starts.py "$WORK/bootd/etc/stormpump/boot.d" "$spec" \
+        || fail "stormpump ($PROFILE): a start line names a golden $spec does not carry"
 esac
 case " $ONLY " in *" fedora "*)
     l=$(listing fedora)

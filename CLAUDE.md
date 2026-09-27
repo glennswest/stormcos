@@ -153,6 +153,9 @@ Dell.
   (`system:node:${NODE_NAME}`, `system:nodes`); the apiserver takes `--client-ca-file`; the
   consumers present them. Anonymous admin stays on `sno` until every anonymous caller has an
   identity (console: stormconsole#33; vmimages, stormipmi; stormcentral's checks).
+- **#77 (09-27), storage profile start lines:** `check-boot-starts.py` (run by stage-build.sh)
+  checks every start line against the profile's image spec. Which the storage profile is
+  (own control plane, as image-storage.toml's header says, vs storage only) is the owner's call.
 - **#105, fastetcd power-cut corruption.** Root cause stormblock#171 (P0),
   recovery fastetcd#37 (raised to P0 on 09-26). **Waiting on #37.** When it
   lands, one commit: a `fastetcd-backup` blank golden (data1, image.toml

@@ -61,3 +61,4 @@ mounted filesystem on the node.
 | `service-configs.sh` | stormconsole's and stormstorage's configs name the engine token in the table each one reads (#94) |
 | `check-metrics.sh` | every metrics endpoint a node should serve answers with Prometheus samples; gaps name their issue (#64, docs/METRICS.md) |
 | `ironprom-node.sh` | ironprom accepts the node's scrape config, and (with `NODE`) the jobs that serve today are up through it (#64) |
+| `check-boot-starts.py` | every `start` line in stormpump's boot.d names goldens the profile's image spec mounts; run by `stage-build.sh` on the staged stormpump (`PROFILE=storage` for the appliance) (#77) |

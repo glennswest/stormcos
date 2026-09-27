@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### 2026-09-27
+- **test:** `deploy/test/check-boot-starts.py`: every `start` line in the staged stormpump names goldens the profile's image spec mounts; `stage-build.sh` runs it and takes `PROFILE` (#77).
 - **fix(node):** the controller-manager, scheduler and kubelet reach the apiserver with their own client certificates (system:kube-controller-manager, system:kube-scheduler, system:node:<name>), minted by the apiserver golden with stormcert `client`; the apiserver takes `--client-ca-file` (#76, step 1). `deploy/test/stage-build.sh` runs the one-shots and checks the certificates.
 - **fix(test):** `ironprom-node.sh` finds ironprom in cargo's target directory (#141); the node config drops `external_labels`, which ironprom rejects (ironprom#43).
 - **feat(metrics):** the node scrapes itself (owner, #64): `deploy/metrics/ironprom-node.yml` covers every level over loopback with node-local tokens; `deploy/test/ironprom-node.sh` runs ironprom on it and against the Dell.
