@@ -208,6 +208,12 @@ Dell.
   apiserver both support it) waits on the console's fastetcd plugin speaking TLS, or the console's
   etcd page breaks; (e) the standing short test: whether it gates publish while known gaps are
   open is the owner's call.
+  **Done 09-27:** (a) ace2c0f; (b) 3c376d6, stage run `ONLY="rustkube-apiserver rustkube-node"`
+  queued on dev (tmp/stage81.log); no wait possible (stormd#31: applets always exit 0), first-boot
+  race is rustkube-node#89; (c) all filed and prioritised (stormd#32 and stormconsole#47 P1, rest P2),
+  SECURITY.md names each; (d) is #146 (P1, proposed after stormconsole#47). **Asked the owner (e):**
+  gate on every listener (blocks every publish until all gaps close) or ratchet (known gaps listed
+  with their issue report skip; a new or regressed listener fails).
 - **#105, fastetcd power-cut corruption.** Root cause stormblock#171 (P0),
   recovery fastetcd#37 (raised to P0 on 09-26). **Waiting on #37.** When it
   lands, one commit: a `fastetcd-backup` blank golden (data1, image.toml
