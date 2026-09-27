@@ -122,6 +122,10 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   stormvm#40, blades' extra drives). buildbox2's own session makes the golden.
   **Done 09-27 (ac5b685):** script + doc + `deploy/test/build-farm.sh` (sc-build passed at f7d92c8). Not yet run on a
   blade. Next: run buildvm.sh on server1 when the master has it up and a buildbox2 golden exists.
+  **09-27 later:** server1–8 BMCs are on g11 (.10–.17), but no blade runs stormcos yet (only
+  C2NR0Q2 answers :6443; stormcentral registers only C2NR0Q2). A live run on C2NR0Q2
+  (`GOLDEN=fedora-44-x86_64 CORES=2 MEMORY_MI=4096 WORK_SIZE=8Gi`) was refused by the session's
+  permission check (shared-cluster change); it waits on the owner's go-ahead.
 - **#64 parked (P2).** The ironprom work stays and ships with the next release.
 - **#135 (P0) diagnosed 09-27 ~18:00, waiting on stormpump#54 (P0, proposed).** Not the #104
   mount: the node never rebooted since 14:02; registry and stormstorage left stormpump's
