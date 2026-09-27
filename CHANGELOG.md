@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### 2026-09-27
+- **chore:** `.gitignore` covers `tmp/`, the session scratch directory.
 - **fix(node):** stormconsole and stormstorage are given the engine's token in
   the config each one reads (#94). The #104 mount and `STORMBLOCK_TOKEN_FILE`
   were not enough: the console reads only `[stormblock] token_file` and

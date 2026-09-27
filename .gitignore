@@ -1,3 +1,6 @@
 target/
 build/
 __pycache__/
+
+# Scratch files (cross-project rule)
+tmp/
