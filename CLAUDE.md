@@ -148,6 +148,11 @@ Dell.
   ironprom registered in stormcentral (a session and a service golden) and stormcentral#86
   (image members). Component gaps are in docs/METRICS.md (stormdrive#18, stormvm#48,
   cadvisor#3 at P1). Close when check-metrics.sh exits 0 and stormcentral#87 runs it.
+- **#76 (09-27), control plane off anonymous. Step 1 in progress:** the apiserver golden mints
+  client certs (stormcert `client`) for kube-controller-manager, kube-scheduler and the kubelet
+  (`system:node:${NODE_NAME}`, `system:nodes`); the apiserver takes `--client-ca-file`; the
+  consumers present them. Anonymous admin stays on `sno` until every anonymous caller has an
+  identity (console: stormconsole#33; vmimages, stormipmi; stormcentral's checks).
 - **#105, fastetcd power-cut corruption.** Root cause stormblock#171 (P0),
   recovery fastetcd#37 (raised to P0 on 09-26). **Waiting on #37.** When it
   lands, one commit: a `fastetcd-backup` blank golden (data1, image.toml
