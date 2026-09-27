@@ -165,6 +165,14 @@ Dell.
   - #77: check-boot-starts.py pushed (1c79493). Not run yet: `ONLY=stormpump PROFILE=sno` and
     `PROFILE=storage deploy/test/stage-build.sh`. Needs the owner's decision: storage profile
     with its own control plane (image-storage.toml's header; recommended) vs storage only.
+- **#81 (09-27), security: started.** Plan:
+  1. `docs/SECURITY.md`: an inventory of every listener on the Dell (port, TLS, auth, who calls it),
+     probed from stormcentral.
+  2. `deploy/test/check-security.sh`: fails on any plaintext or anonymous listener, excluding
+     health-only ports.
+  3. A per-component issue for each gap. Known: #76, stormblock#107, stormstorage#6, stormcert#14,
+     cadvisor#4 and #143.
+  Then the standing `short` test via the stormcos test container (docs/test-standard.md).
 - **#105, fastetcd power-cut corruption.** Root cause stormblock#171 (P0),
   recovery fastetcd#37 (raised to P0 on 09-26). **Waiting on #37.** When it
   lands, one commit: a `fastetcd-backup` blank golden (data1, image.toml
