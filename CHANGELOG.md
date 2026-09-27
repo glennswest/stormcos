@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### 2026-09-27
+- **feat(test):** `deploy/test/check-metrics.sh` probes every metrics endpoint a node should serve and names the issue owning each gap; `docs/METRICS.md` is the map, measured on 11.50 (#64).
 - **docs:** #62 blocked on stormcentral#86 (compose pinned to image.toml f2af020; picks with no member dropped) and two owner decisions; plan on the issue.
 - **docs:** #60 blocked on stormcentral#73 (the ssh + `sc get nodes` install check); everything else is in 11.50.
 - **chore:** `.gitignore` covers `tmp/`, the session scratch directory.

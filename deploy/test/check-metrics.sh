@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Metrics at every level (#64): every endpoint a node should serve, probed
+# from off the node, the way stormcentral's install checks run.
+#
+#   NODE=192.168.30.2 deploy/test/check-metrics.sh
+#   sc-build 'NODE=192.168.30.2 deploy/test/check-metrics.sh'
+#
+# ok       answered 200 with at least one Prometheus sample
+# guarded  answered 401/403: served, behind a token this check does not hold
+#          (give it KUBELET_TOKEN / ENGINE_TOKEN and it reads them instead)
+# MISSING  anything else; the line names the issue that owns the gap
+#
+# Exit 1 while anything is MISSING. docs/METRICS.md is the same table in prose.
+set -uo pipefail
+NODE="${NODE:?set NODE to the address of the node}"
+
+# level | url | auth (open, kubelet, engine) | owner of the gap
+ENDPOINTS="
+drives (stormdrive)            | http://$NODE:9092/metrics                | open    | stormdrive#18
+volumes, slabs, IO (stormblock)| http://$NODE:9090/metrics                | engine  | stormblock#197
+workloads per container        | http://$NODE:9096/metrics                | cadvisor| cadvisor#3
+node (kubelet)                 | https://$NODE:10250/metrics              | kubelet | rustkube-node#36
+containers (kubelet cadvisor)  | https://$NODE:10250/metrics/cadvisor     | kubelet | rustkube-node#21
+apiserver                      | https://$NODE:6443/metrics               | open    | rustkube#90
+controller-manager             | http://$NODE:10257/metrics               | open    | rustkube#90
+scheduler                      | http://$NODE:10259/metrics               | open    | rustkube#90
+datastore (fastetcd)           | http://$NODE:2381/metrics                | open    | stormcos#64
+VMs (stormvm)                  | http://$NODE:9095/metrics                | open    | stormvm#48
+network: cilium agent          | http://$NODE:9962/metrics                | open    | -
+network: cilium operator       | http://$NODE:9963/metrics                | open    | -
+network: hubble                | http://$NODE:9965/metrics                | open    | -
+network: stormlb               | http://$NODE:80/metrics                  | open    | stormlb#12
+console (stormconsole)         | http://$NODE:9094/metrics                | open    | stormconsole#41
+stormd: stormdrive             | http://$NODE:9192/metrics                | open    | -
+stormd: stormstorage           | http://$NODE:9193/metrics                | open    | stormcos#139
+stormd: stormconsole           | http://$NODE:9194/metrics                | open    | -
+stormd: stormvm                | http://$NODE:9195/metrics                | open    | -
+stormd: cadvisor               | http://$NODE:9196/metrics                | open    | -
+stormd: vmimages               | http://$NODE:9199/metrics                | open    | -
+stormd: stormlb                | http://$NODE:180/metrics                 | open    | -
+stormd: stormimds              | http://$NODE:8269/metrics                | open    | -
+stormd: stormipmi              | http://$NODE:9197/metrics                | open    | stormcos#139
+"
+
+# One Prometheus sample line: a name, optional labels, a value.
+SAMPLE='^[a-zA-Z_:][a-zA-Z0-9_:]*(\{.*\})? [-+0-9.eEaINnf]+( [0-9]+)?$'
+missing=0
+body=$(mktemp -p "${TMPDIR:-$PWD}")
+trap 'rm -f "$body"' EXIT
+while IFS='|' read -r level url auth owner; do
+    level=$(echo $level); url=$(echo $url); auth=$(echo $auth); owner=$(echo $owner)
+    [ -n "$url" ] || continue
+    hdr=()
+    case "$auth" in
+        kubelet) [ -n "${KUBELET_TOKEN:-}" ] && hdr=(-H "Authorization: Bearer $KUBELET_TOKEN") ;;
+        engine)  [ -n "${ENGINE_TOKEN:-}" ]  && hdr=(-H "Authorization: Bearer $ENGINE_TOKEN") ;;
+    esac
+    code=$(curl -sk -m 8 "${hdr[@]}" -o "$body" -w '%{http_code}' "$url" 2>/dev/null)
+    code=${code:-000}
+    if [ "$code" = 200 ] && grep -qE "$SAMPLE" "$body"; then
+        n=$(grep -cE "$SAMPLE" "$body")
+        printf 'ok       %-32s %-42s %s samples\n' "$level" "$url" "$n"
+    elif [ "$auth" = cadvisor ] && [ "$code" = 200 ]; then
+        : # handled below
+    elif { [ "$code" = 401 ] || [ "$code" = 403 ]; } && [ "$auth" != open ] && [ ${#hdr[@]} -eq 0 ]; then
+        printf 'guarded  %-32s %-42s %s (no token given)\n' "$level" "$url" "$code"
+    else
+        why="$code"; [ "$code" = 000 ] && why="no answer"
+        if [ "$code" = 200 ]; then
+            first=$(head -c 40 "$body" | tr -d '\n')
+            why="200 without a single sample: $first"
+        fi
+        printf 'MISSING  %-32s %-42s %s  [%s]\n' "$level" "$url" "$why" "$owner"
+        missing=$((missing + 1))
+    fi
+    # Per-container workload series: cadvisor answers, but a series for
+    # nothing but the root cgroup is not "every workload".
+    if [ "$auth" = cadvisor ]; then
+        ids=$(grep -E '^container_cpu_user_seconds_total\{' "$body" 2>/dev/null | grep -o 'id="[^"]*"' | grep -vc 'id="/"\|id=""' || true)
+        if [ "$code" = 200 ] && [ "${ids:-0}" -gt 2 ]; then
+            printf 'ok       %-32s %-42s %s containers\n' "$level" "$url" "$ids"
+        else
+            printf 'MISSING  %-32s %-42s %s  [%s]\n' "$level" "$url" "no per-container series (${ids:-0} besides the root)" "$owner"
+            missing=$((missing + 1))
+        fi
+    fi
+done <<< "$ENDPOINTS"
+echo "== $missing missing"
+[ "$missing" -eq 0 ]
