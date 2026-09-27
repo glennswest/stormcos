@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### 2026-09-27
+- **fix(node):** the vmimages unit mounts the host's `/run/stormblock` read-only and sets `STORMBLOCK_TOKEN_FILE` (#147, missed by #104). Its engine calls got 401, so placements never finished and no VM started on 11.51. Every other unit that calls the engine already had the token. `stage-build.sh` checks vmimages and now wants 7 consumers.
 - **docs(security):** every gap in `docs/SECURITY.md` now names its own issue: filed stormd#31, stormd#32, stormdrive#19, stormconsole#47 and #48, vmcloud-image-operator#16, stormblock-registry#55, stormlb#14, stormblock#203, stormcos-cilium#10, rustkube-node#89, and #146 (fastetcd mTLS, after stormconsole#47) (#81).
 - **fix(node):** the kubelet serves :10250 with a certificate from the node CA, not a self-signed one (#81). The apiserver golden mints `kubelet-serving` (node name and address as SANs), and the kubelet takes `--tls-cert-file`/`--tls-private-key-file`. `stage-build.sh` runs the mint and checks the pair; its one-shot runner now fills `${NODE_IP}` too. A first boot can still race to the fallback (rustkube-node#89, stormd#31).
 - **feat(build-farm):** `deploy/build-farm/buildvm.sh <node>` gives a build-farm blade its buildbox2 VM (#144): namespace `build-farm`, a `work` claim of the stormblock class (the blade's own drive) at `/work`, cloud-init with the build key, the VM sized to the node minus a reserve, a MAC fixed per node for a DHCP reservation; idempotent, `DRY_RUN=1` prints. `docs/BUILD-FARM.md`; `deploy/test/build-farm.sh` checks it offline.
