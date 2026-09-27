@@ -9,7 +9,7 @@ from 1 TiB to 1 PiB. Run on the build box:
 - mke2fs/e2fsck and mkfs.xfs/xfs_repair on sparse files, up to 16 TiB: the
   build box's scratch filesystem is ext4, whose files stop at 16 TiB.
 
-Each run is capped at MEM_CAP_GIB of address space: the box is shared, and a
+SKIP_OURS=1 runs only the comparison. Each run is capped at MEM_CAP_GIB of address space: the box is shared, and a
 checker that needs more than that at a size is itself the finding.
 """
 import json, os, resource, subprocess, sys, time
@@ -54,7 +54,7 @@ def main():
 
     print("== mkfs.ext4.rs v3.0.0, sparse in-memory device, 4 KiB blocks, lazy itable init")
     for variant, extra in (("default", []), ("inode-ratio 1 MiB", ["--inode-ratio", "1048576"])):
-        for size in SIZES:
+        for size in ([] if os.environ.get("SKIP_OURS") else SIZES):
             p = subprocess.run([bench, size, *extra], capture_output=True, text=True, preexec_fn=cap, timeout=TIMEOUT * 2)
             line = (p.stdout.strip().splitlines() or [""])[-1]
             try:
@@ -76,7 +76,11 @@ def main():
         ):
             if os.path.exists(img):
                 os.unlink(img)
-            subprocess.run(["truncate", "-s", size, img], check=True)
+            # ext4's largest file is 16 TiB less one block: 16T itself is refused.
+            nbytes = int(size[:-1]) << 40
+            if nbytes >= 16 << 40:
+                nbytes -= 1 << 20
+            subprocess.run(["truncate", "-s", str(nbytes), img], check=True)
             m = measure(mk)
             used = os.stat(img).st_blocks * 512
             c = measure(ck)
