@@ -120,6 +120,9 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   DHCP reservation), `DRY_RUN=1` prints the objects; `docs/build-farm.md` says what exists and
   what each remaining step waits on (buildbox2#2 seal, golden distribution #129, VM address
   stormvm#40, blades' extra drives). buildbox2's own session makes the golden.
+  **Done 09-27 (ac5b685):** script + doc + `deploy/test/build-farm.sh` (passes locally). Not yet
+  through sc-build (dev.g8.lo refused ssh at 18:1x), not yet run on a blade. Next: re-run
+  `sc-build deploy/test/build-farm.sh`; run buildvm.sh on server1 when the master has it up.
 - **#64 parked (P2).** The ironprom work stays and ships with the next release.
 - **#135 (P0) diagnosed 09-27 ~18:00, waiting on stormpump#54 (P0, proposed).** Not the #104
   mount: the node never rebooted since 14:02; registry and stormstorage left stormpump's
