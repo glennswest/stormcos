@@ -111,6 +111,9 @@ power-cycles; the node is back on its own disk about 12 minutes later.
 
 ### 00. 2026-09-27 evening — owner: #144 (P0) first; #64 parked at P2
 
+- **#85 (cold power-on brings up only stormblock, 11.43): needs the master's captured cold
+  power-on on a current release** (asked on #85, 09-27). Every boot since has been an install
+  boot through the claim; 11.51 came up complete. Related: stormpump#54, stormd#16, stormbootx#11/#3.
 - **#69 (stormrdp in the image), 09-27:** c9c8f74. Generator (`scripts/add-component.py`) plus
   the host /run and tier-0 mounts, the `sa-token` mint for kube-system/stormrdp, and
   86-stormrdp.yaml (tokenreviews only). Stage test running (tmp/stage69.log). stormcentral#114:
