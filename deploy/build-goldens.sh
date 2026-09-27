@@ -1045,7 +1045,7 @@ STORMRDP_BUILT="$HAVE_stormrdp"
 # build would stage a stormpump that starts none of the node's services.
 # Every service is carried unless ABSENT names it.
 if [ -n "$ONLY" ]; then
-    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi; do
+    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp; do
         _v="$(echo "$_svc" | tr "[:lower:]" "[:upper:]")_BUILT"
         case " ${ABSENT:-} " in
             *" $_svc "*) eval "$_v=''" ;;

@@ -103,7 +103,8 @@ case " $ONLY " in *" stormpump "*)
     awk '/^spec    vmimages/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token$' \
         || fail "vmimages: no STORMBLOCK_TOKEN_FILE (#147)"
     # stormrdp (#69): the host's /run (for /run/stormvm) and tier-0, read-only.
-    if grep -q '^spec    stormrdp$' <<< "$svc"; then
+    grep -q '^spec    stormrdp$' <<< "$svc" || fail "stormrdp: no unit — not in the ONLY carried list? (#69)"
+    if true; then
         rdp=$(awk '/^spec    stormrdp/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
         grep -q '^  mount     hostrun /run$' <<< "$rdp" || fail "stormrdp: no host /run (#69)"
         grep -q '^  mount     stormcertdata /data/stormcert ro$' <<< "$rdp" || fail "stormrdp: no tier-0 (#69)"

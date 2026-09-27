@@ -204,6 +204,14 @@ def edit_build_goldens_rest(t, c):
     if not m:
         die("could not find the service blanks loop")
     t = t.replace(m.group(0), f"for who in {m.group(1)} {name}; do", 1)
+
+    # 8 — under ONLY, "the release carries it": without this a staged
+    # stormpump defines no unit and starts nothing for the component
+    # (stormcos#69, where stormrdp was missed exactly this way).
+    m = re.search(r'^    for _svc in ([a-z0-9 ]*stormdrive[a-z0-9 ]*); do$', t, re.M)
+    if not m:
+        die("could not find the ONLY carried-services loop")
+    t = t.replace(m.group(0), f"    for _svc in {m.group(1)} {name}; do", 1)
     return t
 
 
