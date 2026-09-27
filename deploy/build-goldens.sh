@@ -206,6 +206,7 @@ STORMVM_SRC="${STORMVM_SRC:-$SRC_DEFAULT/stormvm}"
 FLOWSDN_SRC="${FLOWSDN_SRC:-$SRC_DEFAULT/flowsdn}"
 STORMIMDS_SRC="${STORMIMDS_SRC:-$SRC_DEFAULT/stormimds}"
 STORMIPMI_SRC="${STORMIPMI_SRC:-$SRC_DEFAULT/stormipmi}"
+STORMRDP_SRC="${STORMRDP_SRC:-$SRC_DEFAULT/stormrdp}"
 
 # Which pod network this image carries.
 #
@@ -396,6 +397,7 @@ vmimages|$VMIMAGES_SRC|vmimages|no
 stormvm|$STORMVM_SRC|stormvm|no
 stormimds|$STORMIMDS_SRC|stormimds|no
 stormipmi|$STORMIPMI_SRC|stormipmi|no
+stormrdp|$STORMRDP_SRC|stormrdp|no
 "
 if [ "$EDITION" = flowsdn ]; then
     # Two binaries from one tree: the agent that runs on every node and the
@@ -1034,6 +1036,7 @@ VMIMAGES_BUILT="$HAVE_vmimages"
 STORMVM_BUILT="$HAVE_stormvm"
 STORMIMDS_BUILT="$HAVE_stormimds"
 STORMIPMI_BUILT="$HAVE_stormipmi"
+STORMRDP_BUILT="$HAVE_stormrdp"
 # Under ONLY these mean "the release carries it", not "this run built it".
 #
 # They decide the stormpump golden's boot.d start lines and each service's
@@ -2765,6 +2768,36 @@ spec    stormipmi
 UNIT
 fi
 
+if [ -n "${STORMRDP_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# stormrdp — RDP to every VM this node runs, firmware and boot included (#69).
+# It bridges each VM's VNC socket (qemu -vnc unix:/run/stormvm/<ns>/<name>/
+# vnc.sock) to standard RDP clients: :3389 RDP, :8443 HTTPS (cluster logins,
+# the RD Gateway, the browser client), :9101 admin on loopback.
+volume  stormr      /pallets/stormrdp
+volume  stormrdata  /data/stormrdp
+volume  stormrlogs  /logs/stormrdp
+spec    stormrdp
+  domain    container
+  root      stormr
+  profile   host
+  share     uts
+  mount     stormrdata /var/lib/stormrdp
+  mount     stormrlogs /var/log/stormd
+  # The host's /run, as stormvm has it: /run/stormvm is written by the kubelet
+  # and stormvm, and exists only once a VM has run, so the parent is bound
+  # rather than a directory that may not be there at boot.
+  mount     hostrun /run
+  # The node CA and the gateway's ServiceAccount token (kube-system/stormrdp,
+  # `create tokenreviews` only), both minted by the apiserver golden. Read
+  # when a cluster login uses them, not at start.
+  mount     stormcertdata /data/stormcert ro
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
 # What starts at boot, and what merely exists.
 #
 # stormdrive starts everywhere: a node's drives are worth watching whether or
@@ -2804,6 +2837,9 @@ start   vmimages
 UNIT
     [ -n "${STORMVM_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 start   stormvm
+UNIT
+    [ -n "${STORMRDP_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   stormrdp
 UNIT
     # add-component: new start lines go above this line.
     #
@@ -4767,6 +4803,23 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# The RDP gateway's token (#69): kube-system/stormrdp, which RBAC lets do one
+# thing, `create tokenreviews`, so stormrdp can ask who a login's token
+# belongs to. Written to tier-0 (0600), where stormrdp reads it read-only.
+# `ignore`, like node-admin: an apiserver refused over a gateway's token is
+# the wrong trade, and a missing token makes a cluster login answer 502.
+[[process]]
+name = "stormcert-sa-stormrdp"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormrdp",
+  "--out", "/data/stormcert/stormrdp.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # Client identities for the control plane (#76, stormcert#27). Without them
 # the controller-manager, scheduler and kubelet reach the apiserver as
 # system:anonymous, which only works because sno makes anonymous
@@ -5874,6 +5927,32 @@ else
 fi
 fi   # wanted: a node web service
 
+if [ -n "${STORMRDP_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # The admin listener answers /healthz on loopback, the port stormd probes.
+    # The config matches stormcentral's components/stormcos.toml, which is what
+    # a staged build ships; keep the two the same.
+    service_golden stormrdp 32M "$STORMRDP_SRC" 9101 \
+'# stormrdp under stormd: RDP to the VMs this node runs (#69).
+listen = "0.0.0.0:3389"
+admin_listen = "127.0.0.1:9101"
+rdg_listen = "0.0.0.0:8443"
+state_dir = "/var/lib/stormrdp"
+
+[vms]
+run_dir = "/run/stormvm"
+
+# The node CA and the gateway'"'"'s token, from tier-0 (read-only mount).
+[cluster]
+apiserver = "https://127.0.0.1:6443"
+ca_file = "/data/stormcert/ca.crt"
+token_file = "/data/stormcert/stormrdp.token"' /healthz
+else
+    echo "== stormrdp — SKIPPED: no source at $STORMRDP_SRC =="
+    drop_stale_golden stormrdp
+    drop_stale_golden stormrdp-data
+    drop_stale_golden stormrdp-logs
+fi
+
 # ------------------------------------------------------- data containers
 #
 # A data container is a CoW of an empty golden. That is the whole difference
@@ -6028,7 +6107,7 @@ fi
 # One writer each. A single shared volume would be several containers writing
 # one ext4 filesystem at once, which corrupts it: the rule that governs every
 # other volume on this node.
-for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi; do
+for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp; do
     var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
     [ -n "${!var:-}" ] || continue
     wanted_any "$who-data" "$who-logs" && echo "== $who data and logs =="

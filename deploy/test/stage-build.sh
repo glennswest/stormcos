@@ -102,6 +102,13 @@ case " $ONLY " in *" stormpump "*)
         || fail "vmimages: no read-only /run/stormblock (#147)"
     awk '/^spec    vmimages/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token$' \
         || fail "vmimages: no STORMBLOCK_TOKEN_FILE (#147)"
+    # stormrdp (#69): the host's /run (for /run/stormvm) and tier-0, read-only.
+    if grep -q '^spec    stormrdp$' <<< "$svc"; then
+        rdp=$(awk '/^spec    stormrdp/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
+        grep -q '^  mount     hostrun /run$' <<< "$rdp" || fail "stormrdp: no host /run (#69)"
+        grep -q '^  mount     stormcertdata /data/stormcert ro$' <<< "$rdp" || fail "stormrdp: no tier-0 (#69)"
+        [ "$PROFILE" != sno ] || grep -q '^start   stormrdp$' <<< "$svc" || fail "stormrdp: not started on sno (#69)"
+    fi
     # A bastion (#90): control plane, tainted, and the fleet services only.
     if [ "$PROFILE" = bastion ]; then
         kube=$(tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/30-kube)
@@ -176,6 +183,9 @@ PY
         [ "$(stat -c %a "$T/$n.key")" = 600 ] || fail "$n.key is not 0600"
         echo "   $n: $subj"
     done
+    # The RDP gateway's token (#69): minted for kube-system/stormrdp, 0600.
+    [ -s "$T/stormrdp.token" ] || fail "no stormrdp.token (#69)"
+    [ "$(stat -c %a "$T/stormrdp.token")" = 600 ] || fail "stormrdp.token is not 0600"
     # The kubelet's serving pair (#81): the node CA, a server certificate,
     # for the node's name and address.
     openssl verify -CAfile "$T/ca.crt" "$T/kubelet-serving.crt" > /dev/null \

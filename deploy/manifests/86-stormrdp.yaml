@@ -1,0 +1,41 @@
+# stormrdp's identity (stormcos#69). The RDP gateway checks who a cluster
+# login's token belongs to with a TokenReview, and may do nothing else: what a
+# user can reach over RDP is decided by the user's own RBAC (`get
+# virtualmachineinstances` in a namespace), never by the gateway's.
+#
+# The token is minted on the node by the apiserver golden
+# (`stormcert-agent sa-token --serviceaccount kube-system/stormrdp`) into
+# /data/stormcert/stormrdp.token, and stormrdp reads it from there.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormrdp
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormrdp-tokenreview
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["tokenreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormrdp-tokenreview
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormrdp-tokenreview
+subjects:
+  - kind: ServiceAccount
+    name: stormrdp
+    namespace: kube-system
