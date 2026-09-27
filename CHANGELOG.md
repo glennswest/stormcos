@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### 2026-09-27
+- **fix(test):** `ironprom-node.sh` finds ironprom in cargo's target directory (#141); the node config drops `external_labels`, which ironprom rejects (ironprom#43).
 - **feat(metrics):** the node scrapes itself (owner, #64): `deploy/metrics/ironprom-node.yml` covers every level over loopback with node-local tokens; `deploy/test/ironprom-node.sh` runs ironprom on it and against the Dell.
 - **feat(test):** `deploy/test/check-metrics.sh` probes every metrics endpoint a node should serve and names the issue owning each gap; `docs/METRICS.md` is the map, measured on 11.50 (#64).
 - **docs:** #62 blocked on stormcentral#86 (compose pinned to image.toml f2af020; picks with no member dropped) and two owner decisions; plan on the issue.
