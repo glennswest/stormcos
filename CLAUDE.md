@@ -111,6 +111,11 @@ power-cycles; the node is back on its own disk about 12 minutes later.
 
 ### 00. 2026-09-27 evening — owner: #144 (P0) first; #64 parked at P2
 
+- **#82 (install-config.yaml), 09-27: waiting on the owner.** Two designs disagree: #82's
+  OpenShift-shaped file delivered at first boot (stormbootx, sealed config volume) vs stormpump
+  docs/install.md (`install.storm.io/v1` InstallConfig, nodes by `match`, pushed to running nodes,
+  recert). CLUSTER.md says "no install-config" (stale). Recommendation on the issue: #82's shape
+  + `options` + `match`, one crate in stormcos, first-boot delivery now, push/recert later.
 - **#147 (P0, master 09-27 late): vmimages had no engine token.** Fixed dc1a7a4/7342775 (mount
   `sbrun` + `STORMBLOCK_TOKEN_FILE`); no other engine caller lacked it. Stage test passed at 7342775
   (2872 s) together with #81's kubelet serving cert. Goldens staging: `stormcentral component stage
