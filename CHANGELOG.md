@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### 2026-09-27
+- **docs:** #60 blocked on stormcentral#73 (the ssh + `sc get nodes` install check); everything else is in 11.50.
 - **chore:** `.gitignore` covers `tmp/`, the session scratch directory.
 - **fix(node):** stormconsole and stormstorage are given the engine's token in
   the config each one reads (#94). The #104 mount and `STORMBLOCK_TOKEN_FILE`
