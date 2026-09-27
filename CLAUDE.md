@@ -111,6 +111,10 @@ power-cycles; the node is back on its own disk about 12 minutes later.
 
 ### 00. 2026-09-27 evening — owner: #144 (P0) first; #64 parked at P2
 
+- **#92 (emulated PB drives), 09-27: waiting on stormblock#208 (P1, the emulated drive) and the
+  owner's choice of where the 160 drives live** (C2NR0Q2's own engine / a second machine over
+  NVMe-TCP / dev-only for now; recommended dev now, a blade later). Engine-level numbers so far:
+  #91's tools/fs-scale, stormblock examples/metadata_footprint.
 - **#91 (ext4 at PB scale), 09-27:** measuring first, as the issue says. `tools/fs-scale/` (own
   crate): mkfs.ext4.rs v3.0.0 format + fsck on a sparse in-memory device at 1T–1P (dev's /build is
   ext4, files stop at 16 TiB), plus mke2fs/e2fsck and mkfs.xfs/xfs_repair on sparse files to 16T.
