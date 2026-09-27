@@ -16,7 +16,7 @@
 global:
   scrape_interval: 30s
   scrape_timeout: 10s
-  # No external_labels: ironprom does not take them yet (ironprom issue filed
+  # No external_labels: ironprom does not take them yet (ironprom#43,
   # 2026-09-27). Whatever federates from here labels the node on its side.
 
 scrape_configs:
