@@ -60,3 +60,4 @@ mounted filesystem on the node.
 | `stage-build.sh` | staged goldens build as stormbuild; every engine consumer's unit mounts the token (#58, #104) |
 | `service-configs.sh` | stormconsole's and stormstorage's configs name the engine token in the table each one reads (#94) |
 | `check-metrics.sh` | every metrics endpoint a node should serve answers with Prometheus samples; gaps name their issue (#64, docs/METRICS.md) |
+| `ironprom-node.sh` | ironprom accepts the node's scrape config, and (with `NODE`) the jobs that serve today are up through it (#64) |

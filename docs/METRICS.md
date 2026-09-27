@@ -33,17 +33,28 @@ endpoint behind a token counts as **guarded**; given `KUBELET_TOKEN` or
 
 kube-proxy has no level: Cilium replaces it (`kube-proxy-replacement: 'true'`).
 
-## Not decided: where the metrics are collected and viewed
+## Collected on the node (owner, 2026-09-27)
 
-#64 asks for a scraper, either on the node or central, and a page in
-stormconsole. That choice decides how the endpoints above are reached:
+Each node scrapes itself. Its scraper is **ironprom**, the Prometheus-compatible
+server in Rust, on the host network at `:9091` (its stormd at `:9191`), with
+the config in `deploy/metrics/ironprom-node.yml`:
 
-- **On the node**, a host-network scraper reads loopback (fastetcd `:2381`),
-  the pod network (CoreDNS), and the engine and kubelet tokens, all without
-  leaving the node.
-- **Central**, the scraper needs each endpoint on the node's address and a
-  credential for each guarded one. fastetcd's metrics would have to leave
-  loopback.
+- Every target is reached over loopback. fastetcd's metrics stay on
+  `127.0.0.1:2381`, and CoreDNS is reached through its ClusterIP.
+- The guarded targets use tokens that never leave the node. The engine's
+  token comes from `/run/stormblock/engine/api_token` (#104). The kubelet and
+  apiserver get the node-admin token and CA from `/data/stormcert`, read-only,
+  as the fedora login has them (#60).
+- A target that does not serve yet shows as `up == 0`, so every gap in the
+  table above is visible in the same place as the data.
+- stormconsole shows it, and stormcentral or anything else federates from
+  ironprom's `/federate` or queries `/api/v1`.
 
-Until that is decided, fastetcd's bind and the check's treatment of guarded
-endpoints stay as they are.
+`deploy/test/ironprom-node.sh` builds ironprom on dev and starts it on this
+config, which proves the config parses. With `NODE` set, it aims the jobs at
+the node and reads each job's health back from `/api/v1/targets`.
+
+**Not on the node yet.** ironprom needs a stormcentral component (it has no
+session or golden), image members and mounts. Those wait on stormcentral#86,
+because composing cannot add an image member today. Until then the node has
+no scraper, and `check-metrics.sh` remains the check.

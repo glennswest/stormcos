@@ -1,0 +1,118 @@
+# The node's own scraper: ironprom (Prometheus-compatible, Rust), on the host
+# network, scraping every level of this node over loopback (#64).
+#
+# Owner, 2026-09-27: metrics are collected on the node. Nothing here leaves
+# the node: the engine's token and the node-admin token are read where they
+# are minted, fastetcd's metrics stay on 127.0.0.1, and stormcentral or
+# anything else federates from ironprom's /federate or queries /api/v1.
+#
+# docs/METRICS.md is the map; deploy/test/check-metrics.sh checks it from off
+# the node. A target listed here that does not serve yet shows as up == 0,
+# which is the point: the gap is visible in the same place as the data.
+#
+# The unit mounts, read-only:
+#   /run/stormblock   the engine's token (engine/api_token), as in #104
+#   /data/stormcert   ca.crt and node-admin.token, as the fedora login does (#60)
+global:
+  scrape_interval: 30s
+  scrape_timeout: 10s
+  external_labels:
+    source: node
+
+scrape_configs:
+  - job_name: ironprom
+    static_configs:
+      - targets: ["127.0.0.1:9091"]
+
+  # Drives: SMART, temperature, wear, errors (stormdrive#18).
+  - job_name: stormdrive
+    static_configs:
+      - targets: ["127.0.0.1:9092"]
+
+  # Volumes, slabs, exports, IO latency. The engine refuses reads without its
+  # minted token (stormblock 19).
+  - job_name: stormblock
+    bearer_token_file: /run/stormblock/engine/api_token
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+
+  # Workloads per container and per VM, from the cgroups stormpump writes
+  # (cadvisor#3 for per-container series).
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["127.0.0.1:9096"]
+
+  # The kubelet: node metrics and its cadvisor view, under upstream's paths.
+  - job_name: kubelet
+    scheme: https
+    bearer_token_file: /data/stormcert/node-admin.token
+    tls_config:
+      ca_file: /data/stormcert/ca.crt
+    static_configs:
+      - targets: ["127.0.0.1:10250"]
+  - job_name: kubelet-cadvisor
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    bearer_token_file: /data/stormcert/node-admin.token
+    tls_config:
+      ca_file: /data/stormcert/ca.crt
+    static_configs:
+      - targets: ["127.0.0.1:10250"]
+
+  # The control plane.
+  - job_name: apiserver
+    scheme: https
+    bearer_token_file: /data/stormcert/node-admin.token
+    tls_config:
+      ca_file: /data/stormcert/ca.crt
+    static_configs:
+      - targets: ["127.0.0.1:6443"]
+  - job_name: controller-manager
+    static_configs:
+      - targets: ["127.0.0.1:10257"]
+  - job_name: scheduler
+    static_configs:
+      - targets: ["127.0.0.1:10259"]
+
+  # The datastore, on loopback only, which on the node is enough.
+  - job_name: fastetcd
+    static_configs:
+      - targets: ["127.0.0.1:2381"]
+
+  # VMs: vCPU, memory, disk and network IO (stormvm#48).
+  - job_name: stormvm
+    static_configs:
+      - targets: ["127.0.0.1:9095"]
+
+  # The network: Cilium's agent, operator and Hubble. stormlb's endpoint is
+  # added when stormlb#12 names its port.
+  - job_name: cilium-agent
+    static_configs:
+      - targets: ["127.0.0.1:9962"]
+  - job_name: cilium-operator
+    static_configs:
+      - targets: ["127.0.0.1:9963"]
+  - job_name: hubble
+    static_configs:
+      - targets: ["127.0.0.1:9965"]
+
+  # Cluster DNS, through its Service. Cilium's kube-proxy replacement serves
+  # a ClusterIP to the host network too.
+  - job_name: coredns
+    static_configs:
+      - targets: ["10.96.0.10:9153"]
+
+  # Every service's supervisor: stormd on its service's port + 100.
+  - job_name: stormd
+    static_configs:
+      - targets:
+          - "127.0.0.1:9191"   # ironprom
+          - "127.0.0.1:9192"   # stormdrive
+          - "127.0.0.1:9193"   # stormstorage
+          - "127.0.0.1:9194"   # stormconsole
+          - "127.0.0.1:9195"   # stormvm
+          - "127.0.0.1:9196"   # cadvisor
+          - "127.0.0.1:9197"   # stormipmi
+          - "127.0.0.1:9199"   # vmimages
+          - "127.0.0.1:180"    # stormlb
+          - "127.0.0.1:8269"   # stormimds

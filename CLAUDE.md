@@ -142,11 +142,12 @@ Dell.
   and silently drops picks with no member (11.44's sc/stormcert/rustkube/stormrdp never
   shipped). Landing #62 before #86 would stage goldens that expect `/opt` mounts no release
   has. Plan on #62.
-- **#64 (09-27), metrics at every level: mapped and checked; waiting on an owner decision**
-  (scraper on the node or central) and the component issues in docs/METRICS.md
-  (stormdrive#18, stormvm#48, cadvisor#3 at P1; stormlb#12, rustkube#90, #139).
-  `NODE=… deploy/test/check-metrics.sh` shows what is missing. Close #64 when it exits 0 and
-  stormcentral runs it as an install check.
+- **#64 (09-27), metrics at every level: owner chose collection on the node.** ironprom on
+  the host network (:9091) with `deploy/metrics/ironprom-node.yml`, loopback targets, tokens
+  that stay on the node. Tested by `deploy/test/ironprom-node.sh`. Shipping it needs
+  ironprom registered in stormcentral (a session and a service golden) and stormcentral#86
+  (image members). Component gaps are in docs/METRICS.md (stormdrive#18, stormvm#48,
+  cadvisor#3 at P1). Close when check-metrics.sh exits 0 and stormcentral#87 runs it.
 - **#105, fastetcd power-cut corruption.** Root cause stormblock#171 (P0),
   recovery fastetcd#37 (raised to P0 on 09-26). **Waiting on #37.** When it
   lands, one commit: a `fastetcd-backup` blank golden (data1, image.toml
