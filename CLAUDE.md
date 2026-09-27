@@ -116,6 +116,8 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   (2872 s) together with #81's kubelet serving cert. Goldens staging: `stormcentral component stage
   stormpump rustkube-apiserver rustkube-node` (tmp/stage-golden.log). Done-when (VM gate on
   C2NR0Q2 in a release) is the master's.
+  **Stuck 09-27 ~21:30:** stage build fc7af3c8c69b queued behind a golden builder whose seals fail
+  (`no NVMe device appeared`, ~1 h each): stormcentral#108 (P0). Close #147 when the golden is recorded.
 - **#144:** server1 will not come up soon (BIOS has the UEFI network stack off: owner). Do not wait
   on it. The live check on C2NR0Q2 waits on the owner's go-ahead.
 - **#144, build farm (P0, owner 09-27).** The master brings server1 up through its BMC
