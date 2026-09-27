@@ -237,6 +237,61 @@ Writes fail once that is consumed — **while `df` still reports 32 GiB and
 64 GiB free**, because that's the virtual size. Invisible until it bites, and
 misleading when it does.
 
+## Filesystems at PB scale (#91): measured
+
+**Owner, 2026-09-25: "ext4 might work."** Keep ext4, prove it by
+measurement, and use XFS only if the numbers force it. Measured on 2026-09-27
+with `sc-build 'tools/fs-scale/run.py'` on dev.g8.lo (16 cores, 62 GiB, shared,
+with a 32 GiB address-space cap per run).
+
+**mkfs.ext4.rs v3.0.0** (the formatter stormcos ships) on a sparse in-memory
+device: 4 KiB blocks, lazy itable init, zeroed medium. Then `fsck::check`,
+forced. The RSS includes the device's stored blocks.
+
+| size | inode ratio | mkfs s | peak RSS | metadata written | fsck s | result |
+|---|---|---|---|---|---|---|
+| 1 TiB | default | 0.5 | 87 MiB | 18 MB | 0.6 | clean, 67 M inodes |
+| 16 TiB | default | 3.8 | 1.3 GiB | 246 MB | 7.6 | clean, 268 M inodes |
+| 64 TiB | default | 17 | 5.1 GiB | 1.04 GB | 31 | clean, 1.07 G inodes |
+| 256 TiB | default | 43 | 17.6 GiB | 1.21 GB | 112 | **not clean: the inode count wraps to 16.7 M** (mkfs.ext4.rs#9) |
+| 256 TiB | 1 MiB | 47 | 17.6 GiB | 1.21 GB | 113 | clean, 268 M inodes |
+| 1 PiB | either | — | >32 GiB | — | — | **aborted: out of memory** (mkfs.ext4.rs#10) |
+
+**e2fsprogs 1.47.3 and xfsprogs 6.15** on sparse files. The build box's
+scratch filesystem is ext4, so files stop at 16 TiB, and "16T" is 16 TiB less
+1 MiB. The mke2fs times are inflated by that disk, an SMR drive shared with
+every build.
+
+| size | fs | mkfs s | written | check s | check RSS |
+|---|---|---|---|---|---|
+| 1 TiB | ext4 (mke2fs) | 74 | 18 MB | 0.6 | 24 MiB |
+| 1 TiB | XFS | 8.5 | 537 MB | 0.1 | 16 MiB |
+| 4 TiB | ext4 (mke2fs) | 120 | 60 MB | 1.0 | 50 MiB |
+| 4 TiB | XFS | 7.3 | 2.0 GB | 4.4 | 16 MiB |
+| 16 TiB | ext4 (mke2fs) | 334 | 230 MB | 4.5 | 170 MiB |
+| 16 TiB | XFS | 17 | 2.0 GB | 0.7 | 16 MiB |
+
+**What the numbers say:**
+- **ext4 as a format holds up to 256 TiB.** Our fsck of an empty 256 TiB
+  filesystem takes under two minutes, and e2fsck's RAM grows gently (170 MiB
+  at 16 TiB).
+- **The limits we hit are bugs in our formatter, not in ext4.** The default
+  inode count wraps at 256 TiB (mkfs.ext4.rs#9, P1). Format RAM grows about
+  8 KiB per block group, so 1 PiB needs about 70 GiB (mkfs.ext4.rs#10). Neither
+  is a reason for XFS.
+- **XFS formats faster and checks in constant RAM,** but writes about 10x
+  more metadata at format. Nothing here forces it.
+- **A single file stops at 16 TiB** in ext4 with 4 KiB blocks. Objects that
+  large go to raw block volumes (`volumeMode: Block`, rustkube-node#67), which
+  are needed regardless.
+
+**Not measured yet:**
+- **mount, fill, delete, snapshot and clone:** these need a node and emulated
+  large drives (#92).
+- **bigalloc:** mkfs.ext4.rs has no cluster allocation (log_cluster_size is
+  the block size), so it cannot be measured with our formatter.
+- **1 PiB:** blocked on mkfs.ext4.rs#10.
+
 ## Status / gaps
 
 - ✅ Thin volumes, correct virtual sizes, exported and mounted at boot.

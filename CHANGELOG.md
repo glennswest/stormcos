@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### 2026-09-27
+- **docs(storage):** PB-scale measurements in `docs/STORAGE.md` (#91). ext4 (mkfs.ext4.rs) formats and checks clean to 256 TiB. The default inode count wraps at 256 TiB (mkfs.ext4.rs#9) and format RAM grows about 8 KiB per group, so 1 PiB does not fit in 32 GiB (mkfs.ext4.rs#10). e2fsprogs and XFS are compared to 16 TiB. Nothing forces XFS.
 - **feat(node):** `PROFILE=bastion` (#90). The bastion runs the control plane, registers tainted `storm.io/dedicated=bastion:NoSchedule`, and starts stormconsole, stormlb, cadvisor and stormipmi but no stormstorage, vmimages or stormvm. stormipmi gets the engine token and a `[stormblock]` pointing at the local engine. `docs/BASTION.md`; `stage-build.sh PROFILE=bastion` checks it. Forge mode on a node's engine is stormblock#206, and stormcentral staging a bastion is stormcentral#112.
 - **test(storage):** `tools/fs-scale` measures ext4 (mkfs.ext4.rs on a sparse in-memory device, to 1 PiB) and e2fsprogs/XFS (sparse files, to 16 TiB): format and check time and RAM (#91).
 - **fix(node):** the vmimages unit mounts the host's `/run/stormblock` read-only and sets `STORMBLOCK_TOKEN_FILE` (#147, missed by #104). Its engine calls got 401, so placements never finished and no VM started on 11.51. Every other unit that calls the engine already had the token. `stage-build.sh` checks vmimages and now wants 7 consumers.
