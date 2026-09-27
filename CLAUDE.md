@@ -116,6 +116,9 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   ext4, files stop at 16 TiB), plus mke2fs/e2fsck and mkfs.xfs/xfs_repair on sparse files to 16T.
   `sc-build 'tools/fs-scale/run.py'`; the table goes in docs/STORAGE.md and on #91. Mount/fill/
   snapshot need a node (#92). Raw block is rustkube-node#67. mkfs.ext4.rs has no bigalloc.
+  **Measured 09-27 (e4f8a26, docs/STORAGE.md):** clean to 256 TiB at a 1 MiB ratio; default inode
+  count wraps at 256 TiB (mkfs.ext4.rs#9 P1); 1 PiB OOM at 32 GiB (mkfs.ext4.rs#10 P2). Open: #92
+  (mount/fill/snapshot on a node), rustkube-node#67, bigalloc, 1 PiB after #10.
 - **#90 (bastion), 09-27:** research done. A node's `adopt-ublk` engine has no NVMe-oF target,
   no :3260/:4420 and no discovery, so it cannot answer boot claims as forge (stormblock
   README:33). stormipmi needs the apiserver (BareMetalHost CRs). minismbd is not a golden
