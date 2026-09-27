@@ -128,7 +128,7 @@ Dell.
   stormconsole's `[stormblock] token_file` live in stormcentral's
   components/stormcos.toml; the kubelet sends no engine token
   (rustkube-node#66); stormdrive and stormvm call the engine without a token.
-- **#94 (09-27), the console's engine token.** The #104 mount was not enough: stormconsole
+- **#94 (09-27, closed), the console's engine token.** The #104 mount was not enough: stormconsole
   reads only `[stormblock] token_file`, stormstorage only `[local] token_file`.
   Both set in `build-goldens.sh`, checked by `deploy/test/service-configs.sh`.
   stormcentral's components/stormcos.toml has the console right, but puts
