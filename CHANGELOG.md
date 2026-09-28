@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-09-28
+- **fix:** Staged kernel goldens (`modules`, `gpu`, `misc`) do not need stormblock: the platform builds the initramfs from the modules golden itself
 - **fix:** `tree_digest` is defined before any recipe runs: a staged golden sealed earlier in the script than its old definition (fedora-base) failed with "tree_digest: command not found"
 - **feat:** The kernel goldens (`modules`, `gpu`, `misc`) build in stage mode from `KERNEL=<n-v-r>`: Fedora's signed kernel-core/kernel-modules RPMs, signature-checked, with dnf's cache and state on the build's own drive and no `/build/cache` (the goldens are what is kept). stormcentral drives it: catch up to the newest stable kernel, then follow Fedora 60 days behind
 - **chore:** Retired `crates/stormcos-compose`, the pre-pivot rspacefs/edition image pipeline, and `containers/store-packer`, which only fed it (#42). Images are built by `stormblock image build` from `deploy/image.toml`; nothing in `deploy/`, `scripts/` or CI ran the crate. The workspace is now `stormcos-manifest` alone: the unused workspace deps (stormblock, rspaced-oci/-pack, tokio, clap, …) are gone and `Cargo.lock` holds only its graph. `editions/kubernetes.toml` stays as the stale plan the CI runtime-only lint reads; ARCHITECTURE, RUNTIME and drivers docs no longer name the crate

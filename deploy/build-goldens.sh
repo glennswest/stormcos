@@ -144,7 +144,9 @@ golden_needs() {
         rustkube-apiserver|rustkube-controller-manager|rustkube-scheduler)
                    echo "stormd rustkube" ;;
         rustkube-node) echo "stormd rustkube-node" ;;
-        modules|gpu|misc) echo "stormblock" ;;
+        # stormblock for the initramfs a full build makes beside them; staged,
+        # the platform builds the initramfs itself, from the modules golden.
+        modules|gpu|misc) if [ -n "$STAGE_DIR" ]; then echo "stormblock?"; else echo "stormblock"; fi ;;
         stormdrive|stormstorage|stormconsole|cadvisor|stormlb|vmimages|stormvm|stormimds|stormipmi)
                    echo "stormd $1" ;;
     esac
