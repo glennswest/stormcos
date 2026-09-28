@@ -60,7 +60,12 @@ def main():
             try:
                 r = json.loads(line)
             except Exception:
-                r = {"size": size, "crash": (p.stdout + p.stderr).strip()[-300:], "rc": p.returncode}
+                r = {"size": size, "crash": p.stderr.strip()[-300:], "rc": p.returncode}
+            if "crash" in r:
+                # The format finished if it printed its line; the checker is what died.
+                for l in p.stdout.splitlines():
+                    if '"stage":"mkfs"' in l:
+                        r.update({k: v for k, v in json.loads(l).items() if k != "stage"})
             r["variant"] = variant
             rows.append(("ours", r))
             print(json.dumps(r), flush=True)
@@ -95,7 +100,12 @@ def main():
         if kind == "ours":
             if "crash" in r or "mkfs_error" in r:
                 why = r.get("mkfs_error") or f"rc {r.get('rc')}: {r.get('crash')}"
-                print(f"| ext4 (mkfs.ext4.rs) | {r['variant']} | {r['size']} | {r.get('mkfs_s','-')} | - | - | - | - | **fails**: {why[:120]} |")
+                if "mkfs_rss_kib" in r:
+                    why = f"format done ({r['inodes']} inodes, {r['groups']} groups); **fsck fails**: {why}"
+                    print(f"| ext4 (mkfs.ext4.rs) | {r['variant']} | {r['size']} | {r['mkfs_s']} | {gib(r['mkfs_rss_kib'])} | "
+                          f"{r['metadata_written'] / 2**30:.2f} | - | - | {why[:160]} |")
+                else:
+                    print(f"| ext4 (mkfs.ext4.rs) | {r['variant']} | {r['size']} | {r.get('mkfs_s','-')} | - | - | - | - | **fails**: {why[:120]} |")
                 continue
             res = "clean" if r["fsck_clean"] else f"**not clean** {r['fsck_error'][:100]}"
             print(f"| ext4 (mkfs.ext4.rs) | {r['variant']} | {r['size']} | {r['mkfs_s']} | {gib(r['mkfs_rss_kib'])} | "

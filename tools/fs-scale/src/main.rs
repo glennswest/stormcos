@@ -166,6 +166,17 @@ async fn main() {
         }
     };
 
+    // The format's own line first, flushed, so a checker that dies at this size
+    // (1 PiB: fsck's one-bit-per-block map, mkfs.ext4.rs#11) still leaves what
+    // the format took.
+    println!(
+        "{{\"stage\":\"mkfs\",\"size\":\"{label}\",\"groups\":{},\"inodes\":{},\"mkfs_s\":{mkfs_s:.2},\
+         \"metadata_written\":{written},\"mkfs_rss_kib\":{mkfs_rss}}}",
+        fmt.group_count, fmt.inodes_count
+    );
+    use std::io::Write;
+    let _ = std::io::stdout().flush();
+
     let t = Instant::now();
     let ck = fsck::check(Shared(&dev), &FsckOptions { repair: false, force: true }).await;
     let fsck_s = t.elapsed().as_secs_f64();
