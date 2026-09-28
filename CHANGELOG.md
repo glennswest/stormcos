@@ -3,9 +3,11 @@
 ## [Unreleased]
 
 ### 2026-09-28
+- **feat:** stormd comes from its golden: the platform passes `STORMD_STATIC` (bin/stormd of the stormd input golden, mounted read-only) and a stage build never compiles stormd (stormcentral#128). Without it, stormd is still built from `STORMD_SRC` for a local build
 - **feat:** Stage builds write straight into goldens the platform makes (stormcentral#128). `mkfs_golden` asks for each one on stderr (`@@NEED {name,size,kind}`) and waits for it to be mounted at `$STAGE_OUT/<name>`. The mount is idmapped, so root's files are root's and fedora's owners are its own. `seal` flushes and reports a content digest (`@@CONTENT`); the platform checks, digests and seals the volume. `STAGE_OUT` is required with `STAGE_DIR`
 - **BREAKING:** No archives anywhere in the golden build. `golden_from_tar` is replaced by `golden_from_dir` (a staged tree copied into the golden), and stormdbase, flowsdn and coredns stage a tree and never tar it. The "unchanged" skip keys on a deterministic content digest of the tree. `golden_from_image` and the fedora golden copy the container's root through `podman mount`, not an export pipe
 - **feat:** fastetcd is built from source at the fetched commit, like every other component of ours; the GitHub release download and `FASTETCD_VERSION` are gone (owner: nothing is downloaded from GitHub releases). The unused `load_release_image` is removed
+
 ### 2026-09-27
 - **docs:** `docs/SCALE.md`, PB/EB scale level by level (#93). Each level's state, what is measured, what is left, and the owner decisions it waits on (stormblock#156, #158; stormcos#92).
 - **fix(node):** stormrdp is in the list of services a staged build treats as carried by the release, so a staged stormpump defines and starts it (#69). `scripts/add-component.py` now makes that edit too, and `stage-build.sh` fails when the stormrdp unit is missing.
