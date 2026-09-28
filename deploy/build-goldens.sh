@@ -1747,6 +1747,17 @@ stage_describe() {
 # Stage mode's gv_close: the golden's content digest is its record, in the
 # same two places a volume's is, and is reported to the platform, which reads
 # the device digest itself when it seals the volume.
+# A deterministic digest of a tree: every path with its type, mode, owner,
+# group and link target, then every regular file's content. Two builds of the
+# same tree agree, whatever the order readdir returned or the clock said.
+# Defined before any recipe runs: `seal` calls it for every staged golden.
+tree_digest() {
+    ( cd "$1" && {
+        find . -mindepth 1 -printf '%P\t%y\t%m\t%U\t%G\t%l\n' | LC_ALL=C sort
+        find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
+      } ) | sha256sum | cut -d' ' -f1
+}
+
 stage_record() {
     local name="$1" mnt="$2" sum
     sum=$(tree_digest "$mnt")
@@ -3546,15 +3557,6 @@ golden_from_dir() {
     fi
 }
 
-# A deterministic digest of a tree: every path with its type, mode, owner,
-# group and link target, then every regular file's content. Two builds of the
-# same tree agree, whatever the order readdir returned or the clock said.
-tree_digest() {
-    ( cd "$1" && {
-        find . -mindepth 1 -printf '%P\t%y\t%m\t%U\t%G\t%l\n' | LC_ALL=C sort
-        find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
-      } ) | sha256sum | cut -d' ' -f1
-}
 
 # A golden from a released container image: sbregistry converts it (below),
 # so the image that was released and tested becomes the image that boots, with
