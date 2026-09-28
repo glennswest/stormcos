@@ -92,6 +92,13 @@ fi
 STAGE_OUT="${STAGE_OUT:-}"
 # Given by the platform from the stormd golden: then stormd is an input, not
 # something this run builds.
+# The golden inputs the platform mounted read-only for a stage build, one
+# directory per golden (stormcentral#128): stormd, fedora-base, the CLIs'
+# goldens. What a recipe takes from here it does not build.
+STAGE_IN="${STAGE_IN:-}"
+if [ -n "$STAGE_IN" ] && [ -z "${STORMD_STATIC:-}" ] && [ -x "$STAGE_IN/stormd/bin/stormd" ]; then
+    STORMD_STATIC="$STAGE_IN/stormd/bin/stormd"
+fi
 STORMD_GIVEN="${STORMD_STATIC:+1}"
 if [ -n "$STAGE_DIR" ] && [ -z "$STAGE_OUT" ]; then
     echo "STAGE_DIR needs STAGE_OUT: where the platform mounts the goldens this writes" >&2; exit 1
@@ -132,7 +139,6 @@ wanted_any() {
 golden_needs() {
     case "$1" in
         stormpump|stormblock|registry|flowsdn) echo "$1" ;;
-        stormcos-util) echo "stormblock registry stormdrive sc" ;;
         stormbox)  echo "sc?" ;;
         fastetcd)  echo "stormd fastetcd" ;;
         rustkube-apiserver|rustkube-controller-manager|rustkube-scheduler)
@@ -1655,6 +1661,20 @@ mkfs_golden() {
     echo "$mnt"
 }
 
+# A golden that starts as a copy-on-write clone of another golden, $3, grown
+# to $2: staged only, since the platform makes the clone. Asked for like
+# mkfs_golden's (`@@NEED`, kind `clone`, with `from`), and sealed the same way.
+clone_golden() {
+    local name="$1" size="$2" from="$3" dir="$STAGE_OUT/$1" i
+    [ -n "$STAGE_DIR" ] || { echo "   $name: a clone of $from is made by the platform (stage mode)" >&2; return 1; }
+    printf '@@NEED {"name":"%s","size":"%s","kind":"clone","from":"%s"}\n' \
+        "$name" "$(echo "$size" | tr 'kmgt' 'KMGT')" "$from" >&2
+    for i in $(seq 600); do mountpoint -q "$dir" && break; sleep 0.5; done
+    mountpoint -q "$dir" || { echo "   $name: the platform did not provide $dir" >&2; return 1; }
+    printf '%s\n' "$name" > "$GOLDEN_STATE/$name.owner"
+    echo "$dir"
+}
+
 seal() {
     local mnt="$1" owner="$GOLDEN_STATE/$(basename "$1").owner" name
     if [ -n "$STAGE_DIR" ]; then
@@ -2129,9 +2149,6 @@ cat > "$MNT/etc/stormpump/boot.d/20-fedora" << 'UNIT'
 # Somewhere for a human or an API to get in and take over, which is the last
 # thing PID 1 owes the node.
 volume  fed     /pallets/fedora
-# The platform's CLIs (stormblock, sbregistry, stormdrive, sc): their own
-# golden, so a new one never means a new fedora.
-volume  util    /pallets/stormcos-util
 # The node's logs, read-only. This is the container someone gets into when
 # something is wrong, and what they want first is the log of whatever failed.
 volume  splogs  /run/stormpump/logs
@@ -2156,8 +2173,6 @@ spec    fedora
   share     pid
   mount     splogs /var/log/stormpump ro
   mount     podlogs /var/log/pods ro
-  # On every PATH already, and empty in Fedora.
-  mount     util /usr/local/sbin ro
   # The node's CA and its node-admin token, so `sc` in here reaches the
   # apiserver with no setup (/etc/profile.d/sc.sh, stormcos#60). Read-only:
   # this is the container people type into, and nothing typed here may
@@ -2972,9 +2987,8 @@ fi   # wanted registry
 # packages declare them (the golden's mount is idmapped). No container image
 # and no container runtime (owner, 2026-09-28: "lets get rid of podman").
 #
-# The platform's CLIs are not in here: they are the `stormcos-util` golden,
-# which this container mounts at /usr/local/sbin. A new `sc` or stormblock is a
-# new stormcos-util, and this golden is reused as it is.
+# The platform's CLIs are not in here: the `fedora` golden below is this one
+# plus their goldens, so a new `sc` or stormblock never rebuilds the userland.
 FEDORA_RELEASE="${FEDORA_RELEASE:-43}"
 # kmod, pciutils and ethtool because this is the container you get into when
 # hardware has not come up, and without them the questions you need to ask
@@ -2987,8 +3001,8 @@ FEDORA_PACKAGES="fedora-release bash coreutils findutils grep sed gawk tar gzip 
     vim-minimal shadow-utils util-linux less hostname which ncurses \
     openssh-server openssh-clients iproute procps-ng curl iputils \
     kmod pciutils ethtool net-tools mstflint dnf5"
-if wanted fedora; then
-echo "== fedora — a Fedora userland, no kernel =="
+if wanted fedora-base; then
+echo "== fedora-base — a Fedora userland, no kernel =="
 # A way in that is not the console.
 #
 # Every diagnosis today went through a serial console, and a serial console is
@@ -3011,8 +3025,8 @@ fi
 # whatever Fedora's repositories hold when it is built: this golden is rebuilt
 # when one of these changes, and reused otherwise.
 GOLDEN_KEY="fedora $FEDORA_RELEASE packages $(printf '%s' "$FEDORA_PACKAGES" | tr -s ' \n' ' ' | sha256sum | cut -c1-16) keys $(sha256sum < "$SSH_KEYS" | cut -c1-16)@$(recipe_at $LINENO)"
-if ! golden_unchanged fedora "$GOLDEN_KEY"; then
-MNT=$(mkfs_golden fedora 384M ro)
+if ! golden_unchanged fedora-base "$GOLDEN_KEY"; then
+MNT=$(mkfs_golden fedora-base 384M ro)
 # The host's dnf, its own state kept off the host: cache and persistdir on the
 # build's drive, and no countme (the host's /var/lib/dnf is not ours to write).
 # --use-host-config for the repository definitions: the root being installed
@@ -3386,7 +3400,51 @@ chmod 644 "$MNT/etc/profile.d/sc.sh"
 
 # (The console probe stays; the login script is written with sshd, above.)
 seal "$MNT"
-golden_source fedora "fedora $FEDORA_RELEASE, $(printf '%s' "$FEDORA_PACKAGES" | wc -w) packages via dnf"
+golden_source fedora-base "fedora $FEDORA_RELEASE, $(printf '%s' "$FEDORA_PACKAGES" | wc -w) packages via dnf"
+stamp_golden fedora-base "$GOLDEN_KEY"
+report fedora-base
+fi
+fi   # wanted fedora-base
+
+# ------------------------------------------------------------------ fedora
+#
+# The login container as a node gets it: a copy-on-write **clone** of
+# fedora-base with the platform's own command line — stormblock, sbregistry,
+# stormdrive and sc — added from their goldens, sealed as a new golden (owner,
+# 2026-09-28: "clone it, and then make it a new golden"). Nothing is compiled,
+# installed or copied but those four files: the platform clones fedora-base
+# for the output, and mounts the CLI goldens read-only in $STAGE_IN. A new CLI
+# golden is a new fedora in seconds; fedora-base is built once and reused.
+#
+# The console needs them: without these it can inspect Linux but not the node
+# — no way to ask which pallet is active, what the slab holds, whether a volume
+# is mapped, what the registry has, or which pods run here. The static builds,
+# because this container has its own root and does not share the host's
+# libraries.
+FEDORA_CLIS="stormblock:stormblock/usr/bin/stormblock sbregistry:registry/usr/bin/registry stormdrive:stormdrive/usr/sbin/stormdrive sc:sc/bin/sc"
+if wanted fedora; then
+echo "== fedora — fedora-base plus the platform's CLIs =="
+[ -n "$STAGE_DIR" ] && [ -n "$STAGE_IN" ] || {
+    echo "   fedora is a clone of fedora-base plus the CLI goldens, which only the" >&2
+    echo "   platform provides (stormcentral: stage fedora)" >&2; exit 1; }
+FEDORA_KEY="base clone"
+for tool in $FEDORA_CLIS; do
+    bin="$STAGE_IN/${tool#*:}"
+    [ -x "$bin" ] || { echo "   fedora: no ${tool%%:*} at $bin" >&2; exit 1; }
+    FEDORA_KEY="$FEDORA_KEY ${tool%%:*} $(sha256sum "$bin" | cut -c1-16)"
+done
+GOLDEN_KEY="$FEDORA_KEY@$(recipe_at $LINENO)"
+if ! golden_unchanged fedora "$GOLDEN_KEY"; then
+MNT=$(clone_golden fedora 448M fedora-base) || exit 1
+[ -d "$MNT/usr/local/bin" ] || { echo "   fedora: the clone is not fedora-base" >&2; exit 1; }
+for tool in $FEDORA_CLIS; do
+    name="${tool%%:*}"; bin="$STAGE_IN/${tool#*:}"
+    cp "$bin" "$MNT/usr/local/bin/$name"
+    chmod 755 "$MNT/usr/local/bin/$name"
+    echo "  cli:         $name ($(du -h "$bin" | cut -f1))"
+done
+seal "$MNT"
+golden_source fedora "fedora-base + stormblock, sbregistry, stormdrive, sc goldens"
 stamp_golden fedora "$GOLDEN_KEY"
 report fedora
 fi
@@ -5061,43 +5119,6 @@ if wanted busybox; then
 echo "== busybox — the image that is always wanted =="
 golden_from_registry busybox 32M || exit 1
 fi
-
-# ------------------------------------------------------- stormcos-util
-#
-# The platform's own command line, one golden: static stormblock, sbregistry,
-# stormdrive and sc at its root. The fedora login container mounts it at
-# /usr/local/sbin, which is already on every PATH, so a node's console can ask
-# which pallet is active, what the slab holds, what the registry has, and list
-# its pods — and a new version of any of them is a new stormcos-util, never a
-# new fedora (owner, 2026-09-28: "have a stormcos-util golden that gets rebuilt,
-# and just have fedora mount it").
-#
-# The static musl builds, because the container that mounts it has its own
-# root and does not share the host's libraries.
-if wanted stormcos-util; then
-echo "== stormcos-util — the platform's CLIs =="
-UTIL_TOOLS="stormblock:$STORMBLOCK_SRC sbregistry:$REGISTRY_SRC stormdrive:$STORMDRIVE_SRC sc:$SC_SRC"
-UTIL_KEY=""
-for tool in $UTIL_TOOLS; do
-    name="${tool%%:*}"; bin="$(musl_bin "${tool#*:}" "$name")"
-    [ -x "$bin" ] || { echo "   stormcos-util: no static $name at $bin" >&2; exit 1; }
-    UTIL_KEY="$UTIL_KEY $name $(sha256sum "$bin" | cut -c1-16)"
-done
-GOLDEN_KEY="util$UTIL_KEY@$(recipe_at $LINENO)"
-if ! golden_unchanged stormcos-util "$GOLDEN_KEY"; then
-MNT=$(mkfs_golden stormcos-util 96M ro)
-for tool in $UTIL_TOOLS; do
-    name="${tool%%:*}"; bin="$(musl_bin "${tool#*:}" "$name")"
-    cp "$bin" "$MNT/$name"
-    chmod 755 "$MNT/$name"
-    echo "  cli:         $name ($(du -h "$bin" | cut -f1))"
-done
-seal "$MNT"
-golden_source stormcos-util "stormblock@$(src_commit stormblock) sbregistry@$(src_commit registry) stormdrive@$(src_commit stormdrive) sc@$(src_commit sc)"
-stamp_golden stormcos-util "$GOLDEN_KEY"
-report stormcos-util
-fi
-fi   # wanted stormcos-util
 
 # ------------------------------------------------------------- stormbox
 #
