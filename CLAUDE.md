@@ -109,6 +109,17 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 0000. 2026-09-28 — #165 (P0, owner): 11.51 install failed its VM probe
+
+- 11.51's VM probe failed (`vm_start_ms` > 15 min). 11.51 lacks both #147 halves (stormpump from
+  615f83a, vmimages from 2e03586). 11.51's install log and node logs are gone.
+- 11.52 (11.50 + stormpump 10e9e574601b + vmimages f5e8c1f726e5) **never ran**: its install failed
+  at the wipe (`ssh … No route to host`, 10:57 CDT). At 11:25 the BMC says on, but nothing answers
+  (no ping, no ports). Power, reinstall and SOL are the master's.
+- Checking 11.52 for consistency: its stormpump (stormcos 9b4b8d6) is the first to define and start
+  stormrdp, while 11.52's spec (f2af020, stormcentral#86) has no stormrdp volume or boot mount.
+  Checking whether stormpump confines a missing volume to that one unit.
+
 ### 000. 2026-09-28 — #42: retire crates/stormcos-compose
 
 - Delete the crate (pre-pivot rspacefs/edition pipeline; nothing in deploy/, scripts/ or CI
