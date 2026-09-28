@@ -157,7 +157,10 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   + `options` + `match`, one crate in stormcos, first-boot delivery now, push/recert later.
 - **#147 (P0, master 09-27 late): vmimages had no engine token.** Fixed dc1a7a4/7342775 (mount
   `sbrun` + `STORMBLOCK_TOKEN_FILE`); no other engine caller lacked it. Stage test passed at 7342775
-  (2872 s) together with #81's kubelet serving cert. Goldens staging: `stormcentral component stage
+  (2872 s) together with #81's kubelet serving cert.
+  **09-28:** fix still in source (build-goldens.sh:2673). 11.51 lacks both halves; the goldens that
+  carry them are in release requests #136 (stormpump-10e9e574601b) and #124 (vmimages-f5e8c1f726e5),
+  with #161/#164 for #81's pair. Nothing left here; closes when the master's VM gate passes on a release. Goldens staging: `stormcentral component stage
   stormpump rustkube-apiserver rustkube-node` (tmp/stage-golden.log). Done-when (VM gate on
   C2NR0Q2 in a release) is the master's.
   **Stuck 09-27 ~21:30:** stage build fc7af3c8c69b queued behind a golden builder whose seals fail
