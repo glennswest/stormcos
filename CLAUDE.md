@@ -136,6 +136,7 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   **Checked:** stormpump fails only that unit (retried, beacon `failed`); vmimages/stormvm start. Expect
   one failed (stormrdp) on 11.52. Nothing to change in stormcos. Waiting on the master: power-cycle +
   11.52 install. If `vm_start_ms` fails, read vmimages/stormvm/rustkube-node logs via :9094 logs plugin.
+  **12:45:** node still on but unreachable; install needs ssh until stormcentral#142 (P0). Queued --after it.
 
 ### 000. 2026-09-28 — #42: retire crates/stormcos-compose
 
