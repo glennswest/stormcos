@@ -61,19 +61,20 @@ esac
 #   ONLY="stormpump fedora rustkube-apiserver" STAGE_DIR=$HOME/work/job/stage \
 #   STORMPUMP_SRC=... (fetched trees, never /root) deploy/build-goldens.sh
 #
-# The build box keeps no code: a builder fetches a component at a commit, runs
-# this, and seals what it produced into forge itself. So with STAGE_DIR set
-# nothing here touches forge, mounts anything or needs root:
+# The build box keeps no code, and a build does no platform work: it writes
+# straight into goldens the platform makes (stormcentral#128). So with
+# STAGE_DIR set nothing here touches forge, attaches or mounts anything, or
+# needs root:
 #
-#   mkfs_golden   returns a plain directory, $STAGE_DIR/<name>/
-#   seal          tars it deterministically to $STAGE_DIR/<name>.tar
-#   golden_from_tar  copies its tar there
+#   mkfs_golden   asks the platform for the golden — `@@NEED {name,size,kind}`
+#                 on stderr (kind ro: sealed read-only content, no journal;
+#                 blank: a template that is cloned and written, journal kept)
+#                 — and waits for it to be mounted at $STAGE_OUT/<name>/
+#   seal          flushes it and reports its content digest (`@@CONTENT`);
+#                 the platform unmounts, checks and seals it when the build ends
 #
-# beside $STAGE_DIR/<name>.size (the size the recipe asks for, e.g. 32M) and
-# $STAGE_DIR/<name>.kind (ro: sealed read-only content, no journal; blank: a
-# template that is cloned and written, journal kept). $STAGE_DIR/manifest.tsv
-# holds the rows this run produced. A blank golden is a tar of an empty tree;
-# the builder makes the filesystem.
+# $STAGE_DIR is scratch on the build's own drive; $STAGE_DIR/manifest.tsv
+# holds the rows this run produced. No archive is made anywhere.
 #
 # ONLY names the goldens to build, and nothing else is built, checked or
 # reported missing. The two go together: a stage without ONLY would reach the
@@ -88,17 +89,22 @@ if [ -n "$ONLY" ] && [ -z "$STAGE_DIR" ]; then
     echo "ONLY needs STAGE_DIR: a partial build into forge would truncate the" >&2
     echo "golden map every release is composed from" >&2; exit 1
 fi
+STAGE_OUT="${STAGE_OUT:-}"
+if [ -n "$STAGE_DIR" ] && [ -z "$STAGE_OUT" ]; then
+    echo "STAGE_DIR needs STAGE_OUT: where the platform mounts the goldens this writes" >&2; exit 1
+fi
 if [ -n "$STAGE_DIR" ]; then
     mkdir -p "$STAGE_DIR"
     STAGE_DIR=$(cd "$STAGE_DIR" && pwd)
-    export STAGE_DIR ONLY
+    export STAGE_DIR ONLY STAGE_OUT
     # Root in a user namespace of our own, not root.
     #
     # The fedora golden is an exported container, and its files are not all
     # ours to write: /root is 0550 and /etc/shadow is 0000, both owned by root.
     # As uid 0 in `podman unshare` the build user owns what it extracts and can
     # still change it, and files owned by other users keep their owners in the
-    # tar. Nothing outside the namespace changes. Needs a subuid range for the
+    # golden (whose mount is idmapped for exactly this). Nothing outside the
+    # namespace changes. Needs a subuid range for the
     # build user (stormbuild has 65536 on dev).
     if [ "$(id -u)" != 0 ]; then
         command -v podman >/dev/null 2>&1 || {
@@ -127,7 +133,7 @@ golden_needs() {
         stormpump|stormblock|registry|flowsdn) echo "$1" ;;
         fedora)    echo "stormblock? registry? stormdrive? sc?" ;;
         stormbox)  echo "sc?" ;;
-        fastetcd)  echo "stormd" ;;
+        fastetcd)  echo "stormd fastetcd" ;;
         rustkube-apiserver|rustkube-controller-manager|rustkube-scheduler)
                    echo "stormd rustkube" ;;
         rustkube-node) echo "stormd rustkube-node" ;;
@@ -170,6 +176,7 @@ STORMSTORAGE_SRC="${STORMSTORAGE_SRC:-$SRC_DEFAULT/stormstorage}"
 STORMCONSOLE_SRC="${STORMCONSOLE_SRC:-$SRC_DEFAULT/stormconsole}"
 SC_SRC="${SC_SRC:-$SRC_DEFAULT/sc}"
 STORMLB_SRC="${STORMLB_SRC:-$SRC_DEFAULT/stormlb}"
+FASTETCD_SRC="${FASTETCD_SRC:-$SRC_DEFAULT/fastetcd}"
 # Defined here rather than beside the section that uses them: the preflight
 # table below names every source, so every source has to exist by then.
 RUSTKUBE_SRC="${RUSTKUBE_SRC:-$SRC_DEFAULT/rustkube}"
@@ -398,6 +405,7 @@ stormvm|$STORMVM_SRC|stormvm|no
 stormimds|$STORMIMDS_SRC|stormimds|no
 stormipmi|$STORMIPMI_SRC|stormipmi|no
 stormrdp|$STORMRDP_SRC|stormrdp|no
+fastetcd|$FASTETCD_SRC|fastetcd fastetcd-ctl fastetcd-migrate|yes
 "
 if [ "$EDITION" = flowsdn ]; then
     # Two binaries from one tree: the agent that runs on every node and the
@@ -1113,7 +1121,7 @@ mkdir -p "$GOLDENS"
 #   lines are the *golden's* bytes — a change to one must rebuild — so the
 #   scan tracks heredocs and never classifies what is inside one.
 #
-#   Functions are shared wherever they sit. `golden_from_tar` is defined in
+#   Functions are shared wherever they sit. `golden_from_dir` is defined in
 #   the middle of the fedora section but builds goldens for half the file, so
 #   it belongs to the shared part, not to fedora.
 RECIPE_MAP="$BUILD/golden-recipes.tsv"
@@ -1620,11 +1628,15 @@ mkfs_golden() {
         blank) ;;
         *)     echo "   mkfs_golden $name: unknown kind '$kind' (ro|blank)" >&2; return 1 ;;
     esac
-    # Staged: a directory, and what the filesystem is to be said beside it.
+    # Staged: the platform makes the golden. Ask for it by name, size and
+    # kind, and wait for it to be mounted where this build writes it.
     if [ -n "$STAGE_DIR" ]; then
-        local dir="$STAGE_DIR/$name"
-        rm -rf "$dir"; mkdir -p "$dir"
+        local dir="$STAGE_OUT/$name" i
         stage_describe "$name" "$size" "$kind"
+        printf '@@NEED {"name":"%s","size":"%s","kind":"%s"}\n' \
+            "$name" "$(echo "$size" | tr 'kmgt' 'KMGT')" "$kind" >&2
+        for i in $(seq 600); do mountpoint -q "$dir" && break; sleep 0.5; done
+        mountpoint -q "$dir" || { echo "   $name: the platform did not provide $dir" >&2; return 1; }
         printf '%s\n' "$name" > "$GOLDEN_STATE/$name.owner"
         echo "$dir"
         return 0
@@ -1646,13 +1658,10 @@ seal() {
     local mnt="$1" owner="$GOLDEN_STATE/$(basename "$1").owner" name
     if [ -n "$STAGE_DIR" ]; then
         name=$(cat "$owner"); rm -f "$owner"
-        # Deterministic, like golden_stormd's, so the same tree is the same
-        # tar. As uid 0 in the namespace the owners are left as they are —
-        # every file this build wrote is root's already, and the fedora
-        # export keeps the owners its image gave it.
-        tar --sort=name --mtime=@0 --numeric-owner -cf "$STAGE_DIR/$name.tar" -C "$mnt" .
-        rm -rf "$mnt"
-        stage_record "$name"
+        # The golden is the volume the platform mounted, written in place.
+        # Flushed here; the platform unmounts, checks and seals it.
+        sync -f "$mnt"
+        stage_record "$name" "$mnt"
         return 0
     fi
     sync
@@ -1714,14 +1723,15 @@ stage_describe() {
     printf '%s\n' "$3" > "$STAGE_DIR/$1.kind"
 }
 
-# Stage mode's gv_close: the tar's digest and size are the golden's record,
-# in the same two places a volume's are.
+# Stage mode's gv_close: the golden's content digest is its record, in the
+# same two places a volume's is, and is reported to the platform, which reads
+# the device digest itself when it seals the volume.
 stage_record() {
-    local name="$1" sum bytes
-    sum=$(sha256sum "$STAGE_DIR/$name.tar" | cut -d' ' -f1)
-    bytes=$(stat -c %s "$STAGE_DIR/$name.tar")
-    printf '%s\t%s\t%s\t%s\n' "$name" "$name.tar" "$sum" "$bytes" >> "$GOLDEN_MAP"
-    printf '%s\t%s\n' "$sum" "$bytes" > "$GOLDEN_STATE/$name.done"
+    local name="$1" mnt="$2" sum
+    sum=$(tree_digest "$mnt")
+    printf '@@CONTENT {"name":"%s","content_sha256":"%s"}\n' "$name" "$sum" >&2
+    printf '%s\t%s\t%s\t%s\n' "$name" "golden-$name" "$sum" 0 >> "$GOLDEN_MAP"
+    printf '%s\t%s\n' "$sum" 0 > "$GOLDEN_STATE/$name.done"
 }
 
 # ---------------------------------------------------------------- stormpump
@@ -2886,8 +2896,7 @@ fi   # wanted stormpump
 #
 # Static musl, so the container needs nothing but the binary — no loader, no
 # libc, nothing to keep in step with it.
-# Named whether or not this golden is built: golden_from_tar writes every
-# other golden with it.
+# Named whether or not this golden is built: the initramfs is built around it.
 SB_STATIC="$(musl_bin "$STORMBLOCK_SRC" stormblock)"
 if wanted stormblock; then
 echo "== stormblock — the storage everything clones from =="
@@ -3035,7 +3044,12 @@ done
 GOLDEN_KEY="container $FEDORA_RESOLVED$FEDORA_CLI_KEY@$(recipe_at $LINENO)"
 if ! golden_unchanged fedora "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden fedora 512M ro)
-podman export "$CID" | tar -x -C "$MNT"
+# The container's root copied straight into the golden, owners as the image
+# has them (staged, the golden's mount is idmapped for the build user's
+# namespace, so root's files stay root's and every other owner stays itself).
+FEDORA_ROOT=$(podman mount "$CID") || { echo "   fedora: cannot mount the container" >&2; exit 1; }
+cp -a "$FEDORA_ROOT"/. "$MNT"/
+podman umount "$CID" >/dev/null 2>&1
 podman rm -f "$CID" >/dev/null
 
 # The platform's own command line, in the container someone debugs from.
@@ -3440,7 +3454,7 @@ fi   # wanted fedora
 # How a golden is *built*, as a number that is part of every skip key.
 #
 # **The image digest is not the whole input.** It says what went in; it says
-# nothing about what this script does with it. When `golden_from_tar` changed
+# nothing about what this script does with it. When the golden-from-a-tree helper changed
 # to add the standard mountpoints, every container golden was already stamped
 # with an unchanged digest — so the skip kept goldens built by the *previous*
 # recipe, and the fix silently did not apply. That is exactly the staleness
@@ -3474,70 +3488,35 @@ export SBREGISTRY_STORMBLOCK_URL="${SBREGISTRY_STORMBLOCK_URL:-http://forge.g16.
 # The one place a released image version is stated.
 PINS="${PINS:-$(cd "$(dirname "$0")" && pwd)/pinned-images.txt}"
 
-golden_from_tar() {
-    local name="$1" size="$2" tar="$3" source="${4:-}"
+golden_from_dir() {
+    # A golden from a staged directory: $1 name, $2 size, $3 the directory,
+    # $4 what it was built from (`<component>@<commit>`). The directory is
+    # copied into the golden itself (stormcentral#128): as root, into a volume
+    # this script mounted; staged, into the output the platform mounted
+    # (idmapped, so the build user's files land owned by root). No archive.
+    local name="$1" size="$2" dir="$3" source="${4:-}"
 
-    # The mountpoints every container runtime expects to find.
-    #
-    # `podman export` does not emit the empty directories an image declares as
-    # mountpoints, so a golden made from one has no /proc, /sys or /dev at all.
-    # stormpump mounts those best-effort and *silently* — right, because a
-    # minimal image may genuinely not want them — so the mounts fail, nothing
-    # says so, and the failure surfaces inside the container as something else
-    # entirely. Cilium's operator panicked in
-    # `github.com/cilium/ebpf.MustPossibleCPU()` reading
-    # /sys/devices/system/cpu/possible, which reads as an eBPF problem and is
-    # a missing directory.
-    #
-    # Appended to the tar rather than created afterwards: the golden is built
-    # from the tar in one pass, and there is no mounted filesystem to fix up.
-    local mp
-    mp=$(mktemp -d "$TMPDIR/mountpoints-XXXXXX")
-    mkdir -p "$mp/proc" "$mp/sys" "$mp/dev" "$mp/tmp"
-    chmod 1777 "$mp/tmp"
-    # `--ignore-failed-read` and no -z: these are plain tars at this point.
-    tar --append --mtime=@0 --owner=0 --group=0 --numeric-owner \
-        -f "$tar" -C "$mp" ./proc ./sys ./dev ./tmp 2>/dev/null \
-        || echo "   $name: could not add standard mountpoints" >&2
-    rm -rf "$mp"
+    # The mountpoints every container runtime expects to find. A staged tree
+    # has only what the recipe put in it, and stormpump mounts /proc, /sys and
+    # /dev best-effort and *silently*: Cilium's operator once panicked in
+    # `ebpf.MustPossibleCPU()` for want of /sys/devices/system/cpu/possible,
+    # which read as an eBPF problem and was a missing directory.
+    mkdir -p "$dir/proc" "$dir/sys" "$dir/dev" "$dir/tmp"
+    chmod 1777 "$dir/tmp"
 
-    # Skip only when the *input* is provably the same — the same rule
-    # golden_from_container already follows, applied to the other half of the
-    # build.
-    #
-    # The stamp written below is already the tar's content hash, so the key
-    # existed and simply was not read. Hashing it is content-addressing in the
-    # sense a container digest is: "the same hash" *is* "the same bytes", so a
-    # skip cannot ship something other than what was asked for. A timestamp
-    # cache could, which is why this is not one — the history this file warns
-    # about is 23 stale goldens and a binary seven hours older than the golden
-    # built around it, and both came from trusting mtimes.
-    #
-    # Worth having because it is most of the build. Rebuilding all 51 goldens
-    # takes 19 minutes, and a release that changes one binary has no business
-    # rewriting the other 50. The cost of not having it is not just time: 10.34
-    # shipped a stormblock golden two and a half hours older than the metadata
-    # version bump it needed, because a 19-minute rebuild is slow enough that
-    # it gets avoided by hand.
+    # Skip only when the *input* is provably the same: a content digest of the
+    # tree (paths, types, modes, owners, link targets, file contents), never a
+    # timestamp. Rebuilding every golden takes minutes a one-binary release
+    # has no business spending, and trusting mtimes once shipped a binary
+    # seven hours older than the golden around it.
     local key
-    key="tar@sha256:$(sha256sum "$tar" | cut -d' ' -f1)@$size@$(recipe_at $LINENO)"
-    # Staged: the tar is the golden. `--read-only` below is what makes it a
-    # content golden, so its kind is ro.
-    if [ -n "$STAGE_DIR" ]; then
-        cp "$tar" "$STAGE_DIR/$name.tar"
-        stage_describe "$name" "$size" ro
-        stage_record "$name"
-        stamp_golden "$name" "$key" "${source:-$key}"
-        report "$name"
-        return 0
-    fi
-    if [ -f "$GOLDEN_STATE/$name.src" ] && [ -f "$GOLDEN_STATE/$name.done" ] \
+    key="dir@sha256:$(tree_digest "$dir")@$size@$(recipe_at $LINENO)"
+    if [ -z "$STAGE_DIR" ] && [ -f "$GOLDEN_STATE/$name.src" ] && [ -f "$GOLDEN_STATE/$name.done" ] \
        && [ -f "$GOLDEN_STATE/$name.prov" ] \
        && [ "$(cat "$GOLDEN_STATE/$name.src")" = "$key" ] \
        && [ -n "$(gv_volume_field "golden-$name" id)" ]; then
         # The stamp alone is not enough: it describes a volume that has to
-        # still be there. Skipping on the strength of a note about a golden
-        # that was deleted is how a release ships without one.
+        # still be there.
         echo "   $name: unchanged, keeping the existing golden"
         printf '%s\tgolden-%s\t%s\t%s\n' "$name" "$name" \
             "$(cut -f1 "$GOLDEN_STATE/$name.done")" "$(cut -f2 "$GOLDEN_STATE/$name.done")" >> "$GOLDEN_MAP"
@@ -3545,44 +3524,31 @@ golden_from_tar() {
         return 0
     fi
 
-    # Void the old claim before any byte changes — same reasoning as
-    # mkfs_golden, which this path does not go through (#19).
-    rm -f "$GOLDEN_STATE/$name.src" "$GOLDEN_STATE/$name.done"
-
-    local dev
-    dev=$(gv_open "$name" "$size") || return 1
-    "$SB_STATIC" golden --read-only \
-        --out "$dev" --size "$size" --label "$name" --tar "$tar" \
-        2>&1 | grep -vE "INFO|Config file not found" | sed 's/^/ /'
-    gv_close "$name"
-    # Record it here rather than leaving it to the caller. Every golden built
-    # from a tarball used to need a `report` line beside it, and the cilium
-    # goldens shipped in the image with no manifest entry because that line was
-    # forgotten — a checksum you have to remember to take is one you will not
-    # have. Guarded on the image existing so a failed build records nothing.
+    local mnt
+    mnt=$(mkfs_golden "$name" "$size" ro) || return 1
+    cp -a "$dir"/. "$mnt"/ || { echo "   $name: copying $dir into the golden failed" >&2; return 1; }
+    # As root the staged files are root's already; owned by root either way,
+    # as every content golden is.
+    [ -n "$STAGE_DIR" ] || chown -R 0:0 "$mnt"
+    seal "$mnt"
+    # Recorded here, not left to the caller: a checksum you have to remember
+    # to take is one you will not have (the cilium goldens once shipped with
+    # no manifest entry). The source when the caller knows it, the content
+    # key otherwise — whose binary it is, not only which bytes (#19).
     if [ -f "$GOLDEN_STATE/$name.done" ]; then
-        # Stamped before it is reported, because `report` now refuses a golden
-        # that cannot say where it came from.
-        # The source, when the caller knows it, and the tar's hash otherwise.
-        #
-        # A tar digest says the bytes are these bytes; it does not say what
-        # produced them, which is the question asked when something is wrong.
-        # The `coredns` golden is `stormcoredns` — ours, staged with a
-        # `coredns` symlink so stock manifests need no editing — and it
-        # recorded `tar@sha256:e5d391df…` while the binary in the very same
-        # manifest recorded `stormcoredns@043c7dd`. So nothing about the
-        # shipped golden said whose coredns it was, which is exactly the
-        # confusion that filed an issue against the wrong project (#19).
         stamp_golden "$name" "$key" "${source:-$key}"
         report "$name"
-        # Provenance of its own: the input tar's content hash. A source-built
-        # golden used to carry *no* stamp, so one that migrated from upstream
-        # to in-house kept the upstream claim forever — a coredns.img built
-        # from stormcoredns still stamped registry.k8s.io, and a wrong issue
-        # was filed on the strength of it (#19). golden_from_container
-        # overwrites this with its richer ref@digest stamp when the tar came
-        # from an image.
     fi
+}
+
+# A deterministic digest of a tree: every path with its type, mode, owner,
+# group and link target, then every regular file's content. Two builds of the
+# same tree agree, whatever the order readdir returned or the clock said.
+tree_digest() {
+    ( cd "$1" && {
+        find . -mindepth 1 -printf '%P\t%y\t%m\t%U\t%G\t%l\n' | LC_ALL=C sort
+        find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
+      } ) | sha256sum | cut -d' ' -f1
 }
 
 # A golden from a released container image.
@@ -3782,24 +3748,15 @@ golden_from_image() {
         echo "   MISSING: cannot create a container from $ref"
         return 1
     }
-    local mnt
-    mnt=$(mkfs_golden "$name" "$size")
-    podman export "$cid" | tar -x -C "$mnt" 2>/dev/null
+    local mnt m
+    mnt=$(mkfs_golden "$name" "$size") || { podman rm -f "$cid" >/dev/null 2>&1; return 1; }
+    # The container's root, copied straight into the golden: owners as the
+    # image has them (the golden's mount maps them), no archive in between.
+    m=$(podman mount "$cid") || { echo "   $name: cannot mount the container of $ref" >&2; podman rm -f "$cid" >/dev/null 2>&1; return 1; }
+    cp -a "$m"/. "$mnt"/
+    podman umount "$cid" >/dev/null 2>&1
     podman rm -f "$cid" >/dev/null 2>&1
     echo "$mnt"
-}
-
-# Fetch a release asset once and load it, echoing the image reference.
-load_release_image() {
-    local repo="$1" tag="$2" asset="$3"
-    local cache="$ASSET_CACHE"
-    mkdir -p "$cache"
-    local f="$cache/$asset"
-    if [ ! -s "$f" ]; then
-        curl -sSL -o "$f" \
-            "https://github.com/$repo/releases/download/$tag/$asset" || return 1
-    fi
-    podman load -q -i "$f" 2>/dev/null | sed -n 's/.*: //p' | tail -1
 }
 
 # --------------------------------------------------------------- stormdbase
@@ -3873,8 +3830,6 @@ stormdbase_stage() {
 # only say which tar it is, not whose binary is in it (#19, #58).
 golden_stormd() {
     local name="$1" size="$2" stage="$3" source="${4:-}"
-    local tarf
-    tarf=$(mktemp "$TMPDIR/stormdbase-XXXXXX.tar")
     stormd_log_limits "$stage"
     # Deterministic, or the content key below is a hash of the clock.
     #
@@ -3883,9 +3838,7 @@ golden_stormd() {
     # whatever order readdir returned, so two tars of identical trees hashed
     # differently and the skip could never fire once. Measured: a second build
     # with nothing changed rebuilt 45 of 50 goldens.
-    tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf "$tarf" -C "$stage" .
-    golden_from_tar "$name" "$size" "$tarf" "$source"   # records the asset itself
-    rm -f "$tarf"
+    golden_from_dir "$name" "$size" "$stage" "$source"   # records the asset itself
     rm -rf "$stage"
 }
 
@@ -4281,7 +4234,7 @@ golden_for() {
 # more confusing thing to read at one in the morning.
 #
 # Cheap, and it fails before anything is written rather than partway through.
-for _fn in pinned_repo pinned_digest golden_from_registry golden_from_tar \
+for _fn in pinned_repo pinned_digest golden_from_registry golden_from_dir \
            mkfs_golden blank_golden golden_for seal report record_asset audit_source \
            srckey golden_unchanged stamp_golden \
            audit_goldens preflight drop_stale_golden size_to_bytes \
@@ -4395,12 +4348,10 @@ fi   # wanted modules, gpu or misc
 # healthy process. Restart-on-exit still covers them, which is the whole of
 # what can honestly be known about a process with no interface.
 RUSTKUBE_VERSION="${RUSTKUBE_VERSION:-v0.7.35}"
-# v1.2.0: the volume sizing model and --expected-nodes, after v1.0.7 filled
-# 512 MB in a day of single-node control-plane churn and wedged the store in
-# both directions at ENOSPC (fastetcd#14) — the cluster was down with every
-# process healthy. The datastore's growth is now bounded; the 1G data golden
-# below is headroom on top of that, not the fix.
-FASTETCD_VERSION="${FASTETCD_VERSION:-v1.2.0}"
+# fastetcd is built from source like every other component of ours, at the
+# commit the build fetched: nothing is downloaded from a release (owner,
+# 2026-09-28). Its data golden (1G, below) is headroom on top of the
+# datastore's own bounded growth (fastetcd#14), not the fix for it.
 
 if ! wanted_any qemu cloud-hypervisor fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; then
     :   # ONLY names none of these
@@ -4639,18 +4590,12 @@ fi   # wanted cloud-hypervisor
 
 if wanted fastetcd; then
 echo "== fastetcd — the datastore =="
-FE_TGZ="$ASSET_CACHE/fastetcd-$FASTETCD_VERSION-x86_64-linux-musl.tar.gz"
-mkdir -p "$(dirname "$FE_TGZ")"
-[ -s "$FE_TGZ" ] || curl -sSL -o "$FE_TGZ" \
-    "https://github.com/glennswest/fastetcd/releases/download/$FASTETCD_VERSION/fastetcd-$FASTETCD_VERSION-x86_64-linux-musl.tar.gz"
 FE_STAGE=$(mktemp -d)
 stormdbase_stage "$FE_STAGE"
-FE_UNPACK=$(mktemp -d)
-tar xzf "$FE_TGZ" -C "$FE_UNPACK"
-find "$FE_UNPACK" -type f -name "fastetcd*" ! -name "*.md" ! -name "*.example" ! -name "*.service" \
-    -exec cp {} "$FE_STAGE/usr/bin/" ';'
-chmod 755 "$FE_STAGE"/usr/bin/fastetcd* 2>/dev/null || true
-rm -rf "$FE_UNPACK"
+for _b in fastetcd fastetcd-ctl fastetcd-migrate; do
+    cp "$(musl_bin "$FASTETCD_SRC" "$_b")" "$FE_STAGE/usr/bin/$_b"
+    chmod 755 "$FE_STAGE/usr/bin/$_b"
+done
 cat > "$FE_STAGE/etc/stormd/config.toml" << 'CONF'
 # fastetcd under stormd.
 [general]
@@ -4689,7 +4634,7 @@ type = "tcp"
 port = 2379
 initial_delay_secs = 5
 CONF
-golden_stormd fastetcd 64M "$FE_STAGE" "fastetcd@$FASTETCD_VERSION"
+golden_stormd fastetcd 64M "$FE_STAGE" "fastetcd@$(src_commit fastetcd)"
 fi   # wanted fastetcd
 
 # The control plane, static, with no distribution under it.
@@ -5331,9 +5276,6 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
     # built, so it can simply be in the right place.
     cp "$(musl_bin "$FLOWSDN_SRC" flowsdn-cni)" "$fsd_stage/opt/cni/bin/flowsdn"
     chmod 755 "$fsd_stage/flowsdn-agent" "$fsd_stage/opt/cni/bin/flowsdn"
-    fsd_tar=$(mktemp "$TMPDIR/flowsdn-XXXXXX.tar")
-    tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
-        -cf "$fsd_tar" -C "$fsd_stage" .
     # Named for what it is.
     #
     # This was briefly named `cilium`, so that every mount path, manifest and
@@ -5346,9 +5288,9 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
     #
     # The cost of the honest name is that the mount path and the manifests
     # differ by edition, which is a real cost and the right one to pay.
-    golden_from_tar flowsdn 64M "$fsd_tar" \
+    golden_from_dir flowsdn 64M "$fsd_stage" \
         "flowsdn@$(src_commit flowsdn)"
-    rm -rf "$fsd_stage" "$fsd_tar"
+    rm -rf "$fsd_stage"
     # The other edition's network goldens are not in this image.
     #
     # The manifest is written from $GOLDEN_STATE, which survives between
@@ -5436,13 +5378,11 @@ if [ "$PROFILE" != storage ] && wanted coredns; then
             ln -sf stormcoredns "$scd_stage/coredns"
             record_asset binary stormcoredns "$scd_stage/stormcoredns" \
                 "stormcoredns@$(git -C "$STORMCOREDNS_SRC" rev-parse --short HEAD 2>/dev/null)"
-            scd_tar=$(mktemp "$TMPDIR/stormcoredns-XXXXXX.tar")
-            tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf "$scd_tar" -C "$scd_stage" .
             # Named `coredns` so the manifest, the pallet mount and every
             # reference stay the same whichever implementation is in the image.
-            golden_from_tar coredns 32M "$scd_tar" \
+            golden_from_dir coredns 32M "$scd_stage" \
                 "stormcoredns@$(git -C "$STORMCOREDNS_SRC" rev-parse --short HEAD 2>/dev/null)"
-            rm -rf "$scd_stage" "$scd_tar"
+            rm -rf "$scd_stage"
         else
             echo "   SKIPPED: stormcoredns did not build"
         fi
@@ -6174,8 +6114,8 @@ if [ -n "$STAGE_DIR" ]; then
     echo "== staged in $STAGE_DIR =="
     _missing=""
     for _g in $ONLY; do
-        if [ -f "$STAGE_DIR/$_g.tar" ] && [ -f "$STAGE_DIR/$_g.size" ]; then
-            printf '   %-28s %6s %-5s %s\n' "$_g.tar" "$(cat "$STAGE_DIR/$_g.size")" \
+        if [ -f "$GOLDEN_STATE/$_g.done" ] && [ -f "$STAGE_DIR/$_g.size" ]; then
+            printf '   %-28s %6s %-5s %s\n' "$_g" "$(cat "$STAGE_DIR/$_g.size")" \
                 "$(cat "$STAGE_DIR/$_g.kind")" "$(grep -P "^golden\t$_g\t" "$MANIFEST" | cut -f5 | head -1)"
         else
             _missing="$_missing $_g"
