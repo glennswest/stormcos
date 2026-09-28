@@ -160,7 +160,7 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   (2872 s) together with #81's kubelet serving cert.
   **09-28:** fix still in source (build-goldens.sh:2673). 11.51 lacks both halves; the goldens that
   carry them are in release requests #136 (stormpump-10e9e574601b) and #124 (vmimages-f5e8c1f726e5),
-  with #161/#164 for #81's pair. Nothing left here; closes when the master's VM gate passes on a release. Goldens staging: `stormcentral component stage
+  (#81's rustkube-node #164 needs rustkube-apiserver #161 with it). Nothing left here; closes when the master's VM gate passes on a release. Goldens staging: `stormcentral component stage
   stormpump rustkube-apiserver rustkube-node` (tmp/stage-golden.log). Done-when (VM gate on
   C2NR0Q2 in a release) is the master's.
   **Stuck 09-27 ~21:30:** stage build fc7af3c8c69b queued behind a golden builder whose seals fail
