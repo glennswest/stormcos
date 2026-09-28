@@ -3886,6 +3886,14 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     KSTAGE="$BUILD/kernel-root.new"
     DL="$BUILD/kernel-rpms.new"
     rm -rf "$KSTAGE" "$DL"; mkdir -p "$KSTAGE" "$DL"
+    # Staged, dnf's own state stays on the build's drive: the host's
+    # /var/cache/dnf and /var/lib/dnf are not the build user's to write, and
+    # nothing a build does is kept (stormcentral#128).
+    KDNF=""
+    if [ -n "$STAGE_DIR" ]; then
+        mkdir -p "$BUILD/tmp/kdnf/cache" "$BUILD/tmp/kdnf/persist"
+        KDNF="--setopt=cachedir=$BUILD/tmp/kdnf/cache --setopt=persistdir=$BUILD/tmp/kdnf/persist --setopt=countme=0"
+    fi
     # Resolve to one exact version first, then download that.
     #
     # `dnf download kernel-core` for a releasever brings whatever the repos
@@ -3900,7 +3908,7 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
         *-*.*) NVR="$KERNEL"; REL="" ;;
         *)     REL="--releasever=$KERNEL"
                # shellcheck disable=SC2086
-               NVR=$(dnf $REL repoquery --quiet --latest-limit=1 --qf '%{version}-%{release}' kernel-core 2>/dev/null | tail -1)
+               NVR=$(dnf $REL $KDNF repoquery --quiet --latest-limit=1 --qf '%{version}-%{release}' kernel-core 2>/dev/null | tail -1)
                [ -n "$NVR" ] || { echo "   ERROR: no kernel-core in '$KERNEL'" >&2; exit 1; }
                echo "   $KERNEL resolves to $NVR" ;;
     esac
@@ -3908,7 +3916,9 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # The cache first: a kernel a release shipped has to stay buildable after
     # the mirrors drop it, and /build/cache is where fetched assets live.
     # Koji keeps every build (data/signed/<key>/) when the mirrors do not.
+    # Staged, there is no cache: the kernel goldens are what is kept.
     KCACHE="/build/cache/kernel/$NVR"
+    [ -n "$STAGE_DIR" ] && KCACHE="$BUILD/tmp/no-kernel-cache"
     if [ -f "$KCACHE/kernel-core-$NVR.x86_64.rpm" ]; then
         cp "$KCACHE"/kernel-core-"$NVR".x86_64.rpm "$KCACHE"/kernel-modules-core-"$NVR".x86_64.rpm \
            "$KCACHE"/kernel-modules-"$NVR".x86_64.rpm "$DL"/ \
@@ -3916,7 +3926,7 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
         echo "   from $KCACHE"
     else
         # shellcheck disable=SC2086
-        ( cd "$DL" && dnf $REL download $SEL >/dev/null 2>&1 ) || {
+        ( cd "$DL" && dnf $REL $KDNF download $SEL >/dev/null 2>&1 ) || {
             echo "   ERROR: cannot download $SEL — if the mirrors have dropped it, put the" >&2
             echo "          signed RPMs from kojipkgs .../data/signed/<key>/x86_64/ in $KCACHE" >&2
             rm -rf "$KSTAGE" "$DL"; exit 1; }
@@ -3945,8 +3955,8 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     rm -rf "$KROOT" "$BUILD/kernel-rpms"
     mv "$KSTAGE" "$KROOT"
     mv "$DL" "$BUILD/kernel-rpms"
-    # And the cache keeps what this release is built on.
-    mkdir -p "$KCACHE" && cp -n "$BUILD/kernel-rpms"/*.rpm "$KCACHE"/ 2>/dev/null || true
+    # And the cache keeps what this release is built on (not staged).
+    [ -n "$STAGE_DIR" ] || { mkdir -p "$KCACHE" && cp -n "$BUILD/kernel-rpms"/*.rpm "$KCACHE"/ 2>/dev/null || true; }
     cp "$KROOT/lib/modules/$KVER/vmlinuz" "$BUILD/vmlinuz"
     date -u +%Y-%m-%dT%H:%M:%SZ > "$KROOT/.fetched"
     MODROOT="$KROOT"
