@@ -90,6 +90,9 @@ if [ -n "$ONLY" ] && [ -z "$STAGE_DIR" ]; then
     echo "golden map every release is composed from" >&2; exit 1
 fi
 STAGE_OUT="${STAGE_OUT:-}"
+# Given by the platform from the stormd golden: then stormd is an input, not
+# something this run builds.
+STORMD_GIVEN="${STORMD_STATIC:+1}"
 if [ -n "$STAGE_DIR" ] && [ -z "$STAGE_OUT" ]; then
     echo "STAGE_DIR needs STAGE_OUT: where the platform mounts the goldens this writes" >&2; exit 1
 fi
@@ -145,6 +148,7 @@ golden_needs() {
 # What ONLY needs of a component: `yes`, `optional`, or nothing.
 component_need() {
     local g c need=""
+    [ "$1" = stormd ] && [ -n "$STORMD_GIVEN" ] && return 0
     for g in $ONLY; do
         for c in $(golden_needs "$g"); do
             [ "$c" = "$1" ] && { echo yes; return; }
@@ -3785,7 +3789,9 @@ golden_from_image() {
 # Relative link targets (`../stormd`), never `/stormd`: a golden is mounted as
 # a clone, and an absolute target only resolves when the root is `/`. This cost
 # stormd a whole debugging session once already.
-STORMD_STATIC="$(musl_bin "$STORMD_SRC" stormd)"
+# stormd is constant (owner, 2026-09-28): the platform hands the build the
+# stormd golden's binary in STORMD_STATIC, and it is not compiled here.
+STORMD_STATIC="${STORMD_STATIC:-$(musl_bin "$STORMD_SRC" stormd)}"
 
 STORMD_APPLETS="ls dir cat head tail cp mv rm mkdir touch chmod chown
   find ln stat pwd wc du readlink file sha256sum tee md5sum
