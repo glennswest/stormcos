@@ -109,6 +109,14 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 0000000. 2026-09-28 — #130 (mark boot pallet successful): blocked on stormuefi#13 (P1)
+
+- The node cannot tell which pallet stormuefi booted, and content matching is unsafe (same cmdline in
+  every release). stormuefi#13 asks for `stormuefi.pallet=<GUID>` on the cmdline. After it: a boot.d
+  one-shot after the health gate → `POST /api/v1/pallets/{GUID}/successful` with the engine token,
+  a stage test, a stormpump golden, then stormuefi ≥0.7.1 in the ESP. Nothing builds build/esp today
+  (manual, root on dev); file a stormcentral ESP-golden issue with that step. No hazard while 0.6.x ships.
+
 ### 000000. 2026-09-28 — #122 (registry ENOSPC): waiting on the owner's choice
 
 - Cause: the registry's blob store and uploads live on `registry-data`, a 64 MiB blank
