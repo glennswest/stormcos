@@ -109,6 +109,14 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 000. 2026-09-28 — #42: retire crates/stormcos-compose
+
+- Delete the crate (pre-pivot rspacefs/edition pipeline; nothing in deploy/, scripts/ or CI
+  runs it), drop it and its only-used deps (stormblock, rspaced-oci, rspaced-pack) from the
+  workspace, prune Cargo.lock to stormcos-manifest's graph, update ARCHITECTURE/RUNTIME/drivers
+  docs. `editions/kubernetes.toml` stays (the CI runtime-only lint reads it; README calls it the
+  stale plan). Verify with `sc-build` (`cargo build --locked && cargo test`), then close #42.
+
 ### 00. 2026-09-27 evening — owner: #144 (P0) first; #64 parked at P2
 
 - **#93 (PB/EB umbrella), 09-27:** docs/SCALE.md tracks every level. It stays open until the
