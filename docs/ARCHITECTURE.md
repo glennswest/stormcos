@@ -10,7 +10,6 @@ components.
 | Path | Contents |
 |---|---|
 | `crates/stormcos-manifest` | Node manifest schema — the single declarative node config (MachineConfig equivalent, issue #9) |
-| `crates/stormcos-compose` | Edition image composer CLI (issue #1): base + driver layers + edition layer |
 | `editions/` | Edition definitions (`kubernetes.toml`) |
 | `config/` | `stormcos.example.toml` — annotated node manifest |
 | `kernel/` | RHEL-kABI kernel selection + config requirements (issue #10) |
@@ -71,8 +70,7 @@ pull-through writes store-native layers (see "Container image store").
 
 - **Image pipeline shape**: mksquashfs rootfs → `veritysetup format` →
   busybox initramfs → root → GPT image with ESP / Root-A / Root-B / State /
-  Data, systemd-boot with A/B fallback entries. stormcos-compose keeps the
-  rootfs-assembly + ISO ideas but the emitted root artifact becomes a
+  Data, systemd-boot with A/B fallback entries. The emitted root artifact becomes a
   **stormblock-format release volume** (A/B partition slots are replaced by
   stormblock snapshots). NB: stormbase's `switch_root → stormd PID 1` is an
   **appliance** init; stormcos does not follow it (see "init model").
@@ -288,7 +286,7 @@ kernel pin (issue #10: Rocky for releases, Stream tracked in CI)
    │    → MOK-sign → extract /lib/modules,/lib/firmware
    │    → rspacefs driver layer                    (issue #8)
    │
-stormcos-compose edition kubernetes --arch <a>     (issue #1)
+stormblock image build --spec deploy/image.toml   (issue #1; stormcos-compose retired, #42)
    base + driver layers + edition layer + config  (rspacefs composition)
    → rootfs → release image volume in stormblock format
    → ISO/PXE artifact (kernel + initramfs + payload volume)
@@ -307,7 +305,7 @@ pools. No separate MCO — the manifest + swap mechanics collapse it.
 
 | Issue | Deliverable | Repo home |
 |---|---|---|
-| #1 | compose pipeline | `crates/stormcos-compose` |
+| #1 | compose pipeline | `deploy/build-goldens.sh` + `stormblock image build` (stormcos-compose retired, #42) |
 | #2 | atomic update/rollback = clone-swap-reboot over stormblock snapshots | stormblock BootManager + version-operator wiring |
 | #3 | boot path: initramfs stormblock attach → ublk root → RAID1 flow-over | new crate `stormcos-initramfs` (planned) + stormblock |
 | #4 | cold-start order | manifest validation (done, v0) + bootstrap drill docs |

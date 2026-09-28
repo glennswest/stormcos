@@ -94,7 +94,7 @@ composing anything at start time.
 The metaphor is load-bearing in both directions: containers stack onto a
 pallet, and a pallet is what actually gets loaded and shipped. Stacking pallets
 composes the image. `crate` is deliberately not used — it means the Cargo unit
-in this repo (`crates/stormcos-compose`, `crates/stormcos-manifest`) and
+in this repo (`crates/stormcos-manifest`) and
 nothing else.
 
 ## Build pipeline

@@ -16,15 +16,17 @@ toolchains on nodes — ever (README rule 1).
    keys live in platform-release signing infra; CI uses an ephemeral dev key.
 4. **Extract**: `/lib/modules/<kver>` + `/lib/firmware` out of the rootfs.
 5. **Emit**: pack as an rspacefs driver layer (content-addressed, verity
-   manifest) named `driver/<name>` — composed per edition by stormcos-compose.
+   manifest) named `driver/<name>`. Its consumer, `stormcos-compose`, was retired
+   (#42); a driver layer now has to become a member of the image spec
+   (`deploy/image.toml`, built by `stormblock image build`), which is not built yet.
 
 Source-only drivers (no vendor RPM) build their `.ko` in the same container
 (our driver-toolkit equivalent) in CI and join the layer at step 3.
 
 ## Layer definitions
 
-One TOML per layer in this directory (consumed by
-`stormcos-compose driver-layer <name>`):
+One TOML per layer in this directory (nothing consumes them since
+`stormcos-compose` was retired in #42):
 
 - `net-core` — Mellanox/Broadcom NIC, common NIC firmware
 - `storage-hba` — HBA/RAID (megaraid, mpt3sas, smartpqi), NVMe vendor extras

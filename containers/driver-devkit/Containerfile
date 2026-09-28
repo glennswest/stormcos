@@ -24,7 +24,7 @@ RUN dnf -y install \
     && dnf clean all
 
 # Vendor repos (NVIDIA CUDA repo, Mellanox DOCA, etc.) are added per
-# driver-layer definition at build time by stormcos-compose driver-layer —
-# not baked here, so one devkit image serves every layer.
+# driver-layer definition at build time (its consumer, stormcos-compose
+# driver-layer, was retired in #42) — not baked here, so one devkit image serves every layer.
 
 WORKDIR /work
