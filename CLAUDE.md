@@ -189,6 +189,9 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   PID 1 EMFILE at 14:39). Read through the console's logs plugin:
   `curl 'http://192.168.30.2:9094/api/plugins/logs/events?app=<app>&last=N'`. Left: the
   install check "sbregistry answers on :5100"; close when stormpump#54 lands in a release.
+  **09-28:** stormpump#54 closed; its fix is golden-stormpump-10e9e574601b (release request #136).
+  Install check filed as stormcentral#136 (P1, `curl -sf http://$NODE:5100/readyz`). Nothing left
+  here; closes when a release with #136's stormpump is published.
 
 ### 0. 2026-09-26 — P0s from the master: #104, then #105
 
