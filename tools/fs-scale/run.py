@@ -59,6 +59,8 @@ def main():
             line = (p.stdout.strip().splitlines() or [""])[-1]
             try:
                 r = json.loads(line)
+                if r.get("stage") == "mkfs":
+                    raise ValueError("only the format finished")
             except Exception:
                 r = {"size": size, "crash": p.stderr.strip()[-300:], "rc": p.returncode}
             if "crash" in r:
