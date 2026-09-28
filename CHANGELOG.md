@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-09-28
+- **test:** `tools/fs-scale` measures mkfs.ext4.rs at ac2479b (bounded format memory, mkfs.ext4.rs#10) and records a finished format when the checker dies. docs/STORAGE.md: 256 TiB now formats in 1.15 GiB (was 17.6), 1 PiB formats in 154–169 s, and 1 PiB fsck aborts on its 32 GiB block map (mkfs.ext4.rs#11) (#91)
 - **fix:** `KERNEL=<n-v-r>` fetches from the release the n-v-r names (`…fc44` → `--releasever=44`), not the build host's: a staged kernel golden for 7.2.7-200.fc44 failed to download on the Fedora 43 build box
 - **fix:** Staged kernel goldens (`modules`, `gpu`, `misc`) do not need stormblock: the platform builds the initramfs from the modules golden itself
 - **fix:** `tree_digest` is defined before any recipe runs: a staged golden sealed earlier in the script than its old definition (fedora-base) failed with "tree_digest: command not found"

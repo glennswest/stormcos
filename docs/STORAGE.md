@@ -257,6 +257,23 @@ forced. The RSS includes the device's stored blocks.
 | 256 TiB | 1 MiB | 47 | 17.6 GiB | 1.21 GB | 113 | clean, 268 M inodes |
 | 1 PiB | either | — | >32 GiB | — | — | **aborted: out of memory** (mkfs.ext4.rs#10) |
 
+**Re-measured 2026-09-28 at mkfs.ext4.rs ac2479b** (main after mkfs.ext4.rs#10:
+the format streams its group pass, so its memory no longer grows with the group
+count; ships in 4.0.0). `tools/fs-scale` pins that commit until 4.0.0 is tagged.
+
+| size | inode ratio | mkfs s | mkfs peak RSS | metadata written | fsck s | fsck peak RSS | result |
+|---|---|---|---|---|---|---|---|
+| 16 TiB | default | 3.5 | 0.24 GiB | 246 MB | 8.2 | 0.28 GiB | clean, 268 M inodes |
+| 256 TiB | default | 39 | 1.15 GiB | 1.21 GB | 120 | 2.02 GiB | **not clean: inode count wraps** (mkfs.ext4.rs#9) |
+| 256 TiB | 1 MiB | 42 | 1.15 GiB | 1.21 GB | 122 | 2.02 GiB | clean, 268 M inodes |
+| 1 PiB | default | 154 | 4.57 GiB | 4.83 GB | — | — | format done, inode count wrapped (67 M = 8 per group, #9); **fsck aborts: one 32 GiB allocation** |
+| 1 PiB | 1 MiB | 169 | 4.57 GiB | 4.83 GB | — | — | format done, 1.07 G inodes; **fsck aborts: one 32 GiB allocation** |
+
+The mkfs RSS is almost all the test device holding what was written (4.5 GiB
+at 1 PiB); mkfs.ext4.rs measures the formatter's own share at about 70 MiB there.
+The 32 GiB allocation is exactly one bit per block for 2^38 blocks: fsck's
+pass-1 block map (mkfs.ext4.rs#11), not the format.
+
 **e2fsprogs 1.47.3 and xfsprogs 6.15** on sparse files. The build box's
 scratch filesystem is ext4, so files stop at 16 TiB, and "16T" is 16 TiB less
 1 MiB. The mke2fs times are inflated by that disk, an SMR drive shared with
@@ -275,10 +292,11 @@ every build.
 - **ext4 as a format holds up to 256 TiB.** Our fsck of an empty 256 TiB
   filesystem takes under two minutes, and e2fsck's RAM grows gently (170 MiB
   at 16 TiB).
-- **The limits we hit are bugs in our formatter, not in ext4.** The default
-  inode count wraps at 256 TiB (mkfs.ext4.rs#9, P1). Format RAM grows about
-  8 KiB per block group, so 1 PiB needs about 70 GiB (mkfs.ext4.rs#10). Neither
-  is a reason for XFS.
+- **The limits we hit are bugs in our tools, not in ext4.** The default
+  inode count wraps at 256 TiB and above (mkfs.ext4.rs#9, P1). Format RAM grew
+  about 8 KiB per block group (mkfs.ext4.rs#10, fixed: a 1 PiB format now takes
+  under three minutes in bounded memory). fsck's block map is one bit per block,
+  32 GiB at 1 PiB (mkfs.ext4.rs#11). None is a reason for XFS.
 - **XFS formats faster and checks in constant RAM,** but writes about 10x
   more metadata at format. Nothing here forces it.
 - **A single file stops at 16 TiB** in ext4 with 4 KiB blocks. Objects that
@@ -290,7 +308,7 @@ every build.
   large drives (#92).
 - **bigalloc:** mkfs.ext4.rs has no cluster allocation (log_cluster_size is
   the block size), so it cannot be measured with our formatter.
-- **1 PiB:** blocked on mkfs.ext4.rs#10.
+- **1 PiB fsck:** blocked on mkfs.ext4.rs#11. The format is measured (above).
 
 ## Status / gaps
 
