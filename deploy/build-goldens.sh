@@ -20,7 +20,7 @@
 # (stormblock#40). stormblock now refuses it at build time too.
 #
 # A release build runs as root on the build box against checkouts under /root,
-# writing goldens into forge. Needs: podman, mkfs.ext4, nvme-cli, mounts.
+# writing goldens into forge. Needs: dnf5, unshare, mkfs.ext4, nvme-cli, mounts.
 #
 # A staged build (STAGE_DIR and ONLY, below) runs as the build user against
 # trees fetched at a commit, and writes tars for a builder to seal: no root,
@@ -102,17 +102,15 @@ if [ -n "$STAGE_DIR" ]; then
     export STAGE_DIR ONLY STAGE_OUT
     # Root in a user namespace of our own, not root.
     #
-    # The fedora golden is an exported container, and its files are not all
-    # ours to write: /root is 0550 and /etc/shadow is 0000, both owned by root.
-    # As uid 0 in `podman unshare` the build user owns what it extracts and can
-    # still change it, and files owned by other users keep their owners in the
-    # golden (whose mount is idmapped for exactly this). Nothing outside the
-    # namespace changes. Needs a subuid range for the
-    # build user (stormbuild has 65536 on dev).
+    # A userland's files are not all ours to write: /root is 0550 and
+    # /etc/shadow is 0000, both owned by root, and a package's files have
+    # owners of their own. As uid 0 in our own namespace (the build user's
+    # uid, and its subuid range for 1..65536) the build owns what it installs,
+    # and every owner lands in the golden as declared, because the golden's
+    # mount is idmapped the same way. Nothing outside the namespace changes.
+    # Needs a subuid range for the build user (stormbuild has 65536 on dev).
     if [ "$(id -u)" != 0 ]; then
-        command -v podman >/dev/null 2>&1 || {
-            echo "STAGE_DIR as a user needs podman (podman unshare)" >&2; exit 1; }
-        exec podman unshare bash "$(readlink -f "$0")" "$@"
+        exec unshare --map-root-user --map-auto -- bash "$(readlink -f "$0")" "$@"
     fi
 fi
 
@@ -134,7 +132,7 @@ wanted_any() {
 golden_needs() {
     case "$1" in
         stormpump|stormblock|registry|flowsdn) echo "$1" ;;
-        fedora)    echo "stormblock? registry? stormdrive? sc?" ;;
+        stormcos-util) echo "stormblock registry stormdrive sc" ;;
         stormbox)  echo "sc?" ;;
         fastetcd)  echo "stormd fastetcd" ;;
         rustkube-apiserver|rustkube-controller-manager|rustkube-scheduler)
@@ -172,7 +170,6 @@ STORMPUMP_SRC="${STORMPUMP_SRC:-$SRC_DEFAULT/stormpump}"
 STORMD_SRC="${STORMD_SRC:-$SRC_DEFAULT/stormd}"
 STORMBLOCK_SRC="${STORMBLOCK_SRC:-$SRC_DEFAULT/stormblock}"
 REGISTRY_SRC="${REGISTRY_SRC:-$SRC_DEFAULT/stormblock-registry}"
-FEDORA_IMAGE="${FEDORA_IMAGE:-registry.fedoraproject.org/fedora:43}"
 # The node's web services. Each is built from a checkout on the build box, the
 # same as everything else here.
 STORMDRIVE_SRC="${STORMDRIVE_SRC:-$SRC_DEFAULT/stormdrive}"
@@ -2132,6 +2129,9 @@ cat > "$MNT/etc/stormpump/boot.d/20-fedora" << 'UNIT'
 # Somewhere for a human or an API to get in and take over, which is the last
 # thing PID 1 owes the node.
 volume  fed     /pallets/fedora
+# The platform's CLIs (stormblock, sbregistry, stormdrive, sc): their own
+# golden, so a new one never means a new fedora.
+volume  util    /pallets/stormcos-util
 # The node's logs, read-only. This is the container someone gets into when
 # something is wrong, and what they want first is the log of whatever failed.
 volume  splogs  /run/stormpump/logs
@@ -2156,6 +2156,8 @@ spec    fedora
   share     pid
   mount     splogs /var/log/stormpump ro
   mount     podlogs /var/log/pods ro
+  # On every PATH already, and empty in Fedora.
+  mount     util /usr/local/sbin ro
   # The node's CA and its node-admin token, so `sc` in here reaches the
   # apiserver with no setup (/etc/profile.d/sc.sh, stormcos#60). Read-only:
   # this is the container people type into, and nothing typed here may
@@ -2964,14 +2966,29 @@ fi   # wanted registry
 
 # ------------------------------------------------------------------- fedora
 #
-# The whole container image, exported as a filesystem. `podman export` gives
-# the flattened rootfs — every layer applied, no image metadata — which is
-# exactly what a golden is. It carries no kernel, because a container does not
-# have one; the node's kernel is in the boot pallet.
-# The base image, as resolved below. The qemu golden's key names it too.
-FEDORA_RESOLVED=""
+# A Fedora userland, no kernel — the node's login container. Installed from
+# Fedora's own repositories by dnf into the golden itself (`--installroot`), in
+# the build user's namespace as root, so owners and setuid bits come out as the
+# packages declare them (the golden's mount is idmapped). No container image
+# and no container runtime (owner, 2026-09-28: "lets get rid of podman").
+#
+# The platform's CLIs are not in here: they are the `stormcos-util` golden,
+# which this container mounts at /usr/local/sbin. A new `sc` or stormblock is a
+# new stormcos-util, and this golden is reused as it is.
+FEDORA_RELEASE="${FEDORA_RELEASE:-43}"
+# kmod, pciutils and ethtool because this is the container you get into when
+# hardware has not come up, and without them the questions you need to ask
+# cannot be asked: `lsmod` to see whether a driver loaded, `lspci` to see
+# whether the card is even present, `ethtool` to see whether the link is up.
+# A Mellanox card that produced no interface was diagnosed by reading
+# /proc/modules and /sys by hand, which is not a debugging story anyone
+# should have to repeat on a console over SOL.
+FEDORA_PACKAGES="fedora-release bash coreutils findutils grep sed gawk tar gzip \
+    vim-minimal shadow-utils util-linux less hostname which ncurses \
+    openssh-server openssh-clients iproute procps-ng curl iputils \
+    kmod pciutils ethtool net-tools mstflint dnf5"
 if wanted fedora; then
-echo "== fedora — a full container, no kernel =="
+echo "== fedora — a Fedora userland, no kernel =="
 # A way in that is not the console.
 #
 # Every diagnosis today went through a serial console, and a serial console is
@@ -2990,101 +3007,32 @@ if [ ! -s "$SSH_KEYS" ]; then
     : > "$TMPDIR/sc-empty-keys"; SSH_KEYS="$TMPDIR/sc-empty-keys"
 fi
 
-podman pull -q "$FEDORA_IMAGE" >/dev/null
-# Resolved here, before anything decides whether to rebuild.
-#
-# By digest and not by the tag that was asked for: `fedora:43` is a name
-# Fedora controls and moves, so recording it would make the manifest say
-# something that stops being true without anyone touching this build. It is
-# also the key — what went into this golden is whatever the tag pointed at
-# when it was pulled, so a moved tag rebuilds and an unmoved one does not.
-FEDORA_RESOLVED=$(podman image inspect --format '{{index .RepoDigests 0}}' "$FEDORA_IMAGE" 2>/dev/null)
-FEDORA_RESOLVED="${FEDORA_RESOLVED:-$FEDORA_IMAGE (unresolved)}"
-# Derived, because the base image has no sshd and none of the tools someone
-# logging into a node reaches for first.
-# kmod, pciutils and ethtool because this is the container you get into when
-# hardware has not come up, and without them the questions you need to ask
-# cannot be asked: `lsmod` to see whether a driver loaded, `lspci` to see
-# whether the card is even present, `ethtool` to see whether the link is up.
-# A Mellanox card that produced no interface was diagnosed by reading
-# /proc/modules and /sys by hand, which is not a debugging story anyone
-# should have to repeat on a console over SOL.
-podman build -q -t stormcos-fedora -f - . >/dev/null <<CONTAINERFILE
-FROM $FEDORA_IMAGE
-RUN dnf -y --setopt=install_weak_deps=False install \
-        openssh-server iproute procps-ng hostname less util-linux \
-        curl iputils \
-        kmod pciutils ethtool \
-        net-tools mstflint \
-    && dnf clean all \
-    && ssh-keygen -A
-CONTAINERFILE
-CID=$(podman create stormcos-fedora /bin/bash)
-
-# The CLIs this golden bakes in, named once.
-#
-# The list is read twice — once to key the golden, once to install into it —
-# and those two readings must not be able to disagree. When they did, this
-# golden was the bug: the key covered the base image and the recipe but not
-# the binaries, so a rebuilt `sc` never made the golden stale. The build
-# reported "fedora: unchanged, keeping the existing golden", the release
-# composed cleanly, the node booted, and it was running the previous `sc` —
-# with nothing anywhere saying so. Every input that reaches a golden belongs
-# in its key.
-FEDORA_CLIS="stormblock:$STORMBLOCK_SRC sbregistry:$REGISTRY_SRC stormdrive:$STORMDRIVE_SRC sc:$SC_SRC"
-FEDORA_CLI_KEY=""
-for tool in $FEDORA_CLIS; do
-    name="${tool%%:*}"; src="${tool#*:}"
-    bin="$(musl_bin "$src" "$name")"
-    # A missing CLI is keyed as absent rather than skipped: going from four
-    # tools to three is a change to the golden, and a key that cannot tell
-    # those apart skips the rebuild that removes one.
-    if [ -x "$bin" ]; then
-        FEDORA_CLI_KEY="$FEDORA_CLI_KEY $name $(sha256sum "$bin" | cut -c1-16)"
-    else
-        FEDORA_CLI_KEY="$FEDORA_CLI_KEY $name absent"
-    fi
-done
-GOLDEN_KEY="container $FEDORA_RESOLVED$FEDORA_CLI_KEY@$(recipe_at $LINENO)"
+# The release, the package set, the keys and this recipe. Package versions are
+# whatever Fedora's repositories hold when it is built: this golden is rebuilt
+# when one of these changes, and reused otherwise.
+GOLDEN_KEY="fedora $FEDORA_RELEASE packages $(printf '%s' "$FEDORA_PACKAGES" | tr -s ' \n' ' ' | sha256sum | cut -c1-16) keys $(sha256sum < "$SSH_KEYS" | cut -c1-16)@$(recipe_at $LINENO)"
 if ! golden_unchanged fedora "$GOLDEN_KEY"; then
-MNT=$(mkfs_golden fedora 512M ro)
-# The container's root copied straight into the golden, owners as the image
-# has them (staged, the golden's mount is idmapped for the build user's
-# namespace, so root's files stay root's and every other owner stays itself).
-FEDORA_ROOT=$(podman mount "$CID") || { echo "   fedora: cannot mount the container" >&2; exit 1; }
-cp -a "$FEDORA_ROOT"/. "$MNT"/
-podman umount "$CID" >/dev/null 2>&1
-podman rm -f "$CID" >/dev/null
-
-# The platform's own command line, in the container someone debugs from.
-#
-# Without these the console can inspect Linux but not the node: no way to ask
-# which pallet is active, what the slab holds, whether a volume is mapped, or
-# what the registry has — which are the first questions when a node boots
-# wrong, and they were only answerable by mounting the image on the build box.
-#
-# The static musl builds, because this container has its own root and does not
-# share the host's libraries. Missing ones are a warning rather than a build
-# failure: a debugging convenience must not be able to stop an image being
-# made.
-# `sc` among them, because "list the pods on this node" had no answer at all.
-# Neither kubectl nor crictl is on a node, so the only way to ask the
-# apiserver anything was curl piped through a JSON formatter, by hand, and the
-# only way to ask the block engine which release a machine was running was the
-# same. It is the platform's client: kubernetes, virtual machines, and the
-# node's own daemons under one name.
-# $FEDORA_CLIS, the same list the key above was computed from.
-for tool in $FEDORA_CLIS; do
-    name="${tool%%:*}"; src="${tool#*:}"
-    bin="$(musl_bin "$src" "$name")"
-    if [ -x "$bin" ]; then
-        cp "$bin" "$MNT/usr/local/bin/$name"
-        chmod 755 "$MNT/usr/local/bin/$name"
-        echo "  cli:         $name ($(du -h "$bin" | cut -f1))"
-    else
-        echo "  WARNING: no static $name at $bin — the console will not have it"
-    fi
-done
+MNT=$(mkfs_golden fedora 384M ro)
+# The host's dnf, its own state kept off the host: cache and persistdir on the
+# build's drive, and no countme (the host's /var/lib/dnf is not ours to write).
+# --use-host-config for the repository definitions: the root being installed
+# has none until fedora-release is in it.
+FEDORA_DNF="${TMPDIR:-/tmp}/fedora-dnf"
+mkdir -p "$FEDORA_DNF/cache" "$FEDORA_DNF/persist"
+# shellcheck disable=SC2086
+dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config \
+     --setopt=install_weak_deps=False --setopt=countme=0 \
+     --setopt=cachedir="$FEDORA_DNF/cache" --setopt=persistdir="$FEDORA_DNF/persist" \
+     install $FEDORA_PACKAGES > "$FEDORA_DNF/dnf.log" 2>&1 || {
+    tail -20 "$FEDORA_DNF/dnf.log" >&2
+    echo "   fedora: dnf could not install the userland" >&2; exit 1; }
+# What a package manager leaves behind that is not the system: its caches and
+# logs, and the rpm database's lock and temp files.
+rm -rf "$MNT/var/cache/dnf" "$MNT/var/cache/libdnf5" "$MNT/var/log/dnf5.log"* "$MNT/var/lib/dnf" 2>/dev/null
+rm -rf "$FEDORA_DNF"
+ssh-keygen -A -f "$MNT" >/dev/null 2>&1 || true
+mkdir -p "$MNT/usr/local/bin" "$MNT/usr/local/sbin"
+echo "  packages:    $(printf '%s' "$FEDORA_PACKAGES" | wc -w) asked, $(ls "$MNT/usr/lib/sysimage/rpm" >/dev/null 2>&1 && rpm --root "$MNT" -qa 2>/dev/null | wc -l) installed"
 
 # sshd, configured for a node rather than a workstation: keys only, no PAM
 # stack to consult (a container has none), and root, because the only account
@@ -3438,12 +3386,7 @@ chmod 644 "$MNT/etc/profile.d/sc.sh"
 
 # (The console probe stays; the login script is written with sshd, above.)
 seal "$MNT"
-# By digest, not by the tag that was asked for. `registry.fedoraproject.org/
-# fedora:43` is a name Fedora controls and moves; what went into this golden
-# is whatever it resolved to at the moment it was pulled. Recording the tag
-# would make the manifest say something that stops being true without anyone
-# touching this build — the same mistake the pinned images file exists to
-# prevent, and the one CILIUM_VERSION made for days.
+golden_source fedora "fedora $FEDORA_RELEASE, $(printf '%s' "$FEDORA_PACKAGES" | wc -w) packages via dnf"
 stamp_golden fedora "$GOLDEN_KEY"
 report fedora
 fi
@@ -3555,11 +3498,9 @@ tree_digest() {
       } ) | sha256sum | cut -d' ' -f1
 }
 
-# A golden from a released container image.
-#
-# `podman export` flattens the layers and drops the metadata, which is exactly
-# a filesystem — so the image that was released and tested becomes the image
-# that boots, with nothing built from source in between.
+# A golden from a released container image: sbregistry converts it (below),
+# so the image that was released and tested becomes the image that boots, with
+# nothing built from source in between.
 # The digest and repository a name is pinned to, from deploy/pinned-images.txt.
 #
 # A golden with no line in that file does not ship: a version that lives in a
@@ -3733,34 +3674,6 @@ golden_from_registry() {
     printf '%s\t%s\t%s\t%s\t%s\n' golden "$name" "${content:-unknown}" "${bytes:-0}" \
         "$repo@$digest content=${content:-unknown}" >> "$MANIFEST"
     printf '  %-12s %8s volume  %s\n' "$name" "$(numfmt --to=iec "${bytes:-0}")" "$vol"
-}
-
-# A golden from a released container image.
-#
-# A container image *is* a filesystem plus metadata, and a golden is a
-# filesystem — so the conversion is `podman export`, which flattens the layers
-# and drops the metadata we do not use. Nothing is built from source here: the
-# artifact that was released and tested is the artifact that boots.
-#
-# Docker tarballs rather than a registry: a release asset is a file with a
-# digest, reachable without credentials, and it does not change under us the
-# way a moving tag does.
-golden_from_image() {
-    local name="$1" size="$2" ref="$3"
-    local cid
-    cid=$(podman create "$ref" /bin/true 2>/dev/null) || {
-        echo "   MISSING: cannot create a container from $ref"
-        return 1
-    }
-    local mnt m
-    mnt=$(mkfs_golden "$name" "$size") || { podman rm -f "$cid" >/dev/null 2>&1; return 1; }
-    # The container's root, copied straight into the golden: owners as the
-    # image has them (the golden's mount maps them), no archive in between.
-    m=$(podman mount "$cid") || { echo "   $name: cannot mount the container of $ref" >&2; podman rm -f "$cid" >/dev/null 2>&1; return 1; }
-    cp -a "$m"/. "$mnt"/
-    podman umount "$cid" >/dev/null 2>&1
-    podman rm -f "$cid" >/dev/null 2>&1
-    echo "$mnt"
 }
 
 # --------------------------------------------------------------- stormdbase
@@ -4390,7 +4303,7 @@ QEMU_BIN="${QEMU_BIN:-/usr/bin/qemu-system-x86_64}"
 if ! wanted qemu; then
     :
 elif [ -x "$QEMU_BIN" ]; then
-GOLDEN_KEY="qemu $(sha256sum "$QEMU_BIN" | cut -d' ' -f1) mods $(cat /usr/lib64/qemu/*.so /usr/share/seavgabios/*.bin 2>/dev/null | sha256sum | cut -c1-16) fedora $FEDORA_RESOLVED@$(recipe_at $LINENO)"
+GOLDEN_KEY="qemu $(sha256sum "$QEMU_BIN" | cut -d' ' -f1) mods $(cat /usr/lib64/qemu/*.so /usr/share/seavgabios/*.bin 2>/dev/null | sha256sum | cut -c1-16) fedora $FEDORA_RELEASE@$(recipe_at $LINENO)"
 if ! golden_unchanged qemu "$GOLDEN_KEY"; then
     QEMU_MNT=$(mkfs_golden qemu 112M ro)
     mkdir -p "$QEMU_MNT/usr/bin" "$QEMU_MNT/lib64" "$QEMU_MNT/share/qemu" "$QEMU_MNT/share/edk2"
@@ -5148,6 +5061,43 @@ if wanted busybox; then
 echo "== busybox — the image that is always wanted =="
 golden_from_registry busybox 32M || exit 1
 fi
+
+# ------------------------------------------------------- stormcos-util
+#
+# The platform's own command line, one golden: static stormblock, sbregistry,
+# stormdrive and sc at its root. The fedora login container mounts it at
+# /usr/local/sbin, which is already on every PATH, so a node's console can ask
+# which pallet is active, what the slab holds, what the registry has, and list
+# its pods — and a new version of any of them is a new stormcos-util, never a
+# new fedora (owner, 2026-09-28: "have a stormcos-util golden that gets rebuilt,
+# and just have fedora mount it").
+#
+# The static musl builds, because the container that mounts it has its own
+# root and does not share the host's libraries.
+if wanted stormcos-util; then
+echo "== stormcos-util — the platform's CLIs =="
+UTIL_TOOLS="stormblock:$STORMBLOCK_SRC sbregistry:$REGISTRY_SRC stormdrive:$STORMDRIVE_SRC sc:$SC_SRC"
+UTIL_KEY=""
+for tool in $UTIL_TOOLS; do
+    name="${tool%%:*}"; bin="$(musl_bin "${tool#*:}" "$name")"
+    [ -x "$bin" ] || { echo "   stormcos-util: no static $name at $bin" >&2; exit 1; }
+    UTIL_KEY="$UTIL_KEY $name $(sha256sum "$bin" | cut -c1-16)"
+done
+GOLDEN_KEY="util$UTIL_KEY@$(recipe_at $LINENO)"
+if ! golden_unchanged stormcos-util "$GOLDEN_KEY"; then
+MNT=$(mkfs_golden stormcos-util 96M ro)
+for tool in $UTIL_TOOLS; do
+    name="${tool%%:*}"; bin="$(musl_bin "${tool#*:}" "$name")"
+    cp "$bin" "$MNT/$name"
+    chmod 755 "$MNT/$name"
+    echo "  cli:         $name ($(du -h "$bin" | cut -f1))"
+done
+seal "$MNT"
+golden_source stormcos-util "stormblock@$(src_commit stormblock) sbregistry@$(src_commit registry) stormdrive@$(src_commit stormdrive) sc@$(src_commit sc)"
+stamp_golden stormcos-util "$GOLDEN_KEY"
+report stormcos-util
+fi
+fi   # wanted stormcos-util
 
 # ------------------------------------------------------------- stormbox
 #

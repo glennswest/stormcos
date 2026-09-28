@@ -182,45 +182,56 @@ step that failed:
 ## Staged builds: one golden, from a commit, without root
 
 A builder (stormcentral) that fixes one component does not rebuild the image.
-It fetches that component at a commit, stages the goldens it feeds, and seals
-them into forge itself (#58):
+It fetches that component at a commit and runs this script in stage mode,
+which writes each golden **straight into a volume the platform provides**
+(stormcentral#128) — no archive, and the build never touches forge itself:
 
 ```bash
 ONLY="stormpump fedora rustkube-apiserver rustkube-controller-manager rustkube-scheduler" \
-STAGE_DIR=$HOME/work/job-<id>/stage \
-STORMPUMP_SRC=… STORMD_SRC=… RUSTKUBE_SRC=… STORMCERT_SRC=… SC_SRC=… \
-STORMBLOCK_SRC=… REGISTRY_SRC=… STORMDRIVE_SRC=… \
+STAGE_DIR=<scratch on the build's drive> STAGE_OUT=/build/out/<job> \
+STORMPUMP_SRC=… RUSTKUBE_SRC=… STORMCERT_SRC=… STORMD_STATIC=<stormd golden>/bin/stormd \
 SSH_PUBKEY_FILE=<keys> KERNEL=keep EDITION=cilium PROFILE=sno \
   deploy/build-goldens.sh
 ```
 
 - **The two go together.** `ONLY` without `STAGE_DIR` would truncate the golden
   map a release is composed from; `STAGE_DIR` without `ONLY` would reach the
-  goldens the registry converts straight into forge. Either alone is refused.
-- **As the build user.** The script re-execs under `podman unshare`: uid 0 in
-  the user's own namespace, so the fedora export keeps its modes and owners
-  (`/root` 0550, `/etc/shadow` 0000) with no real root. It needs a subuid range
-  (`stormbuild` has one on dev). Nothing is mounted, nothing touches forge, and
-  scratch is `$STAGE_DIR/tmp`, never `/tmp`.
-- **Out:** `$STAGE_DIR/<name>.tar` (sorted, mtime 0, numeric owners),
-  `<name>.size` (the size the recipe asks for, e.g. `32M`), `<name>.kind`
-  (`ro`: content, no journal, no reserve; `blank`: cloned then written, so
-  journalled), and `manifest.tsv` with this run's `binary`, `gitdep` and
-  `golden` rows. A golden's digest in the manifest is its tar's. Blank goldens
-  are tars of empty trees; the builder makes the filesystem. Every name in
-  `ONLY` must come out, or the build fails.
+  goldens the registry converts straight into forge. Either alone is refused,
+  and `STAGE_DIR` needs `STAGE_OUT`.
+- **As the build user.** The script re-execs under `unshare --map-root-user
+  --map-auto`: uid 0 in the user's own namespace, with its subuid range for
+  every other owner, so a userland keeps its modes and owners (`/root` 0550,
+  `/etc/shadow` 0000, setuid binaries) with no real root. It needs a subuid
+  range (`stormbuild` has one on dev). **No podman**: nothing in a build is a
+  container.
+- **Out:** for each golden, `mkfs_golden` prints `@@NEED
+  {name,size,kind}` and waits until the platform has mounted it (idmapped) at
+  `$STAGE_OUT/<name>`; the recipe writes into it; `seal` flushes it and prints
+  `@@CONTENT {name,content_sha256}`, a deterministic digest of the tree. The
+  platform then checks, digests, detaches and seals it. `$STAGE_DIR/manifest.tsv`
+  has this run's `binary`, `gitdep` and `golden` rows. Every name in `ONLY`
+  must come out, or the build fails.
+- **stormd is an input.** With `STORMD_STATIC` (the stormd golden's
+  `bin/stormd`, mounted read-only by the platform) stormd is never compiled here.
+- **fedora is installed, not pulled.** `dnf5 --installroot` puts Fedora's own
+  packages (release `FEDORA_RELEASE`, the list in `FEDORA_PACKAGES`) straight
+  into the golden. It carries none of our binaries: the platform's CLIs
+  (stormblock, sbregistry, stormdrive, sc) are the **`stormcos-util`** golden,
+  which the fedora unit mounts at `/usr/local/sbin`, so a new CLI never
+  rebuilds fedora.
 - **Sources are fetched trees.** In stage mode a `*_SRC` that is not passed is
   a component this build does not have, never `/root/<name>`. Preflight builds
-  only what the named goldens need: fedora carries the `stormblock`,
-  `sbregistry`, `stormdrive` and `sc` CLIs when their sources are passed and
-  warns without them; the apiserver needs `STORMCERT_SRC`, and refuses to stage
-  without it (an apiserver without stormcert never binds a port).
+  only what the named goldens need; the apiserver needs `STORMCERT_SRC`, and
+  refuses to stage without it (an apiserver without stormcert never binds a
+  port).
 - **What the release carries.** stormpump's boot.d starts each node service
   whose golden is in the release. Under `ONLY` every service counts as carried,
   so a staged stormpump starts what a full build's does; `ABSENT="stormipmi"`
   says otherwise.
-- **Not stageable:** `busybox`, `cilium`, `cilium-operator`, `hubble-relay`
-  (converted by the registry into forge). `KERNEL=keep` reads the release
+- **Not stageable:** `busybox`, `cilium`, `cilium-operator`, `hubble-relay`.
+  They are upstream images, and sbregistry converts each pinned digest
+  (`deploy/pinned-images.txt`) into a golden itself — the platform's
+  operation, not a build's. `KERNEL=keep` reads the release
   build's kernel tree, and the kernel and modules are only resolved when
   `modules`, `gpu` or `misc` is named.
 - **Test:** `sc-build deploy/test/stage-build.sh` fetches each component at
