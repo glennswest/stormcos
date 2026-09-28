@@ -145,6 +145,7 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   one failed (stormrdp) on 11.52. Nothing to change in stormcos. Waiting on the master: power-cycle +
   11.52 install. If `vm_start_ms` fails, read vmimages/stormvm/rustkube-node logs via :9094 logs plugin.
   **12:45:** node still on but unreachable; install needs ssh until stormcentral#142 (P0). Queued --after it.
+  **13:25:** #142 closed 18:09Z; no install since. Asked master-55 directly to install 11.52.
 
 ### 000. 2026-09-28 — #42: retire crates/stormcos-compose
 
