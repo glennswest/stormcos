@@ -116,6 +116,9 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   workspace, prune Cargo.lock to stormcos-manifest's graph, update ARCHITECTURE/RUNTIME/drivers
   docs. `editions/kubernetes.toml` stays (the CI runtime-only lint reads it; README calls it the
   stale plan). Verify with `sc-build` (`cargo build --locked && cargo test`), then close #42.
+- **Done (ebe1e78):** sc-build `cargo build --locked --workspace && cargo test --locked --workspace`
+  exit 0 (6 manifest tests). Left: a stale comment in `.github/workflows/ci.yml:42` naming the crate —
+  the session token lacks `workflow` scope, so it needs a push by someone who has it.
 
 ### 00. 2026-09-27 evening — owner: #144 (P0) first; #64 parked at P2
 
