@@ -3909,7 +3909,11 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # because a build that picks a kernel and succeeds looks the same either
     # way.
     case "$KERNEL" in
-        *-*.*) NVR="$KERNEL"; REL="" ;;
+        # An exact n-v-r names its release (…fc44): ask that release's repos,
+        # not the build host's — a .fc44 kernel is not in F43's.
+        *-*.*) NVR="$KERNEL"
+               _krel=$(printf '%s' "$KERNEL" | sed -n 's/.*\.fc\([0-9][0-9]*\).*/\1/p')
+               REL="${_krel:+--releasever=$_krel}" ;;
         *)     REL="--releasever=$KERNEL"
                # shellcheck disable=SC2086
                NVR=$(dnf $REL $KDNF repoquery --quiet --latest-limit=1 --qf '%{version}-%{release}' kernel-core 2>/dev/null | tail -1)

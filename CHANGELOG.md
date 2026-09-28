@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-09-28
+- **fix:** `KERNEL=<n-v-r>` fetches from the release the n-v-r names (`…fc44` → `--releasever=44`), not the build host's: a staged kernel golden for 7.2.7-200.fc44 failed to download on the Fedora 43 build box
 - **fix:** Staged kernel goldens (`modules`, `gpu`, `misc`) do not need stormblock: the platform builds the initramfs from the modules golden itself
 - **fix:** `tree_digest` is defined before any recipe runs: a staged golden sealed earlier in the script than its old definition (fedora-base) failed with "tree_digest: command not found"
 - **feat:** The kernel goldens (`modules`, `gpu`, `misc`) build in stage mode from `KERNEL=<n-v-r>`: Fedora's signed kernel-core/kernel-modules RPMs, signature-checked, with dnf's cache and state on the build's own drive and no `/build/cache` (the goldens are what is kept). stormcentral drives it: catch up to the newest stable kernel, then follow Fedora 60 days behind
