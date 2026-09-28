@@ -146,6 +146,7 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   11.52 install. If `vm_start_ms` fails, read vmimages/stormvm/rustkube-node logs via :9094 logs plugin.
   **12:45:** node still on but unreachable; install needs ssh until stormcentral#142 (P0). Queued --after it.
   **13:25:** #142 closed 18:09Z; no install since. Asked master-55 directly to install 11.52.
+  **13:30:** master holds it: stormcentral deploy of 585beca first, and the owner's C2NR0Q2 fix. Master messages when it starts.
 
 ### 000. 2026-09-28 — #42: retire crates/stormcos-compose
 
