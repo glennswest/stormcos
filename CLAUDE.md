@@ -118,7 +118,9 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   (no ping, no ports). Power, reinstall and SOL are the master's.
 - Checking 11.52 for consistency: its stormpump (stormcos 9b4b8d6) is the first to define and start
   stormrdp, while 11.52's spec (f2af020, stormcentral#86) has no stormrdp volume or boot mount.
-  Checking whether stormpump confines a missing volume to that one unit.
+  **Checked:** stormpump fails only that unit (retried, beacon `failed`); vmimages/stormvm start. Expect
+  one failed (stormrdp) on 11.52. Nothing to change in stormcos. Waiting on the master: power-cycle +
+  11.52 install. If `vm_start_ms` fails, read vmimages/stormvm/rustkube-node logs via :9094 logs plugin.
 
 ### 000. 2026-09-28 — #42: retire crates/stormcos-compose
 
