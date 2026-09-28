@@ -109,6 +109,14 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 000000. 2026-09-28 — #122 (registry ENOSPC): waiting on the owner's choice
+
+- Cause: the registry's blob store and uploads live on `registry-data`, a 64 MiB blank
+  (build-goldens.sh:5906). Options on #122: A) bigger blank + bigger data_slab (+~8 GB per image,
+  and unshippable until blanks can be staged and stormcentral#86 is fixed); B) grow at boot through the
+  engine's resize + resize2fs (recommended; needs stormblock to confirm a live grow reaches an
+  attached ublk device); C) sbregistry creates its own blob volume. Asked the owner 09-28.
+
 ### 00000. 2026-09-28 — owner: a stormblock with stormblock#148 for the Dell
 
 - Staged `golden-stormblock-dbfdc68551d9` (stormblock@7b8ded1: #148 intent v1 plus #209/#210), release
