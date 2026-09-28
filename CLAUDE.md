@@ -109,6 +109,13 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 00000. 2026-09-28 — owner: a stormblock with stormblock#148 for the Dell
+
+- Staged `golden-stormblock-dbfdc68551d9` (stormblock@7b8ded1: #148 intent v1 plus #209/#210), release
+  request #168. The initramfs for 7b8ded1 cannot be recorded: `blob-bc028ef519f69b41 is sealed but
+  unrecorded` (stormcentral#154, P1). After that fix: `stormcentral component initramfs --commit
+  7b8ded1`, then #168 can be picked. The owner's CoW-clone redesign of #148 is not in it.
+
 ### 0000. 2026-09-28 — #165 (P0, owner): 11.51 install failed its VM probe
 
 - 11.51's VM probe failed (`vm_start_ms` > 15 min). 11.51 lacks both #147 halves (stormpump from
