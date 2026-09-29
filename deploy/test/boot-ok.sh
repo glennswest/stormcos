@@ -36,10 +36,11 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
         self.rec()
-        n = int(read("unhealthy", "0"))
         if self.path == "/api/v1/health":
-            if n > 0:
-                open(os.path.join(work, "unhealthy"), "w").write(str(n - 1))
+            # $WORK/health: the answers to come, e.g. "bad ok bad ok ok"; then ok.
+            seq = read("health", "").split()
+            open(os.path.join(work, "health"), "w").write(" ".join(seq[1:]))
+            if seq and seq[0] == "bad":
                 return self.answer(503, {"status": "starting"})
             return self.answer(200, {"status": "ok", "auth": "required"})
         self.answer(404, {"error": "no route"})
@@ -88,7 +89,7 @@ grep -q 'nothing to mark' <<< "$OUT" || fail "no stormuefi.pallet: not said"
 [ "$(posts)" = 0 ] || fail "no stormuefi.pallet: it POSTed"
 [ ! -s "$WORK/requests" ] || fail "no stormuefi.pallet: it asked the engine anything at all"
 
-echo 0 > "$WORK/unhealthy"; echo 200 > "$WORK/mode"
+echo 200 > "$WORK/mode"
 run "marked" "$CMD"
 [ "$RC" = 0 ] || fail "200: want rc 0"
 grep -q "^POST /api/v1/pallets/$GUID/successful Bearer sekrit-token$" "$WORK/requests" || fail "200: wrong POST or no token"
@@ -101,17 +102,16 @@ run "restart, same boot" "$CMD"
 [ ! -s "$WORK/requests" ] || fail "marker: it asked the engine again"
 rm -rf "$WORK/run"
 
-echo 3 > "$WORK/unhealthy"; echo 200 > "$WORK/mode"
+# SETTLE=2, STEP=1: two good answers in a row. A bad one in between starts
+# the count again, so "ok bad ok ok" marks after the fourth check, not the third.
+echo "bad bad ok bad ok ok" > "$WORK/health"; echo 200 > "$WORK/mode"
 run "waits for health" "$CMD"
 [ "$RC" = 0 ] || fail "health: want rc 0"
-h=$(grep -c '^GET /api/v1/health' "$WORK/requests")
-[ "$h" -ge 5 ] || fail "health: marked after $h health checks; 3 failed, then 2 good ones are needed"
-first_post=$(grep -n '^POST ' "$WORK/requests" | head -1 | cut -d: -f1)
-last_bad=$(( $(grep -n '^GET /api/v1/health' "$WORK/requests" | sed -n 3p | cut -d: -f1) ))
-[ "$first_post" -gt "$last_bad" ] || fail "health: POSTed before the engine was healthy"
+h=$(sed -n '/^POST /q;p' "$WORK/requests" | grep -c '^GET /api/v1/health')
+[ "$h" = 6 ] || fail "health: marked after $h health checks; want 6 (the count restarts at every bad answer)"
 rm -rf "$WORK/run"
 
-echo 0 > "$WORK/unhealthy"; echo 404 > "$WORK/mode"
+echo 404 > "$WORK/mode"
 run "network boot" "$CMD"
 [ "$RC" = 0 ] || fail "404: want rc 0"
 grep -q 'network boot' <<< "$OUT" || fail "404: not said"
