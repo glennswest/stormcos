@@ -1981,6 +1981,24 @@ for cand in /usr/bin/busybox /bin/busybox /usr/sbin/busybox; do
     [ -x "$cand" ] && { cp "$cand" "$MNT/usr/bin/busybox"; chmod 755 "$MNT/usr/bin/busybox"; break; }
 done
 
+# boot-ok (#130): once the node has been healthy for a while, mark the boot
+# pallet it booted from successful, so stormuefi's attempt counter (0.7.0 on)
+# never runs an installed disk out of candidates. It runs in PID 1's own root,
+# with busybox, because what it needs is the host's: /proc/cmdline, where
+# stormuefi 0.8.0 names the pallet, and /run/stormblock/engine/api_token.
+# The script says what it does and why: deploy/node/boot-ok.sh.
+mkdir -p "$MNT/usr/libexec/stormcos"
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/boot-ok.sh" "$MNT/usr/libexec/stormcos/boot-ok"
+cat > "$MNT/etc/stormpump/boot.d/90-boot-ok" << 'UNIT'
+# Mark the booted pallet successful once the node is healthy (#130). Last,
+# because it waits on the node rather than anything waiting on it. It sleeps
+# once done: stormpump restarts anything that exits.
+spec    boot-ok
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/boot-ok
+start   boot-ok
+UNIT
+
 # The boot manifest. Read in lexical order, so the numbers are the order:
 # storage first, because the registry clones from it; then the registry,
 # because it is what everything later comes through; then somewhere to get in.

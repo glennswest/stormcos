@@ -85,6 +85,11 @@ case " $ONLY " in *" stormpump "*)
     listing stormpump | grep -q ' ./sbin/init$' || fail "stormpump: no /sbin/init"
     tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/15-stormcert | grep -q '^volume  stormcertdata' \
         || fail "stormpump: no 15-stormcert unit"
+    # boot-ok (#130): the unit, and the script it runs, in PID 1's root.
+    tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/90-boot-ok | grep -q '^start   boot-ok$' \
+        || fail "stormpump: no 90-boot-ok unit"
+    listing stormpump | grep -q '^-rwxr-xr-x .* ./usr/libexec/stormcos/boot-ok$' \
+        || fail "stormpump: /usr/libexec/stormcos/boot-ok missing or not executable"
     tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/40-services | grep -q '^start   stormdrive' \
         || fail "stormpump: services not started — *_BUILT read as 'built this run'"
     grep -qP '^binary\tstormpump\t' "$STAGE/manifest.tsv" || fail "no stormpump binary row"
