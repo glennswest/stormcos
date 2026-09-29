@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-09-29
+- **feat(node):** `boot-ok` (stormpump golden, `boot.d/90-boot-ok`, `deploy/node/boot-ok.sh`) marks the boot pallet the node booted from successful, once the engine has been healthy for 5 minutes. The pallet is named on the command line by `stormuefi.pallet=` (stormuefi 0.8.0, stormuefi#13). A 404 (a network boot from a fresh clone) and an older loader with no GUID mean nothing to mark; any other refusal retries. `deploy/test/boot-ok.sh` runs six cases against a stand-in engine, and `stage-build.sh` checks the unit and script are in a staged stormpump. This is the half of stormuefi 0.7.0+ that has to ship first (#130)
+
 ### 2026-09-28
 - **test:** `tools/fs-scale` measures mkfs.ext4.rs at ac2479b (bounded format memory, mkfs.ext4.rs#10) and records a finished format when the checker dies. docs/STORAGE.md: 256 TiB now formats in 1.15 GiB (was 17.6), 1 PiB formats in 154–169 s, and 1 PiB fsck aborts on its 32 GiB block map (mkfs.ext4.rs#11) (#91)
 - **fix:** `KERNEL=<n-v-r>` fetches from the release the n-v-r names (`…fc44` → `--releasever=44`), not the build host's: a staged kernel golden for 7.2.7-200.fc44 failed to download on the Fedora 43 build box

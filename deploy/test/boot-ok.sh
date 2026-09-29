@@ -18,7 +18,7 @@ DISK=6a707593-689c-4216-bd20-be94b37739b6
 echo "sekrit-token" > "$WORK/token"
 
 # The stand-in. $WORK/mode says how the next POST is answered (200/404/401),
-# $WORK/unhealthy how many health checks fail before it is healthy.
+# $WORK/health the health answers to come.
 cat > "$WORK/engine.py" << 'PY'
 import http.server, json, os, sys
 work = sys.argv[1]

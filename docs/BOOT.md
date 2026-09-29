@@ -52,6 +52,29 @@ pallet's GPT attribute bits are the ladder; stormuefi walks it highest-first.
 The command line carries the pallet name, so *which* pallet booted is confirmed
 by the running kernel rather than inferred from the loader's own log.
 
+**Counting attempts, and marking success (#130).** From stormuefi 0.7.0, a boot
+decrements the selected pallet's `tries_left` in the GPT unless the pallet is
+marked `successful`, and a pallet at 0 tries is no longer a candidate. So a disk
+booted again and again without being re-cloned (an installed node's local
+pallets, stormblock#123) needs the running node to say "this one works", or its
+fourth boot has nothing to start. From stormuefi 0.8.0 the loader ends every
+command line with `stormuefi.pallet=<partition GUID> stormuefi.disk=<disk GUID>`.
+The stormpump golden's `boot-ok` unit (`boot.d/90-boot-ok`, script
+`deploy/node/boot-ok.sh`) reads that GUID, waits until the engine has answered
+`/api/v1/health` for 5 minutes without a break, and then calls
+`POST /api/v1/pallets/<GUID>/successful` with the engine's token.
+
+- An older loader puts no GUID on the command line, and doesn't count either:
+  nothing to mark.
+- A 404 means the pallet is on no drive this node's engine holds. That is a
+  network boot from a fresh clone, whose tries start again at every claim:
+  nothing to mark.
+- Any other refusal is logged, and the unit retries a minute later.
+- A kernel that never gets the engine healthy is never marked, so its pallet
+  counts down to the one below it.
+
+Tested by `sc-build deploy/test/boot-ok.sh` against a stand-in engine.
+
 **A drive failure costs a boot attempt, not the machine.** Clone the boot pallet
 and the ESP to a second drive and each drive carries a complete bootable stack.
 With the first drive's kernel corrupted, stormuefi falls through to the clone and
