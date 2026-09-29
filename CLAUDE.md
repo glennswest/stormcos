@@ -116,6 +116,9 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   one-shot after the health gate → `POST /api/v1/pallets/{GUID}/successful` with the engine token,
   a stage test, a stormpump golden, then stormuefi ≥0.7.1 in the ESP. Nothing builds build/esp today
   (manual, root on dev); file a stormcentral ESP-golden issue with that step. No hazard while 0.6.x ships.
+  **09-29:** stormuefi#13 done in v0.8.0 (`stormuefi.pallet=`/`stormuefi.disk=` on /proc/cmdline). Doing
+  now: a boot.d one-shot `boot-ok` (health gate → POST /api/v1/pallets/<GUID>/successful), a stage
+  test that checks it, docs; then the stormcentral ESP-golden issue.
 
 ### 000000. 2026-09-28 — #122 (registry ENOSPC): waiting on the owner's choice
 
