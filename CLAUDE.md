@@ -109,6 +109,13 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 000000000000. 2026-09-30 — #66: no /bin/ps link to stormd in stormdbase goldens
+
+- `ps` is not a stormd applet: /bin/ps starts a second supervisor (spawns the start order, orphans it on
+  the bind failure, stormd#23). Doing: STORMD_APPLETS from `$STORMD_STATIC --list-commands` at build time
+  (exits before any startup), stage-build.sh checks every link is an applet and no ps; stage run;
+  stormcentral's goldens.rs APPLETS copy (service goldens) filed there.
+
 ### 00000000000. 2026-09-30 — #89: the release scripts send forge's engine token
 
 - Part 1 (the node's token) done under #104/#94: every engine caller mounts /run/stormblock ro with
