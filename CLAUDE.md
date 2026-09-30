@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000. 2026-09-30 — docs refreshed from code (#196 closed); consistency pass (#65)
+
+- README rewritten (history in docs/history/2026-08-readme.md); goldens/STORAGE/FORGE/RUNTIME/ARCHITECTURE/BOOT/
+  CLUSTER current. #197 (dm-verity, P3). Consistency pass: 7 read-only audits, findings in tmp/audit-findings.md,
+  filing on the wrong repos and linking from #65.
+
 ### 000000000000000000000000000000. 2026-09-30 — #80 closed: CRD table split exists/design; stormipmi one-node caveat
 
 ### 00000000000000000000000000000. 2026-09-30 — #79 closed: stale references fixed; README rewrite is #196 (P2)
