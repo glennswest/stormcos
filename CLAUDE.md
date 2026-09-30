@@ -113,7 +113,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - README rewritten (history in docs/history/2026-08-readme.md); goldens/STORAGE/FORGE/RUNTIME/ARCHITECTURE/BOOT/
   CLUSTER current. #197 (dm-verity, P3). Consistency pass: 7 read-only audits, findings in tmp/audit-findings.md,
-  filing on the wrong repos and linking from #65.
+  **Filed 09-30:** 25 issues + 4 existing updated; summary on #65. P1: network-operator#21, stormcentral#226, #72, #93.
 
 ### 000000000000000000000000000000. 2026-09-30 — #80 closed: CRD table split exists/design; stormipmi one-node caveat
 
