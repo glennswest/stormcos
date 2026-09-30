@@ -109,6 +109,10 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 0000000000000000000000. 2026-09-30 — #48 closed: data slab last and growable (11.34); enrol by API
+
+- Auto-enrol policy filed as stormdrive#42 (P3, opt-in). Media errors → Warning in stormdrive's monitor.
+
 ### 000000000000000000000. 2026-09-30 — #187 (new forge on pve): gated
 
 - Gate: pvetest1 installs a release (11.56 failed; #188 open). stormcos's share = forge roles as optional parts of
