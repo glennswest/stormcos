@@ -109,6 +109,12 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 00000000000000000000000. 2026-09-30 — #47 (join): waiting on the owner
+
+- Asked: (1) joined node's apiserver: stormlb VIP (rec.) / list / one master; (2) role+cluster: stormcos.toml
+  [cluster] (rec.) / boothost-keyed record / with #82. stormcert has csr/verify-pin/adopt/leave; open
+  stormcert#37 (post-adopt serving/client/renew), #15.
+
 ### 0000000000000000000000. 2026-09-30 — #48 closed: data slab last and growable (11.34); enrol by API
 
 - Auto-enrol policy filed as stormdrive#42 (P3, opt-in). Media errors → Warning in stormdrive's monitor.
