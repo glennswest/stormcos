@@ -138,17 +138,19 @@ without the start line must still boot and work.
 
 Twelve edits in two files, in the order the build reads them. `stormlb` is the
 reference implementation — it is small, it is a plain daemon, and it is
-complete. Grep it when a step is unclear.
+complete. Grep it when a step is unclear. Line numbers are not given because they drift:
+`grep -n stormlb deploy/build-goldens.sh deploy/image.toml` finds every site's
+neighbour.
 
 ### `deploy/build-goldens.sh`
 
-**1 — where the source is** (with the other `*_SRC` lines, ~:65)
+**1 — where the source is** (with the other `*_SRC` lines)
 
 ```bash
 MYTHING_SRC="${MYTHING_SRC:-/root/mything}"
 ```
 
-**2 — the components table** (~:179). `name|dir|binaries|required`. `no`
+**2 — the components table**. `name|dir|binaries|required`. `no`
 means the image still builds when this source tree is absent.
 
 ```
@@ -160,13 +162,13 @@ uncommitted work cannot be reproduced, rolled back to, or described by the
 commit the manifest records. `ALLOW_DIRTY=1` and `ALLOW_BEHIND=1` exist and
 you should not use them for anything you intend to ship.
 
-**3 — the built flag** (~:574). Read by every guard after it.
+**3 — the built flag**. Read by every guard after it.
 
 ```bash
 MYTHING_BUILT="$HAVE_mything"
 ```
 
-**4 — the boot.d stanza**, inside the stormpump golden (~:1950, beside
+**4 — the boot.d stanza**, inside the stormpump golden (beside
 stormlb's). This is what PID 1 reads to know the workload exists:
 
 ```
@@ -184,7 +186,7 @@ spec    mything
   argv      /stormd
 ```
 
-**5 — the `start` line** (~:1996). Declaring a spec does not run it.
+**5 — the `start` line**. Declaring a spec does not run it.
 
 ```bash
 [ -n "${MYTHING_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
@@ -197,7 +199,7 @@ control plane, or outside it if every node runs it — stormdrive starts
 everywhere because a node's drives are worth watching regardless; the console
 does not, because a console on every node is three consoles disagreeing.
 
-**6 — the golden, and the `else` branch** (~:4180):
+**6 — the golden, and the `else` branch**:
 
 ```bash
 if [ -n "${MYTHING_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
@@ -215,7 +217,7 @@ fi
 its golden behind and the image carries something no longer built from
 anything — which is the class of failure the build audit exists to catch.
 
-**7 — the blanks loop** (~:4351). This is what actually *cuts* the `-data` and
+**7 — the blanks loop**. This is what actually *cuts* the `-data` and
 `-logs` filesystems:
 
 ```bash
@@ -242,20 +244,20 @@ the golden a one-word name or add it to the loop by hand instead.
 
 ### `deploy/image.toml`
 
-**8, 9 — members of `system1`** (~:203):
+**8, 9 — members of `system1`**:
 
 ```toml
 { name = "mything",      role = "service", kind = "raw", file = "build/goldens/mything.img" },
 { name = "mything-logs", role = "logs",    kind = "raw", file = "build/goldens/mything-logs.img" },
 ```
 
-**10 — member of `data1`** (~:323) — *not* `system1`:
+**10 — member of `data1`** — *not* `system1`:
 
 ```toml
 { name = "mything-data", role = "data", kind = "raw", file = "build/goldens/mything-data.img" },
 ```
 
-**11 — the system slab** (~:561):
+**11 — the system slab**:
 
 ```toml
 [[slab.golden]]
@@ -267,7 +269,7 @@ name = "mything-logs"
 from = "pallet:system1/mything-logs"
 ```
 
-**12 — the data slab** (~:405) — *not* `[[slab.golden]]`:
+**12 — the data slab** — *not* `[[slab.golden]]`:
 
 ```toml
 [[data_slab.golden]]
@@ -276,7 +278,7 @@ from = "pallet:data1/mything-data"
 ```
 
 **And the cmdline.** Three mounts appended to `rd.stormblock.mount=` on the
-single `cmdline` line (~:131):
+single `cmdline` line:
 
 ```
 ,mything:/pallets/mything,mything-data:/data/mything,mything-logs:/logs/mything
@@ -325,29 +327,55 @@ like a service that is broken.
 
 ---
 
-## Check before you build
+## Check before you build, then build it through stormcentral
+
+**Check the spec and the generator's result** (after `--write`, commit and
+push first: sc-build builds what is on GitHub):
 
 ```bash
-cd stormpump && python3 deploy/check-image-spec.py    # defaults to deploy/image.toml
+sc-build 'python3 deploy/check-image-spec.py deploy/image.toml && python3 scripts/test-add-component.py'
 ```
 
-It catches the errors whose symptom names a consumer rather than the thing
-that was never created — a volume in `rd.stormblock.mount=` with no slab
-golden, a `pallet:` reference that resolves to nothing, an identity or state
-volume left in the system slab. Two of those happened in one afternoon adding
-Cilium and stormconsole, and both cost a full build and a boot to find.
+`check-image-spec.py` catches the errors whose symptom names a consumer rather
+than the thing that was never created: a volume in `rd.stormblock.mount=` with
+no slab golden, a `pallet:` reference that resolves to nothing, an identity or
+state volume left in the system slab. Two of those happened in one afternoon
+adding Cilium and stormconsole, and both cost a full build and a boot to find.
+It validates the **spec**, so it cannot tell you that you forgot step 7. The
+generator doesn't forget it.
 
-It validates the **spec**. It cannot tell you that you forgot step 7.
-
-Then:
+**Register the component in stormcentral** (#185). Service goldens are built
+by stormcentral from its component registry, not by `build-goldens.sh`'s
+`service_golden`: the registry entry is the golden's recipe (repo, binaries,
+port, health path, argv, the config text, sizes). Mirror what the generator
+wrote into `build-goldens.sh`, the same way `stormlb`'s entry mirrors its
+stanza (`stormcentral component export` shows every entry):
 
 ```bash
-ssh root@dev.g8.lo 'cd /root/stormpump && ./deploy/build-goldens.sh'
+U=--url=http://stormcentral.g8.lo
+stormcentral component add mything --repo glennswest/mything --kind service \
+    --set port=9099 --set health=/healthz --set 'binaries=["mything"]' \
+    --set golden_size=32M --set data_size=64M --set logs_size=64M $U
+stormcentral component edit mything --set 'config=…' $U   # the TOML the service reads
 ```
 
-Builds are incremental — a new component rebuilds its own golden and the
-stormpump golden whose boot.d stanza changed, not all fifty. Expect a minute
-or two, not nineteen.
+**Build its golden, then the stormpump golden that starts it:**
+
+```bash
+stormcentral component build mything $U        # golden-mything-<sha12>, release request filed
+sc-build 'ONLY=stormpump deploy/test/stage-build.sh'   # the boot.d stanza, checked (optional)
+stormcentral component stage stormpump $U      # the stormpump golden with the new stanza
+```
+
+**Shipping:** a release picks the goldens (`release compose --pick mything
+--pick stormpump`). A pallet member or slab golden **new to `image.toml`**
+reaches a release only once compose reads a current `image.toml`:
+stormcentral#86 (compose still reads the spec at the base's commit). Until then
+a new component's golden is built and recorded but not carried. Say so on its
+release request rather than expecting it on a node.
+
+Never `ssh root@dev.g8.lo`, and never build on the stormcentral VM: see the
+cross-project `CLAUDE.md`.
 
 ---
 
@@ -368,5 +396,5 @@ or two, not nineteen.
 - `docs/RUNTIME.md` §Build pipeline — the shape, one level up
 - `docs/STORAGE.md` — goldens, slabs, clones and why nothing is copied
 - `docs/CLUSTER.md` — what `start` lines mean for a node's role
-- stormcos#43 — this document, and the `add-component` generator that should
-  eventually make most of it unnecessary
+- stormcos#43 — this document, and `scripts/add-component.py`, which makes the
+  edits (`scripts/test-add-component.py` checks it against the tree)

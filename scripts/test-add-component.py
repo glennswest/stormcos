@@ -7,7 +7,7 @@ looks like, and the tree has five of those to check against. Templates that
 have drifted from the tree generate edits that build something subtly
 different from every other service, which is the failure nobody would look for.
 
-    python3 scripts/test-add-component.py [--stormpump ../stormpump]
+    python3 scripts/test-add-component.py [--build-root <stormcos checkout>]
 """
 
 import os
@@ -217,12 +217,15 @@ def test_guards(stormpump):
 
 
 def main():
-    stormpump = "../stormpump"
-    if "--stormpump" in sys.argv:
-        stormpump = sys.argv[sys.argv.index("--stormpump") + 1]
+    # The build lives in this repo since 2026-09-22 (c254575); `--build-root`
+    # (or the old `--stormpump`) points at another checkout.
+    stormpump = os.path.dirname(HERE)
+    for flag in ("--build-root", "--stormpump"):
+        if flag in sys.argv:
+            stormpump = sys.argv[sys.argv.index(flag) + 1]
     stormpump = os.path.abspath(stormpump)
     if not os.path.isfile(os.path.join(stormpump, "deploy", "build-goldens.sh")):
-        print(f"no stormpump checkout at {stormpump} — pass --stormpump", file=sys.stderr)
+        print(f"no deploy/build-goldens.sh under {stormpump}: pass --build-root", file=sys.stderr)
         return 2
     print("generates every edit, and the result still validates:")
     test_generates_and_validates(stormpump)

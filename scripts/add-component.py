@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate the edits that put a component into the node image.
 
-Adding a Rust daemon under `stormd` is twelve edits across two files in
-stormpump, most of them mechanical and three of them traps (stormcos#43). This
+Adding a Rust daemon under `stormd` is twelve edits across two files in this
+repo (deploy/build-goldens.sh, deploy/image.toml), three of them traps (stormcos#43). This
 writes them.
 
     scripts/add-component.py mything --port 9099 --health /healthz
