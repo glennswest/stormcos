@@ -2820,7 +2820,8 @@ cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 
 # stormipmi — bare-metal host management: the metal3-compatible
 # BareMetalHost controller (Redfish, IPMI 2.0), power and boot for the
-# fleet's physical machines, and (Phase 3) the always-on SOL console. It
+# fleet's physical machines, and the always-on SOL console (since stormipmi
+# v0.3.0). It
 # needs the apiserver and UDP 623 / HTTPS to the BMC networks, which is why
 # it is `profile host`. Opt-in: a cluster that manages bare metal starts it
 # on one node.
@@ -3535,10 +3536,12 @@ SBREG="${SBREG:-$(musl_bin "$REGISTRY_SRC" sbregistry)}"
 SBREG_DATA="${SBREGISTRY_DATA_DIR:-/data/sbregistry}"
 # The engine the registry writes goldens into.
 #
-# sbregistry defaults to the old stormblockmk address, so without this the
-# conversion talks to a machine that is not the appliance and comes back
-# `401 Unauthorized` — which reads as a credentials problem and is a wrong
-# host. Named, not an address, so this file does not pin one.
+# sbregistry defaults to the engine on its own loopback (`http://127.0.0.1:9090`,
+# stormblock-registry v0.21.0), and the engine the goldens go into here is
+# forge's, not the build box's, so without this export the conversion fails
+# against loopback. (Before v0.21.0 the default was the old stormblockmk
+# address, and the failure was a `401` from a machine that was not the
+# appliance.) Named, not an address, so this file does not pin one.
 export SBREGISTRY_STORMBLOCK_URL="${SBREGISTRY_STORMBLOCK_URL:-http://forge.g16.lo:9090}"
 # And the token for it (#89): sbregistry reads STORMBLOCKMK_API_TOKEN, and
 # is handed the one this build uses for the same engine.
@@ -3701,10 +3704,11 @@ golden_from_registry() {
     # because nothing downstream can tell.
     #
     # A published tag resolves to a multi-arch index, and the index to one
-    # manifest per architecture. Every pin in this file was written as the
-    # **arm64** child — `sbregistry pull` reports one manifest and picks arm64
-    # on an x86_64 host (stormblock-registry#31) — and the build was perfectly
-    # happy with it: the conversion succeeds, the clone reproduces the content
+    # manifest per architecture. The pins in this file were once written as
+    # the **arm64** child — `sbregistry pull` then reported one manifest and
+    # picked arm64 on an x86_64 host (stormblock-registry#31, fixed 2026-09-20:
+    # `SBREGISTRY_PLATFORM` now defaults to the host's own) — and the build was
+    # perfectly happy with it: the conversion succeeds, the clone reproduces the content
     # digest, the golden verifies. A golden is a filesystem, and a filesystem
     # of ARM binaries is a valid filesystem. The node would have come up with
     # a cilium agent it cannot exec, and the only thing that could have said
@@ -4394,7 +4398,6 @@ fi   # wanted modules, gpu or misc
 # The last two serve only /healthz and /metrics, over plain HTTP on 0.0.0.0
 # (rustkube's apimachinery::metrics::serve, rustkube#90), and are probed for
 # liveness there (#78).
-RUSTKUBE_VERSION="${RUSTKUBE_VERSION:-v0.7.35}"
 # fastetcd is built from source like every other component of ours, at the
 # commit the build fetched: nothing is downloaded from a release (owner,
 # 2026-09-28). Its data golden (1G, below) is headroom on top of the
@@ -4821,7 +4824,9 @@ depends_on = ["stormcert-sa"]
 # Idempotent: a pair is kept while it verifies against the CA, names the same
 # subject, matches its key and is short of 80% of its 365 days, and is
 # re-issued otherwise, so a renamed node gets a new system:node: certificate
-# at its next boot. Renewal is at boot only (stormcert#14).
+# at its next boot. Renewal is at boot only: stormcert has a long-running
+# `stormcert-agent renew` (stormcert#14), and this golden does not run it yet
+# (#119).
 #
 # `ignore`, and nothing here depends on them: a one-shot that fails under
 # ignore never satisfies a depends_on (stormd), so an apiserver waiting on one
@@ -4899,8 +4904,10 @@ depends_on = ["stormcert-init"]
 # sixty six, and the count of certificates on a node only goes up — every
 # service that gains an identity gains one of these.
 #
-# So the server runs: it holds the cluster CA, renews before expiry, and
-# exposes the API the rest of the platform asks through. `--tier cluster`
+# So the server runs: it holds the cluster CA and exposes the API the rest of
+# the platform asks through. It does **not** renew this node's certificates:
+# that is `stormcert-agent renew` (stormcert#14), not run here yet (#119), so
+# until then they are renewed only at boot. The node CA lasts 3650 days. `--tier cluster`
 # because a node is not the site: the site tier signs intermediates rarely and
 # sits on no critical path, and putting it here would make every node a root.
 #
@@ -5054,7 +5061,9 @@ CONF
                 # "renews them before they expire, drives the consumer to
                 # actually pick up the new one, and tells you when it can't".
                 # None of that ran, because the binary that does it was never
-                # shipped.
+                # shipped. Shipping it was not the whole answer: the renewing
+                # is `stormcert-agent renew`, which this golden does not run
+                # yet (#119).
                 #
                 # It is going to matter more, not less: every service added
                 # here needs its own identity, and the count only goes up.
@@ -5415,12 +5424,12 @@ if [ "$PROFILE" != storage ] && wanted coredns; then
     # Built from source like every other Storm component, so it is one golden
     # with one manifest entry naming the commit it came from — a pulled image
     # can only ever name a digest somebody else made.
-    # `USE_UPSTREAM_COREDNS=1` falls back without editing anything.
     #
-    # There is a live defect — stormcoredns#1, plugin/kubernetes reports synced
-    # and answers NXDOMAIN for every cluster.local name — and a cluster with no
-    # service discovery is not usable. The switch is here so the fallback is a
-    # decision somebody makes rather than a patch somebody reverts.
+    # There is no upstream fallback (see below). `USE_UPSTREAM_COREDNS=1` only
+    # skips stormcoredns and says so: it builds nothing in its place, so a
+    # release without a `coredns` golden has no cluster DNS. It was the switch
+    # for stormcoredns#1 (plugin/kubernetes answered NXDOMAIN for every
+    # cluster.local name), fixed in stormcoredns v0.1.1 and closed.
     if [ -d "$STORMCOREDNS_SRC" ] && [ -z "${USE_UPSTREAM_COREDNS:-}" ]; then
         echo "== stormcoredns =="
         if ( cd "$STORMCOREDNS_SRC" && cargo build --release --quiet --target "$MUSL_TRIPLE" ); then
@@ -5889,7 +5898,7 @@ else
 fi
 
 if [ -n "${STORMIPMI_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
-    # The REST API (host power, the stormview feed, later the console) on
+    # The REST API (host power, the stormview feed, the SOL console) on
     # :9097. /healthz, not /readyz: /readyz says whether its CRDs are in yet,
     # and an operator waiting on the apiserver is not a process to restart.
     # 64M: the static binary is ~16 MB and ext4 wants ~2.2x.

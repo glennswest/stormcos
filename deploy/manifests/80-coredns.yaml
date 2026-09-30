@@ -2,9 +2,14 @@
 #
 # Served by stormcoredns — CoreDNS reimplemented in Rust, same Corefile, same
 # plugin names and directives, same flags — so this manifest is the upstream
-# one and stays that way. The image falls back to upstream CoreDNS when
-# stormcoredns is not in the build, and `/coredns` resolves to whichever is
-# present.
+# one and stays that way. There is no upstream fallback: without a
+# stormcoredns build the image has no `coredns` golden (build-goldens.sh).
+# `/coredns` is a link to `/stormcoredns`, so the manifest reads the same
+# either way.
+#
+# Before adding a liveness probe on :8080 `/health`: after a reload with
+# `lameduck 5s` it stays 503 (stormcoredns#6), so a probe would restart the
+# pod after every ConfigMap edit until that is fixed.
 #
 # A cluster without DNS is one almost no workload runs on: a Service is
 # reachable by name or it may as well not have one.

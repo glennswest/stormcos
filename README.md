@@ -4,6 +4,15 @@
 node OS, storm-native from first boot. Talos/FCOS/RHCOS are not used anywhere in
 the platform.
 
+> **Read this first (2026-09-30).** The *Current state — verified* section
+> below is an audit of the **2026-08-19** artifact (Rocky 10, CRI-O, kubelet and
+> cadvisor as RPMs with systemd units). It is history, not the node today.
+> Since the stormblock pivot, a node boots stormbootx → stormuefi → pallets, runs
+> stormpump as PID 1, and runs every component as a golden (a stormd service)
+> from its system slab, with state in its data slab: see CLAUDE.md *Where things
+> stand*, [docs/BOOT.md](docs/BOOT.md), [docs/goldens.md](docs/goldens.md) and
+> `deploy/image.toml`. Rewriting this file for the current node is #196.
+>
 > **Status — 2026-08-23.** Two things are true at once and this file keeps them
 > apart. **What the last build produced** is verified below by mounting a
 > release artifact. **How an image is built from now on** changed on

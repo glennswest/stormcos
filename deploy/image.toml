@@ -252,7 +252,11 @@ members = [
 [[pallet]]
 name          = "kube1"
 kind          = "kube"
-version_label = "rustkube-0.7.35+fastetcd-1.0.7"
+# No versions in the label: rustkube and fastetcd are built from source at
+# whatever commit the build fetched, and a written-in version goes stale (it
+# said 0.7.35 and 1.0.7 while the sources were at 0.18 and 1.8, #79). Each
+# member's commit is in the release manifest.
+version_label = "rustkube+fastetcd"
 priority      = 15
 members = [
   # Each of these is stormd plus one static binary plus a config: stormd is the
