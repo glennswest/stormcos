@@ -206,7 +206,8 @@ kind = "binary"
 source = "repo:stormblock"
 run = "systemd-unit"
 
-# --- default StorageClass: stormblock-csi (kube-level stormblock control) ---
+# --- stormblock-csi: optional CSI driver (class stormblock-csi, NOT the default; stormblock-csi#23).
+# Node PVCs are the kubelet's built-in `stormblock` class (the default); this driver is not in the image. ---
 
 [[component]]
 name = "stormblock-csi"

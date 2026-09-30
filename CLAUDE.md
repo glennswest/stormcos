@@ -109,6 +109,8 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 0000000000000000000000000000. 2026-09-30 — #41 closed: PVCs are the built-in stormblock class, docs fixed
+
 ### 000000000000000000000000000. 2026-09-30 — #43: adding a component — doc current, generator tested
 
 - Doc refreshed (sc-build, stormcentral component add/build, stage stormpump, #86 caveat, no line numbers);

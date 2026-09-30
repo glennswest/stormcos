@@ -212,7 +212,7 @@ artificial wall.
 | `image-store-*` | 8 GiB | 1.4 GiB | read-only erofs preload; grows as we preload more (csi, registry, the Cilium set) |
 | `var-*` → `/var` | 32 GiB | ~0 | kubelet state, journald, and **etcd on control-plane nodes** |
 | `containers-*` → `/var/lib/containers` | 64 GiB | ~0 | image layers + container overlays; in line with OpenShift worker guidance (~40–60 GB) |
-| PVCs (stormblock-csi) | remainder (~54 GiB) | — | provisioned on demand from the same pool |
+| PVCs (built-in `stormblock` class) | remainder (~54 GiB) | — | provisioned on demand from the same pool |
 
 Virtual total is 106 GiB against a 160 GiB pool, so the fixed volumes are
 **not** overcommitted against each other — the remainder is genuine PVC space.

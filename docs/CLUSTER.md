@@ -36,7 +36,7 @@ nothing is installed, and nothing pulls at boot.
 | `rustkube-controller-manager` | controllers | control plane only |
 | `rustkube-scheduler` | scheduling | control plane only |
 | `rustkube-node` | kubelet + kube-proxy + CNI plumbing | always |
-| `stormblock-csi` | PVCs, via the engine next door | always |
+| *(no CSI driver)* | PVCs are the built-in `stormblock` StorageClass (the cluster default, `deploy/manifests/45-storageclass.yaml`): `rustkube-node`'s kubelet clones a sealed blank on the engine next door and attaches it over ublk. **No CSI driver or sidecars on a node, by design**: they'd be five upstream images pulled into every node, which §What would destroy this rules out | always, as part of `rustkube-node` |
 | `cadvisor` | container metrics | always |
 | `network-operator` | reconciles Cilium from a `Network` CR | control plane only |
 | `system-operator` | day-1 storage sizing, device claim, node events | always |
@@ -265,19 +265,24 @@ implements them rather than in a central schema repo:
 | `StormTemplate` | `stormblock-operator` | sealed filesystem templates and their standing clones |
 | `Registry`, `RegistryMirror` | registry operator *(does not exist yet)* | registry configuration and mirroring as cluster state |
 
-PVCs need no new kind: `stormblock-csi` v0.2.0 already implements the CSI
-contract against the engine's `/v1` surface, so a `PersistentVolumeClaim` works
-the moment the driver is running. The `Storm*` kinds are for the things a PVC
-cannot express — a sealed template, a standing clone, a snapshot policy.
+PVCs need no new kind and no CSI driver: the kubelet serves the built-in
+`stormblock` StorageClass itself (a CoW clone of a sealed blank, attached over
+ublk, a PV bound and reclaimed by it). `stormblock-csi` is a separate, optional
+driver with its own class, `stormblock-csi`, which is **not** the default
+(stormblock-csi#23) and is not in the image. The `Storm*` kinds are for the
+things a PVC cannot express: a sealed template, a standing clone, a snapshot
+policy.
 
 ## What is missing
 
 Repos that exist and are not yet integrated into the image:
 
-- `rustkube-node` — the node agent. Not cloned locally; no golden.
-- `network-operator`, `system-operator`, `cadvisor` — same.
-- `rustkube` v0.7.35, `fastetcd` v1.0.7, `stormblock-csi` v0.2.0 — built and
-  released, but no golden in the image.
+- `network-operator`, `system-operator`: no golden in the image yet.
+  (`rustkube-node`, `rustkube`'s control plane, `fastetcd` and `cadvisor` are
+  goldens in every image now.)
+- `stormblock-csi`: not in the image **by design**. It's an optional CSI driver
+  with its own non-default class; node PVCs are the kubelet's built-in
+  `stormblock` class.
 
 Work that does not exist anywhere yet:
 

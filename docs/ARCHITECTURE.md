@@ -233,8 +233,8 @@ image-store volume, run by kubelet from `/etc/kubernetes/manifests` on
 
 | Tier | Runtime path | Storage |
 |---|---|---|
-| **Containers** | kubelet + CRI-O (rustkube-node lineage) | image store (rspacefs) + PVCs via stormblock-csi |
-| **Full VMs** | **KubeVirt** — the standard virtualization story | PVCs via stormblock-csi (wandering RAID1) |
+| **Containers** | kubelet + CRI-O (rustkube-node lineage) | image store (rspacefs) + PVCs of the built-in `stormblock` class (the kubelet clones a sealed blank over ublk; no CSI) |
+| **Full VMs** | **KubeVirt** — the standard virtualization story | stormblock volumes cloned from goldens by stormvm (wandering RAID1); no CSI |
 | **AI-agent microVMs** | **stormfork + stormvisor-guest** — new functionality for agents; fork/boot budgets are **milliseconds**, so nothing on this path may touch the K8s API or a volume object per sandbox | two-plane model below |
 
 ### Agent microVM plane (stormfork + stormvisor-guest, decided 2026-07-16)
