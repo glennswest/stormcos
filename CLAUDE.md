@@ -119,6 +119,11 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   **09-29:** stormuefi#13 done in v0.8.0 (`stormuefi.pallet=`/`stormuefi.disk=` on /proc/cmdline). Doing
   now: a boot.d one-shot `boot-ok` (health gate → POST /api/v1/pallets/<GUID>/successful), a stage
   test that checks it, docs; then the stormcentral ESP-golden issue.
+  **09-30:** boot-ok + docs pushed (2b23906..be718e0); `sc-build deploy/test/boot-ok.sh` PASS (6 cases).
+  The stage check failed (#184): stage-build.sh predates stormcentral#128 (no tars; build-goldens asks
+  `@@NEED` and waits for a mount at `$STAGE_OUT/<name>`). Doing now: stage-build.sh plays the platform
+  (own user+mount namespace, bind-mounts each asked-for golden), checks read the directories; then
+  `ONLY=stormpump` stage run, stormpump golden, ESP-golden issue on stormcentral.
 
 ### 000000. 2026-09-28 — #122 (registry ENOSPC): waiting on the owner's choice
 
