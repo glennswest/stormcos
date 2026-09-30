@@ -23,6 +23,14 @@ kernel + initial userspace
   └── stormblock → sbregistry → stormpump
 ```
 
+**The ESP's FAT type follows its cluster count** (#188). The engine's volumes
+have 4096-byte sectors, so the 64 MiB ESP has about 16,350 clusters, and the
+FAT spec makes that FAT16 whatever the boot sector declares. `compose-release.py`
+formats it `mkfs.vfat -F 16 -S 4096 -s 1` (FAT32 only from 512 MiB) and reads
+the boot sector back to check. Until 11.53 it was `-F 32`: Linux mounted it, but
+OVMF and stormbootx read a FAT16 with no root directory and found no
+`BOOTX64.EFI`. Tested by `deploy/test/esp-fat.sh`.
+
 **There is no second boot loader.** stormuefi *is* what firmware loads, and it
 hands the machine to Linux directly. No systemd-boot, no GRUB, no chainload.
 

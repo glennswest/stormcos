@@ -40,10 +40,10 @@ def case(what, ok, detail=""):
 
 # 64 MiB, the image's ESP: FAT16 at 4K sectors.
 args = c.esp_mkfs_args(c.parse_size("64M"))
-case("64M → -F 16 -S 4096", args == "-F 16 -S 4096", args)
+case("64M → -F 16 -S 4096 -s 1", args == "-F 16 -S 4096 -s 1", args)
 p = image("esp64", 64 << 20, args)
 fat, clusters, bps = c.esp_fat(p)
-case("64M is FAT16 by its cluster count", (fat, bps) == (16, 4096) and 4085 <= clusters < 65525,
+case("64M is FAT16 by its cluster count", (fat, bps) == (16, 4096) and 16000 <= clusters < 65525,
      f"FAT{fat}, {clusters} clusters, {bps}-byte sectors")
 ok, out = fsck_clean(p)
 case("fsck.fat -n is clean", ok, "" if ok else out[-300:])

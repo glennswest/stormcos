@@ -315,12 +315,17 @@ def esp_mkfs_args(size):
     4,085 clusters it is FAT12, under 65,525 FAT16, else FAT32, whatever the
     BPB says. `-F 32` on the 64 MiB ESP made 16,384 clusters with a FAT32 BPB,
     which EDK2/OVMF and stormbootx read as a FAT16 with no root directory
-    (Linux mounts it anyway). So FAT16 below 512 MiB, where mkfs.vfat can keep
-    the count under 65,525, and FAT32 above, where it is well over; `esp_fat`
-    checks the result either way.
+    (Linux mounts it anyway). So FAT16 below 256 MiB and FAT32 from 512 MiB,
+    one sector per cluster: 64 MiB is ~16,350 clusters, the layout
+    stormbootx's espprobe booted under OVMF. `esp_fat` checks the result.
     """
-    fat = 16 if size < 512 << 20 else 32
-    return f"-F {fat} -S {ESP_SECTOR}"
+    if size < 256 << 20:
+        fat = 16
+    elif size >= 512 << 20:
+        fat = 32
+    else:
+        raise RuntimeError(f"an ESP of {size} bytes is between FAT16 and FAT32 at one {ESP_SECTOR}-byte sector per cluster; use under 256M or from 512M")
+    return f"-F {fat} -S {ESP_SECTOR} -s 1"
 
 
 def esp_fat(dev):
