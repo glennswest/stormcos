@@ -118,6 +118,7 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   finds it ($STORMBLOCK_API_TOKEN, $STORMBLOCK_TOKEN_FILE, /etc/stormblock/api_token,
   /var/lib/stormblock/api_token); none found → no header (forge is still open, 200 on /volumes 09-30).
   Test: deploy/test/engine-token.sh against a stand-in engine that requires the bearer.
+  **Done, closed 09-30** (c56a6cf): engine-token.sh + esp-fat + boot-ok PASS, stormpump stage PASS.
 
 ### 0000000000. 2026-09-30 — #78: liveness for kube-controller-manager and kube-scheduler
 
