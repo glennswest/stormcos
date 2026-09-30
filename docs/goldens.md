@@ -238,6 +238,31 @@ SSH_PUBKEY_FILE=<keys> KERNEL=keep EDITION=cilium PROFILE=sno \
   `main` (or `PIN="rustkube=<sha> …"`), stages the five goldens above and
   checks them.
 
+## The engine's token
+
+From stormblock v17 (stormblock#107) an engine answers 401 to its management
+API without `Authorization: Bearer <token>`; only health and the boot claim
+stay open. Everything here that talks to forge's engine sends one:
+`build-goldens.sh` (`gv_api`, and sbregistry's conversions through
+`STORMBLOCKMK_API_TOKEN`), `compose-release.py` and `boothost.py`,
+`publish-to-forge.sh`, `scripts/which-release.py` and `scripts/release-notes.py`.
+They find it the way stormblock's own CLI does:
+
+1. `$STORMBLOCK_API_TOKEN`
+2. the file named by `$STORMBLOCK_TOKEN_FILE`
+3. `/etc/stormblock/api_token`
+4. `/var/lib/stormblock/api_token`
+
+With none of them the scripts send no header, which an engine that still runs
+open (`require_auth = false`; forge, as of 2026-09-30) accepts. A 401 with no
+token says where to put one. `build-goldens.sh` hands the token to curl on
+stdin, so it is never in a process listing. Tested by
+`deploy/test/engine-token.sh` (#89).
+
+On a node, every caller of the local engine reads the engine's own token from
+`/run/stormblock/engine/api_token` (read-only bind of the host's
+`/run/stormblock`, `STORMBLOCK_TOKEN_FILE`; #104).
+
 ## Checking a build
 
 ```bash

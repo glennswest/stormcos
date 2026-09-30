@@ -19,17 +19,15 @@ import json
 import os
 import subprocess
 import sys
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _release_meta import components_of, version_key  # noqa: E402
+from _release_meta import components_of, engine_get, version_key  # noqa: E402
 
 ENGINE = os.environ.get("STORMBLOCK_ENGINE", "http://forge.g16.lo:9090")
 
 
 def get(path):
-    with urllib.request.urlopen(f"{ENGINE}/api/v1{path}", timeout=30) as r:
-        return json.loads(r.read().decode())
+    return engine_get(ENGINE, path)
 
 
 def releases(limit=None):

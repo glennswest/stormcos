@@ -66,10 +66,29 @@ spec_file, root, forge, esp_img = sys.argv[1:5]
 spec = tomllib.load(open(spec_file, "rb"))
 root = pathlib.Path(root)
 
-def http(method, url, data=None, ctype="application/json"):
+# The engine's token, found as stormblock's CLI finds it (stormblock#107,
+# stormcos#89; compose-release.py's engine_token). Sent to the engine only,
+# never to the registry.
+def engine_token():
+    import os
+    t = os.environ.get("STORMBLOCK_API_TOKEN", "").strip()
+    for p in ([] if t else [os.environ.get("STORMBLOCK_TOKEN_FILE"),
+              "/etc/stormblock/api_token", "/var/lib/stormblock/api_token"]):
+        try:
+            t = open(p).read().strip() if p else ""
+        except OSError:
+            t = ""
+        if t:
+            break
+    return t or None
+TOKEN = engine_token()
+
+def http(method, url, data=None, ctype="application/json", auth=False):
     req = urllib.request.Request(url, method=method, data=data)
     if data is not None:
         req.add_header("Content-Type", ctype)
+    if auth and TOKEN:
+        req.add_header("Authorization", f"Bearer {TOKEN}")
     with urllib.request.urlopen(req, timeout=600) as r:
         return r.status, r.read()
 
@@ -173,17 +192,17 @@ if not out_path:
     vol_name = f"{name}-image"
     # Idempotent: a volume of this name from an earlier publish is reused —
     # the build overwrites its contents, which is what a rebuild means.
-    status, out = http("GET", f"{engine}/api/v1/volumes")
+    status, out = http("GET", f"{engine}/api/v1/volumes", auth=True)
     vols = json.loads(out).get("items", [])
     vol = next((v for v in vols if v.get("name") == vol_name), None)
     if vol is None:
         status, out = http("POST", f"{engine}/api/v1/volumes",
                            json.dumps({"name": vol_name, "size": size,
-                                       "redundancy": "none"}).encode())
+                                       "redundancy": "none"}).encode(), auth=True)
         vol = json.loads(out)
     vid = vol["id"]
     status, out = http("POST", f"{engine}/api/v1/volumes/{vid}/attach",
-                       json.dumps({"transport": "ublk"}).encode())
+                       json.dumps({"transport": "ublk"}).encode(), auth=True)
     att = json.loads(out)
     out_path = att.get("device") or att.get("device_path") or ""
     if not out_path:
@@ -212,7 +231,7 @@ finally:
     # detach that fails is reported and not fatal — the image is built.
     if detach:
         try:
-            http("DELETE", detach)
+            http("DELETE", detach, auth=True)
         except Exception as e:
             print(f"   warning: could not detach the image volume: {e}")
 PY

@@ -11,7 +11,11 @@ from a repo. This is the grouping: 77 rows with repeats and 39 entries that
 have no commit at all, down to one line per component.
 """
 
+import json
+import os
 import re
+import urllib.error
+import urllib.request
 
 # `name@commit`, and `name@commit:fulldigest` where a stamp carries both.
 # Anything else is a tar digest or a container reference, which has no commit
@@ -48,3 +52,45 @@ def version_key(v):
         return [int(x) for x in str(v).split(".")]
     except ValueError:
         return [0]
+
+
+def engine_token():
+    """The engine's API token, found the way stormblock's own CLI finds it
+    (stormblock#107, stormcos#89): $STORMBLOCK_API_TOKEN, then the file named
+    by $STORMBLOCK_TOKEN_FILE, then /etc/stormblock/api_token, then
+    /var/lib/stormblock/api_token. None: send no header, which an engine
+    with `require_auth = false` (forge, as of 2026-09-30) still accepts."""
+    t = os.environ.get("STORMBLOCK_API_TOKEN", "").strip()
+    if t:
+        return t
+    for p in (os.environ.get("STORMBLOCK_TOKEN_FILE"), "/etc/stormblock/api_token",
+              "/var/lib/stormblock/api_token"):
+        if not p:
+            continue
+        try:
+            with open(p) as f:
+                t = f.read().strip()
+        except OSError:
+            continue
+        if t:
+            return t
+    return None
+
+
+NO_TOKEN_HINT = ("the engine wants a token: set STORMBLOCK_API_TOKEN, or "
+                 "STORMBLOCK_TOKEN_FILE, or put it in /etc/stormblock/api_token")
+
+
+def engine_get(engine, path):
+    """GET `<engine>/api/v1<path>` as JSON, with the engine token when there is one."""
+    req = urllib.request.Request(f"{engine}/api/v1{path}")
+    t = engine_token()
+    if t:
+        req.add_header("Authorization", f"Bearer {t}")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        if e.code == 401 and not t:
+            raise SystemExit(f"GET {path}: 401: {NO_TOKEN_HINT}") from None
+        raise

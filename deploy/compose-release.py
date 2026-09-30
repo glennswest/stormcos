@@ -32,12 +32,41 @@ commits and hope" is not the same thing.
 
 import argparse, hashlib, json, os, re, subprocess, sys, time, tomllib, urllib.request
 
+
+def engine_token():
+    """The engine's API token, found the way stormblock's own CLI finds it
+    (stormblock#107, stormcos#89): $STORMBLOCK_API_TOKEN, then the file named
+    by $STORMBLOCK_TOKEN_FILE, then /etc/stormblock/api_token, then
+    /var/lib/stormblock/api_token. None: send no header, which an engine
+    with `require_auth = false` (forge, as of 2026-09-30) still accepts."""
+    t = os.environ.get("STORMBLOCK_API_TOKEN", "").strip()
+    if t:
+        return t
+    for p in (os.environ.get("STORMBLOCK_TOKEN_FILE"), "/etc/stormblock/api_token",
+              "/var/lib/stormblock/api_token"):
+        if not p:
+            continue
+        try:
+            with open(p) as f:
+                t = f.read().strip()
+        except OSError:
+            continue
+        if t:
+            return t
+    return None
+
+
+NO_TOKEN_HINT = ("the engine wants a token: set STORMBLOCK_API_TOKEN, or "
+                 "STORMBLOCK_TOKEN_FILE, or put it in /etc/stormblock/api_token")
+
+
 class Engine:
     def __init__(self, base):
         self.base = base.rstrip("/")
         if "://" not in self.base:
             self.base = "http://" + self.base
         self.api = self.base + "/api/v1"
+        self.token = engine_token()
 
     def _req(self, method, path, body=None):
         url = self.api + path
@@ -45,12 +74,15 @@ class Engine:
         req = urllib.request.Request(url, data=data, method=method)
         if data:
             req.add_header("Content-Type", "application/json")
+        if self.token:
+            req.add_header("Authorization", f"Bearer {self.token}")
         try:
             with urllib.request.urlopen(req, timeout=300) as r:
                 text = r.read().decode()
                 return json.loads(text) if text else {}
         except urllib.error.HTTPError as e:
-            raise RuntimeError(f"{method} {path}: {e.code}: {e.read().decode()[:300]}") from None
+            hint = f" ({NO_TOKEN_HINT})" if e.code == 401 and not self.token else ""
+            raise RuntimeError(f"{method} {path}: {e.code}: {e.read().decode()[:300]}{hint}") from None
 
     get = lambda self, p: Engine._req(self, "GET", p)
     post = lambda self, p, b=None: Engine._req(self, "POST", p, b if b is not None else {})
@@ -747,8 +779,12 @@ def set_boothost(engine, tag, volume_name, label, deadline_s=240):
         try:
             req = _u.Request(engine.api + path, data=body, method="PUT")
             req.add_header("Content-Type", "application/json")
+            back = _u.Request(engine.api + path)
+            if engine.token:
+                for r in (req, back):
+                    r.add_header("Authorization", f"Bearer {engine.token}")
             _u.urlopen(req, timeout=20).read()
-            with _u.urlopen(engine.api + path, timeout=20) as r:
+            with _u.urlopen(back, timeout=20) as r:
                 got = json.loads(r.read().decode()).get("label")
             if got == label:
                 print(f"  boothost/{tag} -> {label}  (verified after {time.time() - start:.0f}s)")

@@ -1234,13 +1234,32 @@ gv_connect() {
     nvme connect -t tcp -a "$host" -s 4420 -n "$GOLDEN_NQN" >/dev/null 2>&1 || true
 }
 
+# The engine's token, found as stormblock's CLI finds it (stormblock#107,
+# stormcos#89): $STORMBLOCK_API_TOKEN, the file at $STORMBLOCK_TOKEN_FILE,
+# /etc/stormblock/api_token, /var/lib/stormblock/api_token. None: no header.
+engine_token() {
+    local f
+    [ -n "${STORMBLOCK_API_TOKEN:-}" ] && { printf '%s' "$STORMBLOCK_API_TOKEN"; return; }
+    for f in "${STORMBLOCK_TOKEN_FILE:-}" /etc/stormblock/api_token /var/lib/stormblock/api_token; do
+        [ -n "$f" ] && [ -s "$f" ] && [ -r "$f" ] && { tr -d '[:space:]' < "$f"; return; }
+    done
+    # None is not a failure: `token=$(engine_token)` must survive set -e.
+    return 0
+}
+
 gv_api() {
-    local method="$1" path="$2" body="${3:-}"
+    local method="$1" path="$2" body="${3:-}" token
+    local -a auth=()
+    token=$(engine_token)
+    # Through curl's config on stdin, so the token is never in argv (ps).
+    [ -n "$token" ] && auth=(-K -)
     if [ -n "$body" ]; then
-        curl -sf -X "$method" "$GOLDEN_ENGINE/api/v1$path" \
+        printf 'header = "Authorization: Bearer %s"\n' "$token" | \
+        curl -sf "${auth[@]}" -X "$method" "$GOLDEN_ENGINE/api/v1$path" \
             -H 'Content-Type: application/json' -d "$body"
     else
-        curl -sf -X "$method" "$GOLDEN_ENGINE/api/v1$path"
+        printf 'header = "Authorization: Bearer %s"\n' "$token" | \
+        curl -sf "${auth[@]}" -X "$method" "$GOLDEN_ENGINE/api/v1$path"
     fi
 }
 
@@ -3521,6 +3540,12 @@ SBREG_DATA="${SBREGISTRY_DATA_DIR:-/data/sbregistry}"
 # `401 Unauthorized` — which reads as a credentials problem and is a wrong
 # host. Named, not an address, so this file does not pin one.
 export SBREGISTRY_STORMBLOCK_URL="${SBREGISTRY_STORMBLOCK_URL:-http://forge.g16.lo:9090}"
+# And the token for it (#89): sbregistry reads STORMBLOCKMK_API_TOKEN, and
+# is handed the one this build uses for the same engine.
+if [ -z "${STORMBLOCKMK_API_TOKEN:-}" ] && _t=$(engine_token) && [ -n "$_t" ]; then
+    export STORMBLOCKMK_API_TOKEN="$_t"
+fi
+unset _t
 # The one place a released image version is stated.
 PINS="${PINS:-$(cd "$(dirname "$0")" && pwd)/pinned-images.txt}"
 
