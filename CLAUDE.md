@@ -109,6 +109,14 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 00000000. 2026-09-30 — #188 (P0, owner): the release ESP as FAT16
+
+- compose-release.py formats the ESP `mkfs.vfat -F 32` on a 4K volume: 16,384 clusters, which the FAT
+  spec reads as FAT16, so OVMF and stormbootx find no root dir. Fix: pick the FAT type by cluster count
+  at 4K sectors (64 MiB → `-F 16 -S 4096`), a new volume name so the base's bad `esp-<hash>` is not
+  reused, a BPB check after formatting, a test (`deploy/test/esp-fat.sh`). Composing the new base is the
+  master's; say so on #188.
+
 ### 0000000. 2026-09-28 — #130 (mark boot pallet successful): blocked on stormuefi#13 (P1)
 
 - The node cannot tell which pallet stormuefi booted, and content matching is unsafe (same cmdline in
@@ -124,6 +132,9 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   `@@NEED` and waits for a mount at `$STAGE_OUT/<name>`). Doing now: stage-build.sh plays the platform
   (own user+mount namespace, bind-mounts each asked-for golden), checks read the directories; then
   `ONLY=stormpump` stage run, stormpump golden, ESP-golden issue on stormcentral.
+  **Done 09-30:** harness fixed (f9972af, 9b85289; #184/#189 closed), `ONLY=stormpump` stage PASS at 9b85289
+  (boot-ok unit + script checked), golden-stormpump-aab275f82f3d (release request #136), ESP golden filed
+  as stormcentral#215 (P1). Left for #130: comment + `stormcentral shipped`. Paused for #188 (P0, owner).
 
 ### 000000. 2026-09-28 — #122 (registry ENOSPC): waiting on the owner's choice
 
