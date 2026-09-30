@@ -35,7 +35,7 @@ OUT="$WORK/out"
 # mounts first, or their directories are busy.
 cleanup() {
     local d
-    for d in "$OUT"/*; do umount "$d" 2>/dev/null || true; done
+    for d in "$OUT"/*; do umount "$d" 2>/dev/null || umount -l "$d" 2>/dev/null || true; done
     rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -290,7 +290,7 @@ PY
                 a=$(curl -sf "http://127.0.0.1:$2/healthz") && { echo "$a"; break; }
                 sleep 0.2
             done
-            kill $pid 2>/dev/null' _ "$OUT/rustkube-$comp/usr/bin/kube-$comp" "$h" "$WORK/$comp.log" || true)
+            kill $pid 2>/dev/null; wait $pid 2>/dev/null' _ "$OUT/rustkube-$comp/usr/bin/kube-$comp" "$h" "$WORK/$comp.log" || true)
         [ "$ans" = ok ] || fail "$comp: :$h/healthz answered '$ans' (#78): $(tail -5 "$WORK/$comp.log")"
         echo "   $comp: :$h/healthz → $ans"
     esac
