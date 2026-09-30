@@ -109,6 +109,11 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 00000000000000000000000000. 2026-09-30 — #44: identity-survives.sh for the reinstall check
+
+- record/compare through the APIs (CA fp, old SA token via TokenReview, control ConfigMap, slabs). The reinstall
+  itself (ordinary install over a running node, not a wipe) is the master's; tie-in stormcentral#225.
+
 ### 0000000000000000000000000. 2026-09-30 — #45: build-time half fixed; runtime check is #49
 
 - 11.50: binary/golden/initramfs all stormblock@e00a1b0 (INITRD_PROV). sc verify = front to #49's verifier.

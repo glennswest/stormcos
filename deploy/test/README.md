@@ -62,3 +62,16 @@ mounted filesystem on the node.
 | `check-metrics.sh` | every metrics endpoint a node should serve answers with Prometheus samples; gaps name their issue (#64, docs/METRICS.md) |
 | `ironprom-node.sh` | ironprom accepts the node's scrape config, and (with `NODE`) the jobs that serve today are up through it (#64) |
 | `check-boot-starts.py` | every `start` line in stormpump's boot.d names goldens the profile's image spec mounts; run by `stage-build.sh` on the staged stormpump (`PROFILE=storage` for the appliance) (#77) |
+
+## A reinstall keeps the node's identity (#44)
+
+`identity-survives.sh record <node> <state.json>` before installing a release
+over a node the ordinary way (not a wipe), and `compare <node> <state.json>`
+after. It uses the node's APIs only and checks four things: the node CA's
+sha256 fingerprint (`kube-root-ca.crt`); a ServiceAccount token minted before
+still passing TokenReview (the signing key; tokens last 24 h); a hand-written
+ConfigMap in fastetcd's data volume; and the engine reporting a `system` and a
+`data` slab (with `STORMBLOCK_API_TOKEN`). It prints the fingerprints to paste
+into the issue. `identity-survives-test.sh` checks the script against a
+stand-in apiserver: a kept identity passes; a re-minted CA, a new signing key,
+a lost control and one slab each fail.
