@@ -109,6 +109,12 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 000000000. 2026-09-30 — #30 (installed-version marker): waiting on the owner
+
+- Since stormbootx#19 (boot intent, stormblock#148) nothing decides a boot from it, and #130's boot-ok marks
+  the booted pallet successful in the GPT. Asked the owner on #30: close as superseded (recommended), P3
+  informational, or keep as written. `needs-owner` set. Nothing built.
+
 ### 00000000. 2026-09-30 — #188 (P0, owner): the release ESP as FAT16
 
 - compose-release.py formats the ESP `mkfs.vfat -F 32` on a 4K volume: 16,384 clusters, which the FAT
