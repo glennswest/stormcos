@@ -135,6 +135,9 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   **Done 09-30** (a60b71e, 659321a, 50f9fad): esp-fat.sh PASS on dev (64M → FAT16, 16,363 clusters, fsck
   clean; old -F 32 refused). stormcentral's base import recomputes the old ESP name and would re-carry the
   bad ESP: stormcentral#216 (P0). #188 proposed --after it; then the master composes a base, retests pvetest1.
+  **09-30 later:** stormcentral#216 closed (062d010: import reads the ESP from the base's disk, refuses the
+  FAT32). stormcos side done; `stormcentral shipped` run; master-a2 messaged to compose + import a base and
+  install pvetest1. Close #188 on the pvetest1 result.
 
 ### 0000000. 2026-09-28 — #130 (mark boot pallet successful): blocked on stormuefi#13 (P1)
 
