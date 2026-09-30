@@ -98,9 +98,12 @@ j = json.loads(sys.argv[1]); print(j["name"], j["kind"], j.get("from", "-"))' "$
         echo "platform: $name ($kind) at $d" >&2
     done
 }
+mkfifo "$WORK/stderr"
+platform < "$WORK/stderr" &
+PLATFORM=$!
 ONLY="$ONLY" STAGE_DIR="$STAGE" STAGE_OUT="$OUT" SSH_PUBKEY_FILE="$WORK/keys" \
-    KERNEL=keep EDITION=cilium PROFILE="$PROFILE" deploy/build-goldens.sh 2> >(platform)
-wait $!
+    KERNEL=keep EDITION=cilium PROFILE="$PROFILE" deploy/build-goldens.sh 2> "$WORK/stderr"
+wait "$PLATFORM"
 
 fail() { echo "FAIL: $*"; exit 1; }
 # A golden's tree, one line per path: mode, owner/group, ./path — the shape
