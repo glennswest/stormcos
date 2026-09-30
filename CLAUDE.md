@@ -109,6 +109,11 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 000000000000000000. 2026-09-30 — #51 closed: system tests = stormcos_qa suites + stormcentral runner
+
+- Gaps filed: stormcos_qa#34 (P1 smoke: nodes Ready, kube-system pods Running), #35 (P2 pod DNS + Service),
+  stormcentral#225 (P2 release swap N→N+1→N, claim survives power cycle). Rest mapped on #51.
+
 ### 00000000000000000. 2026-09-30 — #52: build VMs from a buildbox golden — owned elsewhere
 
 - App+db = stormcentral; per-build drive (owner 09-28) covers "nothing kept"; golden = buildbox2 (#2/#3 P0,
