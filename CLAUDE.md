@@ -109,6 +109,11 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 0000000000000000000000000. 2026-09-30 — #45: build-time half fixed; runtime check is #49
+
+- 11.50: binary/golden/initramfs all stormblock@e00a1b0 (INITRD_PROV). sc verify = front to #49's verifier.
+  Proposed --after #49 (waiting on the owner).
+
 ### 000000000000000000000000. 2026-09-30 — #46 closed: VMs are keyed (boothost/pvetest1)
 
 - BOOT.md rewritten for today's keying (media tag → DNS name → boothost/default by MAC → serial). microdns#14
