@@ -272,6 +272,14 @@ for comp in controller-manager scheduler; do
         cfg=$(golden_cat rustkube-$comp ./etc/stormd/config.toml)
         grep -q "\"--client-certificate\", \"/data/stormcert/kube-$comp.crt\"" <<< "$cfg" || fail "$comp: no client certificate"
         grep -q "\"--client-key\", \"/data/stormcert/kube-$comp.key\"" <<< "$cfg" || fail "$comp: no client key"
+        # Liveness on its own /healthz (#78): 10257 and 10259, as rustkube serves them.
+        case "$comp" in controller-manager) h=10257 ;; scheduler) h=10259 ;; esac
+        CFG="$cfg" python3 - "$h" << 'PY' || fail "$comp: no liveness probe on :$h/healthz (#78)"
+import os, sys, tomllib
+c = tomllib.loads(os.environ["CFG"])
+l = c["process"][0].get("liveness", {})
+assert l.get("type") == "http" and l.get("url") == f"http://127.0.0.1:{sys.argv[1]}/healthz", l
+PY
     esac
 done
 case " $ONLY " in *" rustkube-node "*)

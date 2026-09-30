@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-09-30
+- **feat:** kube-controller-manager and kube-scheduler have a liveness probe: stormd probes their own `/healthz` on `127.0.0.1:10257` and `:10259` (plain HTTP, as rustkube serves it) and restarts a process that stops answering. The comments that said they listen on nothing are corrected; `stage-build.sh` checks the probe (#78)
 - **fix:** The release ESP is a valid FAT for its size (#188, P0). `compose-release.py` formatted the 64 MiB ESP `mkfs.vfat -F 32` on a 4096-byte-sector volume: 16,384 clusters under a FAT32 boot sector, which UEFI firmware (OVMF, the X9 blades) and stormbootx read as FAT16 with no root directory, so nothing booted. It is now FAT16 (`-F 16 -S 4096 -s 1`; FAT32 only from 512 MiB), the boot sector is read back and a type that disagrees with the cluster count is refused, and the format is part of the ESP volume's name so the old `esp-<hash>` is never reused. `deploy/test/esp-fat.sh` checks it; a new base must be composed to carry it
 - **fix(test):** `deploy/test/stage-build.sh` works again after the tar-less stage build (stormcentral#128): it stands in for the platform, answering each `@@NEED` with a directory bind-mounted at `$STAGE_OUT/<name>` in a user and mount namespace of its own (no root), and its checks read the goldens' trees, check each fits its asked-for size, and recompute the content digest. fedora (a clone of fedora-base) needs `STAGE_IN` and leaves the default `ONLY` (#184, #130)
 

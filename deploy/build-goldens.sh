@@ -4353,13 +4353,12 @@ fi   # wanted modules, gpu or misc
 #
 #   fastetcd           2379 client, 2380 peer      stormd API 9081
 #   apiserver          6443                        stormd API 9082
-#   controller-manager -                           stormd API 9083
-#   scheduler          -                           stormd API 9084
+#   controller-manager 10257 /healthz, /metrics    stormd API 9083
+#   scheduler          10259 /healthz, /metrics    stormd API 9084
 #
-# The last two listen on nothing, so there is no liveness probe to write: a
-# probe against a port that does not exist would fail forever and restart a
-# healthy process. Restart-on-exit still covers them, which is the whole of
-# what can honestly be known about a process with no interface.
+# The last two serve only /healthz and /metrics, over plain HTTP on 0.0.0.0
+# (rustkube's apimachinery::metrics::serve, rustkube#90), and are probed for
+# liveness there (#78).
 RUSTKUBE_VERSION="${RUSTKUBE_VERSION:-v0.7.35}"
 # fastetcd is built from source like every other component of ours, at the
 # commit the build fetched: nothing is downloaded from a release (owner,
@@ -5086,9 +5085,10 @@ STRICT
         echo "   MISSING: $bin"
     fi
 
-    # Neither of these listens on anything, so neither gets a liveness probe.
-    # They do get a ready probe against the apiserver: starting before it is up
-    # means a leader election against nothing.
+    # Each serves /healthz and /metrics on its upstream port, 10257 and 10259,
+    # plain HTTP, and is probed for liveness there (#78). They also get a ready
+    # probe against the apiserver: starting before it is up means a leader
+    # election against nothing.
     for comp in controller-manager scheduler; do
         wanted "rustkube-$comp" || continue
         echo "== rustkube-$comp =="
@@ -5098,8 +5098,8 @@ STRICT
             continue
         fi
         case "$comp" in
-            controller-manager) port=9083 ;;
-            scheduler)          port=9084 ;;
+            controller-manager) port=9083; health=10257 ;;
+            scheduler)          port=9084; health=10259 ;;
         esac
         stage=$(mktemp -d); stormdbase_stage "$stage"
         cp "$bin" "$stage/usr/bin/kube-$comp"; chmod 755 "$stage/usr/bin/kube-$comp"
@@ -5131,6 +5131,15 @@ on_exit = "restart"
 # But it waits on loopback: what has to be up before this starts is the
 # apiserver on this machine.
 ready_probe = { type = "http", url = "https://127.0.0.1:6443/healthz", interval_secs = 2 }
+
+# Its own /healthz, on loopback: is this process alive, not can the cluster
+# reach it. It answers whether or not this instance holds the lease, so a
+# standby is not restarted for being a standby. If rustkube#90 moves the
+# listener to TLS, this follows it.
+[process.liveness]
+type = "http"
+url = "http://127.0.0.1:$health/healthz"
+initial_delay_secs = 10
 CONF
         golden_stormd "rustkube-$comp" 64M "$stage" "rustkube@$(src_commit rustkube)"
     done
