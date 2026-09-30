@@ -115,6 +115,9 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   the bind failure, stormd#23). Doing: STORMD_APPLETS from `$STORMD_STATIC --list-commands` at build time
   (exits before any startup), stage-build.sh checks every link is an applet and no ps; stage run;
   stormcentral's goldens.rs APPLETS copy (service goldens) filed there.
+  **Done, closed 09-30** (1af257b): stage PASS (63 links, no ps); control-plane goldens *-0c9e35e65ee5
+  (#161-#163). fastetcd not restaged: stormcentral#218 (P1, exported leftover after a restart). Service
+  goldens: stormcentral#17.
 
 ### 00000000000. 2026-09-30 — #89: the release scripts send forge's engine token
 
