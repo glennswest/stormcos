@@ -109,6 +109,12 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 00000000000000000000. 2026-09-30 — #49 (sectionsystems): waiting on the owner
+
+- Asked: its own repo/component (recommended) vs a stormcos crate in the stormpump golden. Found: manifest golden
+  digests are whole-device sha256 (read the ro clone's ublk device); blank data goldens can't be verified; the
+  engine has no digest endpoint; processes/events need host /proc and a node identity (#76). Nothing built.
+
 ### 0000000000000000000. 2026-09-30 — #50: the churn test is stormcos_qa's long suite (never run yet)
 
 - VM + container waves with drain and per-drain census (fails at first growth). Gaps filed stormcos_qa#36 (slab
