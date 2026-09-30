@@ -114,7 +114,8 @@ power-cycles; the node is back on its own disk about 12 minutes later.
 - compose-release.py compares the build's kernel with the newest earlier release's (manifest `vmlinuz`
   entry) and refuses a difference without `--kernel <v>`; drops the duplicate spec-labelled `kernel`
   manifest entry. deploy/test/kernel-move.sh. forge's manifests: 11.28 6.17.1, 11.29 7.2.5, 11.30 6.17.1,
-  11.31 7.2.5. stormcentral's compose moves kernels only by picks (explicit); asked there to show it.
+  11.31 7.2.5. stormcentral's compose moves kernels only by explicit kernel picks, already consistent.
+  **Done, closed 09-30** (13d2247): kernel-move.sh PASS on dev.
 
 ### 0000000000000. 2026-09-30 — #57: kernel pallet labelled from its kernel
 
