@@ -109,6 +109,12 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 000000000000000000000. 2026-09-30 — #187 (new forge on pve): gated
+
+- Gate: pvetest1 installs a release (11.56 failed; #188 open). stormcos's share = forge roles as optional parts of
+  the normal image, after stormblock#206 (engine forge mode); recommended a declared role in stormcos.toml read by
+  stormpump. The VM, rebuild and cutover are the master's/stormcentral's. Proposed --after #188, stormblock#206.
+
 ### 00000000000000000000. 2026-09-30 — #49 (sectionsystems): waiting on the owner
 
 - Asked: its own repo/component (recommended) vs a stormcos crate in the stormpump golden. Found: manifest golden
