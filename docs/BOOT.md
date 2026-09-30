@@ -235,33 +235,40 @@ A machine has to be told, and the honest question is where that decision lives.
 It is a fleet decision — *this box runs 10.22* — so it belongs next to the
 images, not in the network.
 
-It is keyed on the machine's **identity**, which the node reads for itself from
-SMBIOS in this order:
+It is keyed on the machine's **name**. stormbootx works it out before anything
+boots and claims `boothost/<name>`, in this order (stormbootx `src/dnsname.rs`,
+`src/universal.rs`, `src/registry.rs`; stormblock#199, #200):
 
-| | where | who has one |
+| | the name | where it comes from |
 |---|---|---|
-| 1 | SMBIOS type 1 **serial** — `/sys/class/dmi/id/product_serial` | a Dell: this *is* the service tag |
-| 2 | SMBIOS type 1 **UUID** — `/sys/class/dmi/id/product_uuid` | every hypervisor sets one |
-| 3 | nothing — the boot stops and says so | |
+| 1 | a **tag stated on the boot media** (`tag =`) | a person wrote it there |
+| 2 | its **DNS name**, first label (`stormblock1.g16.lo` → `boothost/stormblock1`) | DHCP option 12 from the lease; else the PTR of its address, asked over TCP of the lease's DNS server |
+| 3 | **`boothost/default`, claimed with its MAC** (`{"mac", "serial"}`) | no name from 1 or 2: the engine gives it its own clone of the default release, recorded as host `mac-<hex>` until someone names it; the same MAC gets the same host back |
+| 4 | its **SMBIOS serial** (`/sys/class/dmi/id/product_serial`) | only against an engine too old for 3 (stormblock ≤ 19.3.0) |
 
-Serial first, so a name somebody assigned wins over a generated one:
-`boothost/stormcos-flow-1` is readable in a list and
-`boothost/28bae105-e4e5-4a83-99ff-f20f0aecde8e` is not.
+A claim under a name also carries the MAC and serial, so the engine can tie a
+name it hasn't seen to a host it already knows by either. stormcentral names
+its machines by DNS and keeps service tags and serials as their aliases
+(stormcentral#92). On forge, a machine first claimed under its tag keeps that
+synonym until it's renamed: on 2026-09-30 the Dell is still `boothost/C2NR0Q2`,
+and the pve VM is `boothost/pvetest1`.
 
-**Not a MAC**, on purpose. A MAC identifies one of the machine's network cards
-rather than the machine: a box with two NICs has two identities, and replacing
-a card changes who the machine is for no reason anybody would expect. The
-serial and the UUID are both one per machine and survive a card being swapped.
+**Why a name and a MAC, not the serial.** Serials are not unique: seven of the
+eight Supermicro MicroCloud nodes report the chassis serial, and a
+serial-keyed claim would boot all seven as one machine. A DNS name is the
+site's own decision about which machine is which, and the MAC (the lowest
+valid unicast MAC across every NIC, so it's the same on every boot of the same
+hardware) is the one identifier a machine has before anyone has named it.
 
-Placeholder serials — `Not Specified`, `Default string`, `To Be Filled By
-O.E.M.` — are rejected rather than used. They are what firmware writes when it
-has nothing to say, and every VM from one hypervisor answering the same string
-would have them claiming each other's images.
+**The name source today** (2026-09-30): microdns does not send option 12 yet
+(microdns#14), so on g16 a machine is named by its PTR (`192.168.30.2 →
+stormblock1.g16.lo`). The same chain names the running node, in stormblock's
+initramfs (stormblock#238, stormcos#191).
 
-**Giving a VM a readable key.** Proxmox sets only a UUID, so a VM boots on
-rule 2 with no configuration at all. To get a name instead, put it in the same
-field a service tag occupies on hardware — then nothing on the node special-
-cases virtualisation:
+**A VM** is named the same way, by its DHCP reservation and DNS, and needs
+nothing special: `pvetest1` is `boothost/pvetest1`. stormcentral also gives
+each pve test VM an SMBIOS serial (`serial=PVETEST1`), as an alias. To give a
+VM a serial by hand, put it where a service tag lives on hardware:
 
 ```
 qm set <id> --smbios1 uuid=<its existing uuid>,serial=$(printf %s <name> | base64),base64=1
