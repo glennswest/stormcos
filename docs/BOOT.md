@@ -23,6 +23,13 @@ kernel + initial userspace
   └── stormblock → sbregistry → stormpump
 ```
 
+**A kernel pallet is labelled with its kernel** (#57). stormuefi prints each
+pallet's `version_label` in its boot ladder, and stormupgrade compares them. A
+pallet carrying a kernel takes its label from the kernel the build packed, the
+`kernel <uname -r>` row of `build/manifest.tsv`, less the arch (`7.2.5-100.fc43`).
+`compose-release.py` refuses a spec label that disagrees, and `image.toml`
+gives the boot pallet none. Tested by `deploy/test/pallet-label.sh`.
+
 **The ESP's FAT type follows its cluster count** (#188). The engine's volumes
 have 4096-byte sectors, so the 64 MiB ESP has about 16,350 clusters, and the
 FAT spec makes that FAT16 whatever the boot sector declares. `compose-release.py`

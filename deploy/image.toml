@@ -29,7 +29,9 @@ from_dir = "build/esp"          # BOOTX64.EFI = stormuefi
 [[pallet]]
 name          = "kernel1"
 kind          = "boot"
-version_label = "6.17.1-300.fc43"
+# No version_label: compose labels a pallet that carries a kernel with that
+# kernel's version, from the build's manifest (#57). A hand-written one said
+# 6.17.1-300.fc43 while the pallet booted 7.2.5; compose refuses a mismatch.
 priority      = 15
 members = [
   { name = "kernel",    role = "kernel",    kind = "kernel",    file = "build/vmlinuz" },

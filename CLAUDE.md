@@ -109,6 +109,13 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 0000000000000. 2026-09-30 — #57: kernel pallet labelled from its kernel
+
+- compose-release.py derives a kernel pallet's version_label from manifest.tsv's `kernel <uname -r>` row and
+  refuses a spec label that disagrees; image.toml/image-storage.toml drop kernel1's stale 6.17.1 label.
+  deploy/test/pallet-label.sh. stormcentral's compose (today's releases) copies image.toml's label:
+  stormcentral#219 (P2). #57 proposed --after it.
+
 ### 000000000000. 2026-09-30 — #66: no /bin/ps link to stormd in stormdbase goldens
 
 - `ps` is not a stormd applet: /bin/ps starts a second supervisor (spawns the start order, orphans it on

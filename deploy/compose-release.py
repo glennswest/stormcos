@@ -631,6 +631,49 @@ def slab_volume(engine, spec, section, role, name, size, blob_of, version, editi
     return r["id"], r.get("virtual_size_bytes", size)
 
 
+def kernel_version(build_root):
+    """The kernel this build packs, as the build recorded it (#57).
+
+    build-goldens.sh records `build/vmlinuz` in `build/manifest.tsv` as a
+    `kernel` row whose provenance is `kernel <uname -r>`. The architecture
+    suffix is dropped, so the label reads like a package's version-release
+    (`7.2.5-100.fc43`). None when the build recorded no kernel.
+    """
+    tsv = os.path.join(build_root, "build", "manifest.tsv")
+    if not os.path.exists(tsv):
+        return None
+    for line in open(tsv, encoding="utf-8"):
+        parts = line.rstrip("\n").split("\t")
+        if len(parts) > 4 and parts[0] == "kernel":
+            m = re.search(r"(?:^|\s)kernel (\S+)", parts[4])
+            if m:
+                return re.sub(r"\.(x86_64|aarch64)$", "", m.group(1))
+    return None
+
+
+def pallet_label(pallet, kver):
+    """A pallet's version label (#57).
+
+    A pallet that carries a kernel is labelled with that kernel's version,
+    taken from what the build packed rather than from the spec: a label
+    written by hand in image.toml said 6.17.1-300.fc43 for weeks while the
+    pallet booted 7.2.5, and stormuefi's boot ladder, an operator and
+    stormupgrade all read the label. A spec label that disagrees is refused,
+    so the two cannot drift silently again. Any other pallet keeps its spec
+    label.
+    """
+    label = pallet.get("version_label")
+    if not any(m.get("role") == "kernel" for m in pallet.get("members", [])):
+        return label
+    if not kver:
+        raise RuntimeError(f"pallet {pallet['name']} carries a kernel, and build/manifest.tsv records "
+                           "no kernel version to label it with")
+    if label and label != kver:
+        raise RuntimeError(f"pallet {pallet['name']}: the spec labels it {label}, and the kernel it "
+                           f"carries is {kver}. Drop version_label: a kernel pallet is labelled from its kernel")
+    return kver
+
+
 def manifest_entries(build_root, spec):
     """What is *in this release*, digest by digest.
 
@@ -974,6 +1017,15 @@ def main():
     else:
         composed = list(spec.get("pallet", []))
 
+    # Every label settled before any pallet is written: a spec that
+    # mislabels a kernel stops the compose here, not half-way (#57).
+    kver = kernel_version(args.build_root)
+    try:
+        for p in composed:
+            pallet_label(p, kver)
+    except RuntimeError as e:
+        sys.exit(str(e))
+
     print("== pallets, composed over those volumes ==")
     pallet_vols = {}
     pallet_sizes = {}
@@ -1045,8 +1097,9 @@ def main():
         # composed at compose time — the release manifest's mount — was
         # dropped exactly this way, and it took a node that could not find
         # /etc/stormcos/release to notice.
+        label = pallet_label(p, kver)
         h = hashlib.sha256()
-        h.update(f"{p['name']}\0{p.get('kind')}\0{p.get('version_label')}\0".encode())
+        h.update(f"{p['name']}\0{p.get('kind')}\0{label}\0".encode())
         for part in digest_parts:
             h.update(part.encode())
             h.update(b"\0")
@@ -1063,7 +1116,7 @@ def main():
             "name": pname,
             "pallet": p["name"],
             "kind": p.get("kind"),
-            "version_label": p.get("version_label"),
+            "version_label": label,
             "members": members,
             "sealed": True,
             **placement(engine),
