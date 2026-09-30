@@ -138,6 +138,24 @@ pallets and slabs, deriving the kernel cmdline mount list from what it actually
 composed. Edition filtering is applied on **every** pass over the spec — a
 missed one shipped a cilium release that claimed a flowsdn golden.
 
+**The kernel does not move unless asked** (#56). Before writing anything,
+compose reads the kernel this build packs (`build/manifest.tsv`, `kernel
+<uname -r>`) and the kernel of the newest earlier published release (its
+manifest's `vmlinuz` entry), and refuses a difference unless `--kernel
+<version>` names the kernel being composed:
+
+```
+kernel 6.17.1-300.fc43, and the previous release 11.29 ran 7.2.5-100.fc43: a kernel
+change nobody asked for. --kernel 6.17.1-300.fc43 to move deliberately, or build
+with KERNEL=7.2.5-100.fc43 to stay
+```
+
+11.29 and 11.30 went 7.2.5 → 6.17.1 → 7.2.5 this way when the build moved
+hosts, and nothing said so. The build already refuses modules that do not
+match its own kernel; this is the same refusal one release up. The boot
+pallet is labelled with that kernel too (#57). Tested by
+`deploy/test/kernel-move.sh`.
+
 ## Editions
 
 `EDITION=cilium` (default) or `EDITION=flowsdn` selects the pod network.

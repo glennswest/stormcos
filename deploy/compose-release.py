@@ -651,6 +651,68 @@ def kernel_version(build_root):
     return None
 
 
+def _kernel_of_manifest(manifest):
+    """A published release's kernel, from its manifest's `kernel` entry: the
+    build's `kernel <uname -r>` provenance, or failing that the entry's
+    `version` (older releases), arch dropped. None when it has none."""
+    kernels = [e for e in manifest or [] if e.get("kind") == "kernel"]
+    # The build's own record first: releases up to 11.5x also carry a second
+    # `kernel` entry whose `version` is the spec's hand-written label (#57).
+    for e in kernels:
+        m = re.search(r"(?:^|\s)kernel (\S+)", str(e.get("provenance", "")))
+        if m:
+            return re.sub(r"\.(x86_64|aarch64)$", "", m.group(1))
+    for e in kernels:
+        if e.get("version"):
+            return re.sub(r"\.(x86_64|aarch64)$", "", str(e["version"]))
+    return None
+
+
+def previous_kernel(engine, version, look=10):
+    """(release, kernel) of the newest published release before `version`
+    that records a kernel, or (None, None)."""
+    def key(v):
+        try:
+            return [int(x) for x in str(v).split(".")]
+        except ValueError:
+            return [0]
+    d = engine.get("/releases")
+    items = d.get("items", d if isinstance(d, list) else [])
+    versions = sorted({str(r.get("version")) for r in items if r.get("version")}, key=key, reverse=True)
+    versions = [v for v in versions if key(v) < key(version)][:look]
+    for v in versions:
+        d = engine.get(f"/releases/{v}")
+        k = _kernel_of_manifest(d.get("release", d).get("manifest"))
+        if k:
+            return v, k
+    return None, None
+
+
+def kernel_move(built, prev_release, prev_kernel, asked):
+    """Refuse a kernel the release did not ask for (#56).
+
+    11.29 and 11.30 shipped 6.17.1 after 11.28 ran 7.2.5: the build had moved
+    to a box whose module tree was older, and nothing compared a release's
+    kernel with the one before it. The build already refuses modules that do
+    not match its own kernel; this is the same refusal one level up. A move is
+    allowed only when `--kernel` names the kernel being composed. Returns the
+    line to print; raises RuntimeError to stop.
+    """
+    if not built:
+        raise RuntimeError("build/manifest.tsv records no kernel, so this release's kernel cannot be checked")
+    if asked and asked != built:
+        raise RuntimeError(f"--kernel {asked}, and the build packs {built}")
+    if not prev_kernel:
+        return f"kernel {built} (no earlier release records one)"
+    if built == prev_kernel:
+        return f"kernel {built}, as {prev_release}"
+    if asked == built:
+        return f"kernel {prev_kernel} ({prev_release}) -> {built}, as asked (--kernel)"
+    raise RuntimeError(f"kernel {built}, and the previous release {prev_release} ran {prev_kernel}: "
+                       f"a kernel change nobody asked for. --kernel {built} to move deliberately, "
+                       f"or build with KERNEL={prev_kernel} to stay")
+
+
 def pallet_label(pallet, kver):
     """A pallet's version label (#57).
 
@@ -740,7 +802,12 @@ def manifest_entries(build_root, spec):
             if m.get("file") and m.get("role") in ("kernel", "initramfs"):
                 roles[m["file"]] = (m["role"], pal.get("version_label", ""))
     for p, (role, label) in roles.items():
-        if p not in BLOB_DIGESTS or role in by_name:
+        # Recorded by the build already under its file's name (`vmlinuz`):
+        # an entry by role as well gave every release a second `kernel`
+        # entry, labelled from the spec (6.17.1 while it shipped 7.2.5, #57).
+        stem = os.path.basename(p)
+        stem = stem[:-4] if stem.endswith(".img") else stem
+        if p not in BLOB_DIGESTS or role in by_name or stem in by_name:
             continue
         digest, size = BLOB_DIGESTS[p]
         e = {"kind": role, "name": role, "digest": digest, "size_bytes": size,
@@ -904,6 +971,9 @@ def main():
                     help="re-point boothost/<TAG> at the new release (implies --publish)")
     ap.add_argument("--demote", default="cool",
                     help="tier the release this one replaces is moved to; '' leaves it")
+    ap.add_argument("--kernel", metavar="VERSION",
+                    help="the kernel this release moves to (e.g. 7.2.5-100.fc43); without it, a "
+                         "kernel different from the previous release's is refused (#56)")
     args = ap.parse_args()
 
     # Which edition the build produced. Read from its manifest rather than
@@ -923,6 +993,14 @@ def main():
     if not os.path.isdir(args.build_root):
         sys.exit(f"no build root at {args.build_root} - nothing to compose from")
     os.chdir(args.build_root)
+
+    # The kernel, against the release before this one, before anything is
+    # written (#56).
+    try:
+        print("== " + kernel_move(kernel_version(args.build_root), *previous_kernel(engine, args.version),
+                                  args.kernel) + " ==")
+    except RuntimeError as e:
+        sys.exit(str(e))
 
     before = engine.get("/slabs")
     free_before = sum(s.get("free_slots", 0) for s in before.get("items", []))

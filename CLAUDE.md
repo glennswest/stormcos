@@ -109,6 +109,13 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 00000000000000. 2026-09-30 — #56: compose refuses an unasked kernel change
+
+- compose-release.py compares the build's kernel with the newest earlier release's (manifest `vmlinuz`
+  entry) and refuses a difference without `--kernel <v>`; drops the duplicate spec-labelled `kernel`
+  manifest entry. deploy/test/kernel-move.sh. forge's manifests: 11.28 6.17.1, 11.29 7.2.5, 11.30 6.17.1,
+  11.31 7.2.5. stormcentral's compose moves kernels only by picks (explicit); asked there to show it.
+
 ### 0000000000000. 2026-09-30 — #57: kernel pallet labelled from its kernel
 
 - compose-release.py derives a kernel pallet's version_label from manifest.tsv's `kernel <uname -r>` row and
