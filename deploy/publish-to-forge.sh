@@ -50,7 +50,8 @@ ESP_IMG="$ROOT/build/esp.fat"
 if [ -d "$ROOT/build/esp" ]; then
     rm -f "$ESP_IMG"
     truncate -s 64M "$ESP_IMG"
-    mkfs.vfat -n EFI "$ESP_IMG" >/dev/null
+    # FAT16 at 4K sectors, as compose-release.py makes it (#188).
+    mkfs.vfat -F 16 -S 4096 -s 1 -n EFI "$ESP_IMG" >/dev/null
     MNT=$(mktemp -d)
     mount -o loop "$ESP_IMG" "$MNT"
     trap 'umount "$MNT" 2>/dev/null || true; rmdir "$MNT" 2>/dev/null || true' EXIT
