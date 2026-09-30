@@ -109,6 +109,11 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 000000000000000000000000. 2026-09-30 — #46 closed: VMs are keyed (boothost/pvetest1)
+
+- BOOT.md rewritten for today's keying (media tag → DNS name → boothost/default by MAC → serial). microdns#14
+  noted: stormbootx assumes opt 12, which microdns never sends.
+
 ### 00000000000000000000000. 2026-09-30 — #47 (join): waiting on the owner
 
 - Asked: (1) joined node's apiserver: stormlb VIP (rec.) / list / one master; (2) role+cluster: stormcos.toml
