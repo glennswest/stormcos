@@ -246,7 +246,23 @@ and it preserves the shareability that SR-IOV was chosen for. Since the slot
 caps everything at 31.5 Gb/s anyway, SR-IOV would buy latency and host CPU
 rather than headroom. **Measure the bridge before spending a reboot on it.**
 
-## What is done
+## Status update, 2026-09-30
+
+What this page's *not done* list says has since changed:
+
+- **Nodes boot from forge.** stormbootx claims `boothost/<name>` on forge's
+  engine and attaches the machine's own clone over NVMe/TCP (`:4420`);
+  `boothost/C2NR0Q2` and `boothost/pvetest1` are there (11.56). See
+  [BOOT.md](BOOT.md).
+- **Builds write goldens into forge.** stormcentral's component and stage
+  builds write each golden straight into a volume on forge's engine and seal
+  it (stormcentral#128); releases are composed on it.
+- **Auth:** forge's engine still answers without a token (`require_auth` off);
+  the build scripts send one when they have it (#89).
+- **Its replacement** is planned as a stormcos instance on pve with its data on
+  sas-lvm-thin, rebuilt from source (#187).
+
+## What is done (2026-09-02)
 
 1. ~~SR-IOV VFs~~ — blocked, see above. `vmbr1` bridge over `mlx100g0` instead.
 2. **VM 2060 created** from the Fedora 43 cloud image, disks and both legs as
@@ -260,7 +276,7 @@ rather than headroom. **Measure the bridge before spending a reboot on it.**
    and to the hash `docs/BOOT.md` records for the namespace read back over
    NVMe/TCP.
 
-## What is not done
+## What was not done (2026-09-02; see the update above)
 
 - **Nothing has booted from forge.**
 - **The existing boot media is stale.** It carries

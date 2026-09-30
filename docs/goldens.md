@@ -18,19 +18,26 @@ need, change it here.
 
 ## The one-line version
 
+Goldens and releases go through stormcentral; nobody runs this script as root
+by hand any more (cross-project `CLAUDE.md`):
+
 ```bash
-ssh root@dev.g8.lo
-cd /root/stormcos && git pull
-EDITION=cilium ./deploy/build-goldens.sh      # or EDITION=flowsdn
-python3 deploy/compose-release.py --version <v> --publish --boothost <tag>
+U=--url=http://stormcentral.g8.lo
+stormcentral component build stormlb $U             # a service golden (stormcentral's own recipe)
+stormcentral component stage stormpump fedora $U    # special goldens: this script, in stage mode
+stormcentral release compose --pick stormlb $U      # the next release: base + picks (the master)
+stormcentral release publish <v> $U
 ```
 
-`--boothost <tag>` repoints a machine at the new release — the tag is its
-SMBIOS serial (a Dell's service tag; a VM's name, which `make-testbed.sh`
-writes into the same field). Without it the release is published and nothing
-boots it.
+A service component (stormlb, stormdrive, …) is built by stormcentral from its
+component registry (`component export`): stormdbase plus the binary plus the
+config text there. **Special** goldens (stormpump, fedora, the control plane,
+the kernel goldens, stormblock, registry, blanks) come from this script in
+**stage mode** (below), which stormcentral drives. A **base** release (every
+golden, composed by `compose-release.py` onto forge) is the old full build: it
+needs root on dev for NVMe attach and mounts, and only the master does it.
 
-Everything below is what that does and how it fails.
+Everything below is what the script does and how it fails.
 
 **It runs on `dev.g8.lo`, never on the Mac.** The target is Linux and most of
 the storage path is behind `cfg(target_os = "linux")`, so a macOS build skips
@@ -194,7 +201,11 @@ step that failed:
 | `NO_FETCH=1` | do not fetch a kernel or image |
 | `PROFILE=sno` | single-node: control plane in the image |
 | `FW_PROFILE` | `server` ships no GPU/wifi firmware |
-| `STAGE_DIR`, `ONLY` | a staged build, below |
+| `STAGE_DIR`, `ONLY`, `STAGE_OUT` | a staged build, below |
+| `STAGE_IN` | stage mode: golden inputs the platform mounted (stormd, fedora-base, CLI goldens) |
+| `STORMD_STATIC` | a stormd binary to use instead of compiling one (stage mode: from `STAGE_IN`) |
+| `KERNEL` | `keep` (the build's kernel tree), a Fedora releasever, or an exact n-v-r (`7.2.5-100.fc43`) |
+| `FEDORA_RELEASE` | fedora-base's Fedora release (default 43) |
 | `ABSENT` | under `ONLY`: services the release does not carry |
 
 ## Staged builds: one golden, from a commit, without root
@@ -231,12 +242,15 @@ SSH_PUBKEY_FILE=<keys> KERNEL=keep EDITION=cilium PROFILE=sno \
   must come out, or the build fails.
 - **stormd is an input.** With `STORMD_STATIC` (the stormd golden's
   `bin/stormd`, mounted read-only by the platform) stormd is never compiled here.
-- **fedora is installed, not pulled.** `dnf5 --installroot` puts Fedora's own
-  packages (release `FEDORA_RELEASE`, the list in `FEDORA_PACKAGES`) straight
-  into the golden. It carries none of our binaries: the platform's CLIs
-  (stormblock, sbregistry, stormdrive, sc) are the **`stormcos-util`** golden,
-  which the fedora unit mounts at `/usr/local/sbin`, so a new CLI never
-  rebuilds fedora.
+- **fedora is fedora-base plus four files.** `fedora-base` is Fedora's own
+  packages, installed by `dnf5 --installroot` straight into the golden
+  (release `FEDORA_RELEASE`, default 43; the list in `FEDORA_PACKAGES`), built
+  once and reused. `fedora` is a copy-on-write **clone** of it (`@@NEED` kind
+  `clone`), with the platform's CLIs (stormblock, sbregistry, stormdrive, sc)
+  copied into `/usr/local/bin` from their own goldens, which the platform
+  mounts read-only in `$STAGE_IN`. A new CLI golden is a new fedora in seconds.
+  (A `stormcos-util` golden mounted into fedora was tried and replaced,
+  32fcdb4.)
 - **Sources are fetched trees.** In stage mode a `*_SRC` that is not passed is
   a component this build does not have, never `/root/<name>`. Preflight builds
   only what the named goldens need; the apiserver needs `STORMCERT_SRC`, and
@@ -253,8 +267,13 @@ SSH_PUBKEY_FILE=<keys> KERNEL=keep EDITION=cilium PROFILE=sno \
   build's kernel tree, and the kernel and modules are only resolved when
   `modules`, `gpu` or `misc` is named.
 - **Test:** `sc-build deploy/test/stage-build.sh` fetches each component at
-  `main` (or `PIN="rustkube=<sha> …"`), stages the five goldens above and
-  checks them.
+  `main` (or `PIN="rustkube=<sha> …"`) and plays the platform's part itself:
+  in a user and mount namespace of its own it answers each `@@NEED` with a
+  bind-mounted directory, then checks each golden's tree, its size, its
+  content digest, its applet links, and the recipe's specifics (boot.d units,
+  certificates, liveness). Default `ONLY` is `stormpump` and the three control
+  plane goldens; `fedora` needs `STAGE_IN` (its base and CLI goldens), which
+  only the platform has.
 
 ## The engine's token
 
@@ -297,9 +316,12 @@ the tree already uses.
 
 ## Where the outputs live
 
-A staged build keeps everything in its `STAGE_DIR` and nothing else.
+A staged build writes its goldens into the volumes the platform mounted at
+`$STAGE_OUT`, keeps its scratch in `STAGE_DIR` on the job's own drive, and that
+drive is deleted when the job ends (owner, 2026-09-28: "private drive per
+build, and nothing kept"). What persists is the goldens stormcentral records.
 
-A release build: `/build/stormcos` on dev, holding the golden stamps (`$GOLDEN_STATE`), the
+A base (full) release build: `/build/stormcos` on dev, holding the golden stamps (`$GOLDEN_STATE`), the
 manifest and the ledger. It was `/build/stormpump`, and the script still uses
 that name when it is the directory that exists: the stamps decide what gets
 rebuilt, so renaming the directory blind would orphan all 61 of them, rebuild

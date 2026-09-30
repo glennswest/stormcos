@@ -186,7 +186,19 @@ Thin volumes overcommit: virtual can exceed physical, and physical is only
 consumed on write. That's why `/var` can show 32 GiB free while the pool is
 nearly full — see "Failure mode" below.
 
-## Disk layout (200 GiB reference)
+## Disk layout today (since 11.34)
+
+A node's own disk, laid by the flow-over (stormblock v16.1): the **system slab
+first at a fixed size** (the code goldens and their clones; replaced by an
+install) and the **data slab last**, which **grows in place** into the rest of
+the disk (`Slab::grow`, `grow_data_half`; its table keeps 4× room). On the
+R230's 2 TB drive that is system 0–116.4 GiB and data 116.4–1863 GiB, verified
+with a hard power cut in 11.34. PVCs are clones of the `pvc-ext4j-*` blanks in
+the data slab (the built-in `stormblock` class). The two sections below are the
+2026-08 layout (an ESP with systemd-boot, erofs root, `/var` and
+`/var/lib/containers` volumes), kept for the reasoning about the three sizes.
+
+## Disk layout (200 GiB reference, 2026-08)
 
 200 GiB is the reference size, not a requirement; the percentages carry to other
 disks.
@@ -200,7 +212,7 @@ disks.
 The unallocated tail is the point. It is not waste — it's what makes "increase
 or move the partitions" possible without destroying and rebuilding the node.
 
-## Volumes inside the pool
+## Volumes inside the pool (2026-08)
 
 All thin. Virtual sizes are free — they cost nothing in the image or on disk
 until written — so they're set generously enough that the node doesn't hit an
@@ -313,9 +325,7 @@ every build.
 ## Status / gaps
 
 - ✅ Thin volumes, correct virtual sizes, exported and mounted at boot.
-- ❌ **Install-time pool growth.** Nothing grows the slab partition into the
-  disk, so a node today has only the image's reserve. Note that
-  `qm importdisk` sizes a VM disk to the image, so the test rig has *no* free
-  space at all — a real deployment needs the disk sized ahead of the image.
-- ❌ **Pressure backstop** — stormblock#18 (add a slab at 80% used). That is a
-  safety net, not the primary mechanism: baseline sizing is.
+- ✅ **Install-time growth** (11.34): the data slab is laid last and grows in
+  place into the disk (above). More drives join by stormdrive's enrol step;
+  an opt-in automatic policy is stormdrive#42.
+- ✅ **Pressure backstop:** stormblock#18 (add a slab at 80% used) is closed.

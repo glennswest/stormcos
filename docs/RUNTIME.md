@@ -1,7 +1,14 @@
 # The stormcos runtime — stormboot, stormpump, and stormblock-as-everything
 
-**Status: design, 2026-08-19. Nothing here is implemented.** Recorded so the
-shape survives; the open decisions at the end are not made.
+**Status: design, 2026-08-19.** Recorded so the shape survives.
+**Since built (2026-09-30):** stormpump is PID 1 and starts the node from
+`/etc/stormpump/boot.d` (tasks and stormd-supervised goldens, `profile host`
+containers); pallets and goldens are how a release ships (`deploy/image.toml`);
+a node **flows over** from its network clone onto its own disk (the
+assimilation below, as stormblock's boot-local); sbregistry turns images into
+goldens and every consumer takes a CoW clone. **Not built:** a separate
+stormboot, and the microVM domains. The open decisions at the end are not
+made.
 
 Companion to the pivot section in [`../README.md`](../README.md). Supersedes
 the CRI-O / containers-storage / static-pod model that release

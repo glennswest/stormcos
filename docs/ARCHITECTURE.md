@@ -1,5 +1,12 @@
 # stormcos architecture
 
+> **Pre-pivot plan (2026-07/08), kept as history (2026-09-30).** This describes
+> the design before the stormblock pivot: rspacefs, CRI-O, systemd as init,
+> "OpenShift shape always wins" (since superseded by README Rule 1), KubeVirt.
+> None of that is how a node works now. For today: [README](../README.md) (what
+> a node is made of, ports), [BOOT.md](BOOT.md) (the boot chain as built),
+> [goldens.md](goldens.md) (build and release), [STORAGE.md](STORAGE.md).
+
 Scope decision (2026-07-16): **one edition ships — kubernetes**. Single-node
 vs multi-node is deployment config. Node roles (stormblock server, stormfork
 host) are activated per node by the TOML manifest; the image carries all role
