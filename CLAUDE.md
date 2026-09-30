@@ -109,6 +109,12 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 00000000000000000. 2026-09-30 — #52: build VMs from a buildbox golden — owned elsewhere
+
+- App+db = stormcentral; per-build drive (owner 09-28) covers "nothing kept"; golden = buildbox2 (#2/#3 P0,
+  #6, #7); VM builds = stormcentral#107. Filed buildbox2#8 (byte-for-byte VM vs dev), comments on
+  stormcentral#60 (disagreeing pins) and #221 (buildbox version). #52 proposed --after stormcentral#107.
+
 ### 0000000000000000. 2026-09-30 — #53 closed: the CI/CD system is stormcentral
 
 - Mapped each requirement to stormcentral; gaps filed there: #221 toolchain (P3), #222 tests gate a golden (P2),
