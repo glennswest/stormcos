@@ -109,6 +109,14 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 0000000000. 2026-09-30 — #78: liveness for kube-controller-manager and kube-scheduler
+
+- rustkube serves `/healthz` ("ok") + `/metrics` over plain HTTP on 0.0.0.0:10257 / :10259
+  (apimachinery::metrics::serve). Doing: `[process.liveness]` http on 127.0.0.1:10257/10259 in both
+  goldens, fix the "listen on nothing" comments, stage-build.sh checks it, stage run
+  `ONLY="rustkube-controller-manager rustkube-scheduler"`, then component stage. Scraping already
+  in deploy/metrics/ironprom-node.yml. If rustkube#90 moves them to TLS, the probe follows.
+
 ### 000000000. 2026-09-30 — #30 (installed-version marker): waiting on the owner
 
 - Since stormbootx#19 (boot intent, stormblock#148) nothing decides a boot from it, and #130's boot-ok marks
