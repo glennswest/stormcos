@@ -109,6 +109,11 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 0000000000000000000. 2026-09-30 — #50: the churn test is stormcos_qa's long suite (never run yet)
+
+- VM + container waves with drain and per-drain census (fails at first growth). Gaps filed stormcos_qa#36 (slab
+  space, engine memory, seed Secret). #50 proposed --after stormcos_qa#16 and #17.
+
 ### 000000000000000000. 2026-09-30 — #51 closed: system tests = stormcos_qa suites + stormcentral runner
 
 - Gaps filed: stormcos_qa#34 (P1 smoke: nodes Ready, kube-system pods Running), #35 (P2 pod DNS + Service),
