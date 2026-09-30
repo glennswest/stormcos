@@ -115,7 +115,11 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   confirmed PTR → storm-<mac>; microdns never sends opt 12 (microdns#14, no session there), and the PTR step is
   skipped silently when the lease has no DNS server (g16 pool shows dns null). Filed stormblock#238 (P1:
   log why, send name opt 12/81, FQDN). #191 proposed --after stormblock#238. Dell unreachable 09-30.
-- #55 (QA runner) and #54 (metadata at scale): next.
+- **#55 closed** as superseded by the owner's test standard (runner = stormcentral `test run`; stormvm already
+  on test/). stormvm#68 (P3) retires its qa/.
+- **#54 (metadata at scale): waiting on the owner** (host-network identity: projected SA token recommended /
+  unix socket / refuse). Most of the rule is already in rustkube-node's instance_at; the rest filed as
+  rustkube-node#119 (P3: index by address, per-machine reconcile, answer only where the object places it).
 
 ### 00000000000000. 2026-09-30 — #56: compose refuses an unasked kernel change
 
