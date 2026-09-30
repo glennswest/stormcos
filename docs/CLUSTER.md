@@ -257,13 +257,17 @@ things it can be told at boot or discover for itself.
 The stack needs its own objects, and they belong with the component that
 implements them rather than in a central schema repo:
 
-| Kind | Owner | For |
-|---|---|---|
-| `Network` | `network-operator` | CNI style and its parameters |
-| `StorageDevice`, `NodeStorage` | `system-operator` | device claim, day-1 sizing |
-| `StormVolume`, `StormSnapshot` | `stormblock-operator` | volumes and snapshots as objects, beyond what CSI's PVC covers |
-| `StormTemplate` | `stormblock-operator` | sealed filesystem templates and their standing clones |
-| `Registry`, `RegistryMirror` | registry operator *(does not exist yet)* | registry configuration and mirroring as cluster state |
+What exists and what is design are kept apart (checked against each repo's
+CRDs, 2026-09-30, #80):
+
+| Kind | Owner | For | Status |
+|---|---|---|---|
+| `Network` (`network.storm.io`) | `network-operator` | CNI style and its parameters | **exists** (CRD in network-operator); network-operator has no golden in the image yet |
+| `WanderingVolume`, `VolumePolicy` (`stormblock.io/v1alpha1`) | `stormblock-operator` (stormblock-csi repo) | a volume that follows its workload (wandering RAID1), and the policy for it | **exists** as CRDs; the operator is not in the image, and the RAID1 work waits on stormblock#179 |
+| `StormVolume`, `StormSnapshot` | `stormblock-operator` | volumes and snapshots as objects, beyond a PVC | *design*: no CRD anywhere |
+| `StormTemplate` | `stormblock-operator` | sealed filesystem templates and their standing clones | *design*: no CRD anywhere |
+| `StorageDevice`, `NodeStorage` | `system-operator` | device claim, day-1 sizing | *design*: system-operator defines no CRDs (it works on `Node`s); drives are stormdrive's (`/api/v1/drives`, its kube `Drive`) |
+| `Registry`, `RegistryMirror` | registry operator | registry configuration and mirroring as cluster state | *design*: the operator doesn't exist |
 
 PVCs need no new kind and no CSI driver: the kubelet serves the built-in
 `stormblock` StorageClass itself (a CoW clone of a sealed blank, attached over

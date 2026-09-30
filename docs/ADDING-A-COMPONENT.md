@@ -134,6 +134,12 @@ Use it for components a cluster opts into (bare-metal host management, for
 instance) — never for something another component depends on, since an image
 without the start line must still boot and work.
 
+**stormipmi: one node only, for now.** It has no leader election yet
+(stormipmi#3), so two nodes running it would both act on the same BMCs (power,
+boot device). Put `start stormipmi` on **one** node per cluster until #3 lands.
+Check the component you make optional for the same thing: "optional" says
+whether a node runs it, not how many may.
+
 ## The walkthrough
 
 Twelve edits in two files, in the order the build reads them. `stormlb` is the

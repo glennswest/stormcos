@@ -109,6 +109,8 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 000000000000000000000000000000. 2026-09-30 — #80 closed: CRD table split exists/design; stormipmi one-node caveat
+
 ### 00000000000000000000000000000. 2026-09-30 — #79 closed: stale references fixed; README rewrite is #196 (P2)
 
 ### 0000000000000000000000000000. 2026-09-30 — #41 closed: PVCs are the built-in stormblock class, docs fixed
