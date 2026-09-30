@@ -116,6 +116,8 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   goldens, fix the "listen on nothing" comments, stage-build.sh checks it, stage run
   `ONLY="rustkube-controller-manager rustkube-scheduler"`, then component stage. Scraping already
   in deploy/metrics/ironprom-node.yml. If rustkube#90 moves them to TLS, the probe follows.
+  **Done, closed 09-30:** stage PASS at 3ccd691 (config + the binaries answer /healthz), goldens
+  *-019979bab303, release requests #162/#163. First stage flaked on the stormd input (stormcentral#217).
 
 ### 000000000. 2026-09-30 — #30 (installed-version marker): waiting on the owner
 
