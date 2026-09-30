@@ -7,20 +7,38 @@
 #   PIN="rustkube=eea726b sc=e269386" deploy/test/stage-build.sh
 #
 # Every component is fetched at one commit into a scratch tree (never /root),
-# built as the calling user, and staged under $WORK/stage; the whole of $WORK
-# is deleted at the end, pass or fail. Runs as a user with a subuid range
-# (build-goldens.sh re-execs under `podman unshare`).
+# built as the calling user, and written into goldens under $WORK/out; the
+# whole of $WORK is deleted at the end, pass or fail.
+#
+# This script stands in for the platform (stormcentral#128, stormcos#184):
+# build-goldens.sh asks for each golden with `@@NEED {name,size,kind}` on
+# stderr and waits for it to be mounted at $STAGE_OUT/<name>. Here that is a
+# directory bind-mounted onto itself, in a user and mount namespace of our own:
+# root in it is the calling user and 1..65536 its subuid range, as on the
+# platform, so no root is needed and nothing outside changes. A `clone` (fedora,
+# from fedora-base) needs its source in $STAGE_IN/<from>, which only the
+# platform has, so fedora is not in the default ONLY.
 set -euo pipefail
+if [ -z "${STAGE_BUILD_NS:-}" ]; then
+    STAGE_BUILD_NS=1 exec unshare --map-root-user --map-auto --mount -- bash "$(readlink -f "$0")" "$@"
+fi
 cd "$(dirname "$0")/../.."
-ONLY="${ONLY:-stormpump fedora rustkube-apiserver rustkube-controller-manager rustkube-scheduler}"
+ONLY="${ONLY:-stormpump rustkube-apiserver rustkube-controller-manager rustkube-scheduler}"
 # sno is what stormcentral stages; PROFILE=storage checks the appliance (#77),
 # PROFILE=bastion the fleet manager (#90).
 PROFILE="${PROFILE:-sno}"
 # Outside the checkout: stormcos is a Cargo workspace, and a single-package
 # repo fetched inside it is taken for an unlisted member and refused.
 WORK="${WORK:-$HOME/work/stage-build.$$}"
-# Some staged files belong to subuids; only the namespace can remove them.
-trap 'podman unshare rm -rf "$WORK" 2>/dev/null || rm -rf "$WORK"' EXIT
+OUT="$WORK/out"
+# Inside the namespace, so files owned by subuids go too; the goldens'
+# mounts first, or their directories are busy.
+cleanup() {
+    local d
+    for d in "$OUT"/*; do umount "$d" 2>/dev/null || true; done
+    rm -rf "$WORK"
+}
+trap cleanup EXIT
 mkdir -p "$WORK/src"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/target/stormcos-stage}"
 
@@ -57,15 +75,57 @@ done <<< "$REPOS"
 # The keys the fedora golden bakes in: a throwaway one here.
 printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIStageBuildTestKeyNotARealOne0000000000 stage-test\n' > "$WORK/keys"  # allow-secret: a made-up test key, not a real one
 STAGE="$WORK/stage"
-ONLY="$ONLY" STAGE_DIR="$STAGE" SSH_PUBKEY_FILE="$WORK/keys" \
-    KERNEL=keep EDITION=cilium PROFILE="$PROFILE" deploy/build-goldens.sh
+mkdir -p "$OUT"
+# The platform's half of `@@NEED`: every line of the build's stderr is passed
+# on, and each golden asked for is made and mounted where the build waits.
+platform() {
+    local line name kind from d
+    while IFS= read -r line; do
+        printf '%s\n' "$line" >&2
+        case "$line" in '@@NEED '*) ;; *) continue ;; esac
+        read -r name kind from < <(python3 -c 'import json, sys
+j = json.loads(sys.argv[1]); print(j["name"], j["kind"], j.get("from", "-"))' "${line#@@NEED }")
+        d="$OUT/$name"
+        mkdir -p "$d"
+        if [ "$kind" = clone ]; then
+            if [ ! -d "${STAGE_IN:-/nonexistent}/$from" ]; then
+                echo "platform: $name is a clone of $from, and STAGE_IN has no $from" >&2
+                continue
+            fi
+            cp -a "$STAGE_IN/$from/." "$d/"
+        fi
+        mount --bind "$d" "$d"
+        echo "platform: $name ($kind) at $d" >&2
+    done
+}
+ONLY="$ONLY" STAGE_DIR="$STAGE" STAGE_OUT="$OUT" SSH_PUBKEY_FILE="$WORK/keys" \
+    KERNEL=keep EDITION=cilium PROFILE="$PROFILE" deploy/build-goldens.sh 2> >(platform)
+wait $!
 
 fail() { echo "FAIL: $*"; exit 1; }
-listing() { tar -tvf "$STAGE/$1.tar"; }
+# A golden's tree, one line per path: mode, owner/group, ./path — the shape
+# `tar -tv` gave when goldens were tars, less the size and date.
+listing() { (cd "$OUT/$1" && find . -mindepth 1 -printf '%M %U/%G ./%P\n'); }
+# A file in a golden.
+golden_cat() { cat "$OUT/$1/${2#./}"; }
+# build-goldens.sh's tree_digest, the content digest the platform records.
+tree_digest() {
+    ( cd "$1" && {
+        find . -mindepth 1 -printf '%P\t%y\t%m\t%U\t%G\t%l\n' | LC_ALL=C sort
+        find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
+      } ) | sha256sum | cut -d' ' -f1
+}
 echo "== checks =="
 for g in $ONLY; do
-    [ -s "$STAGE/$g.tar" ] || fail "$g.tar missing"
-    grep -qE '^[0-9]+[KMG]$' "$STAGE/$g.size" || fail "$g.size is '$(cat "$STAGE/$g.size")'"
+    mountpoint -q "$OUT/$g" || fail "$g was never asked for"
+    [ -n "$(ls -A "$OUT/$g")" ] || fail "$g is empty"
+    if [ -f "$STAGE/$g.size" ]; then
+        size=$(cat "$STAGE/$g.size")
+        grep -qE '^[0-9]+[KMG]$' <<< "$size" || fail "$g.size is '$size'"
+        # The platform makes a filesystem of this size: the tree must fit it.
+        used=$(du -sk "$OUT/$g" | cut -f1)
+        [ "$((used * 1024))" -lt "$(numfmt --from=iec "$size")" ] || fail "$g: ${used}K does not fit $size"
+    fi
     prov=$(awk -F'\t' -v g="$g" '$1=="golden" && $2==g {print $5}' "$STAGE/manifest.tsv")
     [ -n "$prov" ] || fail "no manifest row for $g"
     # Whose binary is in it, not only which bytes: a component and a commit.
@@ -75,34 +135,36 @@ for g in $ONLY; do
         fail "$g: provenance is not <component>@<commit>: '$prov'"
     fi
     sum=$(awk -F'\t' -v g="$g" '$1=="golden" && $2==g {print $3}' "$STAGE/manifest.tsv")
-    [ "$sum" = "$(sha256sum "$STAGE/$g.tar" | cut -d' ' -f1)" ] || fail "$g: manifest digest is not the tar's"
-    echo "   $g: $(cat "$STAGE/$g.size") $(cat "$STAGE/$g.kind")  $prov"
+    [ "$sum" = "$(tree_digest "$OUT/$g")" ] || fail "$g: manifest digest is not the golden's content"
+    echo "   $g: $(cat "$STAGE/$g.size" 2>/dev/null || echo clone) $(cat "$STAGE/$g.kind" 2>/dev/null)  $prov"
 done
-# Nothing but the named goldens, and no directories left behind.
-extra=$(cd "$STAGE" && ls | grep -vE '\.(tar|size|kind)$|^manifest\.tsv$|^tmp$' || true)
+# Nothing asked for but the named goldens, and nothing left in the stage.
+extra=$(cd "$OUT" && ls | grep -vxF -f <(tr ' ' '\n' <<< "$ONLY") || true)
+[ -z "$extra" ] || fail "asked for goldens not in ONLY: $extra"
+extra=$(cd "$STAGE" && ls | grep -vE '\.(size|kind)$|^manifest\.tsv$|^tmp$' || true)
 [ -z "$extra" ] || fail "left in the stage: $extra"
 case " $ONLY " in *" stormpump "*)
     listing stormpump | grep -q ' ./sbin/init$' || fail "stormpump: no /sbin/init"
-    tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/15-stormcert | grep -q '^volume  stormcertdata' \
+    golden_cat stormpump ./etc/stormpump/boot.d/15-stormcert | grep -q '^volume  stormcertdata' \
         || fail "stormpump: no 15-stormcert unit"
     # boot-ok (#130): the unit, and the script it runs, in PID 1's root.
-    tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/90-boot-ok | grep -q '^start   boot-ok$' \
+    golden_cat stormpump ./etc/stormpump/boot.d/90-boot-ok | grep -q '^start   boot-ok$' \
         || fail "stormpump: no 90-boot-ok unit"
     listing stormpump | grep -q '^-rwxr-xr-x .* ./usr/libexec/stormcos/boot-ok$' \
         || fail "stormpump: /usr/libexec/stormcos/boot-ok missing or not executable"
-    tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/40-services | grep -q '^start   stormdrive' \
+    golden_cat stormpump ./etc/stormpump/boot.d/40-services | grep -q '^start   stormdrive' \
         || fail "stormpump: services not started — *_BUILT read as 'built this run'"
     grep -qP '^binary\tstormpump\t' "$STAGE/manifest.tsv" || fail "no stormpump binary row"
     # Every caller of the engine can read its token (#104).
-    reg=$(tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/10-registry)
+    reg=$(golden_cat stormpump ./etc/stormpump/boot.d/10-registry)
     grep -q '^  mount     sbrun /run/stormblock ro$' <<< "$reg" || fail "registry: no read-only /run/stormblock"
     grep -q '^  env       SBREGISTRY_STORMBLOCK_TOKEN_PATH=/run/stormblock/engine/api_token$' <<< "$reg" \
         || fail "registry: not told where the engine token is"
-    n=$(tar -xOf "$STAGE/stormpump.tar" --wildcards './etc/stormpump/boot.d/*' \
+    n=$(cat "$OUT"/stormpump/etc/stormpump/boot.d/* \
         | grep -c '^  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token$' || true)
     [ "$n" -ge 8 ] || fail "only $n unit(s) set STORMBLOCK_TOKEN_FILE; want registry, kubelet, stormdrive, stormstorage, stormconsole, stormvm, vmimages, stormipmi"
     # vmimages places cloud images through the engine (#147): the bind and the token.
-    svc=$(tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/40-services)
+    svc=$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)
     awk '/^spec    vmimages/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  mount     sbrun /run/stormblock ro$' \
         || fail "vmimages: no read-only /run/stormblock (#147)"
     awk '/^spec    vmimages/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token$' \
@@ -117,7 +179,7 @@ case " $ONLY " in *" stormpump "*)
     fi
     # A bastion (#90): control plane, tainted, and the fleet services only.
     if [ "$PROFILE" = bastion ]; then
-        kube=$(tar -xOf "$STAGE/stormpump.tar" ./etc/stormpump/boot.d/30-kube)
+        kube=$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)
         grep -q '^start   rustkube-apiserver$' <<< "$kube" || fail "bastion: no control plane"
         grep -q 'REGISTER_WITH_TAINTS=storm.io/dedicated=bastion:NoSchedule' <<< "$kube" || fail "bastion: not tainted"
         for want in stormdrive stormconsole stormipmi; do
@@ -131,9 +193,7 @@ case " $ONLY " in *" stormpump "*)
     fi
     # Every start line names goldens this profile's image mounts (#77).
     spec=deploy/image.toml; [ "$PROFILE" = storage ] && spec=deploy/image-storage.toml
-    mkdir -p "$WORK/bootd"
-    tar -xf "$STAGE/stormpump.tar" -C "$WORK/bootd" ./etc/stormpump/boot.d
-    python3 deploy/test/check-boot-starts.py "$WORK/bootd/etc/stormpump/boot.d" "$spec" \
+    python3 deploy/test/check-boot-starts.py "$OUT/stormpump/etc/stormpump/boot.d" "$spec" \
         || fail "stormpump ($PROFILE): a start line names a golden $spec does not carry"
 esac
 case " $ONLY " in *" fedora "*)
@@ -141,23 +201,22 @@ case " $ONLY " in *" fedora "*)
     grep -q ' ./etc/profile.d/sc.sh$' <<< "$l" || fail "fedora: no sc.sh"
     grep -q ' ./usr/local/bin/sc$' <<< "$l" || fail "fedora: no sc"
     # The image's own modes and owners survive a build with no root.
-    grep -qE '^dr-xr-x--- 0/0 .* \./root/$' <<< "$l" || fail "fedora: /root is not 0550 root: $(grep ' ./root/$' <<< "$l")"
-    grep -qE '^---------- 0/0 .* \./etc/shadow$' <<< "$l" || fail "fedora: /etc/shadow is not 0000 root"
-    tar -xOf "$STAGE/fedora.tar" ./root/.ssh/authorized_keys | grep -q stage-test || fail "fedora: keys not baked"
-    tar -xOf "$STAGE/fedora.tar" ./etc/shadow | grep -q '^root:\*:' || fail "fedora: root is still locked"
+    grep -qE '^dr-xr-x--- 0/0 \./root$' <<< "$l" || fail "fedora: /root is not 0550 root: $(grep ' ./root$' <<< "$l")"
+    grep -qE '^---------- 0/0 \./etc/shadow$' <<< "$l" || fail "fedora: /etc/shadow is not 0000 root"
+    golden_cat fedora ./root/.ssh/authorized_keys | grep -q stage-test || fail "fedora: keys not baked"
+    golden_cat fedora ./etc/shadow | grep -q '^root:\*:' || fail "fedora: root is still locked"
 esac
 case " $ONLY " in *" rustkube-apiserver "*)
     l=$(listing rustkube-apiserver)
     for b in kube-apiserver stormcert-agent stormcertctl stormcert; do
         grep -q " ./usr/bin/$b\$" <<< "$l" || fail "apiserver: no $b"
     done
-    tar -xOf "$STAGE/rustkube-apiserver.tar" ./etc/stormd/config.toml | grep -q stormcert-node-admin \
+    golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q stormcert-node-admin \
         || fail "apiserver: no node-admin one-shot"
     # The control plane's client identities (#76), for real: the golden's own
     # stormcert-agent runs every one-shot its config lists, in order, against
     # a scratch tier-0, and the pairs are checked with openssl.
-    T="$WORK/tier0"; B="$WORK/apibin"; mkdir -p "$T" "$B"
-    tar -xf "$STAGE/rustkube-apiserver.tar" -C "$B" ./usr/bin/stormcert-agent ./etc/stormd/config.toml
+    T="$WORK/tier0"; B="$OUT/rustkube-apiserver"; mkdir -p "$T"
     python3 - "$B" "$T" << 'PY' || fail "apiserver: a stormcert one-shot failed"
 import subprocess, sys, tomllib
 b, t = sys.argv[1], sys.argv[2]
@@ -207,13 +266,13 @@ esac
 # Each consumer presents the pair a mint writes (#76).
 for comp in controller-manager scheduler; do
     case " $ONLY " in *" rustkube-$comp "*)
-        cfg=$(tar -xOf "$STAGE/rustkube-$comp.tar" ./etc/stormd/config.toml)
+        cfg=$(golden_cat rustkube-$comp ./etc/stormd/config.toml)
         grep -q "\"--client-certificate\", \"/data/stormcert/kube-$comp.crt\"" <<< "$cfg" || fail "$comp: no client certificate"
         grep -q "\"--client-key\", \"/data/stormcert/kube-$comp.key\"" <<< "$cfg" || fail "$comp: no client key"
     esac
 done
 case " $ONLY " in *" rustkube-node "*)
-    cfg=$(tar -xOf "$STAGE/rustkube-node.tar" ./etc/stormd/config.toml)
+    cfg=$(golden_cat rustkube-node ./etc/stormd/config.toml)
     grep -q '"--client-certificate", "/data/stormcert/kubelet.crt"' <<< "$cfg" || fail "kubelet: no client certificate"
     grep -q '"--client-key", "/data/stormcert/kubelet.key"' <<< "$cfg" || fail "kubelet: no client key"
     grep -q '"--tls-cert-file", "/data/stormcert/kubelet-serving.crt"' <<< "$cfg" || fail "kubelet: no serving certificate (#81)"

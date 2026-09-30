@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-09-30
+- **fix(test):** `deploy/test/stage-build.sh` works again after the tar-less stage build (stormcentral#128): it stands in for the platform, answering each `@@NEED` with a directory bind-mounted at `$STAGE_OUT/<name>` in a user and mount namespace of its own (no root), and its checks read the goldens' trees, check each fits its asked-for size, and recompute the content digest. fedora (a clone of fedora-base) needs `STAGE_IN` and leaves the default `ONLY` (#184, #130)
+
 ### 2026-09-29
 - **feat(node):** `boot-ok` (stormpump golden, `boot.d/90-boot-ok`, `deploy/node/boot-ok.sh`) marks the boot pallet the node booted from successful, once the engine has been healthy for 5 minutes. The pallet is named on the command line by `stormuefi.pallet=` (stormuefi 0.8.0, stormuefi#13). A 404 (a network boot from a fresh clone) and an older loader with no GUID mean nothing to mark; any other refusal retries. `deploy/test/boot-ok.sh` runs six cases against a stand-in engine, and `stage-build.sh` checks the unit and script are in a staged stormpump. This is the half of stormuefi 0.7.0+ that has to ship first (#130)
 
