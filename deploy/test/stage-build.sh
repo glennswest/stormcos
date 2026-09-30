@@ -280,6 +280,19 @@ c = tomllib.loads(os.environ["CFG"])
 l = c["process"][0].get("liveness", {})
 assert l.get("type") == "http" and l.get("url") == f"http://127.0.0.1:{sys.argv[1]}/healthz", l
 PY
+        # And the golden's own binary answers there: started in a network
+        # namespace of its own (no port clash on a shared build box) against
+        # an apiserver that is not there, which it waits for while serving.
+        ans=$(unshare -n -- bash -c '
+            ip link set lo up 2>/dev/null || busybox ip link set lo up
+            "$1" --apiserver https://127.0.0.1:6443 > "$3" 2>&1 & pid=$!
+            for i in $(seq 50); do
+                a=$(curl -sf "http://127.0.0.1:$2/healthz") && { echo "$a"; break; }
+                sleep 0.2
+            done
+            kill $pid 2>/dev/null' _ "$OUT/rustkube-$comp/usr/bin/kube-$comp" "$h" "$WORK/$comp.log" || true)
+        [ "$ans" = ok ] || fail "$comp: :$h/healthz answered '$ans' (#78): $(tail -5 "$WORK/$comp.log")"
+        echo "   $comp: :$h/healthz → $ans"
     esac
 done
 case " $ONLY " in *" rustkube-node "*)
