@@ -140,6 +140,18 @@ for g in $ONLY; do
     sum=$(awk -F'\t' -v g="$g" '$1=="golden" && $2==g {print $3}' "$STAGE/manifest.tsv")
     [ "$sum" = "$(tree_digest "$OUT/$g")" ] || fail "$g: manifest digest is not the golden's content"
     echo "   $g: $(cat "$STAGE/$g.size" 2>/dev/null || echo clone) $(cat "$STAGE/$g.kind" 2>/dev/null)  $prov"
+    # A stormdbase golden links exactly its stormd's applets, in /bin and
+    # /usr/bin, and nothing else to stormd (#66): any other name starts a
+    # second init. Asked of the golden's own stormd.
+    if [ -x "$OUT/$g/stormd" ]; then
+        want=$("$OUT/$g/stormd" --list-commands | sort)
+        for d in bin usr/bin; do
+            got=$(cd "$OUT/$g/$d" && find . -maxdepth 1 -type l -lname '*stormd' -printf '%P\n' | sort)
+            [ "$got" = "$want" ] || fail "$g: /$d links to stormd differ from its applets: $(diff <(echo "$want") <(echo "$got") | grep '^[<>]' | tr '\n' ' ')"
+        done
+        [ ! -e "$OUT/$g/bin/ps" ] && [ ! -L "$OUT/$g/bin/ps" ] || fail "$g: /bin/ps exists (#66)"
+        echo "   $g: $(wc -l <<< "$want") applet links in /bin and /usr/bin, no ps"
+    fi
 done
 # Nothing asked for but the named goldens, and nothing left in the stage.
 extra=$(cd "$OUT" && ls | grep -vxF -f <(tr ' ' '\n' <<< "$ONLY") || true)

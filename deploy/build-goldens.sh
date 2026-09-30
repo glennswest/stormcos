@@ -3800,9 +3800,9 @@ golden_from_registry() {
 # component gets all of that for free and identically.
 #
 # Static musl, so the golden is two files and a config with no loader, no libc
-# and nothing to keep in step. The busybox applet links come with it — 63
-# commands through argv[0] — which is what makes a component container
-# something a person can look around inside when it is misbehaving.
+# and nothing to keep in step. The busybox applet links come with it — every
+# command stormd runs through argv[0] — which is what makes a component
+# container something a person can look around inside when it is misbehaving.
 #
 # Relative link targets (`../stormd`), never `/stormd`: a golden is mounted as
 # a clone, and an absolute target only resolves when the root is `/`. This cost
@@ -3811,11 +3811,20 @@ golden_from_registry() {
 # stormd golden's binary in STORMD_STATIC, and it is not compiled here.
 STORMD_STATIC="${STORMD_STATIC:-$(musl_bin "$STORMD_SRC" stormd)}"
 
-STORMD_APPLETS="ls dir cat head tail cp mv rm mkdir touch chmod chown
-  find ln stat pwd wc du readlink file sha256sum tee md5sum
-  ifconfig ip ping curl wget netstat ss nslookup dig hostname route
-  mount df free uname date id kill printenv sleep echo env whoami which
-  true false clear sort uniq cut tr sed rev base64 xxd grep ps"
+# The applets to link, asked of the stormd being staged (#66). A name that is
+# not one of its applets does not run a command: stormd falls through to
+# starting as init, loads the container's config and spawns its whole start
+# order beside the real PID 1. A hand-kept list here had `ps`, which only
+# exists inside stormd's ssh shell, so `/bin/ps` in any component container
+# started a second supervisor. `--list-commands` prints the applets and exits
+# before any of that.
+stormd_applets() {
+    local list
+    list=$("$STORMD_STATIC" --list-commands) || {
+        echo "   $STORMD_STATIC --list-commands failed: cannot tell which applets to link" >&2; return 1; }
+    [ -n "$list" ] || { echo "   $STORMD_STATIC lists no applets" >&2; return 1; }
+    printf '%s\n' "$list"
+}
 
 # The log volume is 64 MiB, so the defaults — rotate at 100 MiB, keep 10
 # generations — would never rotate and would simply fill it. Sized to what is
@@ -3842,8 +3851,9 @@ stormdbase_stage() {
     mkdir -p "$stage/var/log/stormd"
     cp "$STORMD_STATIC" "$stage/stormd"
     chmod 755 "$stage/stormd"
-    local cmd
-    for cmd in $STORMD_APPLETS; do
+    local cmd applets
+    applets=$(stormd_applets) || return 1
+    for cmd in $applets; do
         ln -sf ../stormd    "$stage/bin/$cmd"
         ln -sf ../../stormd "$stage/usr/bin/$cmd"
     done
