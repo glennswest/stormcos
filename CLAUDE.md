@@ -109,6 +109,11 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 0000000000000000. 2026-09-30 — #53 closed: the CI/CD system is stormcentral
+
+- Mapped each requirement to stormcentral; gaps filed there: #221 toolchain (P3), #222 tests gate a golden (P2),
+  #223 regressions as a query (P2), #224 release lines (P3); already tracked #15/#60 pins, #181 nightlies.
+
 ### 000000000000000. 2026-09-30 — #191, #55, #54 (three at once)
 
 - **#191 (P1, node name from DHCP):** not stormcos code. stormblock's initramfs already does opt 12 → forward-
