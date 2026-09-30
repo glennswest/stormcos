@@ -116,6 +116,9 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   at 4K sectors (64 MiB → `-F 16 -S 4096`), a new volume name so the base's bad `esp-<hash>` is not
   reused, a BPB check after formatting, a test (`deploy/test/esp-fat.sh`). Composing the new base is the
   master's; say so on #188.
+  **Done 09-30** (a60b71e, 659321a, 50f9fad): esp-fat.sh PASS on dev (64M → FAT16, 16,363 clusters, fsck
+  clean; old -F 32 refused). stormcentral's base import recomputes the old ESP name and would re-carry the
+  bad ESP: stormcentral#216 (P0). #188 proposed --after it; then the master composes a base, retests pvetest1.
 
 ### 0000000. 2026-09-28 — #130 (mark boot pallet successful): blocked on stormuefi#13 (P1)
 
@@ -134,7 +137,7 @@ power-cycles; the node is back on its own disk about 12 minutes later.
   `ONLY=stormpump` stage run, stormpump golden, ESP-golden issue on stormcentral.
   **Done 09-30:** harness fixed (f9972af, 9b85289; #184/#189 closed), `ONLY=stormpump` stage PASS at 9b85289
   (boot-ok unit + script checked), golden-stormpump-aab275f82f3d (release request #136), ESP golden filed
-  as stormcentral#215 (P1). Left for #130: comment + `stormcentral shipped`. Paused for #188 (P0, owner).
+  as stormcentral#215 (P1). **Shipped 09-30** (comment on #130, `stormcentral shipped`): closes with the release.
 
 ### 000000. 2026-09-28 — #122 (registry ENOSPC): waiting on the owner's choice
 
