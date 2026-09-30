@@ -109,6 +109,16 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 00000000000. 2026-09-30 — #89: the release scripts send forge's engine token
+
+- Part 1 (the node's token) done under #104/#94: every engine caller mounts /run/stormblock ro with
+  STORMBLOCK_TOKEN_FILE. Admin token for DELETE is rustkube-node#105 (theirs).
+- Part 2, doing: compose-release.py (and boothost.py through it), publish-to-forge.sh, build-goldens.sh
+  gv_api, which-release.py, release-notes.py send `Authorization: Bearer` found the way stormblock's CLI
+  finds it ($STORMBLOCK_API_TOKEN, $STORMBLOCK_TOKEN_FILE, /etc/stormblock/api_token,
+  /var/lib/stormblock/api_token); none found → no header (forge is still open, 200 on /volumes 09-30).
+  Test: deploy/test/engine-token.sh against a stand-in engine that requires the bearer.
+
 ### 0000000000. 2026-09-30 — #78: liveness for kube-controller-manager and kube-scheduler
 
 - rustkube serves `/healthz` ("ok") + `/metrics` over plain HTTP on 0.0.0.0:10257 / :10259
