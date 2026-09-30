@@ -109,6 +109,14 @@ a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
 credentials) verifies boothost, captures SOL, wipes the node disk and
 power-cycles; the node is back on its own disk about 12 minutes later.
 
+### 000000000000000. 2026-09-30 — #191, #55, #54 (three at once)
+
+- **#191 (P1, node name from DHCP):** not stormcos code. stormblock's initramfs already does opt 12 → forward-
+  confirmed PTR → storm-<mac>; microdns never sends opt 12 (microdns#14, no session there), and the PTR step is
+  skipped silently when the lease has no DNS server (g16 pool shows dns null). Filed stormblock#238 (P1:
+  log why, send name opt 12/81, FQDN). #191 proposed --after stormblock#238. Dell unreachable 09-30.
+- #55 (QA runner) and #54 (metadata at scale): next.
+
 ### 00000000000000. 2026-09-30 — #56: compose refuses an unasked kernel change
 
 - compose-release.py compares the build's kernel with the newest earlier release's (manifest `vmlinuz`
