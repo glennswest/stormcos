@@ -303,6 +303,50 @@ def blob_volume(engine, path, subsystem, verbose=True):
     return vol["id"], size
 
 
+# The ESP's sector size: the engine's volumes have 4096-byte logical blocks,
+# and mkfs.vfat takes the sector size from the device.
+ESP_SECTOR = 4096
+
+
+def esp_mkfs_args(size):
+    """mkfs.vfat's options for an ESP of `size` bytes on 4096-byte sectors (#188).
+
+    The FAT spec fixes a filesystem's type by its cluster count alone: under
+    4,085 clusters it is FAT12, under 65,525 FAT16, else FAT32, whatever the
+    BPB says. `-F 32` on the 64 MiB ESP made 16,384 clusters with a FAT32 BPB,
+    which EDK2/OVMF and stormbootx read as a FAT16 with no root directory
+    (Linux mounts it anyway). So FAT16 below 512 MiB, where mkfs.vfat can keep
+    the count under 65,525, and FAT32 above, where it is well over; `esp_fat`
+    checks the result either way.
+    """
+    fat = 16 if size < 512 << 20 else 32
+    return f"-F {fat} -S {ESP_SECTOR}"
+
+
+def esp_fat(dev):
+    """Read a FAT's boot sector and check its type is the one its cluster count
+    makes it (#188). Returns (fat, clusters, bytes per sector); raises if the
+    BPB's type and the count disagree, or it is FAT12."""
+    with open(dev, "rb") as f:
+        b = f.read(512)
+    u16 = lambda o: int.from_bytes(b[o:o + 2], "little")
+    u32 = lambda o: int.from_bytes(b[o:o + 4], "little")
+    bps, spc, rsvd, nfats, rootent = u16(11), b[13], u16(14), b[16], u16(17)
+    total = u16(19) or u32(32)
+    fatsz = u16(22) or u32(36)
+    if not bps or not spc:
+        raise RuntimeError(f"{dev}: no FAT boot sector")
+    root = (rootent * 32 + bps - 1) // bps
+    clusters = (total - rsvd - nfats * fatsz - root) // spc
+    by_count = 12 if clusters < 4085 else 16 if clusters < 65525 else 32
+    declared = 32 if u16(22) == 0 else 16
+    if by_count != declared:
+        raise RuntimeError(f"{dev}: a FAT{declared} BPB with {clusters} clusters, which firmware reads as FAT{by_count}")
+    if by_count == 12:
+        raise RuntimeError(f"{dev}: FAT12 ({clusters} clusters): too small for an ESP")
+    return by_count, clusters, bps
+
+
 def esp_volume(engine, spec_dir, esp, subsystem):
     """The ESP, as a volume.
 
@@ -311,7 +355,11 @@ def esp_volume(engine, spec_dir, esp, subsystem):
     different volume, leave it alone and every release shares one.
     """
     src = os.path.join(spec_dir, esp["from_dir"])
+    mkfs_args = esp_mkfs_args(parse_size(esp["size"]))
     h = hashlib.sha256()
+    # The format is part of its identity: the FAT32-on-4K ESPs every release
+    # carried until #188 have the same files and must not be reused.
+    h.update(f"mkfs.vfat {mkfs_args}\n".encode())
     for root, dirs, files in os.walk(src):
         dirs.sort()
         for f in sorted(files):
@@ -327,7 +375,9 @@ def esp_volume(engine, spec_dir, esp, subsystem):
     vol = engine.post("/volumes", {"name": name, "size": esp["size"], "tier": "hot", **placement(engine)})
     dev, ex = attach(engine, vol["id"], subsystem)
     try:
-        run(f"mkfs.vfat -F 32 -n {esp.get('label', 'EFI')} {dev}")
+        run(f"mkfs.vfat {mkfs_args} -n {esp.get('label', 'EFI')} {dev}")
+        fat, clusters, bps = esp_fat(dev)
+        print(f"    esp {name}: FAT{fat}, {clusters} clusters of {bps}-byte sectors")
         mnt = f"/tmp/esp-{os.getpid()}"
         os.makedirs(mnt, exist_ok=True)
         run(f"mount {dev} {mnt}")
