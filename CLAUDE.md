@@ -4,14 +4,11 @@ The product. The build that assembles it lives here too — see
 [docs/goldens.md](docs/goldens.md), which is the one authority for how a
 release is built and composed. Do not add a second builder beside it.
 
-```bash
-ssh root@dev.g8.lo
-cd /root/stormcos && git pull
-EDITION=cilium ./deploy/build-goldens.sh            # or EDITION=flowsdn
-python3 deploy/compose-release.py --version <v> --publish --boothost <tag>
-```
-
-Builds run on `dev.g8.lo`, never on the Mac. See the cross-project `CLAUDE.md`.
+This session never builds as root and never ssh's to dev or a node. Goldens:
+`stormcentral component build <c>` (service) or `component stage <golden>`
+(special, this repo's `build-goldens.sh` in stage mode). Tests: `sc-build
+'<command>'` after pushing. Releases, installs and power are the master's.
+See the cross-project `CLAUDE.md` and the README (what a node is, its ports).
 
 ## Driving the platform from this session (stormcentral)
 
@@ -61,14 +58,24 @@ stormcentral propose --project rustkube --issue 78 --why "…" --after stormcert
 # blocking issue, prioritise it, re-propose the blocked work with --after.
 ```
 
-**Service components are built today** (stormdrive, stormstorage, stormconsole,
-cadvisor, stormlb, vmimages, stormvm, stormimds, stormipmi). The special
-recipes still come from `deploy/build-goldens.sh`: stormpump, stormblock,
-registry, rustkube, rustkube-node, flowsdn, the kernel and modules, and the
-upstream images. So does release composition (`deploy/release.sh`), until
-stormcentral takes it over. See stormcentral's `docs/automation-plan.md`.
+**Service components** (stormdrive, stormstorage, stormconsole, cadvisor,
+stormlb, vmimages, stormvm, stormimds, stormipmi, stormrdp, minismbd, …) are
+built by stormcentral from its registry (`component export`). **Special**
+goldens (stormpump, stormblock, registry, fedora, the control plane,
+rustkube-node, flowsdn, the kernel goldens, blanks) come from
+`deploy/build-goldens.sh` in stage mode (`component stage`). Releases are
+composed by stormcentral (`release compose`); `compose-release.py` only makes a
+base, as root on dev, which is the master's.
 
-## Where things stand — 2026-09-23
+## Where things stand — 2026-09-30
+
+Releases 11.5x are composed and published by stormcentral. `C2NR0Q2` and
+`pvetest1` point at 11.56; both last installs failed, and C2NR0Q2 was not
+answering on 09-30 (the master's). pve boot waits on the ESP (#188).
+The rest of this section is the 2026-09-23 record, still true where not
+superseded.
+
+### 2026-09-23
 
 **Persistence works.** The Dell (`C2NR0Q2`, `192.168.30.2`) runs **11.33**,
 installed on its own `sda`, and boots from it without claiming from forge. A
@@ -81,13 +88,9 @@ a lone system slab; a seeded data half's records were never written locally;
 extent (383 s, past the 300 s root wait); ublk devices were write-through, so
 `fsync` never flushed (fastetcd's redb corrupted on the first real power cut).
 
-11.29 and 11.30 were built on kernel 6.17.1 by accident (#56). Every build since
-pins `KERNEL=7.2.5-100.fc43`, and the signed RPMs are in
-`/build/cache/kernel/7.2.5-100.fc43`. Build with:
-
-```bash
-EDITION=cilium KERNEL=7.2.5-100.fc43 ./deploy/build-goldens.sh
-```
+11.29 and 11.30 were built on kernel 6.17.1 by accident (#56). compose now
+refuses an unasked kernel change, and the kernel goldens are staged from
+`KERNEL=<n-v-r>` by stormcentral (Fedora's signed RPMs, no `/build/cache`).
 
 Watching a boot: `/build/assets/sol/capture.sh` on dev (one capture at a time;
 a leftover session exhausts the iDRAC and even `chassis power` is refused).
@@ -101,13 +104,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
-**Releasing and reinstalling (2026-09-23):**
-`deploy/release.sh <v> --boothost C2NR0Q2` on dev builds, publishes and
-repoints (verified by read-back), with timings and a real exit status: about
-8–10 minutes. Run it as a background task that reports when it ends. Never poll
-a marker file. `/build/assets/sol/reinstall.sh <v>` (dev, not in git: BMC
-credentials) verifies boothost, captures SOL, wipes the node disk and
-power-cycles; the node is back on its own disk about 12 minutes later.
+**Releasing and reinstalling:** the master's, through stormcentral
+(`release compose/publish`, `testhost install`). This session builds goldens,
+tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
+`deploy/release.sh` and a root reinstall script on dev.)
 
 ### 000000000000000000000000000000. 2026-09-30 — #80 closed: CRD table split exists/design; stormipmi one-node caveat
 

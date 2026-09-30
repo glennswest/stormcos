@@ -240,8 +240,9 @@ the first.
 Three tiers, and nothing else:
 
 1. **The kernel command line** — only what is needed before storage exists:
-   which slab, which volume is root, what to mount, `ip=`, `stormpump.syslog=`,
-   `rd.stormblock.ntp=`. These cannot come from the cluster because they are
+   which slab, which volume is root, what to mount, `ip=`, `stormpump.syslog=`.
+   (Time servers come from DHCP option 42, written to `/run/ntp-servers` for the
+   `timesync` service; there is no `rd.stormblock.ntp=`.) These cannot come from the cluster because they are
    how the node gets far enough to have one.
 2. **The node's own data volume** — what it learned about itself: its identity,
    its join state, its device claims. Written by the node, read by the node.

@@ -13,14 +13,15 @@ which specifies what a pallet is.
 
 ```
 firmware
-  └── ESP (FAT)          shim + stormuefi.efi — the floor, and all of it
+  └── ESP (FAT16)        BOOTX64.EFI = stormuefi — the floor, and all of it (no shim)
        └── stormuefi     finds pallets, verifies, picks one by its ladder
             ├── kernel   -> LoadImage from a memory buffer (the EFI stub is a PE)
             ├── cmdline  -> LoadedImage->LoadOptions, as UTF-16
             └── initfs   -> EFI_LOAD_FILE2_PROTOCOL, LINUX_EFI_INITRD_MEDIA_GUID
                  ExitBootServices      ← published protocols end here
 kernel + initial userspace
-  └── stormblock → sbregistry → stormpump
+  └── initramfs (stormblock) → switch_root → stormpump (PID 1)
+        → boot.d: 00-stormblock (adopt-ublk), 10-registry (sbregistry), then the rest
 ```
 
 **A kernel pallet is labelled with its kernel** (#57). stormuefi prints each
@@ -137,13 +138,16 @@ publish each as its own block device.
 ## Booting the same image over NVMe/TCP
 
 **Status: built and served, 2026-09-02.** `stormcos-sno-10.21` is served from
-`forge.g16.lo`, the asset host for g16. No machine has booted from it yet.
+`forge.g16.lo`, the asset host for g16. Machines boot from it: stormbootx
+claims their `boothost/<name>` and attaches the clone (2026-09-30: `C2NR0Q2`,
+`pvetest1`).
 
 Nothing about the image changes. It is the ordinary whole-disk golden — GPT,
 an ESP, `kernel1`/`system1`/`kube1`/`data1`, and the two slabs — and the
 serving engine opens it as **its drive**, so the namespace a machine attaches
-is that disk byte for byte. Firmware with an NVMe/TCP boot extension attaches
-it and boots its ESP exactly as it would a local disk; a node's own engine
+is that disk byte for byte. stormbootx (a UEFI application, from USB or a
+BMC's virtual-media ISO) attaches it and boots its ESP exactly as firmware
+would a local disk; a node's own engine
 opens the slab in it exactly as it opens `/dev/sda`.
 
 ```
@@ -223,11 +227,10 @@ writing 32 GB to the wrong one overwrites the previous golden.
 all four pallets enumerate. It carries stormblock `54eed04`, so a node built
 from it runs an engine with the extent-size corruption fix in it.
 
-**Not verified:** no machine has booted from it, and `stormnetboot-init` does
-not yet act on `rd.stormblock.mount`
-([stormnetboot#1](https://github.com/glennswest/stormnetboot/issues/1)) — which
-matters only for the initramfs path, not for firmware that attaches the disk
-itself.
+**Since verified:** machines boot from it through stormbootx, and the
+initramfs is stormblock's, which acts on `rd.stormblock.mount`. (This section
+was written when stormnetboot was the planned initramfs; it is not a
+component.)
 
 ## Which image a machine boots
 
@@ -346,7 +349,7 @@ image, with no claim call in the firmware at all.
   and an unsigned one is refused — correct, and it means the kernel member needs
   signing independently of the pallet's digest. shim stays a cost of Secure Boot
   rather than of the loader choice.
-- **Diskless boot without media of any kind.** The NVMe/TCP path below still
-  needs an ESP to hold the UKI — a USB stick or an SSD, one partition. Removing
-  even that means UEFI HTTP Boot or a BMC's virtual media handing the machine
-  the same UKI, which is `stormnetboot-server`'s job and is not wired up here.
+- **Diskless boot without media of any kind.** The NVMe/TCP path needs
+  stormbootx on something firmware can start: a USB stick, or a BMC's virtual
+  media (the ISO). Removing even that means UEFI HTTP Boot handing the machine
+  stormbootx, which is not wired up.

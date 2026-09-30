@@ -68,7 +68,7 @@ ports and health paths of the service components are stormcentral's registry
 | stormd (per control-plane golden) | 9081–9085 | its process API: plaintext and anonymous today (stormd#32) |
 | stormdrive | 9092 | `/api/v1/health` |
 | stormstorage | 9093 | `/api/v1/health` |
-| stormconsole | 9094 | `/admin/healthz` |
+| stormconsole | 9094 | it serves `/healthz`; the registry's probe `/admin/healthz` falls through to the web UI with 200, so it always passes (#102) |
 | stormvm | 127.0.0.1:9095 | `/healthz`; loopback only (the console and the kubelet call it on the node) |
 | cadvisor | 9096 | `/healthz` |
 | stormipmi | 9097 | optional; one node per cluster (stormipmi#3) |
@@ -155,6 +155,6 @@ follow stormcentral's test standard (the stormcos system suites are
    *(Today, 2026-09-30: code goldens are sealed and mounted read-only, and a
    release's manifest records every asset's sha256; nothing on a node checks
    those digests yet (#45, #49). Pallet signatures are undecided
-   (stormuefi#18). There is no dm-verity. ssh lands in the `fedora` container,
+   (stormuefi#18). There is no dm-verity (#197). ssh lands in the `fedora` container,
    which has a shell and `dnf` in its own root, not on the host.)*
 
