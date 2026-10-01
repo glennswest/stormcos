@@ -114,6 +114,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - New: #199 (P1 staged kernel fetch), #200 (P1 console anonymous admin), #201, rustkube#176, stormpump#70,
   stormcentral#229/#230/#231, nextnfs-operator#8. Decide: #202, #203, #204; stormblock#156/#158 labelled.
   17 additions on existing issues (#188, #190, #185, #142, #139 can close).
+  Second pass (00:30Z, comments since the first): only stormcentral#235 (P3, stage retried on every commit).
 
 ### 00000000000000000000000000000000. 2026-09-30 — open-issue validation pass
 
