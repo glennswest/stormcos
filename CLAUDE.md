@@ -116,6 +116,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   New: rocketsmbd#50 (P2, weekly Fuzz never compiles since >=07-26). Resolved, not filed: 11.50/11.51 boot +12-23%
   (gone at 11.54), container_start 75.8 s at 11.54 (1.6 s at 11.56).
 
+### 00000000000000000000000000000000000000. 2026-10-01 — #54 decided: pod identity = built-in SA token
+
+- Owner: pods' built-in API access, as OpenShift. Filed rustkube#182 (P2, pod-bound tokens + TokenReview pod),
+  rustkube-node#122 (P3, bound token request + metadata via Bearer token). #54 --after those + rkn#119.
+
 ### 0000000000000000000000000000000000000. 2026-10-01 — #49 sectionsystems: owner chose its own operator
 
 - Owner 10-01: a service/operator, automatic, no hand-run. v1 spec posted on #49. Waiting on the owner to create
