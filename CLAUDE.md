@@ -109,6 +109,10 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000. 2026-09-30 — open-issue validation pass
+
+- Closed 26 (pre-pivot #1-#24 obsolete; #3/#7/#12/#16/#26/#27/#39/#40 done; #29 dup of #28). Prioritised the rest.
+
 ### 0000000000000000000000000000000. 2026-09-30 — docs refreshed from code (#196 closed); consistency pass (#65)
 
 - README rewritten (history in docs/history/2026-08-readme.md); goldens/STORAGE/FORGE/RUNTIME/ARCHITECTURE/BOOT/
@@ -356,7 +360,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (stormcentral#98). **Done c7e4ea8:** `PROFILE=bastion` + docs/BASTION.md, stage check passed
   (304 s). Open: stormblock#206 (forge mode), stormcentral#112 (staging + stormipmi config),
   #76 step 2 (anonymous admin), the server8 install (master).
-- **#82 (install-config.yaml), 09-27: waiting on the owner.** Two designs disagree: #82's
+- **#82 (install-config.yaml): owner answered 09-29 — OpenShift-shaped install-config (ssh, registry), all nodes start sno, clusters are day two. Next: schema crate, stormbootx delivery, stormpump apply, stormcentral/sc author. (Old note follows.)** 09-27: Two designs disagree: #82's
   OpenShift-shaped file delivered at first boot (stormbootx, sealed config volume) vs stormpump
   docs/install.md (`install.storm.io/v1` InstallConfig, nodes by `match`, pushed to running nodes,
   recert). CLUSTER.md says "no install-config" (stale). Recommendation on the issue: #82's shape
