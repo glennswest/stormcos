@@ -123,6 +123,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   00-timesync — build-date floor (warn loudly), servers from /run/ntp-servers (DHCP opt 42) then the fixed
   list, busybox ntpd -n -S hook: on step log "clock stepped by N s", and write the RTC (hwclock -w -u) on
   step/stratum/every 11 min. Test with a stub busybox; stage check; stormpump golden.
+  **Done 10-01:** 63e9635, timesync.sh + stage PASS, golden-stormpump-9f6a5e119c7a (#136, also #211). stormblock#251
+  (P1) for the initramfs step; #213 queued behind it. Power-pull test = master.
 
 ### 0000000000000000000000000000000000. 2026-10-01 — #211 (P0, owner's #1): ConnectX-3 port never comes up
 
