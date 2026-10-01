@@ -123,6 +123,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   service unit, start line beside stormdrive, /data/stormcert + /etc/stormcos/release + build-manifest ro,
   host networking), stage check, stormpump golden. Q1 (worker endpoint: stormcluster endpoint.mode master|vip)
   is not answered: re-asked narrowly on #47. Node role switching is #38.
+  **Done 10-01:** 78fd012 (stormcluster unit/start/goldens), b383342 (generator default); stage PASS sno+bastion;
+  golden-stormpump-b5885e9662cd (#136). #210 commented (needs stormcentral#86 for members). #47 needs-owner on endpoint.mode.
 
 ### 00000000000000000000000000000000000. 2026-10-01 — #213 (P1): clock from NTP early, RTC written back
 
