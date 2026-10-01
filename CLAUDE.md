@@ -145,6 +145,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   step/stratum/every 11 min. Test with a stub busybox; stage check; stormpump golden.
   **Done 10-01:** 63e9635, timesync.sh + stage PASS, golden-stormpump-9f6a5e119c7a (#136, also #211). stormblock#251
   (P1) for the initramfs step; #213 queued behind it. Power-pull test = master.
+  **10-01 later:** stormblock#251 and stormbootx#77 closed; initramfs blob-94e089eaf1dcb4ee (stormblock@0e94c0d,
+  7.2.5-100.fc43). Left: a release with it + the stormpump golden, and the master's power-pull test.
 
 ### 0000000000000000000000000000000000. 2026-10-01 — #211 (P0, owner's #1): ConnectX-3 port never comes up
 

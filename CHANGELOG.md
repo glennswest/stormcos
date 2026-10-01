@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-01
+- **docs:** BOOT.md's clock section: the firmware (stormbootx#77) and initramfs (stormblock#251) steps are done, so stormcert and fastetcd start on a stepped clock; initramfs blob-94e089eaf1dcb4ee carries stormblock@0e94c0d (#213)
 - **fix:** `scripts/add-component.py` defaults a new component's source to `$SRC_DEFAULT/<name>` like every other component, not `/root/<name>` (found adding stormcluster, #210)
 - **feat:** stormcluster, the day-2 cluster operator, runs on every node (#47, #210): a service unit (host networking, `/data/stormcert` and `/etc/stormcos` with the release manifest read-only), a start line beside stormdrive's so it isn't sno-only, its golden, `-data` and `-logs` in image.toml, and the build recipe. `stage-build.sh` checks the unit and the start line. The storage appliance image's members follow #77, as stormdrive's do
 - **feat:** The node keeps its clock and the hardware clock (#213). `boot.d/00-timesync` runs `deploy/node/timesync.sh`: a build-date floor when the clock is clearly wrong (the X9 blades have no RTC battery), busybox ntpd from the DHCP-offered servers then fixed ones, and the RTC written back (UTC) on every step, stratum change and 11 minutes via ntpd's `-S` hook, logging each step's size. The early step before stormcert and fastetcd is the initramfs's (stormblock#251). `deploy/test/timesync.sh`; `stage-build.sh` checks the unit and the filled-in floor

@@ -247,10 +247,20 @@ wrong and the kernel starts from it (#213). On the running node,
   step (logged as `clock stepped by N s from NTP`), on a stratum change, and
   every 11 minutes, so the next boot starts close even before NTP.
 
-Nothing waits on that unit, because PID 1 has no ordering between units. The
-step that must come **before** stormcert and fastetcd start is the
-initramfs's: one bounded NTP step before `switch_root` (stormblock#251).
-Tested by `deploy/test/timesync.sh`.
+Nothing waits on that unit, because PID 1 has no ordering between units, so
+the clock is set twice before it runs:
+
+- **in firmware**, by stormbootx before Linux starts: SNTP over its own
+  network stack, then UEFI `SetTime` on the hardware clock (stormbootx#77);
+- **in the initramfs**, before the engine and `switch_root`: one
+  `busybox ntpd -n -q` under `timeout 3` to the DHCP option-42 servers, then
+  fixed addresses (no DNS), then `hwclock -w -u` and the console line
+  `clock stepped by +N s from <server>`. With no answer, a clock before the
+  image's build date is set to it (stormblock#251, in stormblock 0e94c0d;
+  `rd.stormblock.ntp=off` skips it).
+
+So stormcert and fastetcd start on a stepped clock. Tested by
+`deploy/test/timesync.sh` (this half) and in stormblock and stormbootx.
 
 ## Which image a machine boots
 
