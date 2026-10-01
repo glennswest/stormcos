@@ -122,6 +122,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   `/etc/modules-load.d/stormcos.conf` (stormpump loads it via finit_module + modules.dep), a stage check,
   `component stage stormpump`. Initramfs half: stormblock#250. stormpump brings up only NICs the node
   manifest names, so "present and reporting link" without a manifest entry is a stormpump change (filing).
+  **Done 10-01:** dedabce, stage PASS, golden-stormpump-f34ee8a1d779 (#136). stormpump#73 (P0) for link-up;
+  uplink shape asked on #211 (needs-owner; recommended DHCP via server7b reservation). Hardware check = master.
 
 ### 000000000000000000000000000000000. 2026-09-30 — comment mining (164 issues, ~390 comments)
 
