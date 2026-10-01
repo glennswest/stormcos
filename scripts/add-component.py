@@ -300,7 +300,7 @@ def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("name", help="component name — lowercase letters and digits, no hyphen")
-    ap.add_argument("--src", help="source tree on the build box (default /root/<name>)")
+    ap.add_argument("--src", help="source tree (default $SRC_DEFAULT/<name>, as every other component; stage mode passes *_SRC)")
     ap.add_argument("--port", type=int, required=True, help="the port the daemon listens on")
     ap.add_argument("--health", default="/api/v1/health",
                     help="health probe path — NOT assumed; a probe on a path the "
@@ -377,7 +377,7 @@ def main():
     c = {
         "name": name,
         "upper": shell_var(name),
-        "src": args.src or f"/root/{name}",
+        "src": args.src or f"$SRC_DEFAULT/{name}",
         "port": args.port,
         "health": args.health,
         "size": args.size,

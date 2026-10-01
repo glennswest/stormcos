@@ -72,7 +72,7 @@ def test_generates_and_validates(stormpump):
     it = open(os.path.join(d, "deploy", "image.toml")).read()
 
     # All thirteen edit sites.
-    check("1 source var", 'MYTHING_SRC="${MYTHING_SRC:-/root/mything}"' in bg)
+    check("1 source var", 'MYTHING_SRC="${MYTHING_SRC:-$SRC_DEFAULT/mything}"' in bg)
     check("2 components row", "mything|$MYTHING_SRC|mything|no" in bg)
     check("3 built flag", 'MYTHING_BUILT="$HAVE_mything"' in bg)
     check("4 boot.d spec", "spec    mything" in bg)
