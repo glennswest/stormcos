@@ -232,6 +232,26 @@ initramfs is stormblock's, which acts on `rd.stormblock.mount`. (This section
 was written when stormnetboot was the planned initramfs; it is not a
 component.)
 
+## The clock
+
+The X9 blades have no RTC battery, so after a power cut the hardware clock is
+wrong and the kernel starts from it (#213). On the running node,
+`boot.d/00-timesync` runs `deploy/node/timesync.sh`:
+
+- **a floor:** a clock earlier than the release's build time is set to the
+  build time, with a `CLOCK IS WRONG` line, rather than leaving a node in 2000
+  while NTP is still answering;
+- **busybox ntpd, kept running,** asking the servers DHCP offered (option 42,
+  which the initramfs writes to `/run/ntp-servers`) and then fixed ones;
+- **the hardware clock written back** (UTC) from ntpd's `-S` hook: after a
+  step (logged as `clock stepped by N s from NTP`), on a stratum change, and
+  every 11 minutes, so the next boot starts close even before NTP.
+
+Nothing waits on that unit, because PID 1 has no ordering between units. The
+step that must come **before** stormcert and fastetcd start is the
+initramfs's: one bounded NTP step before `switch_root` (stormblock#251).
+Tested by `deploy/test/timesync.sh`.
+
 ## Which image a machine boots
 
 A machine has to be told, and the honest question is where that decision lives.

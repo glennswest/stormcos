@@ -2036,22 +2036,26 @@ UNIT
 # rd.stormblock.mount= on the kernel command line in image.toml. A path that is
 # not mounted is an empty directory, and the container that chroots into it
 # fails to start and is reported, rather than silently running against nothing.
+# The clock (#213): deploy/node/timesync.sh, with this release's build time as
+# the floor below which the clock is certainly wrong. SOURCE_DATE_EPOCH is the
+# commit time a stage build is given; otherwise this checkout's commit time.
+TIMESYNC_FLOOR="${SOURCE_DATE_EPOCH:-$(git -C "$(cd "$(dirname "$0")" && pwd)/.." log -1 --format=%ct 2>/dev/null || date +%s)}"
+sed "s/@BUILD_FLOOR@/$TIMESYNC_FLOOR/" "$(cd "$(dirname "$0")" && pwd)/node/timesync.sh" > "$MNT/usr/libexec/stormcos/timesync"
+chmod 755 "$MNT/usr/libexec/stormcos/timesync"
 cat > "$MNT/etc/stormpump/boot.d/00-timesync" << 'UNIT'
 # The clock, as a service rather than a step in the boot.
 #
-# The initramfs makes one bounded attempt so that its own lines are stamped,
-# and then gets out of the way: a boot that waits on a time server has put the
-# whole node behind the least important thing on it. Measured, that wait was 50
-# seconds of a 74-second boot when the name it was given would not resolve.
-#
-# Here there is a resolver, nothing is waiting, and ntpd stays up — so the
-# clock is not merely *set* once but kept, which is what a node whose logs are
-# ordered by timestamp actually needs. Addresses first because they answer
-# without DNS; names after, because a rotating pool is the healthier source
-# once resolution works.
+# The X9 blades have no RTC battery, so the clock is wrong after every power
+# cut (#213). This keeps it: a build-date floor if the clock is clearly
+# wrong, busybox ntpd from the DHCP-offered servers (/run/ntp-servers) then
+# fixed ones, and the hardware clock written back on every step and every 11
+# minutes, so the next boot starts close. The early step, before anything
+# checks a certificate, belongs to the initramfs: nothing waits on this unit,
+# because a boot that waits on a time server is behind the least important
+# thing on it (that wait was once 50 s of a 74 s boot).
 spec    timesync
   domain    task
-  argv      /usr/bin/busybox ntpd -n -p 162.159.200.1 -p 216.239.35.0 -p pool.ntp.org -p time.cloudflare.com
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/timesync
 start   timesync
 UNIT
 

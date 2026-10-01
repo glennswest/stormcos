@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-01
+- **feat:** The node keeps its clock and the hardware clock (#213). `boot.d/00-timesync` runs `deploy/node/timesync.sh`: a build-date floor when the clock is clearly wrong (the X9 blades have no RTC battery), busybox ntpd from the DHCP-offered servers then fixed ones, and the RTC written back (UTC) on every step, stratum change and 11 minutes via ntpd's `-S` hook, logging each step's size. The early step before stormcert and fastetcd is the initramfs's (stormblock#251). `deploy/test/timesync.sh`; `stage-build.sh` checks the unit and the filled-in floor
 - **fix:** The running system loads `mlx4_en` (stormpump golden, `/etc/modules-load.d/stormcos.conf`), so a Mellanox ConnectX-3's Ethernet port appears (#211, P0). `mlx4_en` has no modalias, so device discovery loaded only `mlx4_core` and the port never showed up on the X9 blades. `stage-build.sh` checks it. The initramfs half is stormblock#250
 
 ### 2026-09-30

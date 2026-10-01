@@ -167,6 +167,11 @@ case " $ONLY " in *" stormpump "*)
         || fail "stormpump: no 90-boot-ok unit"
     listing stormpump | grep -q '^-rwxr-xr-x .* ./usr/libexec/stormcos/boot-ok$' \
         || fail "stormpump: /usr/libexec/stormcos/boot-ok missing or not executable"
+    # The clock (#213): the unit runs the script, and the build filled in its floor.
+    golden_cat stormpump ./etc/stormpump/boot.d/00-timesync | grep -q '^  argv      /usr/bin/busybox sh /usr/libexec/stormcos/timesync$' \
+        || fail "stormpump: 00-timesync does not run the timesync script (#213)"
+    grep -qE '^FLOOR="\$\{TIMESYNC_FLOOR:-[0-9]{10}\}"$' "$OUT/stormpump/usr/libexec/stormcos/timesync" \
+        || fail "stormpump: timesync's build-date floor was not filled in (#213)"
     # The ConnectX-3 Ethernet driver is asked for by name (#211): no modalias loads it.
     golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'mlx4_en' \
         || fail "stormpump: mlx4_en not in modules-load.d (#211)"
