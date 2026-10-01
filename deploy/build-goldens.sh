@@ -1847,6 +1847,16 @@ sch_ingress
 bonding
 8021q
 
+# Mellanox ConnectX-3 Ethernet (#211). mlx4_core binds the card from its PCI
+# modalias, but the Ethernet half, mlx4_en, has no modalias of its own:
+# discovery loads mlx4_core and stops, and the port never appears. On the X9
+# blades (server1/3/7/8) that left the ConnectX-3 present in lspci and absent
+# from /sys/class/net. Named here so it is asked for; on a node without the
+# card it loads and binds nothing. (ConnectX-4 and later, mlx5_core, carry
+# Ethernet in the core driver and need nothing.) The initramfs half is
+# stormblock#250.
+mlx4_en
+
 # L7 policy redirection. enable-l7-proxy is on in the ConfigMap, and TPROXY is
 # how the redirect is done — a declared feature with no module behind it fails
 # on the first policy that uses it, not at boot.

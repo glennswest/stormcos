@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-01
+- **fix:** The running system loads `mlx4_en` (stormpump golden, `/etc/modules-load.d/stormcos.conf`), so a Mellanox ConnectX-3's Ethernet port appears (#211, P0). `mlx4_en` has no modalias, so device discovery loaded only `mlx4_core` and the port never showed up on the X9 blades. `stage-build.sh` checks it. The initramfs half is stormblock#250
+
 ### 2026-09-30
 - **docs:** Refreshed from the code (#196): README rewritten for the node as it is (boot chain, pallets and slabs, services and ports from stormcentral's registry, PVCs = built-in `stormblock` class, how goldens and releases are built now), with the 2026-08 audit and plan moved to `docs/history/2026-08-readme.md`; goldens.md (stormcentral as the way in, fedora = clone of fedora-base, the stage harness, the switches, per-build drives, and no on-node verification yet); STORAGE.md (the layout since 11.34; growth and the pressure backstop done); FORGE.md (nodes boot from forge, builds write into it, #187); RUNTIME.md and ARCHITECTURE.md marked for what shipped and what is history; CLAUDE.md drops the root build instructions; BOOT.md's boot chain (no shim; stormpump starts the engine and sbregistry; stormbootx attaches; forge boots machines; no stormnetboot) and CLUSTER.md (no `rd.stormblock.ntp=`: time servers come from DHCP option 42); README notes stormconsole's always-passing `/admin/healthz` probe (#102). dm-verity, promised by Rule 5 and untracked: #197
 - **docs:** CLUSTER.md's custom-resource table separates what exists from design (#80): `Network` and stormblock-operator's `WanderingVolume`/`VolumePolicy` exist; `StormVolume`, `StormSnapshot`, `StormTemplate`, `StorageDevice`, `NodeStorage` and the registry kinds are design, with no CRD anywhere. ADDING-A-COMPONENT.md's `--optional` example says stormipmi runs on one node only until it has leader election (stormipmi#3)

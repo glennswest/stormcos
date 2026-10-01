@@ -167,6 +167,9 @@ case " $ONLY " in *" stormpump "*)
         || fail "stormpump: no 90-boot-ok unit"
     listing stormpump | grep -q '^-rwxr-xr-x .* ./usr/libexec/stormcos/boot-ok$' \
         || fail "stormpump: /usr/libexec/stormcos/boot-ok missing or not executable"
+    # The ConnectX-3 Ethernet driver is asked for by name (#211): no modalias loads it.
+    golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'mlx4_en' \
+        || fail "stormpump: mlx4_en not in modules-load.d (#211)"
     golden_cat stormpump ./etc/stormpump/boot.d/40-services | grep -q '^start   stormdrive' \
         || fail "stormpump: services not started — *_BUILT read as 'built this run'"
     grep -qP '^binary\tstormpump\t' "$STAGE/manifest.tsv" || fail "no stormpump binary row"
