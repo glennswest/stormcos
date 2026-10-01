@@ -116,6 +116,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   New: rocketsmbd#50 (P2, weekly Fuzz never compiles since >=07-26). Resolved, not filed: 11.50/11.51 boot +12-23%
   (gone at 11.54), container_start 75.8 s at 11.54 (1.6 s at 11.56).
 
+### 0000000000000000000000000000000000. 2026-10-01 — #211 (P0, owner's #1): ConnectX-3 port never comes up
+
+- mlx4_en has no modalias, so only mlx4_core loads. Doing: `mlx4_en` in the stormpump golden's
+  `/etc/modules-load.d/stormcos.conf` (stormpump loads it via finit_module + modules.dep), a stage check,
+  `component stage stormpump`. Initramfs half: stormblock#250. stormpump brings up only NICs the node
+  manifest names, so "present and reporting link" without a manifest entry is a stormpump change (filing).
+
 ### 000000000000000000000000000000000. 2026-09-30 — comment mining (164 issues, ~390 comments)
 
 - New: #199 (P1 staged kernel fetch), #200 (P1 console anonymous admin), #201, rustkube#176, stormpump#70,
