@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000. 2026-09-30 — comment mining (164 issues, ~390 comments)
+
+- New: #199 (P1 staged kernel fetch), #200 (P1 console anonymous admin), #201, rustkube#176, stormpump#70,
+  stormcentral#229/#230/#231, nextnfs-operator#8. Decide: #202, #203, #204; stormblock#156/#158 labelled.
+  17 additions on existing issues (#188, #190, #185, #142, #139 can close).
+
 ### 00000000000000000000000000000000. 2026-09-30 — open-issue validation pass
 
 - Closed 26 (pre-pivot #1-#24 obsolete; #3/#7/#12/#16/#26/#27/#39/#40 done; #29 dup of #28). Prioritised the rest.
