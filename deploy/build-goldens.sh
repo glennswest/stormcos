@@ -223,6 +223,7 @@ FLOWSDN_SRC="${FLOWSDN_SRC:-$SRC_DEFAULT/flowsdn}"
 STORMIMDS_SRC="${STORMIMDS_SRC:-$SRC_DEFAULT/stormimds}"
 STORMIPMI_SRC="${STORMIPMI_SRC:-$SRC_DEFAULT/stormipmi}"
 STORMRDP_SRC="${STORMRDP_SRC:-$SRC_DEFAULT/stormrdp}"
+STORMCLUSTER_SRC="${STORMCLUSTER_SRC:-$SRC_DEFAULT/stormcluster}"
 
 # Which pod network this image carries.
 #
@@ -415,6 +416,7 @@ stormimds|$STORMIMDS_SRC|stormimds|no
 stormipmi|$STORMIPMI_SRC|stormipmi|no
 stormrdp|$STORMRDP_SRC|stormrdp|no
 fastetcd|$FASTETCD_SRC|fastetcd fastetcd-ctl fastetcd-migrate|yes
+stormcluster|$STORMCLUSTER_SRC|stormcluster|no
 "
 if [ "$EDITION" = flowsdn ]; then
     # Two binaries from one tree: the agent that runs on every node and the
@@ -1054,6 +1056,7 @@ STORMVM_BUILT="$HAVE_stormvm"
 STORMIMDS_BUILT="$HAVE_stormimds"
 STORMIPMI_BUILT="$HAVE_stormipmi"
 STORMRDP_BUILT="$HAVE_stormrdp"
+STORMCLUSTER_BUILT="$HAVE_stormcluster"
 # Under ONLY these mean "the release carries it", not "this run built it".
 #
 # They decide the stormpump golden's boot.d start lines and each service's
@@ -1062,7 +1065,7 @@ STORMRDP_BUILT="$HAVE_stormrdp"
 # build would stage a stormpump that starts none of the node's services.
 # Every service is carried unless ABSENT names it.
 if [ -n "$ONLY" ]; then
-    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp; do
+    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster; do
         _v="$(echo "$_svc" | tr "[:lower:]" "[:upper:]")_BUILT"
         case " ${ABSENT:-} " in
             *" $_svc "*) eval "$_v=''" ;;
@@ -2894,6 +2897,39 @@ spec    stormrdp
 UNIT
 fi
 
+if [ -n "${STORMCLUSTER_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# stormcluster — the day-2 cluster operator (#47, #210). Every node boots as
+# its own cluster (sno); stormcluster announces the node on the stormcast group
+# (storm-cluster@0, every 15 s), discovers its peers, and forms, joins and
+# splits clusters when asked. It runs on **every** profile, because every node
+# announces itself and any node can be the seed. Host networking: the
+# multicast group, and the other nodes' :9102, :2379, :6443 and :9098.
+volume  stormc      /pallets/stormcluster
+volume  stormcdata  /data/stormcluster
+volume  stormclogs  /logs/stormcluster
+volume  stormcosetc /etc/stormcos
+volume  stormcosrel /etc/stormcos/release
+spec    stormcluster
+  domain    container
+  root      stormc
+  profile   host
+  share     uts
+  mount     stormcdata /var/lib/stormcluster
+  mount     stormclogs /var/log/stormd
+  # The node CA: its pin is the cluster id while the node is an sno, and the
+  # CA its kube and stormcert clients verify against.
+  mount     stormcertdata /data/stormcert ro
+  # The release and edition it announces: build-manifest.tsv and the release
+  # manifest. Missing, those fields are left out and nothing breaks.
+  mount     stormcosetc /etc/stormcos ro
+  mount     stormcosrel /etc/stormcos/release ro
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
 # What starts at boot, and what merely exists.
 #
 # stormdrive starts everywhere: a node's drives are worth watching whether or
@@ -2912,6 +2948,11 @@ UNIT
 [ -n "${STORMDRIVE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 
 start   stormdrive
+UNIT
+# stormcluster on every profile (#210): every node announces itself and any
+# node can be the seed of a cluster.
+[ -n "${STORMCLUSTER_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   stormcluster
 UNIT
 if [ "$PROFILE" = sno ]; then
     [ -n "${STORMSTORAGE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
@@ -5973,6 +6014,22 @@ else
     drop_stale_golden stormrdp-logs
 fi
 
+if [ -n "${STORMCLUSTER_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # Its API on :9102, and /healthz is its own liveness path (stormcluster
+    # README). node_api.port and endpoint.mode stay unset until #38 and #47's
+    # endpoint decision; until then it refuses those operations with the reason.
+    service_golden stormcluster 32M "$STORMCLUSTER_SRC" 9102 \
+'# stormcluster under stormd, in a golden.
+[node]
+name = "${NODE_NAME}"
+addr = "${NODE_IP}"' /healthz
+else
+    echo "== stormcluster — SKIPPED: no source at $STORMCLUSTER_SRC =="
+    drop_stale_golden stormcluster
+    drop_stale_golden stormcluster-data
+    drop_stale_golden stormcluster-logs
+fi
+
 # ------------------------------------------------------- data containers
 #
 # A data container is a CoW of an empty golden. That is the whole difference
@@ -6127,7 +6184,7 @@ fi
 # One writer each. A single shared volume would be several containers writing
 # one ext4 filesystem at once, which corrupts it: the rule that governs every
 # other volume on this node.
-for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp; do
+for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster; do
     var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
     [ -n "${!var:-}" ] || continue
     wanted_any "$who-data" "$who-logs" && echo "== $who data and logs =="

@@ -167,6 +167,14 @@ case " $ONLY " in *" stormpump "*)
         || fail "stormpump: no 90-boot-ok unit"
     listing stormpump | grep -q '^-rwxr-xr-x .* ./usr/libexec/stormcos/boot-ok$' \
         || fail "stormpump: /usr/libexec/stormcos/boot-ok missing or not executable"
+    # stormcluster on every node (#47, #210): the unit, its read-only tier-0 and
+    # release mounts, and a start line outside the sno-only block.
+    svc40=$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)
+    sc=$(awk '/^spec    stormcluster/{f=1} f&&/^  argv/{exit} f' <<< "$svc40")
+    grep -q '^  mount     stormcertdata /data/stormcert ro$' <<< "$sc" || fail "stormcluster: no read-only /data/stormcert (#210)"
+    grep -q '^  mount     stormcosrel /etc/stormcos/release ro$' <<< "$sc" || fail "stormcluster: no release manifest (#210)"
+    grep -q '^  profile   host$' <<< "$sc" || fail "stormcluster: not on the host network (#210)"
+    grep -q '^start   stormcluster$' <<< "$svc40" || fail "stormcluster: not started (#210)"
     # The clock (#213): the unit runs the script, and the build filled in its floor.
     golden_cat stormpump ./etc/stormpump/boot.d/00-timesync | grep -q '^  argv      /usr/bin/busybox sh /usr/libexec/stormcos/timesync$' \
         || fail "stormpump: 00-timesync does not run the timesync script (#213)"
