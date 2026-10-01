@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000. 2026-10-01 — test/performance crawl since 09-25 (second pass)
+
+- Everything current already tracked by the 00:09Z pass: #205 (P1, 11.56 workloads never all Ready), #165 (P0 vm_start),
+  stormcentral#232/#139/#155/#154, stormbootx#33/#37/#55 (server1), #206/#126 (stormcos CI, Actions disabled).
+  New: rocketsmbd#50 (P2, weekly Fuzz never compiles since >=07-26). Resolved, not filed: 11.50/11.51 boot +12-23%
+  (gone at 11.54), container_start 75.8 s at 11.54 (1.6 s at 11.56).
+
 ### 000000000000000000000000000000000. 2026-09-30 — comment mining (164 issues, ~390 comments)
 
 - New: #199 (P1 staged kernel fetch), #200 (P1 console anonymous admin), #201, rustkube#176, stormpump#70,
