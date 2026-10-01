@@ -116,6 +116,14 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   New: rocketsmbd#50 (P2, weekly Fuzz never compiles since >=07-26). Resolved, not filed: 11.50/11.51 boot +12-23%
   (gone at 11.54), container_start 75.8 s at 11.54 (1.6 s at 11.56).
 
+### 00000000000000000000000000000000000. 2026-10-01 — #213 (P1): clock from NTP early, RTC written back
+
+- stormpump has no unit ordering, so the step before stormcert/fastetcd belongs in stormblock's initramfs
+  (synchronous, knows DHCP opt 42): filing there. stormcos half, doing: deploy/node/timesync.sh run by
+  00-timesync — build-date floor (warn loudly), servers from /run/ntp-servers (DHCP opt 42) then the fixed
+  list, busybox ntpd -n -S hook: on step log "clock stepped by N s", and write the RTC (hwclock -w -u) on
+  step/stratum/every 11 min. Test with a stub busybox; stage check; stormpump golden.
+
 ### 0000000000000000000000000000000000. 2026-10-01 — #211 (P0, owner's #1): ConnectX-3 port never comes up
 
 - mlx4_en has no modalias, so only mlx4_core loads. Doing: `mlx4_en` in the stormpump golden's
