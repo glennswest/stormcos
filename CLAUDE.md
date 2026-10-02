@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000. 2026-10-02 — consistency pass #2 (#65): docs since 09-25
+
+- 357 docs / 56 repos, 6 read-only audits (notes in tmp/c65b). Filed 36 (P2: stormcluster#7, irondirectory-operator#5/#6,
+  #215 LB pool, stormcentral#273 boot_key, stormblock-registry#61, stormdrive#43, rocketsmbd-operator#4, stormvm#70,
+  stormblock#254, stormblock-csi#36, flowsdn#309, #214 own docs, fastetcd#81, rustkube-node#123, nextnfs#100,
+  stormcast#9) + 14 comments; summary on #65. #214 and #215 are ours.
+
 ### 0000000000000000000000000000000000000000000. 2026-10-02 — open-issue validation pass (124 issues)
 
 - Closed 11: #142, #188, #190, #194 (fixed); #133, #153, #185 (obsolete); #202, #203, #204 (decided, the
