@@ -170,11 +170,16 @@ case " $ONLY " in *" stormpump "*)
     # stormcluster on every node (#47, #210): the unit, its read-only tier-0 and
     # release mounts, and a start line outside the sno-only block.
     svc40=$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)
-    sc=$(awk '/^spec    stormcluster/{f=1} f&&/^  argv/{exit} f' <<< "$svc40")
-    grep -q '^  mount     stormcertdata /data/stormcert ro$' <<< "$sc" || fail "stormcluster: no read-only /data/stormcert (#210)"
-    grep -q '^  mount     stormcosrel /etc/stormcos/release ro$' <<< "$sc" || fail "stormcluster: no release manifest (#210)"
-    grep -q '^  profile   host$' <<< "$sc" || fail "stormcluster: not on the host network (#210)"
-    grep -q '^start   stormcluster$' <<< "$svc40" || fail "stormcluster: not started (#210)"
+    case " ${ABSENT-stormrdp stormcluster} " in
+    *" stormcluster "*)
+        ! grep -q '^start   stormcluster$' <<< "$svc40" || fail "stormcluster: started though ABSENT names it (#217)" ;;
+    *)
+        sc=$(awk '/^spec    stormcluster/{f=1} f&&/^  argv/{exit} f' <<< "$svc40")
+        grep -q '^  mount     stormcertdata /data/stormcert ro$' <<< "$sc" || fail "stormcluster: no read-only /data/stormcert (#210)"
+        grep -q '^  mount     stormcosrel /etc/stormcos/release ro$' <<< "$sc" || fail "stormcluster: no release manifest (#210)"
+        grep -q '^  profile   host$' <<< "$sc" || fail "stormcluster: not on the host network (#210)"
+        grep -q '^start   stormcluster$' <<< "$svc40" || fail "stormcluster: not started (#210)" ;;
+    esac
     # The clock (#213): the unit runs the script, and the build filled in its floor.
     golden_cat stormpump ./etc/stormpump/boot.d/00-timesync | grep -q '^  argv      /usr/bin/busybox sh /usr/libexec/stormcos/timesync$' \
         || fail "stormpump: 00-timesync does not run the timesync script (#213)"
@@ -201,8 +206,14 @@ case " $ONLY " in *" stormpump "*)
     awk '/^spec    vmimages/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token$' \
         || fail "vmimages: no STORMBLOCK_TOKEN_FILE (#147)"
     # stormrdp (#69): the host's /run (for /run/stormvm) and tier-0, read-only.
-    grep -q '^spec    stormrdp$' <<< "$svc" || fail "stormrdp: no unit — not in the ONLY carried list? (#69)"
-    if true; then
+    # What the release carries (#217): stormrdp and stormcluster are left out by
+    # default until stormcentral#86, and `ABSENT=` (empty) stages them.
+    absent="${ABSENT-stormrdp stormcluster}"
+    case " $absent " in
+        *" stormrdp "*) ! grep -q '^start   stormrdp$' <<< "$svc" || fail "stormrdp: started though ABSENT names it (#217)" ;;
+        *) grep -q '^spec    stormrdp$' <<< "$svc" || fail "stormrdp: no unit — not in the ONLY carried list? (#69)" ;;
+    esac
+    if ! case " $absent " in *" stormrdp "*) true ;; *) false ;; esac; then
         rdp=$(awk '/^spec    stormrdp/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
         grep -q '^  mount     hostrun /run$' <<< "$rdp" || fail "stormrdp: no host /run (#69)"
         grep -q '^  mount     stormcertdata /data/stormcert ro$' <<< "$rdp" || fail "stormrdp: no tier-0 (#69)"

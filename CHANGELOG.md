@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### 2026-10-02
+- **fix:** A staged stormpump no longer starts stormrdp and stormcluster by default (`ABSENT` defaults to them under `ONLY`), because no release can carry their goldens until stormcentral's compose reads a current image.toml (stormcentral#86). 11.61 on server1 started both, chrooted into empty `/pallets/<name>` ("failed while entering the root (errno 2)") and showed two Failed pods (#217). `ABSENT=` (empty) stages them; the default goes when #86 lands. `stage-build.sh` checks both cases
+
+### 2026-10-02
 - **docs:** Refreshed from the code since 09-25. README: stormcluster (:9102, stormcast, every profile), per-service stormd ports (port + 100), stormcert :9098, hubble-relay :4245, stormimds' `/admin/health`, the `data1` pallet; `sno` starts every service but stormipmi, and the storage spec is a subset whose boot.d still starts what it lacks (#77). BOOT.md: the boot.d units in order and the modules loaded by name (`mlx4_en`, #211; the VM modules); `build-image.sh` no longer exists. CLUSTER.md: stormcluster drives joins (owner, #47); rustkube-node/cadvisor/network-operator/system-operator rows corrected; the `stormblock.storm.io` CSIDriver object is not a driver. SECURITY.md: stormcluster (stormcluster#5, filed: plaintext, anonymous writes) and stormrdp listeners. SECRETS.md: stormipmi's token; anonymous admin on `bastion` too. METRICS.md, `ironprom-node.yml`, `check-metrics.sh`: stormd of stormrdp (:9201) and stormcluster (:9202). ADDING-A-COMPONENT.md and goldens.md: fourteen edits, `$SRC_DEFAULT` source, a free example port (9099 is vmimages'), stormconsole's `/admin/healthz`, the full blanks loop; goldens.md's `PROFILE`, `STORMCONSOLE_START`, `FW_PROFILE=all`. deploy/test/README.md: every test script, and the sqlite PVC is a stormblock volume (the built-in class). RUNTIME.md: six domains. **test:** `test-add-component.py` checks the `ONLY` carried-services edit
 
 ### 2026-10-01
