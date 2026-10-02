@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000. 2026-10-02 — open-issue validation pass (124 issues)
+
+- Closed 11: #142, #188, #190, #194 (fixed); #133, #153, #185 (obsolete); #202, #203, #204 (decided, the
+  work is in #62/#76/#92); #155 (dup of #199). #135 was closed by mistake and reopened (closes with a published release).
+  28 release requests left to the release train (11.50 is the newest published). The rest are prioritised.
+
 ### 000000000000000000000000000000000000000000. 2026-10-02 — docs refreshed from the code since 09-25
 
 - README/BOOT/CLUSTER/SECURITY/SECRETS/METRICS/goldens/ADDING-A-COMPONENT/test README brought to the code
