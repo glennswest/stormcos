@@ -4009,6 +4009,11 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # the mirrors had moved past 7.2.5, the kernel the Dell runs — destroyed
     # the only copy of that kernel on the box and left a build that could not
     # go forward or back (stormcos#56). Staged beside it, swapped on success.
+    # A fetched kernel belongs to the build that fetched it. KROOT names the
+    # release build's tree so KERNEL=keep can read it, but a stage must never
+    # write there (it isn't the job's, and nothing is kept between jobs); a
+    # staged fetch reached this only once the fetch itself worked (#199).
+    [ -n "$STAGE_DIR" ] && KROOT="$BUILD/kernel-root"
     KSTAGE="$BUILD/kernel-root.new"
     DL="$BUILD/kernel-rpms.new"
     rm -rf "$KSTAGE" "$DL"; mkdir -p "$KSTAGE" "$DL"
