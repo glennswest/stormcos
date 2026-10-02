@@ -142,6 +142,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   New: rocketsmbd#50 (P2, weekly Fuzz never compiles since >=07-26). Resolved, not filed: 11.50/11.51 boot +12-23%
   (gone at 11.54), container_start 75.8 s at 11.54 (1.6 s at 11.56).
 
+### 00000000000000000000000000000000000000000. 2026-10-02 — #231 (P0): /var/lib/kubelet and /var/log/pods on the 60 MiB root
+
+- Both are directories on the host root, a clone of the stormpump golden (32M, kind ro, no journal), so every pod's
+  logs and volumes fill it and persist across boots from disk (server3 11.65: DiskPressure, ENOSPC for every new pod).
+  Doing: blank goldens kubelet-data (data slab) and pod-logs (system slab), mounted by the initramfs at
+  /var/lib/kubelet and /var/log/pods via image.toml's cmdline. New image members ship only once stormcentral#86 lands.
+
 ### 0000000000000000000000000000000000000000. 2026-10-02 — #199 (P1): staged kernel fetch fails since 09-28
 
 - Two causes, reproduced on dev: (1) in stage mode dnf runs as uid 0 in a user namespace and exits 1 on
