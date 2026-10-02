@@ -160,6 +160,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Owner 10-01: a service/operator, automatic, no hand-run. v1 spec posted on #49. Waiting on the owner to create
   glennswest/sectionsystems (as for stormcluster); then project + component + node unit (like #210).
+  **10-02:** owner said "Yes all acceptable" (own component). Creating the repo from this session was refused by the
+  permission check; needs the owner to create glennswest/sectionsystems (private, like the others) or allow it.
 
 ### 000000000000000000000000000000000000. 2026-10-01 — #47 join: owner answered; stormcluster drives it
 
