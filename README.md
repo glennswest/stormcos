@@ -45,7 +45,7 @@ boot intent (install / local), and how a machine is keyed are in
 | pallet `kube1` | the control plane and node agent: fastetcd, rustkube-apiserver/-controller-manager/-scheduler, rustkube-node, and their `-logs` blanks |
 | pallet `data1` | the blanks that seed the data slab: every service's `-data`, the state volumes, and the PVC size-class blanks |
 | `[slab]` (system, `rest`) | the CoW clones everything runs from; replaced by an install |
-| `[data_slab]` | state that survives an install: `-data` volumes, tier-0 (`/data/stormcert`), `/state`, fastetcd's data, PVC blanks |
+| `[data_slab]` | state that survives an install: `-data` volumes, tier-0 (`/data/stormcert`), `/state`, fastetcd's data, the kubelet's `/var/lib/kubelet` (`kubelet-data`), PVC blanks |
 
 **Every node built from `image.toml` carries every golden**; a node's role is
 which of them its boot.d starts. `PROFILE=sno` (the default) starts the control

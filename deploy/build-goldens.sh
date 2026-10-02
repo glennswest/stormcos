@@ -1814,12 +1814,13 @@ GOLDEN_KEY="$(srckey stormpump)@32M@ro@$(recipe_at $LINENO)"
 if ! golden_unchanged stormpump "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden stormpump 32M ro)
 mkdir -p "$MNT"/{sbin,lib64,dev,proc,sys,run,tmp,var/log,pallets}
-# Container logs, at the path Kubernetes reads them from. On the node's own
-# root rather than a volume: it is small, it is per-boot, and a node that
-# cannot write a log line should not be failing to start pods over it.
+# Container logs, at the path Kubernetes reads them from. The mount point
+# only: the initramfs mounts the pod-logs volume here (#231). On the root
+# itself they filled it and stayed there across boots.
 mkdir -p "$MNT/var/log/pods"
 # The kubelet writes each pod's volumes here and stormpump mounts them from
-# here, so the directory has to exist on the *host* — which this golden is.
+# here, so the directory has to exist on the *host*. The mount point only:
+# the initramfs mounts the kubelet-data volume here (#231).
 mkdir -p "$MNT/var/lib/kubelet"
 
 # Kernel modules to load at boot.
@@ -6155,6 +6156,28 @@ wanted_any cni-bin stormcert-data stormblock-state && echo "== stormblock state 
 # 256 MiB because the plugins are tens of megabytes and a second CNI alongside
 # Cilium is an ordinary thing to want.
 blank_golden cni-bin 256M
+
+# The kubelet's directory and the pods' log directory, on volumes of their own
+# (#231). The same failure as cni-bin's, one directory over: both lived on the
+# host root, a clone of the stormpump golden (tens of MiB, ro-kind, no
+# journal), so every pod's volumes and logs filled it, and on a node that
+# boots from its own disk they stay there from one boot to the next. server3
+# on 11.65 came back from a power cut with DiskPressure and ENOSPC for every
+# new pod ("could not create container log dir … No space left on device"),
+# cilium among them, so the pod network never came back.
+#
+#   kubelet-data → /var/lib/kubelet   pod volumes (emptyDir, projected,
+#                                      configmaps), the kubelet's state; data
+#                                      slab, as everything a node writes
+#   pod-logs     → /var/log/pods      container logs; system slab, per boot
+#                                      like every service's -logs
+#
+# Journaled ext4 (blank kind). Sparse, so the size costs nothing until it is
+# written; how a node grows one past it is #122's question.
+wanted kubelet-data && echo "== kubelet data =="
+blank_golden kubelet-data 4G
+wanted pod-logs && echo "== pod logs =="
+blank_golden pod-logs 2G
 
 # Tier-0: this node's own certificate authority and the certificates it issues.
 #

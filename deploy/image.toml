@@ -130,7 +130,7 @@ members = [
   # boot-local itself, whatever this says — a drive carrying a *data* slab,
   # because that partition holds this node's CA key and its ServiceAccount
   # signing key, and nothing can mint those again.
-  { name = "cmdline", role = "cmdline", kind = "bootconfig", text = "console=tty0 console=ttyS0,115200n8 root=/dev/ublkb0 rd.stormblock.slab=/dev/sda rd.stormblock.assimilate=any stormblock.volume=stormpump rd.stormblock.mount=stormblock:/pallets/stormblock,registry:/pallets/registry,fedora:/pallets/fedora,busybox:/pallets/busybox,cilium:/pallets/cilium,flowsdn:/pallets/flowsdn,cilium-operator:/pallets/operator-generic,hubble-relay:/pallets/hubble-relay,coredns:/pallets/coredns,cni-bin:/opt/cni/bin,stormcert-data:/data/stormcert,stormcos-state:/state,stormblock-data:/data/stormblock,registry-data:/data/registry,modules:/usr/lib/kernel,fastetcd:/pallets/fastetcd,rustkube-apiserver:/pallets/rustkube-apiserver,rustkube-controller-manager:/pallets/rustkube-controller-manager,rustkube-scheduler:/pallets/rustkube-scheduler,fastetcd-data:/data/fastetcd,fastetcd-logs:/logs/fastetcd,rustkube-apiserver-logs:/logs/rustkube-apiserver,rustkube-controller-manager-logs:/logs/rustkube-controller-manager,rustkube-scheduler-logs:/logs/rustkube-scheduler,rustkube-node:/pallets/rustkube-node,rustkube-node-logs:/logs/rustkube-node,stormdrive:/pallets/stormdrive,stormdrive-data:/data/stormdrive,stormdrive-logs:/logs/stormdrive,cadvisor:/pallets/cadvisor,cadvisor-data:/data/cadvisor,cadvisor-logs:/logs/cadvisor,stormconsole:/pallets/stormconsole,stormconsole-data:/data/stormconsole,stormconsole-logs:/logs/stormconsole,stormstorage:/pallets/stormstorage,stormstorage-data:/data/stormstorage,stormstorage-logs:/logs/stormstorage,stormlb:/pallets/stormlb,stormlb-data:/data/stormlb,stormlb-logs:/logs/stormlb,cloud-hypervisor:/pallets/cloud-hypervisor,qemu:/pallets/qemu,vmimages:/pallets/vmimages,vmimages-data:/data/vmimages,vmimages-logs:/logs/vmimages,stormvm:/pallets/stormvm,stormvm-data:/data/stormvm,stormvm-logs:/logs/stormvm,stormimds:/pallets/stormimds,stormimds-data:/data/stormimds,stormimds-logs:/logs/stormimds,stormipmi:/pallets/stormipmi,stormipmi-data:/data/stormipmi,stormipmi-logs:/logs/stormipmi,stormrdp:/pallets/stormrdp,stormrdp-data:/data/stormrdp,stormrdp-logs:/logs/stormrdp,stormcluster:/pallets/stormcluster,stormcluster-data:/data/stormcluster,stormcluster-logs:/logs/stormcluster ip=dhcp rw" },
+  { name = "cmdline", role = "cmdline", kind = "bootconfig", text = "console=tty0 console=ttyS0,115200n8 root=/dev/ublkb0 rd.stormblock.slab=/dev/sda rd.stormblock.assimilate=any stormblock.volume=stormpump rd.stormblock.mount=stormblock:/pallets/stormblock,registry:/pallets/registry,fedora:/pallets/fedora,busybox:/pallets/busybox,cilium:/pallets/cilium,flowsdn:/pallets/flowsdn,cilium-operator:/pallets/operator-generic,hubble-relay:/pallets/hubble-relay,coredns:/pallets/coredns,cni-bin:/opt/cni/bin,kubelet-data:/var/lib/kubelet,pod-logs:/var/log/pods,stormcert-data:/data/stormcert,stormcos-state:/state,stormblock-data:/data/stormblock,registry-data:/data/registry,modules:/usr/lib/kernel,fastetcd:/pallets/fastetcd,rustkube-apiserver:/pallets/rustkube-apiserver,rustkube-controller-manager:/pallets/rustkube-controller-manager,rustkube-scheduler:/pallets/rustkube-scheduler,fastetcd-data:/data/fastetcd,fastetcd-logs:/logs/fastetcd,rustkube-apiserver-logs:/logs/rustkube-apiserver,rustkube-controller-manager-logs:/logs/rustkube-controller-manager,rustkube-scheduler-logs:/logs/rustkube-scheduler,rustkube-node:/pallets/rustkube-node,rustkube-node-logs:/logs/rustkube-node,stormdrive:/pallets/stormdrive,stormdrive-data:/data/stormdrive,stormdrive-logs:/logs/stormdrive,cadvisor:/pallets/cadvisor,cadvisor-data:/data/cadvisor,cadvisor-logs:/logs/cadvisor,stormconsole:/pallets/stormconsole,stormconsole-data:/data/stormconsole,stormconsole-logs:/logs/stormconsole,stormstorage:/pallets/stormstorage,stormstorage-data:/data/stormstorage,stormstorage-logs:/logs/stormstorage,stormlb:/pallets/stormlb,stormlb-data:/data/stormlb,stormlb-logs:/logs/stormlb,cloud-hypervisor:/pallets/cloud-hypervisor,qemu:/pallets/qemu,vmimages:/pallets/vmimages,vmimages-data:/data/vmimages,vmimages-logs:/logs/vmimages,stormvm:/pallets/stormvm,stormvm-data:/data/stormvm,stormvm-logs:/logs/stormvm,stormimds:/pallets/stormimds,stormimds-data:/data/stormimds,stormimds-logs:/logs/stormimds,stormipmi:/pallets/stormipmi,stormipmi-data:/data/stormipmi,stormipmi-logs:/logs/stormipmi,stormrdp:/pallets/stormrdp,stormrdp-data:/data/stormrdp,stormrdp-logs:/logs/stormrdp,stormcluster:/pallets/stormcluster,stormcluster-data:/data/stormcluster,stormcluster-logs:/logs/stormcluster ip=dhcp rw" },
 ]
 
 [[pallet]]
@@ -183,6 +183,8 @@ members = [
   # boot, so it is derived from the image and belongs with the image. Every
   # blank that is **not** derived from the image is in `data1` instead.
   { name = "cni-bin", role = "data", kind = "raw", file = "build/goldens/cni-bin.img" },
+  # Container logs at /var/log/pods, off the root (#231). Per boot, like -logs.
+  { name = "pod-logs", role = "logs", kind = "raw", file = "build/goldens/pod-logs.img" },
   # The node's web services. stormdrive starts at boot on every profile — a
   # node's drives are worth watching whether or not it runs a control plane.
   # The other two are carried and started with the control plane, the same way
@@ -372,6 +374,8 @@ members = [
   { name = "stormipmi-data", role = "data", kind = "raw", file = "build/goldens/stormipmi-data.img" },
   { name = "stormrdp-data", role = "data", kind = "raw", file = "build/goldens/stormrdp-data.img" },
   { name = "stormcluster-data", role = "data", kind = "raw", file = "build/goldens/stormcluster-data.img" },
+  # The kubelet's /var/lib/kubelet (pod volumes, its state), off the root (#231).
+  { name = "kubelet-data", role = "data", kind = "raw", file = "build/goldens/kubelet-data.img" },
 ]
 
 # The half of the mutable end an install must not touch.
@@ -516,6 +520,10 @@ tier = "hot"
   name = "stormcluster-data"
   from = "pallet:data1/stormcluster-data"
 
+  [[data_slab.golden]]
+  name = "kubelet-data"
+  from = "pallet:data1/kubelet-data"
+
 # The half an install replaces: the goldens the node is made of, a clone of
 # each, and the volumes that are meant to go with the image — logs above all.
 [slab]
@@ -541,6 +549,10 @@ tier = "hot"
   [[slab.golden]]
   name = "cni-bin"
   from = "pallet:system1/cni-bin"
+
+  [[slab.golden]]
+  name = "pod-logs"
+  from = "pallet:system1/pod-logs"
 
   [[slab.golden]]
   name = "stormblock"
