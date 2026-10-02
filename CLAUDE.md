@@ -182,6 +182,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   is not answered: re-asked narrowly on #47. Node role switching is #38.
   **Done 10-01:** 78fd012 (stormcluster unit/start/goldens), b383342 (generator default); stage PASS sno+bastion;
   golden-stormpump-b5885e9662cd (#136). #210 commented (needs stormcentral#86 for members). #47 needs-owner on endpoint.mode.
+  **10-02:** owner decided: stormlb VIP + one join API on the master (stormcluster), clients console/sc/storminstall.
+  Filed sc#19, storminstall#3; spec on #38 (node API). #47 --after stormcluster#1, stormlb#16, #38, stormcert#37, stormcentral#86.
 
 ### 00000000000000000000000000000000000. 2026-10-01 — #213 (P1): clock from NTP early, RTC written back
 
