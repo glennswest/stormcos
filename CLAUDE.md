@@ -148,6 +148,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   neither golden, because compose reads image.toml at the base's commit (stormcentral#86), while its stormpump starts both.
   Doing: stage builds default ABSENT to "stormrdp stormcluster" until #86 (explicit ABSENT= overrides); stage check;
   stormpump golden; file stormpump: an empty root = "not carried", not a restart loop.
+  **Done 10-02:** 9ad0a98; stage PASS both ways; golden-stormpump-e39828416828 (#136); stormpump#82 (P2); note on
+  stormcentral#86 to drop the default. Blade install to verify = master.
 
 ### 00000000000000000000000000000000000000. 2026-10-01 — #54 decided: pod identity = built-in SA token
 
