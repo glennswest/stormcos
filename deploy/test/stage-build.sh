@@ -122,7 +122,8 @@ tree_digest() {
 echo "== checks =="
 for g in $ONLY; do
     mountpoint -q "$OUT/$g" || fail "$g was never asked for"
-    [ -n "$(ls -A "$OUT/$g")" ] || fail "$g is empty"
+    # A blank golden is empty by design: the platform makes its filesystem.
+    [ "$(cat "$STAGE/$g.kind" 2>/dev/null)" = blank ] || [ -n "$(ls -A "$OUT/$g")" ] || fail "$g is empty"
     if [ -f "$STAGE/$g.size" ]; then
         size=$(cat "$STAGE/$g.size")
         grep -qE '^[0-9]+[KMG]$' <<< "$size" || fail "$g.size is '$size'"
