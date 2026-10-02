@@ -142,6 +142,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   New: rocketsmbd#50 (P2, weekly Fuzz never compiles since >=07-26). Resolved, not filed: 11.50/11.51 boot +12-23%
   (gone at 11.54), container_start 75.8 s at 11.54 (1.6 s at 11.56).
 
+### 000000000000000000000000000000000000000. 2026-10-02 — #217 (P1): stormcluster/stormrdp Failed on 11.61 (server1)
+
+- Cause (server1's own log via :9094): stormpump "failed while entering the root (errno 2)": 11.61 (base 11.50) carries
+  neither golden, because compose reads image.toml at the base's commit (stormcentral#86), while its stormpump starts both.
+  Doing: stage builds default ABSENT to "stormrdp stormcluster" until #86 (explicit ABSENT= overrides); stage check;
+  stormpump golden; file stormpump: an empty root = "not carried", not a restart loop.
+
 ### 00000000000000000000000000000000000000. 2026-10-01 — #54 decided: pod identity = built-in SA token
 
 - Owner: pods' built-in API access, as OpenShift. Filed rustkube#182 (P2, pod-bound tokens + TokenReview pod),
