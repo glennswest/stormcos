@@ -4017,8 +4017,11 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # nothing a build does is kept (stormcentral#128).
     KDNF=""
     if [ -n "$STAGE_DIR" ]; then
-        mkdir -p "$BUILD/tmp/kdnf/cache" "$BUILD/tmp/kdnf/persist"
-        KDNF="--setopt=cachedir=$BUILD/tmp/kdnf/cache --setopt=persistdir=$BUILD/tmp/kdnf/persist --setopt=countme=0"
+        # The log too (#199): staged, dnf runs as uid 0 in the build's user
+        # namespace, takes itself for root, tries /var/log/dnf5.log, and exits 1
+        # before fetching anything ("Cannot open log file … Permission denied").
+        mkdir -p "$BUILD/tmp/kdnf/cache" "$BUILD/tmp/kdnf/persist" "$BUILD/tmp/kdnf/log"
+        KDNF="--setopt=cachedir=$BUILD/tmp/kdnf/cache --setopt=persistdir=$BUILD/tmp/kdnf/persist --setopt=logdir=$BUILD/tmp/kdnf/log --setopt=countme=0"
     fi
     # Resolve to one exact version first, then download that.
     #
@@ -4055,16 +4058,34 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
             || { echo "   ERROR: $KCACHE is incomplete for $NVR" >&2; exit 1; }
         echo "   from $KCACHE"
     else
+        # dnf's own words are kept: "cannot download" alone hid a log-file
+        # permission error for four days (#199).
         # shellcheck disable=SC2086
-        ( cd "$DL" && dnf $REL $KDNF download $SEL >/dev/null 2>&1 ) || {
+        ( cd "$DL" && dnf $REL $KDNF download $SEL >"$BUILD/kdnf.out" 2>&1 ) || {
+            tail -15 "$BUILD/kdnf.out" | sed 's/^/     dnf: /' >&2
             echo "   ERROR: cannot download $SEL — if the mirrors have dropped it, put the" >&2
             echo "          signed RPMs from kojipkgs .../data/signed/<key>/x86_64/ in $KCACHE" >&2
             rm -rf "$KSTAGE" "$DL"; exit 1; }
     fi
     # Signed by a key this host trusts, or not used. A kernel is the one
     # artefact every other byte of the image runs under.
-    rpm -K "$DL"/*.rpm | grep -v "digests signatures OK" | grep . && {
-        echo "   ERROR: kernel RPMs failed signature verification" >&2; rm -rf "$KSTAGE" "$DL"; exit 1; }
+    #
+    # Against exactly the key of the Fedora release the kernel is from (#199),
+    # in a keyring of its own: the build host's rpm keyring holds only its own
+    # release's key, so a .fc44 kernel on a Fedora 43 box was "SIGNATURES NOT
+    # OK" however it was fetched. The key file comes from the host's
+    # fedora-gpg-keys, which carries the next releases' keys too. rpmkeys with
+    # a private --dbpath works as the build user and in stage mode's namespace.
+    _kfc=$(printf '%s' "$NVR" | sed -n 's/.*\.fc\([0-9][0-9]*\).*/\1/p')
+    _kkey="/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-${_kfc}-$(uname -m)"
+    [ -n "$_kfc" ] && [ -r "$_kkey" ] || {
+        echo "   ERROR: no Fedora key for $NVR (${_kkey}); update fedora-gpg-keys on the build host" >&2
+        rm -rf "$KSTAGE" "$DL"; exit 1; }
+    rm -rf "$BUILD/kkeys" && mkdir -p "$BUILD/kkeys"
+    rpmkeys --dbpath "$BUILD/kkeys" --import "$_kkey" || {
+        echo "   ERROR: cannot import $_kkey" >&2; rm -rf "$KSTAGE" "$DL"; exit 1; }
+    rpmkeys --dbpath "$BUILD/kkeys" -K "$DL"/*.rpm | grep -v "digests signatures OK" | grep . && {
+        echo "   ERROR: kernel RPMs failed signature verification against $_kkey" >&2; rm -rf "$KSTAGE" "$DL"; exit 1; }
     for r in "$DL"/*.rpm; do ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ); done
     # Exactly one tree was asked for; if more than one is here the fetch did
     # not do what it was told, and guessing which to use is how this went

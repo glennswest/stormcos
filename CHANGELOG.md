@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-02
+- **fix:** Staged kernel goldens (`modules`, `gpu`, `misc`) fetch and verify the kernel stormcentral picks again (#199, failing since 09-28 at `cannot download kernel-core-7.2.7-200.fc44`, then 7.2.8). Two causes: in stage mode dnf runs as uid 0 in the build's user namespace and exited 1 on `Cannot open log file … /var/log/dnf5.log` (now `--setopt=logdir` on the build's drive), and the F43 build box's rpm keyring has no F44 key, so every fc44 kernel failed `rpm -K` (now verified with `rpmkeys` in a private keyring holding exactly that release's key from fedora-gpg-keys). dnf's output is kept and shown on a failure instead of discarded. `stage-build.sh` takes `KERNEL=` and checks the modules golden (modules.dep, mlx4_en)
 - **fix:** A staged stormpump no longer starts stormrdp and stormcluster by default (`ABSENT` defaults to them under `ONLY`), because no release can carry their goldens until stormcentral's compose reads a current image.toml (stormcentral#86). 11.61 on server1 started both, chrooted into empty `/pallets/<name>` ("failed while entering the root (errno 2)") and showed two Failed pods (#217). `ABSENT=` (empty) stages them; the default goes when #86 lands. `stage-build.sh` checks both cases
 
 ### 2026-10-02

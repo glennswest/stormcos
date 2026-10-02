@@ -5,6 +5,7 @@
 #   deploy/test/stage-build.sh                      # ONLY below, each at main
 #   ONLY="stormpump" deploy/test/stage-build.sh
 #   PIN="rustkube=eea726b sc=e269386" deploy/test/stage-build.sh
+#   ONLY="modules gpu misc" KERNEL=7.2.8-200.fc44 deploy/test/stage-build.sh   # kernel goldens (#199)
 #
 # Every component is fetched at one commit into a scratch tree (never /root),
 # built as the calling user, and written into goldens under $WORK/out; the
@@ -102,7 +103,7 @@ mkfifo "$WORK/stderr"
 platform < "$WORK/stderr" &
 PLATFORM=$!
 ONLY="$ONLY" STAGE_DIR="$STAGE" STAGE_OUT="$OUT" SSH_PUBKEY_FILE="$WORK/keys" \
-    KERNEL=keep EDITION=cilium PROFILE="$PROFILE" deploy/build-goldens.sh 2> "$WORK/stderr"
+    KERNEL="${KERNEL:-keep}" EDITION=cilium PROFILE="$PROFILE" deploy/build-goldens.sh 2> "$WORK/stderr"
 wait "$PLATFORM"
 
 fail() { echo "FAIL: $*"; exit 1; }
@@ -134,7 +135,8 @@ for g in $ONLY; do
     # Whose binary is in it, not only which bytes: a component and a commit.
     # The shape compose-release.py reads components from. fedora is an image
     # plus CLIs, and says so in its own form.
-    if [ "$g" != fedora ] && ! grep -qE '^[A-Za-z0-9_.-]+@[0-9a-f]{7,40}\b' <<< "$prov"; then
+    # The kernel goldens say which kernel they hold (`kernel <uname -r>`, #199).
+    if [ "$g" != fedora ] && ! grep -qE '^[A-Za-z0-9_.-]+@[0-9a-f]{7,40}\b|^kernel [0-9]' <<< "$prov"; then
         fail "$g: provenance is not <component>@<commit>: '$prov'"
     fi
     sum=$(awk -F'\t' -v g="$g" '$1=="golden" && $2==g {print $3}' "$STAGE/manifest.tsv")
@@ -237,6 +239,14 @@ case " $ONLY " in *" stormpump "*)
     spec=deploy/image.toml; [ "$PROFILE" = storage ] && spec=deploy/image-storage.toml
     python3 deploy/test/check-boot-starts.py "$OUT/stormpump/etc/stormpump/boot.d" "$spec" \
         || fail "stormpump ($PROFILE): a start line names a golden $spec does not carry"
+esac
+case " $ONLY " in *" modules "*)
+    # The kernel's modules (#199): depmod's tables, and the drivers the fleet
+    # needs by name, e.g. the ConnectX-3's mlx4_en (#211).
+    ml=$(listing modules)
+    grep -qE '/modules\.dep$' <<< "$ml" || fail "modules: no modules.dep (depmod did not run)"
+    grep -qE '/mlx4_en\.ko(\.xz|\.zst)?$' <<< "$ml" || fail "modules: no mlx4_en (#211)"
+    echo "   modules: $(grep -cE '\.ko(\.xz|\.zst)?$' <<< "$ml") modules, $(grep -oE 'lib/modules/[^/]+' <<< "$ml" | head -1)"
 esac
 case " $ONLY " in *" fedora "*)
     l=$(listing fedora)
