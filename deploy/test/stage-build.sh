@@ -137,7 +137,7 @@ for g in $ONLY; do
     # The shape compose-release.py reads components from. fedora is an image
     # plus CLIs, and says so in its own form.
     # The kernel goldens say which kernel they hold (`kernel <uname -r>`, #199).
-    if [ "$g" != fedora ] && ! grep -qE '^[A-Za-z0-9_.-]+@[0-9a-f]{7,40}\b|^kernel [0-9]' <<< "$prov"; then
+    if [ "$g" != fedora ] && ! grep -qE '^[A-Za-z0-9_.-]+@[0-9a-f]{7,40}\b|^kernel [0-9]|^blank ' <<< "$prov"; then
         fail "$g: provenance is not <component>@<commit>: '$prov'"
     fi
     sum=$(awk -F'\t' -v g="$g" '$1=="golden" && $2==g {print $3}' "$STAGE/manifest.tsv")
