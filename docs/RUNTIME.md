@@ -51,7 +51,7 @@ stormpump; stormpump starts everything else.
 
 ## The isolation ladder
 
-Five domains, one root-filesystem mechanism. Ordered by isolation, which is
+Six domains, one root-filesystem mechanism. Ordered by isolation, which is
 also roughly the cost order:
 
 | # | Domain | Isolation | Root filesystem | Notes |

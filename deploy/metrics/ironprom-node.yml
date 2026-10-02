@@ -116,3 +116,5 @@ scrape_configs:
           - "127.0.0.1:9199"   # vmimages
           - "127.0.0.1:180"    # stormlb
           - "127.0.0.1:8269"   # stormimds
+          - "127.0.0.1:9201"   # stormrdp
+          - "127.0.0.1:9202"   # stormcluster

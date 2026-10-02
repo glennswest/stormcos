@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000. 2026-10-02 — docs refreshed from the code since 09-25
+
+- README/BOOT/CLUSTER/SECURITY/SECRETS/METRICS/goldens/ADDING-A-COMPONENT/test README brought to the code
+  (stormcluster, boot.d units, modules, per-service stormd ports, profiles). Filed stormcluster#5 (P2, :9102
+  plaintext + anonymous writes). Storage spec vs its boot.d is #77 (already open).
+
 ### 00000000000000000000000000000000000000000. 2026-10-01 — test/performance crawl since 10-01 (third pass)
 
 - No new Performance samples (last 09-30, 11.56) and no component test runs since 09-28; no CI runs anywhere since

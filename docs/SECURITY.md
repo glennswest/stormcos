@@ -32,8 +32,11 @@ Changes since the 11.50 table below:
   HTTP on the node's address, and the golden's config sets no `token_file`, so
   its writes (form, join, drain, split) are accepted anonymously
   (stormcluster#5). It also announces on the stormcast multicast group,
-  `239.255.42.1:5514/udp`. It reaches a release once compose reads a current
-  image spec (stormcentral#86).
+  `239.255.42.1:5514/udp`. Its stormd is on `0.0.0.0:9202`. It reaches a
+  release once compose reads a current image spec (stormcentral#86).
+- **stormrdp** (sno, #69): RDP on `0.0.0.0:3389`, the RD gateway on
+  `0.0.0.0:8443` (TLS), admin on loopback `9101`, and its stormd on
+  `0.0.0.0:9201` (stormd#32), as every service's stormd.
 
 ## Inventory: C2NR0Q2 on 11.50, 2026-09-27
 

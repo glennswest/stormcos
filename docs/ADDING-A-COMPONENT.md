@@ -95,11 +95,11 @@ service gets its own `-data` and `-logs` rather than sharing.
 Most of what follows is mechanical, so it is generated:
 
 ```bash
-scripts/add-component.py mything --port 9099 --health /healthz
+scripts/add-component.py mything --port 9300 --health /healthz
 ```
 
 **Dry run is the default** and printing the diff is as much the point as
-making it — twelve edits scattered over 4,300 lines of shell and 600 of TOML
+making it — fourteen edits scattered over 4,300 lines of shell and 600 of TOML
 is hard to hold in your head, and the diff is the only view that shows all of
 them at once. `--write` applies them; nothing is ever committed, and the TODO
 comments it leaves are yours to write.
@@ -114,7 +114,7 @@ not tell you which decisions were yours, and the two traps are decisions.
 ### Optional components: bundled, not started
 
 ```bash
-scripts/add-component.py stormipmi --port 9097 --health /healthz --optional
+scripts/add-component.py mything --port 9300 --health /healthz --optional
 ```
 
 `--optional` makes every edit **except the start line** (§5). The golden, the
@@ -122,10 +122,10 @@ scripts/add-component.py stormipmi --port 9097 --health /healthz --optional
 and nothing runs it. A node that should run it is given
 
 ```
-start   stormipmi
+start   mything
 ```
 
-in a boot.d file — the same "promotion is more `start` lines" rule as every
+in a boot.d file (stormipmi was added this way; the bastion profile starts it) — the same "promotion is more `start` lines" rule as every
 role, so enabling it is not an install and disabling it is not an uninstall.
 The stanza carries a comment saying so, because a `spec` with no `start`
 otherwise reads like a forgotten line.
@@ -142,7 +142,7 @@ whether a node runs it, not how many may.
 
 ## The walkthrough
 
-Twelve edits in two files, in the order the build reads them. `stormlb` is the
+Fourteen edits in two files (eight in `build-goldens.sh`, six in `image.toml`), in the order the build reads them. `stormlb` is the
 reference implementation — it is small, it is a plain daemon, and it is
 complete. Grep it when a step is unclear. Line numbers are not given because they drift:
 `grep -n stormlb deploy/build-goldens.sh deploy/image.toml` finds every site's
@@ -209,9 +209,9 @@ does not, because a console on every node is three consoles disagreeing.
 
 ```bash
 if [ -n "${MYTHING_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
-    service_golden mything 32M "$MYTHING_SRC" 9099 \
+    service_golden mything 32M "$MYTHING_SRC" 9300 \
 '[server]
-listen = "0.0.0.0:9099"' /healthz
+listen = "0.0.0.0:9300"' /healthz
 else
     drop_stale_golden mything
     drop_stale_golden mything-data
@@ -227,7 +227,7 @@ anything — which is the class of failure the build audit exists to catch.
 `-logs` filesystems:
 
 ```bash
-for who in stormdrive stormstorage stormconsole cadvisor stormlb mything; do
+for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster mything; do
 ```
 
 Forget this one and the `-data` golden is a pallet member that does not
@@ -319,7 +319,7 @@ assumed**:
 | Service | Path |
 |---|---|
 | stormdrive, stormstorage | `/api/v1/health` |
-| stormconsole | `/healthz` |
+| stormconsole | `/admin/healthz` (it also serves `/healthz`; see README, #102) |
 | stormlb | `/healthz` |
 
 The default is `/api/v1/health`. A probe against a path your service does not
@@ -360,7 +360,7 @@ stanza (`stormcentral component export` shows every entry):
 ```bash
 U=--url=http://stormcentral.g8.lo
 stormcentral component add mything --repo glennswest/mything --kind service \
-    --set port=9099 --set health=/healthz --set 'binaries=["mything"]' \
+    --set port=9300 --set health=/healthz --set 'binaries=["mything"]' \
     --set golden_size=32M --set data_size=64M --set logs_size=64M $U
 stormcentral component edit mything --set 'config=…' $U   # the TOML the service reads
 ```

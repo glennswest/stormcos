@@ -32,7 +32,7 @@
 #                    CORES and MEMORY_MI, DRY_RUN needs no node at all)
 #      DHCP_API      the network's microdns (http://<dns>:8080); prints the VM's lease
 #
-# docs/build-farm.md is the whole picture: what this does, what it waits on.
+# docs/BUILD-FARM.md is the whole picture: what this does, what it waits on.
 set -euo pipefail
 NODE=${1:?node address}
 API="https://$NODE:6443"

@@ -205,12 +205,14 @@ forge   POST /api/v1/drives {"path": "/srv/goldens/<name>.img",
                              "size_bytes": 34359738368}   sparse; costs nothing
         → the drive becomes namespace n, in config order
 dev     nvme connect -t tcp -a 192.168.31.202 -s 4420 -n nqn.2026-09.lo.g16:stormcos
-        deploy/build-image.sh /dev/nvmeXnY     ← builds straight into it
+        <image build> /dev/nvmeXnY             ← builds straight into it
         nvme disconnect
 forge   the image is simply there
 ```
 
-The build still runs on the build box — the cross-project rule has not moved —
+(This was `deploy/build-image.sh`, which no longer exists: today a release is
+composed by stormcentral from goldens already on forge's engine, see
+[goldens.md](goldens.md).) The build still runs on the build box — the cross-project rule has not moved —
 but its output device belongs to the appliance, so the bytes are written once,
 on the machine that keeps them. `stormblock image build` writes a block device
 in place rather than unlinking and recreating it (stormblock v13.0.1+), and the
@@ -262,14 +264,33 @@ the clock is set twice before it runs:
 So stormcert and fastetcd start on a stepped clock. Tested by
 `deploy/test/timesync.sh` (this half) and in stormblock and stormbootx.
 
+## What stormpump starts: boot.d
+
+The stormpump golden's `/etc/stormpump/boot.d` (written by
+`deploy/build-goldens.sh`). Their steps are one list in file-name order (a
+volume is declared before the first spec that names it), but nothing waits for
+an earlier unit to be up, so each waits for what it needs with its own probe:
+
+| file | units |
+|---|---|
+| `00-stormblock` | the storage engine, :9090 |
+| `00-timesync` | the clock (below) |
+| `10-registry` | sbregistry, :5100 |
+| `15-stormcert` | the tier-0 volume declaration only; stormcert runs in the apiserver golden |
+| `20-fedora` | the ssh login container |
+| `30-kube` | fastetcd, apiserver, controller-manager, scheduler, kubelet (every profile but `node`); `storage` and `bastion` add a taint and a role label |
+| `40-services` | stormimds, stormdrive, stormcluster everywhere; the rest by profile (README, docs/BASTION.md) |
+| `90-boot-ok` | marks the booted pallet successful after 5 healthy minutes (#130) |
+
 ## Kernel modules loaded by name
 
 Device discovery loads a driver from its modalias. What has none is named in
 the stormpump golden's `/etc/modules-load.d/stormcos.conf`, which stormpump
 loads at boot (`deploy/build-goldens.sh`, "Kernel modules to load at boot"):
 `veth` and `vxlan` for pods and Cilium's overlay, `cls_bpf`/`sch_ingress`,
-`bonding`, `8021q`, the netfilter and TPROXY modules Cilium's L7 proxy needs,
-and **`mlx4_en`** (#211): a Mellanox ConnectX-3 binds `mlx4_core` from its
+`bonding`, `8021q`, the netfilter, iptables/NAT and TPROXY modules Cilium and
+its L7 proxy need, the VM modules (`vhost`, `vhost_net`, `vhost_vsock`, `tun`,
+`macvtap`, `bridge`, `vfio_pci`, `vfio_iommu_type1`), and **`mlx4_en`** (#211): a Mellanox ConnectX-3 binds `mlx4_core` from its
 modalias, but the Ethernet half has none, so on the X9 blades the card was in
 `lspci` and its port never appeared. A module whose hardware is absent loads
 and binds nothing. `stage-build.sh` checks `mlx4_en` is listed. The initramfs

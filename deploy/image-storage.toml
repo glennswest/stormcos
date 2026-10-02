@@ -11,7 +11,8 @@
 # (`storm.io/dedicated=storage:NoSchedule`), not a control plane left out of the
 # image: a scheduler can read a taint, and cannot read an absent golden.
 #
-# Build it with:  PROFILE=storage ./build-image.sh --profile storage out.img
+# Its stormpump golden is staged with PROFILE=storage (deploy/build-goldens.sh,
+# docs/goldens.md); compose-release.py --spec deploy/image-storage.toml lays it out.
 #
 # What follows is otherwise the same node.
 #

@@ -84,6 +84,7 @@ def test_generates_and_validates(stormpump):
     check("6 else branch drops all three",
           drops == {"mything", "mything-data", "mything-logs"}, sorted(drops))
     check("7 blanks loop", re.search(r"^for who in .*\bmything; do$", bg, re.M) is not None)
+    check("7b carried under ONLY", re.search(r"^    for _svc in .*\bmything; do$", bg, re.M) is not None)
     check("8 system1 service member",
           '{ name = "mything", role = "service", kind = "raw", file = "build/goldens/mything.img" },' in it)
     check("9 system1 logs member", '{ name = "mything-logs", role = "logs"' in it)

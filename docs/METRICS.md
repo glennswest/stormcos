@@ -29,6 +29,7 @@ endpoint behind a token counts as **guarded**; given `KUBELET_TOKEN` or
 | cluster DNS | CoreDNS `:9153` on the pod network | not reachable off the node | — |
 | console | stormconsole `:9094/metrics` | **200 with HTML** | stormconsole#41 |
 | every service's supervisor | stormd, port+100 (`:9192` …, stormlb `:180`, stormimds `:8269`) | ok | — |
+| stormd: stormrdp, stormcluster | `:9201`, `:9202` | not in a release yet (their goldens wait on compose reading a current spec) | stormcentral#86 |
 | stormd: stormstorage, stormipmi | `:9193`, `:9197` | **no answer** | #139 |
 
 kube-proxy has no level: Cilium replaces it (`kube-proxy-replacement: 'true'`).

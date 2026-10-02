@@ -46,11 +46,12 @@ nothing is installed, and nothing pulls at boot.
 | `rustkube-apiserver` | the API | control plane only |
 | `rustkube-controller-manager` | controllers | control plane only |
 | `rustkube-scheduler` | scheduling | control plane only |
-| `rustkube-node` | kubelet + kube-proxy + CNI plumbing | always |
-| *(no CSI driver)* | PVCs are the built-in `stormblock` StorageClass (the cluster default, `deploy/manifests/45-storageclass.yaml`): `rustkube-node`'s kubelet clones a sealed blank on the engine next door and attaches it over ublk. **No CSI driver or sidecars on a node, by design**: they'd be five upstream images pulled into every node, which §What would destroy this rules out | always, as part of `rustkube-node` |
-| `cadvisor` | container metrics | always |
-| `network-operator` | reconciles Cilium from a `Network` CR | control plane only |
-| `system-operator` | day-1 storage sizing, device claim, node events | always |
+| `rustkube-node` | kubelet + kube-proxy + CNI plumbing | every profile but `node` |
+| *(no CSI driver)* | PVCs are the built-in `stormblock` StorageClass (the cluster default, `deploy/manifests/45-storageclass.yaml`): `rustkube-node`'s kubelet clones a sealed blank on the engine next door (minting one for a size class the image does not ship) and attaches it over ublk. A `CSIDriver` object, `stormblock.storm.io` with `attachRequired: false` (`46-csidriver.yaml`), only tells the attach-detach controller to skip VolumeAttachments; there is no CSI driver process. **No CSI driver or sidecars on a node, by design**: they'd be five upstream images pulled into every node, which §What would destroy this rules out | always, as part of `rustkube-node` |
+| `cadvisor` | container metrics | `sno` and `bastion` |
+| `network-operator` | reconciles Cilium from a `Network` CR | *not in the image* (see What is missing) |
+| `system-operator` | day-1 storage sizing, device claim, node events | *not in the image* (see What is missing) |
+| `stormcluster` | the day-2 operator: discovery, form, join, split (:9102) | every profile |
 
 **A role is which assets are running, not a property baked into an image.**
 stormpump can start and stop an asset in milliseconds, so promoting or

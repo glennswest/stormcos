@@ -201,8 +201,9 @@ step that failed:
 | `ALLOW_DIRTY=1` | build from uncommitted work, and say so in the manifest |
 | `ALLOW_BEHIND=1` | build from a tree behind its remote |
 | `NO_FETCH=1` | do not fetch a kernel or image |
-| `PROFILE=sno` | single-node: control plane in the image |
-| `FW_PROFILE` | `server` ships no GPU/wifi firmware |
+| `PROFILE` | what boot.d starts: `sno` (default: the control plane and every service but stormipmi), `bastion` (docs/BASTION.md), `storage` (the appliance, `image-storage.toml`, #77), `node` (no control plane or kubelet). Every image carries every golden |
+| `STORMCONSOLE_START=0` | the console is carried but not started |
+| `FW_PROFILE` | `server` (default) ships no GPU/wifi/media firmware; `all` ships it all |
 | `STAGE_DIR`, `ONLY`, `STAGE_OUT` | a staged build, below |
 | `STAGE_IN` | stage mode: golden inputs the platform mounted (stormd, fedora-base, CLI goldens) |
 | `STORMD_STATIC` | a stormd binary to use instead of compiling one (stage mode: from `STAGE_IN`) |
@@ -311,7 +312,7 @@ python3 deploy/check-image-spec.py # image.toml is self-consistent
 
 ## Adding a component
 
-Use `scripts/add-component.py` — there are thirteen edit sites across
+Use `scripts/add-component.py` — there are fourteen edit sites across
 two files and the `-data`/`-logs` placement traps above are easy to get wrong.
 `scripts/test-add-component.py` checks the generator still matches the shape
 the tree already uses.

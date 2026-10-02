@@ -16,6 +16,8 @@ rather than only in a log. The client exits 7 when the connection fails, and
 up proves nothing: a refused connection leaves the shell running too, which is
 what the first version of this test could not tell apart.
 
+| file | what it proves |
+|---|---|
 | `sqlite-three-namespaces.json` | a database and a client as two tiers of one pod, a data volume on the database only, and **three namespaces of the same pod not cross-pollinating** |
 
 The sqlite test is two-tier on purpose, because that is what a pod is for.
@@ -38,11 +40,11 @@ looking fine.
 Both containers write to stdout, which lands in
 `/var/log/pods/<ns>_sqlite-app_<uid>/<container>/0.log`.
 
-**The PVC is not yet backed by stormblock.** It is declared as one, with
-`storageClassName: stormblock`, but nothing provisions it: the kubelet resolves
-an unrecognised volume type to a per-pod directory. So this proves the mount
-path, the two tiers, and the isolation — and it does *not* yet prove a
-stormblock volume is behind it. See `docs/pvc.md`.
+**The PVC is a stormblock volume.** It is declared with
+`storageClassName: stormblock`, the cluster's default class, which the kubelet
+provisions itself (since 11.36): a CoW clone of a sealed blank on the node's
+engine, attached over ublk. There is no CSI driver on the node, by design. See
+`docs/STORAGE.md` and `docs/CLUSTER.md`.
 
 `busybox` needs no registry: it ships as a golden, so the image resolves to a
 mounted filesystem on the node.
@@ -52,15 +54,18 @@ mounted filesystem on the node.
 | file | what it proves |
 |---|---|
 | `check-sc-login.sh` | the fedora login's `/etc/profile.d/sc.sh` (#60), extracted from `build-goldens.sh`: no config without a token, a malformed token refused, context `node` written 0600 when the token exists, and an existing config never rewritten. Runs anywhere: `sc-build deploy/test/check-sc-login.sh` |
-
-## Scripts
-
-| script | what it proves |
-|---|---|
 | `stage-build.sh` | staged goldens build as stormbuild; every engine consumer's unit mounts the token (#58, #104) |
 | `service-configs.sh` | stormconsole's and stormstorage's configs name the engine token in the table each one reads (#94) |
 | `check-metrics.sh` | every metrics endpoint a node should serve answers with Prometheus samples; gaps name their issue (#64, docs/METRICS.md) |
 | `ironprom-node.sh` | ironprom accepts the node's scrape config, and (with `NODE`) the jobs that serve today are up through it (#64) |
+| `boot-ok.sh` | `deploy/node/boot-ok.sh` marks the booted pallet successful after the health gate, against a stand-in engine; six cases (#130) |
+| `timesync.sh` | `deploy/node/timesync.sh` against a stub busybox: the build-date floor, the DHCP-then-fixed servers, the RTC written back on each ntpd hook (#213) |
+| `engine-token.sh` | every release script sends the engine's bearer token, against a stand-in engine that requires it (#89) |
+| `esp-fat.sh` | the release ESP's FAT type matches its cluster count (64 MiB → FAT16 at 4K sectors) and a mismatch is refused (#188) |
+| `kernel-move.sh` | `compose-release.py` refuses a kernel change from the previous release unless `--kernel` names it (#56) |
+| `pallet-label.sh` | a kernel pallet is labelled with the kernel it packs, and a disagreeing spec label is refused (#57) |
+| `build-farm.sh` | `deploy/build-farm/buildvm.sh`'s objects, offline (#144) |
+| `check-security.sh` | from off the node (`NODE=`): every listener is TLS and nothing but health answers anonymously; exits 1 on a gap (#81, docs/SECURITY.md) |
 | `check-boot-starts.py` | every `start` line in stormpump's boot.d names goldens the profile's image spec mounts; run by `stage-build.sh` on the staged stormpump (`PROFILE=storage` for the appliance) (#77) |
 
 ## A reinstall keeps the node's identity (#44)

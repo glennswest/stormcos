@@ -43,13 +43,17 @@ boot intent (install / local), and how a machine is keyed are in
 | pallet `kernel1` (`kind = boot`) | kernel, initramfs, cmdline; labelled with its kernel's version (#57) |
 | pallet `system1` | the code goldens: stormpump, stormblock, registry, fedora, every service, and each service's `-logs` blank |
 | pallet `kube1` | the control plane and node agent: fastetcd, rustkube-apiserver/-controller-manager/-scheduler, rustkube-node, and their `-logs` blanks |
+| pallet `data1` | the blanks that seed the data slab: every service's `-data`, the state volumes, and the PVC size-class blanks |
 | `[slab]` (system, `rest`) | the CoW clones everything runs from; replaced by an install |
 | `[data_slab]` | state that survives an install: `-data` volumes, tier-0 (`/data/stormcert`), `/state`, fastetcd's data, PVC blanks |
 
-**Every node carries every golden**; a node's role is which of them its boot.d
-starts (`PROFILE=sno` starts everything, `storage` the appliance set, `bastion`
-the fleet manager). stormimds, stormdrive and stormcluster start on every
-profile. Editions pick the pod network: `EDITION=cilium` (default)
+**Every node built from `image.toml` carries every golden**; a node's role is
+which of them its boot.d starts. `PROFILE=sno` (the default) starts the control
+plane and every service except stormipmi; `bastion` the fleet manager
+(docs/BASTION.md); `storage` the appliance. stormimds, stormdrive and
+stormcluster start on every profile. The storage appliance's spec,
+`deploy/image-storage.toml`, is a subset (no `kube1`, no service goldens), while
+its boot.d still starts the control plane and those services (#77). Editions pick the pod network: `EDITION=cilium` (default)
 or `flowsdn`.
 
 ### Services and ports
@@ -67,6 +71,8 @@ ports and health paths of the service components are stormcentral's registry
 | kube-controller-manager / kube-scheduler | 10257 / 10259 | `/healthz`, `/metrics`, plain HTTP (rustkube#90) |
 | kubelet | 10250 | serving cert from the node CA (#81) |
 | stormd (per control-plane golden) | 9081–9085 | its process API: plaintext and anonymous today (stormd#32) |
+| stormd (per service golden) | the service's port + 100, on 0.0.0.0 (9192, 9193, 9194, 9195, 9196, 9197, 9199, 9201, 9202; stormlb 180, stormimds 8269) | the same API, the same gap (stormd#32) |
+| stormcert (cluster tier) | 9098 | in the apiserver golden; plaintext (stormcert#9) |
 | stormdrive | 9092 | `/api/v1/health` |
 | stormstorage | 9093 | `/api/v1/health` |
 | stormconsole | 9094 | it serves `/healthz`; the registry's probe `/admin/healthz` falls through to the web UI with 200, so it always passes (#102) |
@@ -75,8 +81,9 @@ ports and health paths of the service components are stormcentral's registry
 | stormipmi | 9097 | optional; one node per cluster (stormipmi#3) |
 | vmimages | 9099 | `/healthz` |
 | stormrdp | 3389 (RDP), 8443, 9101 admin | |
-| stormimds | 169.254.169.254:80; admin 127.0.0.1:8169 | instance metadata |
+| stormimds | 169.254.169.254:80; admin 127.0.0.1:8169 | instance metadata; health `/admin/health` on the admin port |
 | stormlb | 80 | the ingress router |
+| hubble-relay | 4245 | `EDITION=cilium`; gRPC, hostNetwork, plaintext (docs/SECURITY.md) |
 | stormcluster | 9102; stormcast 239.255.42.1:5514/udp | the day-2 cluster operator, on every profile (#47, #210); `/healthz`; plaintext, and its golden sets no `token_file`, so writes are unauthenticated (stormcluster#5). In the image spec since 10-01; it reaches a release once compose reads a current spec (stormcentral#86) |
 
 The security state of each listener is [docs/SECURITY.md](docs/SECURITY.md).

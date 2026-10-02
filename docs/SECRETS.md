@@ -86,6 +86,7 @@ read-only, and `STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token`
 | vmimages (vmcloud-image-operator) | `mount sbrun /run/stormblock ro` (#147) | `STORMBLOCK_TOKEN_FILE`, read by the operator since vmcloud-image-operator 74ed942 |
 | stormstorage | `mount sbrun /run/stormblock ro` | `[local] token_file` in its config (it does not read `STORMBLOCK_TOKEN_FILE`) |
 | stormconsole | `mount sbrun /run/stormblock ro` | `[stormblock] token_file` in its config, read once at startup (it does not read `STORMBLOCK_TOKEN_FILE`) |
+| stormipmi (bastion) | `mount sbrun /run/stormblock ro` | `STORMBLOCK_TOKEN_FILE`, and `[stormblock] tokenFile` (camelCase) in its config for the forge it reads |
 | kubelet (rustkube-node), stormvm | the host's `/run`, already mounted | `STORMBLOCK_TOKEN_FILE` |
 
 The parent directory is bound, not `engine/`. The parent exists from the
@@ -111,6 +112,6 @@ Client certificates are optional at the TLS layer, so token and anonymous
 callers are unaffected. Each pair is re-issued at boot when it no longer
 verifies, names another subject, or has used 80% of its year.
 
-Anonymous is still cluster-admin on `sno` (`--dev-anonymous-admin`), and it
+Anonymous is still cluster-admin on `sno` and `bastion` (`--dev-anonymous-admin`), and it
 stays so until every anonymous caller has an identity: the console
 (stormconsole#33), vmimages, stormipmi, and stormcentral's install checks.

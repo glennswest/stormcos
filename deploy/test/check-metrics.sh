@@ -40,6 +40,8 @@ stormd: vmimages               | http://$NODE:9199/metrics                | open
 stormd: stormlb                | http://$NODE:180/metrics                 | open    | -
 stormd: stormimds              | http://$NODE:8269/metrics                | open    | -
 stormd: stormipmi              | http://$NODE:9197/metrics                | open    | stormcos#139
+stormd: stormrdp               | http://$NODE:9201/metrics                | open    | stormcentral#86
+stormd: stormcluster           | http://$NODE:9202/metrics                | open    | stormcentral#86
 "
 
 # One Prometheus sample line: a name, optional labels, a value.
