@@ -17,7 +17,7 @@ and forge (today `forge.g16.lo`, a hand-built box) becomes a stormcos node.
 | 10-registry | sbregistry, :5100 | goldens and images for the fleet |
 | 20-fedora | the ssh login | always |
 | 30-kube | fastetcd, apiserver, controller-manager, scheduler, kubelet | stormipmi keeps every machine as a `BareMetalHost` (with its BMC credentials in a Secret) in the apiserver |
-| 40-services | stormimds, stormdrive | on every node |
+| 40-services | stormimds, stormdrive, stormcluster (:9102) | on every node |
 | 40-services | **stormconsole**, **stormlb**, **cadvisor** | the Machines page, reachable by name through the router |
 | 40-services | **stormipmi**, :9097 | every BMC: power, serial console, service tag, the release each machine boots |
 

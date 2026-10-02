@@ -6,7 +6,7 @@ cloned copy-on-write, and started by **stormpump** as PID 1. No systemd, no
 CRI-O, no package manager on the host, and no installer: a drive that boots a
 release has nothing left to install.
 
-> **Status, 2026-09-30.** Releases are built, composed and published by
+> **Status, 2026-10-02.** Releases are built, composed and published by
 > [stormcentral](https://github.com/glennswest/stormcentral) (11.5x). The test
 > machines are the Dell R230 `C2NR0Q2` (boots from its own disk since 11.33;
 > data survives a hard power cut) and pve VMs (`pvetest1`), whose boot waits on
@@ -48,7 +48,8 @@ boot intent (install / local), and how a machine is keyed are in
 
 **Every node carries every golden**; a node's role is which of them its boot.d
 starts (`PROFILE=sno` starts everything, `storage` the appliance set, `bastion`
-the fleet manager). Editions pick the pod network: `EDITION=cilium` (default)
+the fleet manager). stormimds, stormdrive and stormcluster start on every
+profile. Editions pick the pod network: `EDITION=cilium` (default)
 or `flowsdn`.
 
 ### Services and ports
@@ -76,6 +77,7 @@ ports and health paths of the service components are stormcentral's registry
 | stormrdp | 3389 (RDP), 8443, 9101 admin | |
 | stormimds | 169.254.169.254:80; admin 127.0.0.1:8169 | instance metadata |
 | stormlb | 80 | the ingress router |
+| stormcluster | 9102; stormcast 239.255.42.1:5514/udp | the day-2 cluster operator, on every profile (#47, #210); `/healthz`; plaintext, and its golden sets no `token_file`, so writes are unauthenticated (stormcluster#5). In the image spec since 10-01; it reaches a release once compose reads a current spec (stormcentral#86) |
 
 The security state of each listener is [docs/SECURITY.md](docs/SECURITY.md).
 

@@ -26,6 +26,15 @@ Changes since the 11.50 table below:
   platform's repos names the port. It is listed as a gap until its owner is
   found.
 
+## In the image spec since, not yet measured on a node
+
+- **9102, stormcluster** (stormcos 78fd012, 2026-10-01, every profile): plain
+  HTTP on the node's address, and the golden's config sets no `token_file`, so
+  its writes (form, join, drain, split) are accepted anonymously
+  (stormcluster#5). It also announces on the stormcast multicast group,
+  `239.255.42.1:5514/udp`. It reaches a release once compose reads a current
+  image spec (stormcentral#86).
+
 ## Inventory: C2NR0Q2 on 11.50, 2026-09-27
 
 Measured from stormcentral.g8.lo with a TCP connect scan of every port, then

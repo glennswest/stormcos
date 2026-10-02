@@ -262,6 +262,20 @@ the clock is set twice before it runs:
 So stormcert and fastetcd start on a stepped clock. Tested by
 `deploy/test/timesync.sh` (this half) and in stormblock and stormbootx.
 
+## Kernel modules loaded by name
+
+Device discovery loads a driver from its modalias. What has none is named in
+the stormpump golden's `/etc/modules-load.d/stormcos.conf`, which stormpump
+loads at boot (`deploy/build-goldens.sh`, "Kernel modules to load at boot"):
+`veth` and `vxlan` for pods and Cilium's overlay, `cls_bpf`/`sch_ingress`,
+`bonding`, `8021q`, the netfilter and TPROXY modules Cilium's L7 proxy needs,
+and **`mlx4_en`** (#211): a Mellanox ConnectX-3 binds `mlx4_core` from its
+modalias, but the Ethernet half has none, so on the X9 blades the card was in
+`lspci` and its port never appeared. A module whose hardware is absent loads
+and binds nothing. `stage-build.sh` checks `mlx4_en` is listed. The initramfs
+half was stormblock#250 (closed). stormpump brings up only the NICs the node
+manifest names, so link on an undeclared port is stormpump#73.
+
 ## Which image a machine boots
 
 A machine has to be told, and the honest question is where that decision lives.

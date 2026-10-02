@@ -153,7 +153,7 @@ neighbour.
 **1 — where the source is** (with the other `*_SRC` lines)
 
 ```bash
-MYTHING_SRC="${MYTHING_SRC:-/root/mything}"
+MYTHING_SRC="${MYTHING_SRC:-$SRC_DEFAULT/mything}"
 ```
 
 **2 — the components table**. `name|dir|binaries|required`. `no`

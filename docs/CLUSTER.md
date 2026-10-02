@@ -1,6 +1,17 @@
 # Becoming a cluster
 
-**Status:** design. Nothing here is built yet.
+**Status:** design, with its operator started. **Owner, 2026-10-01 (#47):**
+joining is driven by a cluster operator, **stormcluster**, which assigns roles
+and tells nodes to join, in both directions; masters talk to masters, and
+nothing changes unless the masters agree. stormcluster runs on every node
+(`boot.d/40-services`, every profile, :9102, stormcos 78fd012, #210) and
+announces the node on the stormcast group (`storm-cluster@0`). It is written
+and unit-tested against a simulated cluster (stormcluster v0.1, 0.0.0); on a
+node it refuses to form until `endpoint.mode` is decided (#47) and refuses
+everything but drain/uncordon until the node lifecycle API exists
+(`node_api.port`, #38). The `stormcos join` / `leave` / `token` commands below
+are the original sketch of the steps; stormcluster's API and its console page
+are how they are asked for. Nothing else here is built yet.
 
 How a stormcos node that boots alone becomes one of several, without a second
 boot, and where each piece of the Kubernetes stack runs while that happens.
@@ -291,7 +302,9 @@ Repos that exist and are not yet integrated into the image:
 
 Work that does not exist anywhere yet:
 
-- `stormcos join` / `leave` / `init` / `token` — the commands above.
+- The steps above on a real node: stormcluster plans and journals them, but
+  the node lifecycle API it calls (#38), the joined node's endpoint
+  (`endpoint.mode`, #47) and stormlb's API VIP (stormlb#16) do not exist yet.
 - The bootstrap-only check that makes refusing a lossy join possible.
 - A registry operator and its CRs.
 - fastetcd learner-then-promote as a single supported operation rather than two
