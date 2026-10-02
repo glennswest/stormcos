@@ -142,6 +142,14 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   New: rocketsmbd#50 (P2, weekly Fuzz never compiles since >=07-26). Resolved, not filed: 11.50/11.51 boot +12-23%
   (gone at 11.54), container_start 75.8 s at 11.54 (1.6 s at 11.56).
 
+### 0000000000000000000000000000000000000000. 2026-10-02 — #199 (P1): staged kernel fetch fails since 09-28
+
+- Two causes, reproduced on dev: (1) in stage mode dnf runs as uid 0 in a user namespace and exits 1 on
+  "Cannot open log file … /var/log/dnf5.log" (the error was sent to /dev/null); (2) the build box is F43 and its rpm
+  keyring has no F44 key, so `rpm -K` says SIGNATURES NOT OK for every fc44 kernel. Doing: `--setopt=logdir` on
+  the build's drive; verify with `rpmkeys --dbpath <private>` + that release's key from fedora-gpg-keys; keep dnf's
+  stderr. Then stage modules gpu misc at the kernel stormcentral picks.
+
 ### 000000000000000000000000000000000000000. 2026-10-02 — #217 (P1): stormcluster/stormrdp Failed on 11.61 (server1)
 
 - Cause (server1's own log via :9094): stormpump "failed while entering the root (errno 2)": 11.61 (base 11.50) carries
