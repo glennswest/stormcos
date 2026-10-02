@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000. 2026-10-01 — test/performance crawl since 10-01 (third pass)
+
+- No new Performance samples (last 09-30, 11.56) and no component test runs since 09-28; no CI runs anywhere since
+  10-01 (Actions off, #206/#126). Install results: server8 11.58 preflight (no boot intents) = stormblock#235.
+  Filed: stormbootx#78 (P1, server1 11.58 no claim in 600 s, 0.10.0 normal media silent after `target`),
+  stormcentral#251 (P2, server3 11.57 install lost to a stormcentral restart).
+
 ### 0000000000000000000000000000000000. 2026-10-01 — test/performance crawl since 09-25 (second pass)
 
 - Everything current already tracked by the 00:09Z pass: #205 (P1, 11.56 workloads never all Ready), #165 (P0 vm_start),
