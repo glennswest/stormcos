@@ -148,6 +148,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   logs and volumes fill it and persist across boots from disk (server3 11.65: DiskPressure, ENOSPC for every new pod).
   Doing: blank goldens kubelet-data (data slab) and pod-logs (system slab), mounted by the initramfs at
   /var/lib/kubelet and /var/log/pods via image.toml's cmdline. New image members ship only once stormcentral#86 lands.
+  **Done 10-02:** 832b627 (+ harness a3b2477); stage PASS; golden-kubelet-data/pod-logs-608da9a707d4 (#234/#235).
+  stormcentral#86 raised to P0 and proposed (approved); #231 --after it.
 
 ### 0000000000000000000000000000000000000000. 2026-10-02 — #199 (P1): staged kernel fetch fails since 09-28
 
