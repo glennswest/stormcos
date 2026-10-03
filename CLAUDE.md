@@ -122,7 +122,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   mount path is one a manifest uses. Durable fix filed on stormblock (mount list off the cmdline):
   stormuefi ≥0.8 appends ~107 bytes, and the next component's three mounts would not fit.
   **Done 10-02:** fc9ad7a + ab4bbc0; sc-build PASS (cmdline-fits, add-component, `ONLY=stormpump` stage: 18 start
-  lines all mounted). stormblock#262 (P1) for the durable fix. Staging the stormpump golden (tmp/stage236.log).
+  lines all mounted). stormblock#262 (P1) for the durable fix. golden-stormpump-87b67ffafa8e (#136); diagnosis + compose diff on #236; `shipped`. Closes on the master's install of server3/Dell/pvetest1.
 
 ### 00000000000000000000000000000000000000000000. 2026-10-02 — consistency pass #2 (#65): docs since 09-25
 
