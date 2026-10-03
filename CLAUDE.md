@@ -109,6 +109,19 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000. 2026-10-02 — #236 (P0): 11.68 mounted nothing
+
+- **Cause (Dell's 11.68 SOL capture):** `EFI stub: ERROR: Command line is too long: truncated to 137
+  bytes`. x86's COMMAND_LINE_SIZE is 2048; the composed cmdline was 2208 bytes (2155 since stormcluster,
+  78fd012; 2046 before). The stub cut at the last word that fit, so `rd.stormblock.mount=` went entirely:
+  no pallet, data, logs or modules volume mounted, and every workload failed. No release with 78fd012+
+  ever booted (11.65 was older).
+- **Doing:** cmdline mount paths `/p/<n>`, `/d/<n>`, `/l/<n>` (stormpump root carries `p d l` and
+  relative symlinks `pallets→p data→d logs→l`, so every manifest path is unchanged) → 1959 bytes.
+  compose refuses a cmdline over 2047; `deploy/test/cmdline-fits.sh` checks every edition and that each
+  mount path is one a manifest uses. Durable fix filed on stormblock (mount list off the cmdline):
+  stormuefi ≥0.8 appends ~107 bytes, and the next component's three mounts would not fit.
+
 ### 00000000000000000000000000000000000000000000. 2026-10-02 — consistency pass #2 (#65): docs since 09-25
 
 - 357 docs / 56 repos, 6 read-only audits (notes in tmp/c65b). Filed 36 (P2: stormcluster#7, irondirectory-operator#5/#6,
