@@ -119,6 +119,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 0000000000000000000000000000000000000000000000000. 2026-10-03 — #38 (P1): node lifecycle API — waiting on the owner
+
+- Shape pinned by stormcluster docs/api.md (GET /api/v1/cluster; POST seed/join/promote/demote/leave). PID 1 half
+  filed: stormpump#88 (P1, role-chosen start lines at boot + runtime start/stop of a boot.d spec; also serves
+  #187/#245). Asked where the service lives: (A) stormcluster's node-local half (rec.), (B) new node service,
+  (C) stormpump. stormcos then: unit/mounts (/state rw), start-line roles, stage check.
+
 ### 000000000000000000000000000000000000000000000000. 2026-10-03 — #245 (P2): network type per node, design only
 
 - docs/NETWORK-TYPE.md: yes, feasible; flavors differ only in network goldens/mounts; flowsdn flavor not a working
