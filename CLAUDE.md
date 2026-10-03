@@ -142,6 +142,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   New: rocketsmbd#50 (P2, weekly Fuzz never compiles since >=07-26). Resolved, not filed: 11.50/11.51 boot +12-23%
   (gone at 11.54), container_start 75.8 s at 11.54 (1.6 s at 11.56).
 
+### 000000000000000000000000000000000000000000. 2026-10-02 — #140 nextnfs/nfsop: registered; image waits
+
+- stormcentral 699a548 registered both (optional). Image members wait on stormcentral#86 (P0), #81 (optional
+  goldens dropped), #93 (nfsop :9098 clash) and stormcos-options#3 (operator run shape, owner). Queued after them.
+
 ### 00000000000000000000000000000000000000000. 2026-10-02 — #231 (P0): /var/lib/kubelet and /var/log/pods on the 60 MiB root
 
 - Both are directories on the host root, a clone of the stormpump golden (32M, kind ro, no journal), so every pod's
