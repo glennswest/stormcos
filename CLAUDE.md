@@ -119,6 +119,15 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 00000000000000000000000000000000000000000000000. 2026-10-03 — #187 (P1, new forge on pve): waiting on the owner
+
+- Gates open: pvetest1 passed 11.73; stormblock#206 done (adopt-ublk serves NVMe/TCP + boot claims when its
+  `--config` has `[nvmeof]`; golden-stormblock-5807b18e63ac). Asked on #187 (needs-owner): how a node becomes a
+  forge — (A) node manifest `[node] roles=["forge"]` in /state/config/stormcos.toml (rec.), (B) stormcluster role,
+  (C) boothost/install-config; and the forge's disks — (a) system slab on SSD/NVMe + data slab on sas-lvm-thin
+  (rec., master's too), (b) NVMe cache, (c) RAID10, (d) bitmap off-array. Then: role units/config + stage
+  check, stormpump/minismbd goldens, docs/FORGE.md. VM, rebuild, cutover = master/stormcentral.
+
 ### 0000000000000000000000000000000000000000000000. 2026-10-03 — #242 (P2): fastetcd metrics off the node
 
 - fastetcd's flag is `--listen-metrics-url <host:port>` (singular, default 127.0.0.1:2381; serves only `/metrics`
