@@ -491,6 +491,29 @@ def cmdline_for(text, spec, edition):
     return text[: m.start(1)] + ",".join(kept) + text[m.end(1) :]
 
 
+# x86's COMMAND_LINE_SIZE, the terminating NUL included. The EFI stub cuts a
+# longer line at the last whole word that fits and boots anyway: 11.68's 2208
+# bytes lost all of rd.stormblock.mount=, so nothing was mounted and no
+# workload started (#236).
+CMDLINE_MAX = 2047
+# What stormuefi 0.8 appends: ` stormuefi.pallet=<guid> stormuefi.disk=<guid>`.
+STORMUEFI_IDENTITY = 1 + len("stormuefi.pallet=") + 36 + 1 + len("stormuefi.disk=") + 36
+
+
+def cmdline_fits(text):
+    """Refuse a command line the kernel would truncate (#236)."""
+    n = len(text.encode())
+    if n > CMDLINE_MAX:
+        raise RuntimeError(
+            f"the kernel command line is {n} bytes; x86 takes {CMDLINE_MAX} and the "
+            f"EFI stub drops whole words past it, rd.stormblock.mount= first (#236)")
+    room = CMDLINE_MAX - n
+    note = "" if room >= STORMUEFI_IDENTITY else (
+        f" — less than the {STORMUEFI_IDENTITY} stormuefi 0.8+ appends")
+    print(f"    cmdline: {n} bytes, {room} to spare{note}")
+    return n
+
+
 def build_edition(build_root):
     """Which edition this build is, from its own manifest.
 
@@ -1143,6 +1166,7 @@ def main():
                 # volume that does not exist until this script runs.
                 if m.get("role") == "cmdline":
                     text = cmdline_for(text, spec, EDITION)
+                    cmdline_fits(text)
                 entry["text"] = text
                 part += hashlib.sha256(text.encode()).hexdigest()
             digest_parts.append(part)

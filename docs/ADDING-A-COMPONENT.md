@@ -287,10 +287,18 @@ from = "pallet:data1/mything-data"
 single `cmdline` line:
 
 ```
-,mything:/pallets/mything,mything-data:/data/mything,mything-logs:/logs/mything
+,mything:/p/mything,mything-data:/d/mything,mything-logs:/l/mything
 ```
 
-That line is about 4,000 characters. A missing comma, or a name that does not
+Short paths on purpose: the stormpump root links `pallets -> p`, `data -> d`
+and `logs -> l`, so the manifest still says `/pallets/mything`. The whole
+command line has to fit in **2047 bytes** — x86's limit, and the EFI stub
+silently drops whole words past it, `rd.stormblock.mount=` first: 11.68 at
+2208 bytes mounted nothing and started no workload (#236). compose refuses a
+line over the limit, and `deploy/test/cmdline-fits.sh` checks every edition.
+It is near 1,960 bytes now; stormuefi 0.8 appends about 106 more.
+
+That line is long. A missing comma, or a name that does not
 match the pallet member, is a volume that silently is not mounted — and if
 stormblock cannot find one it exits during early boot, which means no root
 device either, so the node dies entirely for a missing log volume.

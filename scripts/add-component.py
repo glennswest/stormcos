@@ -259,7 +259,7 @@ def edit_image_toml(src_text, c):
     # not match a slab golden makes stormblock exit in early boot, which means
     # no root device either: the node dies entirely for a missing log volume.
     anchor = " ip=dhcp rw\" }"
-    mounts = f",{name}:/pallets/{name},{name}-data:/data/{name},{name}-logs:/logs/{name}"
+    mounts = f",{name}:/p/{name},{name}-data:/d/{name},{name}-logs:/l/{name}"
     t = replace_once(t, anchor, mounts + anchor, "cmdline mounts")
     return t
 

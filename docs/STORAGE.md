@@ -141,8 +141,8 @@ content.
 foreign extents, which it cannot do — by not laying down the partitions
 nothing reads. Firmware reads the ESP, then the boot pallet, for a kernel, an
 initramfs and a command line; everything after that comes out of the slab,
-because `rd.stormblock.mount=` names slab volumes and the `/pallets/...` paths
-it mounts them at are mount points, not partitions. `system1`, `kube1` and
+because `rd.stormblock.mount=` names slab volumes and the `/p/...` paths
+it mounts them at (`/pallets` links to `/p`) are mount points, not partitions. `system1`, `kube1` and
 `data1` are opened at no point in a boot: they are a staging area the
 file-based build copied into the slab.
 

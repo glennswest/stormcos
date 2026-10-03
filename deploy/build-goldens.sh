@@ -1813,7 +1813,15 @@ STORMPUMP_BIN="$(target_dir "$STORMPUMP_SRC")/release/stormpump"
 GOLDEN_KEY="$(srckey stormpump)@32M@ro@$(recipe_at $LINENO)"
 if ! golden_unchanged stormpump "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden stormpump 32M ro)
-mkdir -p "$MNT"/{sbin,lib64,dev,proc,sys,run,tmp,var/log,pallets}
+mkdir -p "$MNT"/{sbin,lib64,dev,proc,sys,run,tmp,var/log,p,d,l}
+# The mount points of rd.stormblock.mount=, under short names, and the names
+# every manifest uses for them. The kernel command line holds 2048 bytes and
+# the EFI stub drops what does not fit: the long paths took 11.68 to 2208
+# bytes, and it booted with nothing mounted (#236). Relative links, so they
+# resolve inside whichever root they are read from.
+ln -sfn p "$MNT/pallets"
+ln -sfn d "$MNT/data"
+ln -sfn l "$MNT/logs"
 # Container logs, at the path Kubernetes reads them from. The mount point
 # only: the initramfs mounts the pod-logs volume here (#231). On the root
 # itself they filled it and stayed there across boots.

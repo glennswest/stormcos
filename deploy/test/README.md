@@ -60,6 +60,7 @@ mounted filesystem on the node.
 | `ironprom-node.sh` | ironprom accepts the node's scrape config, and (with `NODE`) the jobs that serve today are up through it (#64) |
 | `boot-ok.sh` | `deploy/node/boot-ok.sh` marks the booted pallet successful after the health gate, against a stand-in engine; six cases (#130) |
 | `timesync.sh` | `deploy/node/timesync.sh` against a stub busybox: the build-date floor, the DHCP-then-fixed servers, the RTC written back on each ntpd hook (#213) |
+| `cmdline-fits.sh` | the kernel command line, as compose writes it for each edition, fits in 2047 bytes; each data/logs mount is one a manifest registers; the stormpump root links pallets/data/logs to p/d/l (#236) |
 | `engine-token.sh` | every release script sends the engine's bearer token, against a stand-in engine that requires it (#89) |
 | `esp-fat.sh` | the release ESP's FAT type matches its cluster count (64 MiB → FAT16 at 4K sectors) and a mismatch is refused (#188) |
 | `kernel-move.sh` | `compose-release.py` refuses a kernel change from the previous release unless `--kernel` names it (#56) |

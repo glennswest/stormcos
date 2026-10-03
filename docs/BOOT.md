@@ -234,6 +234,18 @@ initramfs is stormblock's, which acts on `rd.stormblock.mount`. (This section
 was written when stormnetboot was the planned initramfs; it is not a
 component.)
 
+**The command line has to fit in 2047 bytes.** That is x86's
+`COMMAND_LINE_SIZE`, and past it the EFI stub prints `Command line is too
+long: truncated to N bytes` and boots anyway, minus every word that did not
+fit. `rd.stormblock.mount=` is one 1,800-byte word, so it goes whole: 11.68
+(2208 bytes) mounted no pallet, data, logs or modules volume and started no
+workload (#236). The mount paths are short for that reason (`/p/<name>`,
+`/d/<name>`, `/l/<name>`; the stormpump root links `pallets`, `data` and
+`logs` to them), compose refuses a longer line, and
+`deploy/test/cmdline-fits.sh` checks each edition. stormuefi 0.8+ appends
+`stormuefi.pallet=… stormuefi.disk=…` (106 bytes) to whatever the pallet
+carries.
+
 ## The clock
 
 The X9 blades have no RTC battery, so after a power cut the hardware clock is

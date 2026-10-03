@@ -93,7 +93,7 @@ def test_generates_and_validates(stormpump):
           'from = "pallet:system1/mything"' in it and 'from = "pallet:system1/mything-logs"' in it)
     check("12 data_slab.golden", 'from = "pallet:data1/mything-data"' in it)
     check("13 cmdline mounts",
-          "mything:/pallets/mything,mything-data:/data/mything,mything-logs:/logs/mything" in it)
+          "mything:/p/mything,mything-data:/d/mything,mything-logs:/l/mything" in it)
 
     # The traps, restated as assertions: -data must be in the data halves and
     # nowhere near the system ones.

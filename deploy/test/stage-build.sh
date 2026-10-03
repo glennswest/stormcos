@@ -163,6 +163,12 @@ extra=$(cd "$STAGE" && ls | grep -vE '\.(size|kind)$|^manifest\.tsv$|^tmp$' || t
 [ -z "$extra" ] || fail "left in the stage: $extra"
 case " $ONLY " in *" stormpump "*)
     listing stormpump | grep -q ' ./sbin/init$' || fail "stormpump: no /sbin/init"
+    # rd.stormblock.mount= mounts at /p, /d and /l; every manifest says
+    # /pallets, /data and /logs (#236).
+    for l in pallets:p data:d logs:l; do
+        [ "$(readlink "$OUT/stormpump/${l%%:*}")" = "${l#*:}" ] && [ -d "$OUT/stormpump/${l#*:}" ] \
+            || fail "stormpump: /${l%%:*} is not a link to ${l#*:} (#236)"
+    done
     golden_cat stormpump ./etc/stormpump/boot.d/15-stormcert | grep -q '^volume  stormcertdata' \
         || fail "stormpump: no 15-stormcert unit"
     # boot-ok (#130): the unit, and the script it runs, in PID 1's root.
