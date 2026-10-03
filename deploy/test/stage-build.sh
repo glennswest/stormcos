@@ -52,7 +52,8 @@ stormdrive stormdrive STORMDRIVE_SRC
 sc sc SC_SRC
 rustkube rustkube RUSTKUBE_SRC
 rustkube-node rustkube-node RUSTKUBE_NODE_SRC
-stormcert stormcert STORMCERT_SRC"
+stormcert stormcert STORMCERT_SRC
+fastetcd fastetcd FASTETCD_SRC"
 while read -r name repo var; do
     rev=main
     for p in ${PIN:-}; do [ "${p%%=*}" = "$name" ] && rev="${p#*=}"; done
@@ -264,6 +265,36 @@ case " $ONLY " in *" fedora "*)
     grep -qE '^---------- 0/0 \./etc/shadow$' <<< "$l" || fail "fedora: /etc/shadow is not 0000 root"
     golden_cat fedora ./root/.ssh/authorized_keys | grep -q stage-test || fail "fedora: keys not baked"
     golden_cat fedora ./etc/shadow | grep -q '^root:\*:' || fail "fedora: root is still locked"
+esac
+case " $ONLY " in *" fastetcd "*)
+    # Metrics readable off the node (#242): the golden's own argv, run in a
+    # network namespace of its own with the node's address on a dummy link.
+    # /metrics answers on that address and on loopback (the node's own
+    # scraper); the listener serves nothing but metrics.
+    cfg=$(golden_cat fastetcd ./etc/stormd/config.toml)
+    mapfile -t fe_args < <(CFG="$cfg" python3 -c '
+import os, tomllib
+for a in tomllib.loads(os.environ["CFG"])["process"][0]["args"]: print(a)')
+    printf '%s\n' "${fe_args[@]}" | grep -qx 0.0.0.0:2381 || fail "fastetcd: no --listen-metrics-url 0.0.0.0:2381 (#242)"
+    ans=$(unshare -n -- bash -c '
+        bin=$1 log=$2 dir=$3; shift 3
+        mkdir -p "$dir"
+        ip link set lo up
+        ip link add n0 type dummy && ip addr add 192.0.2.10/32 dev n0 && ip link set n0 up
+        args=(); for a in "$@"; do a=${a//\$\{NODE_IP\}/192.0.2.10}; [ "$a" = /data/fastetcd ] && a=$dir; args+=("$a"); done
+        "$bin" "${args[@]}" > "$log" 2>&1 & pid=$!
+        for i in $(seq 75); do
+            m=$(curl -sf http://192.0.2.10:2381/metrics) && break; sleep 0.2
+        done
+        l=$(curl -sf http://127.0.0.1:2381/metrics | wc -l)
+        api=$(curl -s -o /dev/null -w "%{http_code}" -X POST -d "{}" http://192.0.2.10:2381/v3/kv/range)
+        echo "$(wc -l <<< "$m") $l $api"
+        kill $pid 2>/dev/null; wait $pid 2>/dev/null' _ "$OUT/fastetcd/usr/bin/fastetcd" "$WORK/fastetcd.log" "$WORK/fastetcd-data" "${fe_args[@]}" || true)
+    read -r off lo api <<< "$ans"
+    [ "${off:-0}" -gt 1 ] || fail "fastetcd: no /metrics on the node address :2381 (#242): $(tail -5 "$WORK/fastetcd.log")"
+    [ "${lo:-0}" -gt 1 ] || fail "fastetcd: no /metrics on 127.0.0.1:2381 (ironprom-node.yml reads it)"
+    [ "$api" = 404 ] || fail "fastetcd: :2381 answered the client API ($api), not only metrics"
+    echo "   fastetcd: :2381/metrics $off lines on the node address, $lo on loopback; /v3/kv/range → $api"
 esac
 case " $ONLY " in *" rustkube-apiserver "*)
     l=$(listing rustkube-apiserver)

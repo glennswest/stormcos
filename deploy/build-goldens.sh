@@ -4773,6 +4773,13 @@ args = [
   # address that means "itself".
   "--advertise-client-urls", "http://${NODE_IP}:2379",
   "--initial-advertise-peer-urls", "http://${NODE_IP}:2380",
+  # Prometheus /metrics on every address, not just loopback: WAL fsync,
+  # checkpoint and group-commit times are read off the node by stormcentral's
+  # probes, which may not ssh in (#242). The listener serves /metrics and
+  # nothing else (no client API), read-only. 0.0.0.0 rather than ${NODE_IP}
+  # so the node's own scraper (deploy/metrics/ironprom-node.yml) keeps
+  # reading 127.0.0.1:2381. fastetcd's flag is singular and takes host:port.
+  "--listen-metrics-url", "0.0.0.0:2381",
 ]
 on_failure = "restart"
 on_exit = "restart"

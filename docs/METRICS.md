@@ -22,7 +22,7 @@ endpoint behind a token counts as **guarded**; given `KUBELET_TOKEN` or
 | node and containers | kubelet `:10250/metrics`, `/metrics/cadvisor` | guarded (bearer) | rustkube-node#36 (done), #21 |
 | apiserver | `:6443/metrics` | ok, but unauthenticated | rustkube#90 |
 | controller-manager, scheduler | `:10257`, `:10259` (plain HTTP) | ok, thin | rustkube#90 |
-| datastore | fastetcd `127.0.0.1:2381` | **loopback only** | #64 (see below) |
+| datastore | fastetcd `:2381` (plain HTTP, `/metrics` only) | loopback only on 11.50; every address from #242 (not in a release yet) | #242 |
 | VMs | stormvm | **missing** (nothing on `:9095`) | stormvm#48 |
 | network | cilium `:9962`, operator `:9963`, hubble `:9965` | ok | — |
 | network: L7 router | stormlb | **missing** (404 on `:80`) | stormlb#12 |
@@ -40,8 +40,9 @@ Each node scrapes itself. Its scraper is **ironprom**, the Prometheus-compatible
 server in Rust, on the host network at `:9091` (its stormd at `:9191`), with
 the config in `deploy/metrics/ironprom-node.yml`:
 
-- Every target is reached over loopback. fastetcd's metrics stay on
-  `127.0.0.1:2381`, and CoreDNS is reached through its ClusterIP.
+- Every target is reached over loopback. fastetcd's metrics are on
+  `127.0.0.1:2381` too; since #242 they also answer on the node's address,
+  read-only, for stormcentral's probes. CoreDNS is reached through its ClusterIP.
 - The guarded targets use tokens that never leave the node. The engine's
   token comes from `/run/stormblock/engine/api_token` (#104). The kubelet and
   apiserver get the node-admin token and CA from `/data/stormcert`, read-only,

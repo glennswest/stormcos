@@ -119,6 +119,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 0000000000000000000000000000000000000000000000. 2026-10-03 — #242 (P2): fastetcd metrics off the node
+
+- fastetcd's flag is `--listen-metrics-url <host:port>` (singular, default 127.0.0.1:2381; serves only `/metrics`
+  and `/`). Doing: `0.0.0.0:2381` in the fastetcd golden (keeps ironprom-node.yml's loopback target), stage
+  check runs the staged binary in a netns with a dummy node address, docs; then `component stage fastetcd`.
+
 ### 000000000000000000000000000000000000000000000. 2026-10-02 — #236 (P0): 11.68 mounted nothing
 
 - **Cause (Dell's 11.68 SOL capture):** `EFI stub: ERROR: Command line is too long: truncated to 137

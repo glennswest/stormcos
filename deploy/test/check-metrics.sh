@@ -24,7 +24,7 @@ containers (kubelet cadvisor)  | https://$NODE:10250/metrics/cadvisor     | kube
 apiserver                      | https://$NODE:6443/metrics               | open    | rustkube#90
 controller-manager             | http://$NODE:10257/metrics               | open    | rustkube#90
 scheduler                      | http://$NODE:10259/metrics               | open    | rustkube#90
-datastore (fastetcd)           | http://$NODE:2381/metrics                | open    | stormcos#64
+datastore (fastetcd)           | http://$NODE:2381/metrics                | open    | stormcos#242
 VMs (stormvm)                  | http://$NODE:9095/metrics                | open    | stormvm#48
 network: cilium agent          | http://$NODE:9962/metrics                | open    | -
 network: cilium operator       | http://$NODE:9963/metrics                | open    | -

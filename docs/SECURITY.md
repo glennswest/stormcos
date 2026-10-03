@@ -49,6 +49,7 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 | 22 | sshd (fedora login container) | ssh | nothing (key only) | people, stormcentral | — |
 | 6443 | apiserver | yes, node CA (`CN=<node>.cluster.local`) | `/metrics`, and on `sno` everything (anonymous is cluster-admin) | control plane, kubelet, services, sc | #76, rustkube#90 |
 | 2379 | fastetcd client | **no** | the whole datastore, every Secret included, on the node's address | the apiserver (over loopback) | #146 (both ends support mTLS; waits on stormconsole#47) |
+| 2381 | fastetcd metrics (#242; not on 11.50) | **no** | `/metrics` only, read-only (WAL fsync, checkpoint, group-commit times); no client API | stormcentral's probes, the node's scraper | fastetcd serves metrics without TLS; same class as 10257/10259 |
 | 2380 | fastetcd peer | **no** | raft, on the node's address | other members | fastetcd#23 (peer TLS flags discarded) |
 | 9090 | storage engine | **no** | nothing (401, bearer required) | registry, kubelet, stormstorage, console, stormdrive, stormvm | stormblock#107 (token, done); TLS: stormblock#203 |
 | 10250 | kubelet | yes, **self-signed** (`rcgen`), not the node CA | nothing (401) | apiserver, metrics | fixed in source (#81): the apiserver golden mints `kubelet-serving` from the node CA and the kubelet serves it; not yet in a release. A first boot can still race to the fallback (rustkube-node#89, stormd#31) |
