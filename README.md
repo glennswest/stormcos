@@ -54,7 +54,8 @@ plane and every service except stormipmi; `bastion` the fleet manager
 stormcluster start on every profile. The storage appliance's spec,
 `deploy/image-storage.toml`, is a subset (no `kube1`, no service goldens), while
 its boot.d still starts the control plane and those services (#77). Editions pick the pod network: `EDITION=cilium` (default)
-or `flowsdn`.
+or `flowsdn`. Choosing it per node instead, at install, is designed in
+[docs/NETWORK-TYPE.md](docs/NETWORK-TYPE.md) (#245), not built.
 
 ### Services and ports
 
