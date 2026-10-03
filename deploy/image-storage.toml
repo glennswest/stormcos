@@ -102,7 +102,7 @@ members = [
   # `rd.stormblock.slab=` is not an address: it is a disk that may or may not
   # hold a slab, tried first so an installed node stops asking. When it holds
   # none, the appliance above is the fallback.
-  { name = "cmdline", role = "cmdline", kind = "bootconfig", text = "console=ttyS0,115200n8 root=/dev/ublkb0 rd.stormblock.slab=/dev/sda stormblock.volume=stormpump rd.stormblock.mount=stormcos-state:/state,stormblock:/pallets/stormblock,registry:/pallets/registry,fedora:/pallets/fedora,busybox:/pallets/busybox,sqlite:/pallets/sqlite,stormblock-data:/data/stormblock,registry-data:/data/registry,modules:/usr/lib/kernel ip=dhcp rw" },
+  { name = "cmdline", role = "cmdline", kind = "bootconfig", text = "console=ttyS0,115200n8 root=/dev/ublkb0 rd.stormblock.slab=/dev/sda stormblock.volume=stormpump rd.stormblock.mount=stormcos-state:/state,stormblock:/p/stormblock,registry:/p/registry,fedora:/p/fedora,busybox:/p/busybox,sqlite:/p/sqlite,stormblock-data:/d/stormblock,registry-data:/d/registry,modules:/usr/lib/kernel ip=dhcp rw" },
 ]
 
 [[pallet]]

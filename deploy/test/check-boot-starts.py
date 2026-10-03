@@ -18,6 +18,8 @@ import pathlib, re, sys, tomllib
 bootd, spec_path = pathlib.Path(sys.argv[1]), sys.argv[2]
 spec = tomllib.load(open(spec_path, "rb"))
 
+LINKS = {"/p/": "/pallets/", "/d/": "/data/", "/l/": "/logs/"}
+
 # The mount targets the image's command line gives the initramfs.
 mounted = set()
 for p in spec.get("pallet", []):
@@ -26,6 +28,12 @@ for p in spec.get("pallet", []):
             if tok.startswith("rd.stormblock.mount="):
                 for e in tok.split("=", 1)[1].split(","):
                     _, _, path = e.partition(":")
+                    # Short on the command line, long in the manifests: the
+                    # stormpump root links pallets, data and logs to p, d and
+                    # l (#236).
+                    for short, long in LINKS.items():
+                        if path.startswith(short):
+                            path = long + path[len(short):]
                     mounted.add(path)
 
 volumes, specs, starts = {}, {}, []
