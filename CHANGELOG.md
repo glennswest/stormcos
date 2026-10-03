@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-03
+- **docs:** FORGE.md: the next forge is a stormcos node (#187, owner 10-03): the first node of a site, installed from the ISO, optionally the forge; one image, the role chosen at install. The pieces and who owns each: stormblock#206 (done), stormblock#272 (forge settings per node, kept in the engine), storminstall#7 (install-config marks the forge), #82 (first-boot apply), stormblock#262 (cmdline room for minismbd), stormcentral#225 (data survives N → N+1)
 - **feat:** fastetcd's metrics are readable off the node (#242): the fastetcd golden passes `--listen-metrics-url 0.0.0.0:2381`, so `/metrics` (WAL fsync, checkpoint, group-commit times) answers on the node's address for stormcentral's probes as well as on loopback for the node's own scraper. That listener serves `/metrics` and `/` only, read-only. `stage-build.sh` runs the staged fastetcd with its golden's argv in a network namespace with a node address on a dummy link, and checks `/metrics` there and on loopback, and that `/v3/kv/range` is 404 on :2381. METRICS.md, SECURITY.md (new :2381 row) and check-metrics.sh updated
 
 ### 2026-10-02

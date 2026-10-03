@@ -6,6 +6,38 @@ verified byte-identical to dev's. **No node has booted from it**, and the
 crate/container half is not started. What is verified is marked so; nothing
 else is claimed.
 
+## The next forge is a stormcos node (#187)
+
+**Owner, 2026-10-03:** the first node of a site, installed from the ISO, can
+become the site's forge. It is a bastion: one node (sno), or two, acting as
+the master registry and the BMC/IPMI controller. It is optional, and it stays
+a whole stormcos node, running containers and VMs like any other. The first
+one is a stormcos VM on pve, with its data on the new SAS RAID (stormraid,
+RAID1-equivalent, which answers the fsync numbers measured on the md RAID5).
+Every golden is rebuilt into it from source. forge.g8.lo stays up, untouched,
+until the new one has built and booted a release.
+
+**One image, the role chosen at install.** No separate image and no stormpump
+profile: `PROFILE=bastion` (docs/BASTION.md) is a different staging, which
+the owner does not want here.
+
+| piece | where | state |
+|---|---|---|
+| The engine serves NVMe/TCP and boot claims | stormblock#206 | done (`[nvmeof]` in `adopt-ublk --config`) |
+| …turned on for this node only, kept across updates | stormblock#272 | open: the engine keeps the forge settings in its own state, set by API (or a file in its data volume), so no unit or mount changes |
+| The ISO installer marks a host as the forge | storminstall#7 | open: `install-config.yaml`, per host, optional |
+| First boot applies the install-config | #82 | open |
+| Boot helpers served to machines (minismbd) | its image member | waits on stormblock#262: three more mounts do not fit on the kernel command line (#236) |
+| The master registry and the BMC controller | sbregistry, stormipmi | on every node already; nothing forge-specific yet |
+| Data survives an update (N → N+1, every golden still served) | stormcentral#225 | open |
+| The VM, the rebuild, the release on it, the cutover | the master, stormcentral | after the rows above |
+
+Why not a wrapper in the stormblock unit: it would need new mount targets
+(`/state`, a shell) in the stormblock golden, and a release pairing a new
+stormpump with an older stormblock golden would then fail to start the engine,
+and with it the node. The engine owning its forge settings keeps old and new
+goldens pairable.
+
 ## What it is
 
 One VM on `pve.g8.lo` that owns everything a node or a build needs to *fetch*,

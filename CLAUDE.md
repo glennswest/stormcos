@@ -127,6 +127,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (C) boothost/install-config; and the forge's disks — (a) system slab on SSD/NVMe + data slab on sas-lvm-thin
   (rec., master's too), (b) NVMe cache, (c) RAID10, (d) bitmap off-array. Then: role units/config + stage
   check, stormpump/minismbd goldens, docs/FORGE.md. VM, rebuild, cutover = master/stormcentral.
+  **10-03 owner answered:** first node installed from ISO = the site's forge (optional, 1–2 nodes, sno, master
+  registry + BMC controller, still a full node); stormraid settles fsync. No wrapper in the stormblock unit (new
+  mount targets would break new-stormpump/old-stormblock pairing). Filed stormblock#272 (forge settings per node in
+  the engine, P1) and storminstall#7 (install-config marks the forge, P1); docs/FORGE.md table. #187 --after
+  stormblock#272, storminstall#7, #82, stormblock#262.
 
 ### 0000000000000000000000000000000000000000000000. 2026-10-03 — #242 (P2): fastetcd metrics off the node
 
