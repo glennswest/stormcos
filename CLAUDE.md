@@ -109,6 +109,16 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000. 2026-10-03 — test/performance crawl since 10-02
+
+- New samples: server3 11.62–11.65 + 11.69, pvetest1 11.65 + 11.69, C2NR0Q2 11.69. Filed: #239 (P1, 11.69 first boot
+  +120–130 s before the apiserver on server3 and pvetest1; reboots flat), stormblock#263 (P3, server3 VM probe +16% on
+  11.65), rustkube-node#133 (P2, stormcos_qa short pod terminal in seconds, no container state), stormblock-registry#62
+  (P2, turbomode test golden never sealed). Comments: #165 (Dell VM probe still fails on 11.69, passes elsewhere),
+  stormcentral#245 (server3 one-sample noise). Already tracked: 11.63 durability = stormblock#258, 11.64 reboot =
+  rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
+  CI: one run since 10-02 (nana, success).
+
 ### 000000000000000000000000000000000000000000000. 2026-10-02 — #236 (P0): 11.68 mounted nothing
 
 - **Cause (Dell's 11.68 SOL capture):** `EFI stub: ERROR: Command line is too long: truncated to 137
