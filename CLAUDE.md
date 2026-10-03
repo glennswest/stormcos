@@ -119,6 +119,14 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 00000000000000000000000000000000000000000000000000. 2026-10-03 — #246 (P0): no initramfs past stormblock 7eaa520
+
+- Reproduced (`component initramfs --commit 71785d4`): golden-modules-9eb040a2f140 has lib/modules/7.2.8-200.fc44.x86_64/kernel
+  but **no modules.dep** there. A harness stage at 7.2.8 (bcee735) builds a golden that has it and builds an
+  initramfs from it. bcee735: the recipe refuses a modules golden without lib/modules/<kver>/modules.dep(.bin),
+  the harness checks the exact path. Doing: `component stage modules gpu misc` (tmp/stage246.log), then
+  `component initramfs --commit 71785d4`.
+
 ### 0000000000000000000000000000000000000000000000000. 2026-10-03 — #38 (P1): node lifecycle API — waiting on the owner
 
 - Shape pinned by stormcluster docs/api.md (GET /api/v1/cluster; POST seed/join/promote/demote/leave). PID 1 half
