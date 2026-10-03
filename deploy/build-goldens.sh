@@ -4428,6 +4428,15 @@ if [ -n "$FWSRC" ]; then
 fi
 # depmod against this tree, so the tables describe what is actually here.
 depmod -b "$MNT" "$KVER" 2>/dev/null || true
+# The initramfs build reads lib/modules/<kver>/modules.dep from this golden to
+# close its driver set (#246). A golden without it is sealed, recorded and
+# then refused by every initramfs build after it, so it is refused here.
+for _f in modules.dep modules.dep.bin; do
+    [ -s "$MNT/lib/modules/$KVER/$_f" ] || {
+        echo "   ERROR: modules golden has no lib/modules/$KVER/$_f" >&2
+        find "$MNT" -maxdepth 5 -name 'modules.dep*' 2>/dev/null | sed 's/^/     found: /' >&2
+        exit 1; }
+done
 seal "$MNT"
 golden_source modules "kernel $KVER modules + storage firmware"
 stamp_golden modules "$GOLDEN_KEY"

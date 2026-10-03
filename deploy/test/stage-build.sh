@@ -252,7 +252,15 @@ case " $ONLY " in *" modules "*)
     # The kernel's modules (#199): depmod's tables, and the drivers the fleet
     # needs by name, e.g. the ConnectX-3's mlx4_en (#211).
     ml=$(listing modules)
-    grep -qE '/modules\.dep$' <<< "$ml" || fail "modules: no modules.dep (depmod did not run)"
+    # At the exact path stormcentral's initramfs build reads (#246): the tree
+    # under lib/modules/<kver>, its kernel/ directory and depmod's tables
+    # beside it. A modules.dep anywhere else (usr/lib/modules) does not count.
+    kv=$(cd "$OUT/modules/lib/modules" 2>/dev/null && ls | head -1)
+    echo "   modules: modules.dep found at: $(grep -oE '\./[^ ]*/modules\.dep$' <<< "$ml" | tr '\n' ' ')"
+    [ -d "$OUT/modules/lib/modules/$kv/kernel" ] || fail "modules: no lib/modules/$kv/kernel (#246)"
+    for f in modules.dep modules.dep.bin modules.alias; do
+        [ -s "$OUT/modules/lib/modules/$kv/$f" ] || fail "modules: no lib/modules/$kv/$f (#246): the initramfs cannot close its driver set"
+    done
     grep -qE '/mlx4_en\.ko(\.xz|\.zst)?$' <<< "$ml" || fail "modules: no mlx4_en (#211)"
     echo "   modules: $(grep -cE '\.ko(\.xz|\.zst)?$' <<< "$ml") modules, $(grep -oE 'lib/modules/[^/]+' <<< "$ml" | head -1)"
 esac
