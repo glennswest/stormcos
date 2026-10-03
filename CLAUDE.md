@@ -119,6 +119,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 000000000000000000000000000000000000000000000000. 2026-10-03 — #245 (P2): network type per node, design only
+
+- docs/NETWORK-TYPE.md: yes, feasible; flavors differ only in network goldens/mounts; flowsdn flavor not a working
+  network yet (#145, flowsdn#296); +64 MiB / +1.26 GiB; order: flowsdn works → stormblock#262 → selection
+  (stormd ${NETWORK_TYPE}, rustkube manifests dir, #82, stormcluster) → collapse flavors. Owner's go/no-go asked.
+
 ### 00000000000000000000000000000000000000000000000. 2026-10-03 — #187 (P1, new forge on pve): waiting on the owner
 
 - Gates open: pvetest1 passed 11.73; stormblock#206 done (adopt-ublk serves NVMe/TCP + boot claims when its
