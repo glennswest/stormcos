@@ -269,9 +269,14 @@ Three tiers, and nothing else:
 3. **The cluster API** — everything a cluster agrees on: the `Network` CR,
    registry configuration, storage classes, policy.
 
-There is no install-config, no MachineConfig, no rendering step and no Ignition.
-A node that has not joined is configured entirely by tier 1 and 2, and both are
-things it can be told at boot or discover for itself.
+There is no MachineConfig, no rendering step and no Ignition. There **is** an
+`install-config.yaml` (owner, #82, 2026-09-29), but it does not decide roles:
+it is first-boot input to tier 2, giving SSH keys, registry settings and a pull
+secret, the API token, `options`, and this host's name and network. Every node
+still starts as an SNO, and clusters are formed on day 2. See
+[INSTALL-CONFIG.md](INSTALL-CONFIG.md). A node that has not joined is
+configured entirely by tier 1 and 2, and both are things it can be told at boot
+or discover for itself.
 
 ## Custom resources
 
