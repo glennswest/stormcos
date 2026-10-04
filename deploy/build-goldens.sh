@@ -5554,8 +5554,10 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
               rustup run "$BPF_NIGHTLY" cargo build --target bpfel-unknown-none -Z build-std=core \
                   --release --locked --bin local-delivery --target-dir "$bpf_tools/target" ) \
            > "$bpf_tools/build.log" 2>&1; then
-        echo "   ERROR: flowsdn's BPF object did not build:" >&2
-        tail -15 "$bpf_tools/toolchain.log" "$bpf_tools/build.log" 2>/dev/null | sed 's/^/     /' >&2
+        # On stdout: a staged build's stderr carries only the platform's
+        # protocol, so this is where anyone reading the log will look.
+        echo "   ERROR: flowsdn's BPF object did not build:"
+        tail -15 "$bpf_tools/toolchain.log" "$bpf_tools/build.log" 2>&1 | sed 's/^/     /'
         exit 1
     fi
     mkdir -p "$fsd_stage/bpf"
