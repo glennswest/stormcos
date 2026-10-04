@@ -2237,6 +2237,13 @@ cat > "$MNT/etc/stormpump/boot.d/15-stormcert" << 'UNIT'
 # there instead, disabling the login container would take the apiserver's
 # certificates with it.
 volume  stormcertdata /data/stormcert
+# The node's own declaration and what the install-config applied (#82, #256):
+# stormpump writes /state/config/ssh/authorized_keys, token-auth.csv and
+# pull-secret.json there on a first boot (stormpump#78). /state itself, not
+# /state/config: /state is the stormcos-state mount and always exists, while
+# a subdirectory that an install never wrote would be a missing source and
+# stop the container that mounts it.
+volume  nodestate /state
 UNIT
 
 cat > "$MNT/etc/stormpump/boot.d/20-fedora" << 'UNIT'
@@ -2273,6 +2280,9 @@ spec    fedora
   # this is the container people type into, and nothing typed here may
   # rewrite the node's PKI. stormcert is the only writer.
   mount     stormcertdata /data/stormcert ro
+  # The install-config's SSH keys (#256): sshd reads
+  # /state/config/ssh/authorized_keys beside the baked ones. Read-only.
+  mount     nodestate /state ro
   # The console, not a file. Every other unit logs to its own file so a
   # failure can be quoted back; this one is a shell on the console, and a
   # shell whose output goes to a file looks like a shell that has hung.
@@ -2370,6 +2380,9 @@ spec    rustkube-apiserver
   mount     kapilogs /var/log/stormd
   # Writable: this is the container that mints. Everyone else reads.
   mount     stormcertdata /data/stormcert
+  # install-config's apiToken as /state/config/token-auth.csv (#256). Visible
+  # now; passed as --token-auth-file once rustkube#188 reads it.
+  mount     nodestate /state ro
   logs      combined
   argv      /stormd
 
@@ -3198,6 +3211,9 @@ chmod 600 "$MNT/root/.ssh/authorized_keys"
 sed -i 's/^root:[^:]*:/root:*:/' "$MNT/etc/shadow"
 cat > "$MNT/etc/ssh/sshd_config.d/10-stormcos.conf" << 'SSHD'
 PermitRootLogin prohibit-password
+# The build's keys, and the install-config's sshKey as stormpump applied it on
+# first boot (#82, #256). A missing second file is not an error to sshd.
+AuthorizedKeysFile .ssh/authorized_keys /state/config/ssh/authorized_keys
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 UsePAM no

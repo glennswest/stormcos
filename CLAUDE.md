@@ -138,6 +138,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Shape settled (owner 09-29; storminstall's install-config crate; ESP slot). stormcos: docs/INSTALL-CONFIG.md +
   CLUSTER.md fix (1d4a5ad). Raised stormbootx#79 (carry to /state/config, EFI-var suggestion) and stormpump#78 (apply)
   to P1; owner-later removed. #82 --after both; closes on a storminstall-ISO node with its key, name and token.
+  **10-04:** stormbootx#79 (v0.15.0, EFI-var chunks) and stormpump#78 (golden-stormpump-3ddaf59e1c31) done. Doing
+  #256: nodestate=/state ro into fedora + apiserver, sshd AuthorizedKeysFile; stage stormpump+fedora. Left: stormblock#275
+  (initramfs copy), rustkube#188, stormblock-registry#67, stormimds#14.
 
 ### 000000000000000000000000000000000000000000000000000. 2026-10-03 — #250 (P1): storage security model
 

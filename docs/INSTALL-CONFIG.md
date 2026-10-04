@@ -12,9 +12,12 @@ so the file never forms a cluster. **Owner, 2026-10-02:** it is written by
 |---|---|---|---|
 | Schema and validation | storminstall | `crates/install-config` (serde, serde_yaml, thiserror; unknown keys round-trip) | done |
 | Write it into the boot ISO | storminstall | `\stormboot\install-config.yaml` on the media's ESP, beside `stormboot.conf` (storminstall `docs/config-slot.md`) | done |
-| Carry it from the media to the node | stormbootx (+ the initramfs) | lands in `/state/config/install-config.yaml`, beside `stormcos.toml`, on first boot only | stormbootx#79 (open; the carrier is stormbootx's choice) |
-| Apply it on first boot | stormpump | `sshKey` → login keys; `pullSecret` and registry settings; this host from `hosts[]` by `bootMACAddress` (name, interface, static address or DHCP) | stormpump#78 (open) |
-| `apiToken` as an admin bearer | rustkube (apiserver) | `sc` and the console log in with it | with stormpump#78 |
+| Carry it from the media to the node | stormbootx, then the initramfs | stormbootx sets volatile EFI variables `StormBootInstallConfig{,0..N-1}` (768-byte chunks, header set last); the initramfs copies them to `/state/config/install-config.yaml` on a first boot | stormbootx#79 **done** (v0.15.0); initramfs: stormblock#275 (open) |
+| Apply it on first boot | stormpump | writes `/state/config/ssh/authorized_keys`, `pull-secret.json` (0600), `token-auth.csv` (0600), `install-node.toml` (hostname, static address), once per file, recorded in `install-config.applied` | stormpump#78 **done** (golden-stormpump-3ddaf59e1c31) |
+| The units see those files | stormcos | fedora and the apiserver mount `/state` read-only; sshd reads `/state/config/ssh/authorized_keys` beside the baked keys | #256 (this repo) |
+| `apiToken` as an admin bearer | rustkube (apiserver) | `--token-auth-file /state/config/token-auth.csv`; `sc` and the console log in with it | rustkube#188 (open) |
+| `pullSecret` for upstream pulls | stormblock-registry | reads the docker config.json | stormblock-registry#67 (open); the registry unit gets the file once it reads it |
+| `sshKey` as the VM default | stormimds | | stormimds#14 (open) |
 | `options` → `Option` resources enabled once | stormcos-options | #128 | open |
 | Forge role, network type | storminstall#7, #187; #245 | read from the same file | open |
 

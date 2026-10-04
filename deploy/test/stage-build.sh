@@ -173,6 +173,14 @@ case " $ONLY " in *" stormpump "*)
     done
     golden_cat stormpump ./etc/stormpump/boot.d/15-stormcert | grep -q '^volume  stormcertdata' \
         || fail "stormpump: no 15-stormcert unit"
+    # install-config's applied files reach the login container and the
+    # apiserver, read-only, through /state (#256).
+    golden_cat stormpump ./etc/stormpump/boot.d/15-stormcert | grep -q '^volume  nodestate /state$' \
+        || fail "stormpump: no nodestate volume (#256)"
+    golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | grep -q '^  mount     nodestate /state ro$' \
+        || fail "stormpump: fedora does not mount /state read-only (#256)"
+    golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     nodestate /state ro$' \
+        || fail "stormpump: the apiserver does not mount /state read-only (#256)"
     # boot-ok (#130): the unit, and the script it runs, in PID 1's root.
     golden_cat stormpump ./etc/stormpump/boot.d/90-boot-ok | grep -q '^start   boot-ok$' \
         || fail "stormpump: no 90-boot-ok unit"
@@ -269,6 +277,9 @@ case " $ONLY " in *" fedora "*)
     l=$(listing fedora)
     grep -q ' ./etc/profile.d/sc.sh$' <<< "$l" || fail "fedora: no sc.sh"
     grep -q ' ./usr/local/bin/sc$' <<< "$l" || fail "fedora: no sc"
+    golden_cat fedora ./etc/ssh/sshd_config.d/10-stormcos.conf \
+        | grep -qx 'AuthorizedKeysFile .ssh/authorized_keys /state/config/ssh/authorized_keys' \
+        || fail "fedora: sshd does not read the install-config's keys (#256)"
     # The image's own modes and owners survive a build with no root.
     grep -qE '^dr-xr-x--- 0/0 \./root$' <<< "$l" || fail "fedora: /root is not 0550 root: $(grep ' ./root$' <<< "$l")"
     grep -qE '^---------- 0/0 \./etc/shadow$' <<< "$l" || fail "fedora: /etc/shadow is not 0000 root"
