@@ -109,6 +109,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000. 2026-10-03 — test/performance crawl since 10-03
+
+- New samples: C2NR0Q2 11.72/11.76–11.79, pvetest1 11.71–11.73 + 11.78, server3 11.72 + 11.79. Filed: stormblock#278
+  (P1, pvetest1 first boot +50% at 11.78 while flow-over runs; Dell 11.79 still 325 s after bc825e7), rustkube-node#144
+  (P3, server3 11.72 reboot pods +137 s, warm VM guest-up +222%). Already tracked: claim/VM fails Dell 11.78 + server3
+  11.79 = stormblock#269, Dell 11.76 claims = rustkube-node#140, blade sandbox = stormblock#264/rkn#139, pvetest1 507 on
+  test push = stormcentral#376. Dell before 11.78 ran diskless (stormblock#268): not a baseline. CI: nana only (passing).
+
 ### 0000000000000000000000000000000000000000000000. 2026-10-03 — test/performance crawl since 10-02
 
 - New samples: server3 11.62–11.65 + 11.69, pvetest1 11.65 + 11.69, C2NR0Q2 11.69. Filed: #239 (P1, 11.69 first boot
