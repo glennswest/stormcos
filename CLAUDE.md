@@ -119,6 +119,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 0000000000000000000000000000000000000000000000000000. 2026-10-04 — #82 (P1): install-config.yaml
+
+- Shape settled (owner 09-29; storminstall's install-config crate; ESP slot). stormcos: docs/INSTALL-CONFIG.md +
+  CLUSTER.md fix (1d4a5ad). Raised stormbootx#79 (carry to /state/config, EFI-var suggestion) and stormpump#78 (apply)
+  to P1; owner-later removed. #82 --after both; closes on a storminstall-ISO node with its key, name and token.
+
 ### 000000000000000000000000000000000000000000000000000. 2026-10-03 — #250 (P1): storage security model
 
 - stormcos ships `storage-admin`/`storage-viewer` ClusterRoles over storage.storm.io (47-storage-rbac.yaml, in the
