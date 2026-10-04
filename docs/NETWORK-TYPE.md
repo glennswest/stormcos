@@ -1,6 +1,15 @@
 # The network type, chosen per node rather than built per network (#245)
 
-**Status: design, not built.** Owner, 2026-10-03: "two diff network types at
+**Status: design accepted, not built.** Owner, 2026-10-03: "fix flowsdn and
+get it working. As a different build for now, and after it working, as a
+network type." So the flowsdn flavor stays a separate build until it is a
+working pod network (#145, flowsdn#291/#296; its BPF object needs the build
+box's toolchain, stormcentral#367), and only then does the switch below get
+built. Two more network asks from the same answer: a VLAN/bridge mode with a
+default VLAN per namespace and a VLAN manager (#248), and multi-NIC pods and
+VMs (#249).
+
+**The original question.** Owner, 2026-10-03: "two diff network types at
 the moment, and I want a third soon (Unless you can figure out how to do that
 at flow over time)". The other build axes stay separate builds: server and
 laptop editions, arm and x86.

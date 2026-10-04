@@ -143,6 +143,10 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - docs/NETWORK-TYPE.md: yes, feasible; flavors differ only in network goldens/mounts; flowsdn flavor not a working
   network yet (#145, flowsdn#296); +64 MiB / +1.26 GiB; order: flowsdn works → stormblock#262 → selection
   (stormd ${NETWORK_TYPE}, rustkube manifests dir, #82, stormcluster) → collapse flavors. Owner's go/no-go asked.
+  **Owner 10-03:** flowsdn first as its own build, then the switch; also VLAN mode (#248) and multi-NIC (#249).
+  stormcentral#367 (P1, nightly + bpf-linker on the build box). flowsdn#296 un-parked. stormcos side of the flowsdn
+  flavor = #145 (BPF object in the golden, CNI plugin into host /opt/cni/bin, flowsdn manifests instead of Cilium's
+  in the flowsdn apiserver golden) after stormcentral#367 and flowsdn#296. #245 --after #145.
 
 ### 00000000000000000000000000000000000000000000000. 2026-10-03 — #187 (P1, new forge on pve): waiting on the owner
 
