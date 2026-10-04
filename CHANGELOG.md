@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-04
+- **fix:** The flowsdn golden builds again (#171): the component table takes an optional fifth field, the cargo packages to build, and flowsdn builds only `-p flowsdn-agent -p flowsdn-cni` for musl. Its workspace's flowsdn-k8s crate links OpenSSL (kube openssl-tls, flowsdn ADR-0016), which cannot build for musl, and stopped both binaries being produced. `stage-build.sh` takes `EDITION=` and checks the flowsdn golden's agent and CNI plugin are present and static
 - **docs:** Users see images and containers, not goldens and CoW clones (#253, owner 10-03): the README overview, CLUSTER.md, storage-story.md and NETWORK-TYPE.md reworded in podman/OpenShift terms; docs/GLOSSARY.md maps the two vocabularies for engineers; goldens.md points to it. `deploy/test/user-words.sh` keeps the words out of the user-facing docs (code spans and link targets exempt). No behaviour or internal names change. Children elsewhere: stormcentral#370, stormconsole#70/#79, stormblock-registry#65, stormupdate#5
 
 ### 2026-10-03

@@ -396,7 +396,13 @@ record_asset() {
 # around. One table at the start is the difference between "the sno image has
 # no apiserver flag because stormd moved three hours ago" and an afternoon.
 #
-#   name | source dir | binaries it must produce | required
+#   name | source dir | binaries it must produce | required [| cargo packages]
+#
+# The fifth field, when present, limits the build to those workspace
+# packages (`-p`). Without it the whole workspace builds. flowsdn needs it:
+# its flowsdn-k8s crate links OpenSSL (kube's openssl-tls, owner-chosen,
+# flowsdn ADR-0016), which does not build for musl, and the agent and CNI
+# plugin it ships today do not use it (#171).
 COMPONENTS="
 stormpump|$STORMPUMP_SRC|stormpump|yes
 stormblock|$STORMBLOCK_SRC|stormblock|yes
@@ -424,7 +430,7 @@ if [ "$EDITION" = flowsdn ]; then
     # the point of the edition: 944 MB of distribution image replaced by
     # 6.7 MB of binary, and no image to pull at all.
     COMPONENTS="$COMPONENTS
-flowsdn|$FLOWSDN_SRC|flowsdn-agent flowsdn-cni|yes
+flowsdn|$FLOWSDN_SRC|flowsdn-agent flowsdn-cni|yes|flowsdn-agent flowsdn-cni
 "
 fi
 
@@ -591,7 +597,7 @@ preflight() {
 SOURCES_UPDATED=0
     echo "== what this build has =="
     printf '   %-16s %-34s %s\n' COMPONENT WHERE STATUS
-    while IFS='|' read -r name src bins req; do
+    while IFS='|' read -r name src bins req pkgs; do
         [ -n "$name" ] || continue
         local var="HAVE_$(printf '%s' "$name" | tr -c 'A-Za-z0-9' '_')"
         # Under ONLY, what the named goldens need and nothing else: a
@@ -643,7 +649,10 @@ SOURCES_UPDATED=0
         # A release build should use the versions that were committed. If the
         # lock is out of date that is a change somebody makes deliberately and
         # commits, not something a build does on the way past.
-        if ! ( cd "$src" && cargo build --release --quiet --locked --target "$MUSL_TRIPLE" ) \
+        local pargs=""
+        for p in $pkgs; do pargs="$pargs -p $p"; done
+        # shellcheck disable=SC2086
+        if ! ( cd "$src" && cargo build --release --quiet --locked --target "$MUSL_TRIPLE" $pargs ) \
                 > "$TMPDIR/build-$name.log" 2>&1; then
             echo "        build FAILED in $src:"
             tail -12 "$TMPDIR/build-$name.log" | sed 's/^/        /'

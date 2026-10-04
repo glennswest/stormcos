@@ -119,6 +119,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 000000000000000000000000000000000000000000000000000000. 2026-10-04 — #171 (P1): flowsdn + Fedora OpenSSL
+
+- A (now): build only -p flowsdn-agent -p flowsdn-cni for musl (COMPONENTS 5th field); harness EDITION= + flowsdn check.
+  Verify `EDITION=flowsdn ONLY=flowsdn` stage. B (glibc agent + Fedora openssl-libs closure, providers, crypto-policy,
+  CA trust, RPM provenance, x86_64+arm64 startup and k8s HTTPS) needs an agent that links flowsdn-k8s: flowsdn main is
+  still 14a8b6d (09-28) and does not. B queued after flowsdn#291.
+
 ### 00000000000000000000000000000000000000000000000000000. 2026-10-04 — #253 (P1): image/container, not golden/CoW
 
 - stormcos's share: user-facing docs reworded, docs/GLOSSARY.md, user-words.sh guard. Children: stormcentral#370,

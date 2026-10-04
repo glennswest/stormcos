@@ -53,7 +53,8 @@ sc sc SC_SRC
 rustkube rustkube RUSTKUBE_SRC
 rustkube-node rustkube-node RUSTKUBE_NODE_SRC
 stormcert stormcert STORMCERT_SRC
-fastetcd fastetcd FASTETCD_SRC"
+fastetcd fastetcd FASTETCD_SRC
+flowsdn flowsdn FLOWSDN_SRC"
 while read -r name repo var; do
     rev=main
     for p in ${PIN:-}; do [ "${p%%=*}" = "$name" ] && rev="${p#*=}"; done
@@ -104,7 +105,7 @@ mkfifo "$WORK/stderr"
 platform < "$WORK/stderr" &
 PLATFORM=$!
 ONLY="$ONLY" STAGE_DIR="$STAGE" STAGE_OUT="$OUT" SSH_PUBKEY_FILE="$WORK/keys" \
-    KERNEL="${KERNEL:-keep}" EDITION=cilium PROFILE="$PROFILE" deploy/build-goldens.sh 2> "$WORK/stderr"
+    KERNEL="${KERNEL:-keep}" EDITION="${EDITION:-cilium}" PROFILE="$PROFILE" deploy/build-goldens.sh 2> "$WORK/stderr"
 wait "$PLATFORM"
 
 fail() { echo "FAIL: $*"; exit 1; }
@@ -273,6 +274,17 @@ case " $ONLY " in *" fedora "*)
     grep -qE '^---------- 0/0 \./etc/shadow$' <<< "$l" || fail "fedora: /etc/shadow is not 0000 root"
     golden_cat fedora ./root/.ssh/authorized_keys | grep -q stage-test || fail "fedora: keys not baked"
     golden_cat fedora ./etc/shadow | grep -q '^root:\*:' || fail "fedora: root is still locked"
+esac
+case " $ONLY " in *" flowsdn "*)
+    # The agent and the CNI plugin, static musl, built without the workspace's
+    # OpenSSL crate (#171): a static binary has no ELF interpreter.
+    for b in flowsdn-agent opt/cni/bin/flowsdn; do
+        f="$OUT/flowsdn/$b"
+        [ -x "$f" ] || { fail "flowsdn: no executable $b"; continue; }
+        python3 -c 'import sys; d=open(sys.argv[1],"rb").read(4096); sys.exit(1 if b"ld-linux" in d or b"ld-musl" in d else 0)' "$f" \
+            || fail "flowsdn: $b is dynamically linked (#171)"
+    done
+    echo "   flowsdn: agent $(stat -c %s "$OUT/flowsdn/flowsdn-agent") B, cni $(stat -c %s "$OUT/flowsdn/opt/cni/bin/flowsdn") B, both static"
 esac
 case " $ONLY " in *" fastetcd "*)
     # Metrics readable off the node (#242): the golden's own argv, run in a
