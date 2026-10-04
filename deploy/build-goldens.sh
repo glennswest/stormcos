@@ -5557,7 +5557,7 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
         # On stdout: a staged build's stderr carries only the platform's
         # protocol, so this is where anyone reading the log will look.
         echo "   ERROR: flowsdn's BPF object did not build:"
-        tail -15 "$bpf_tools/toolchain.log" "$bpf_tools/build.log" 2>&1 | sed 's/^/     /'
+        tail -n 15 "$bpf_tools/toolchain.log" "$bpf_tools/build.log" 2>&1 | sed 's/^/     /'
         exit 1
     fi
     mkdir -p "$fsd_stage/bpf"
