@@ -126,6 +126,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   initramfs from it. bcee735: the recipe refuses a modules golden without lib/modules/<kver>/modules.dep(.bin),
   the harness checks the exact path. Doing: `component stage modules gpu misc` (tmp/stage246.log), then
   `component initramfs --commit 71785d4`.
+  **10-03:** harness PASS (modules.dep at the exact path; an initramfs builds). stormcentral's stage dies 2/2 at
+  `sync … Link has been severed` on the output device (stormcentral#361, P0, commented). #246 --after it.
 
 ### 0000000000000000000000000000000000000000000000000. 2026-10-03 — #38 (P1): node lifecycle API — waiting on the owner
 
