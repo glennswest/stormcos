@@ -141,6 +141,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   **10-04:** stormbootx#79 (v0.15.0, EFI-var chunks) and stormpump#78 (golden-stormpump-3ddaf59e1c31) done. Doing
   #256: nodestate=/state ro into fedora + apiserver, sshd AuthorizedKeysFile; stage stormpump+fedora. Left: stormblock#275
   (initramfs copy), rustkube#188, stormblock-registry#67, stormimds#14.
+  **#256:** harness PASS (ONLY=stormpump; fedora is platform-only, auto-filed #257 closed). Goldens failed 2/2 on
+  stormcentral#361. #256 --after #361; #82 --after stormblock#275, rustkube#188, #256.
 
 ### 000000000000000000000000000000000000000000000000000. 2026-10-03 — #250 (P1): storage security model
 
