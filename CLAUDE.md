@@ -136,6 +136,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   file, bpf-linker 0.11.1 release sha-checked, on the build drive). Verifying: stage stormpump+apiserver,
   EDITION=flowsdn flowsdn; then goldens (platform #361 permitting); master installs 11.x-flowsdn on pvetest2.
   Follow-ups: Services (no kube-proxy in flowsdn), multi-node pools (flowsdn#291).
+  **10-04:** both stages PASS (16 vs 10 manifests; BPF 176888 B). golden-flowsdn-8fb35b2eb1d7 (#255). stormpump +
+  apiserver goldens fail on stormcentral#361; #261 --after it. Auto-filed #262/#263 closed (my intermediate runs).
 
 ### 000000000000000000000000000000000000000000000000000000. 2026-10-04 — #171 (P1): flowsdn + Fedora OpenSSL
 
