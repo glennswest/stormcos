@@ -1,0 +1,42 @@
+# Who may change storage (stormcos#250). Owner, 2026-10-03: "we need to make
+# sure we have a security model that non admins cant format drives etc."
+#
+# Every storage object lives in one API group, `storage.storm.io`: drives and
+# drive operations (stormdrive#45), RAID sets (stormraid#8), slabs and volumes
+# (stormblock). A destructive act is either a write to one of those objects
+# (a DriveOperation that formats or sanitizes, a RaidSet created or deleted)
+# or a component API call that the component authorises with a
+# SubjectAccessReview naming the same group, resource and verb. Holding a
+# token is never enough by itself.
+#
+# Resources are "*" within the group on purpose: the components are still
+# defining their kinds, and a role that lists them by name would silently not
+# cover the next one. Nothing outside the group is granted here.
+#
+# Neither role carries an `aggregate-to-*` label, so the built-in admin, edit
+# and view roles do not pick them up: being a namespace admin does not make
+# anyone a storage admin. Grant them with a ClusterRoleBinding, by name.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: storage-admin
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  # Format, sanitize, wipe, partition; create, destroy and replace RAID sets;
+  # destroy slabs; turn forge mode on and off.
+  - apiGroups: ["storage.storm.io"]
+    resources: ["*"]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: storage-viewer
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  # See every drive, set, slab and operation, and change nothing.
+  - apiGroups: ["storage.storm.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]

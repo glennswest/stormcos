@@ -119,6 +119,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 000000000000000000000000000000000000000000000000000. 2026-10-03 — #250 (P1): storage security model
+
+- stormcos ships `storage-admin`/`storage-viewer` ClusterRoles over storage.storm.io (47-storage-rbac.yaml, in the
+  apiserver golden's manifests.d), test storage-rbac.sh, SECURITY.md section. Children: stormdrive#45, stormraid#8,
+  stormblock#274 (new), stormconsole#82 (new). Doing: sc-build test + `ONLY=rustkube-apiserver` stage (manifest
+  baked), apiserver golden; close #250 for stormcos's share? No — stays open until the children land (enforcement).
+
 ### 00000000000000000000000000000000000000000000000000. 2026-10-03 — #246 (P0): no initramfs past stormblock 7eaa520
 
 - Reproduced (`component initramfs --commit 71785d4`): golden-modules-9eb040a2f140 has lib/modules/7.2.8-200.fc44.x86_64/kernel

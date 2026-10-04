@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-03
+- **feat:** Storage security model (#250): the release ships `storage-admin` (every verb) and `storage-viewer` (read) ClusterRoles over `storage.storm.io` (`deploy/manifests/47-storage-rbac.yaml`), not aggregated into admin/edit/view. `deploy/test/storage-rbac.sh` checks them and that no other role writes the group. SECURITY.md describes the model. Children: stormdrive#45, stormraid#8 (told the group), stormblock#274 and stormconsole#82 (new, P1)
 - **docs:** NETWORK-TYPE.md: owner accepted the design (#245): flowsdn first, as its own build, then the per-node switch. Filed stormcentral#367 (P1, build box nightly + bpf-linker for flowsdn's BPF object), #248 (VLAN/bridge mode, VLAN manager), #249 (multi-NIC); flowsdn#296 no longer owner-later
 - **docs:** CLUSTER.md: the fleet lifecycle API is Kubernetes (owner, #38): `cluster.storm.io` custom resources reconciled by stormcluster, `sc` as the CLI. Filed stormcluster#12 (P1) and stormpump#88 (P1); sc#19 told
 - **fix:** The modules golden is refused unless it carries `lib/modules/<kver>/modules.dep` and `.bin`, where stormcentral's initramfs build reads them (#246, P0). golden-modules-9eb040a2f140 has the 7.2.8-200.fc44 tree without depmod's tables, so no initramfs past stormblock 7eaa520 could be built. `stage-build.sh` checks the exact path (it accepted a modules.dep anywhere). The recipe passes in sc-build at 7.2.8 and an initramfs builds from it; restaging through stormcentral waits on stormcentral#361 (its output device drops mid-write)

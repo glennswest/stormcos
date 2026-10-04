@@ -12,6 +12,41 @@ on any listener that breaks it:
 NODE=192.168.30.2 deploy/test/check-security.sh
 ```
 
+## Storage: only admins change it (#250)
+
+Owner, 2026-10-03: "we need to make sure we have a security model that non
+admins cant format drives etc." One model across stormdrive, stormraid,
+stormblock and the console:
+
+- **Two roles ship in the release** (`deploy/manifests/47-storage-rbac.yaml`):
+  - `storage-admin`: every verb on `storage.storm.io`;
+  - `storage-viewer`: get, list and watch on it.
+  - Neither aggregates into admin, edit or view, so a namespace admin is not a
+    storage admin. Grant them by name with a ClusterRoleBinding.
+- **Every storage kind lives in `storage.storm.io`:** drives and drive
+  operations (stormdrive#45), RAID sets (stormraid#8), slabs, volumes and
+  forge mode (stormblock#274).
+- **What counts as destructive:** format, sanitize, wipe, partition; RAID
+  create, destroy and replace; slab destroy; forge on and off. Each is either
+  an object write the apiserver authorises, or a component call the component
+  checks with a SubjectAccessReview against that group. A token is never
+  trusted for existing.
+- **The engine's node-local admin token** stays root-only on the node. The
+  shared engine token that services mount covers only ordinary operations
+  (stormblock#274).
+- **The console** shows destructive actions only when the user's
+  SelfSubjectAccessReview allows them. It confirms each one by naming the
+  drive, and acts as the user (stormconsole#82).
+- **Audit:** every destructive act records who, what and which drive, set or
+  slab.
+
+`deploy/test/storage-rbac.sh` checks the two roles, that neither aggregates,
+and that no other role in the release can write `storage.storm.io`.
+
+**Not yet true on a node:** an `sno` image still makes anonymous requests
+cluster-admin (#76 step 2), which includes storage-admin. The components'
+checks are in their own issues above.
+
 ## Latest run: C2NR0Q2 on 11.51, 2026-09-27
 
 `check-security.sh`: 36 open ports, 35 break the rule (only 22 passes).
