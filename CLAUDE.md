@@ -131,6 +131,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   apiserver golden's manifests.d), test storage-rbac.sh, SECURITY.md section. Children: stormdrive#45, stormraid#8,
   stormblock#274 (new), stormconsole#82 (new). Doing: sc-build test + `ONLY=rustkube-apiserver` stage (manifest
   baked), apiserver golden; close #250 for stormcos's share? No — stays open until the children land (enforcement).
+  **10-04:** sc-build PASS at afd2683 (storage-rbac + apiserver stage, role baked). Golden stage failed 2/2 on
+  stormcentral#361. #250 --after #361 and the four children.
 
 ### 00000000000000000000000000000000000000000000000000. 2026-10-03 — #246 (P0): no initramfs past stormblock 7eaa520
 
