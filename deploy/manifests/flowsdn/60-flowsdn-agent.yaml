@@ -1,0 +1,112 @@
+# The flowsdn agent on every node, and its CNI plugin installed for the
+# kubelet (#261, #145).
+#
+# `image: flowsdn` is the flowsdn golden on the node, as `image: busybox` is
+# busybox's: the agent at /flowsdn-agent and its BPF object at
+# /bpf/local-delivery, both built from one flowsdn commit.
+#
+# The plugin ships inside the golden at /opt/cni/bin/flowsdn, but the kubelet
+# execs plugins from the host's /opt/cni/bin, a separate volume. So an init
+# container (busybox, which every node carries) copies the plugin there and
+# writes the network's conflist into /etc/cni/net.d, where the kubelet finds
+# its network. It runs before the agent each time the pod starts, so a new
+# golden brings its plugin with it.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: flowsdn-agent
+  namespace: flowsdn-system
+  labels:
+    app: flowsdn-agent
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  selector:
+    matchLabels:
+      app: flowsdn-agent
+  template:
+    metadata:
+      labels:
+        app: flowsdn-agent
+    spec:
+      serviceAccountName: flowsdn-agent
+      automountServiceAccountToken: false
+      hostNetwork: true
+      dnsPolicy: Default
+      priorityClassName: system-node-critical
+      # It is what makes the node Ready, so it runs on a node that is not.
+      tolerations:
+        - operator: Exists
+      initContainers:
+        - name: install-cni
+          image: busybox
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              cp /flowsdn/opt/cni/bin/flowsdn /host/opt/cni/bin/flowsdn.new
+              chmod 755 /host/opt/cni/bin/flowsdn.new
+              mv /host/opt/cni/bin/flowsdn.new /host/opt/cni/bin/flowsdn
+              cp /config/05-flowsdn.conflist /host/etc/cni/net.d/05-flowsdn.conflist.new
+              mv /host/etc/cni/net.d/05-flowsdn.conflist.new /host/etc/cni/net.d/05-flowsdn.conflist
+              echo "flowsdn: CNI plugin and 05-flowsdn.conflist installed"
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: flowsdn-golden
+              mountPath: /flowsdn
+              readOnly: true
+            - name: cni-bin
+              mountPath: /host/opt/cni/bin
+            - name: cni-net
+              mountPath: /host/etc/cni/net.d
+            - name: config
+              mountPath: /config
+              readOnly: true
+      containers:
+        - name: agent
+          image: flowsdn
+          command: ["/flowsdn-agent"]
+          args: ["--config", "/etc/flowsdn/agent.json"]
+          securityContext:
+            runAsUser: 0
+            privileged: true
+          volumeMounts:
+            - name: config
+              mountPath: /etc/flowsdn
+              readOnly: true
+            - name: bpffs
+              mountPath: /sys/fs/bpf
+              mountPropagation: HostToContainer
+            - name: runtime
+              mountPath: /var/run/cilium
+            - name: state
+              mountPath: /var/lib/flowsdn
+      volumes:
+        - name: flowsdn-golden
+          hostPath:
+            path: /pallets/flowsdn
+            type: Directory
+        - name: cni-bin
+          hostPath:
+            path: /opt/cni/bin
+            type: DirectoryOrCreate
+        - name: cni-net
+          hostPath:
+            path: /etc/cni/net.d
+            type: DirectoryOrCreate
+        - name: config
+          configMap:
+            name: flowsdn-agent
+        - name: bpffs
+          hostPath:
+            path: /sys/fs/bpf
+            type: Directory
+        - name: runtime
+          hostPath:
+            path: /var/run/cilium
+            type: DirectoryOrCreate
+        - name: state
+          hostPath:
+            path: /var/lib/flowsdn
+            type: DirectoryOrCreate

@@ -2371,6 +2371,7 @@ spec    fastetcd
 # Tier-0 (`stormcertdata`) is declared in 15-stormcert, above: the login
 # container in 20-fedora reads it too, and units are read in lexical order.
 volume  kapi      /pallets/rustkube-apiserver
+volume  apipallets /pallets
 volume  kapilogs  /logs/rustkube-apiserver
 spec    rustkube-apiserver
   domain    container
@@ -2378,6 +2379,9 @@ spec    rustkube-apiserver
   profile   host
   share     uts
   mount     kapilogs /var/log/stormd
+  # The node's images, read-only, so the manifest links for the pod network
+  # resolve only for the network this flavor mounts (#261).
+  mount     apipallets /pallets ro
   # Writable: this is the container that mints. Everyone else reads.
   mount     stormcertdata /data/stormcert
   # install-config's apiToken as /state/config/token-auth.csv (#256). Visible
@@ -5256,7 +5260,41 @@ if bad:
     sys.exit(1)
 STRICT
             mkdir -p "$stage/etc/kubernetes/manifests.d"
-            cp "$MANIFESTS_DIR"/*.yaml "$stage/etc/kubernetes/manifests.d/" 2>/dev/null || true
+            # **The pod network's manifests are chosen by the node, not by this
+            # build** (#261). One apiserver golden serves every flavor, but a
+            # flavor carries only its own network's images: the flowsdn flavor
+            # applied Cilium's DaemonSet, operator and relay, whose images it
+            # does not have, and no flowsdn agent at all.
+            #
+            # So each network's manifests live in network/<type>/, and
+            # manifests.d holds a link to each that resolves only when that
+            # network's golden is mounted on the node:
+            #
+            #   60-cilium-agent.yaml -> /pallets/cilium/../../etc/kubernetes/network/cilium/60-cilium-agent.yaml
+            #
+            # `/pallets/cilium/..` exists only if /pallets/cilium does, and the
+            # kernel command line mounts it only in the cilium flavor. The
+            # applier reads a manifest if it `is_file()`, following links, so
+            # a link into the absent network is skipped like a missing file.
+            # The apiserver's container sees the host's /pallets (30-kube).
+            mkdir -p "$stage/etc/kubernetes/network/cilium" "$stage/etc/kubernetes/network/flowsdn"
+            for _m in "$MANIFESTS_DIR"/*.yaml; do
+                _b=$(basename "$_m")
+                case "$_b" in
+                    *-cilium-*.yaml|75-hubble-relay.yaml)
+                        cp "$_m" "$stage/etc/kubernetes/network/cilium/"
+                        ln -s "/pallets/cilium/../../etc/kubernetes/network/cilium/$_b" \
+                            "$stage/etc/kubernetes/manifests.d/$_b" ;;
+                    *)  cp "$_m" "$stage/etc/kubernetes/manifests.d/" ;;
+                esac
+            done
+            for _m in "$MANIFESTS_DIR"/flowsdn/*.yaml; do
+                [ -f "$_m" ] || continue
+                _b=$(basename "$_m")
+                cp "$_m" "$stage/etc/kubernetes/network/flowsdn/"
+                ln -s "/pallets/flowsdn/../../etc/kubernetes/network/flowsdn/$_b" \
+                    "$stage/etc/kubernetes/manifests.d/$_b"
+            done
             n=$(ls "$stage/etc/kubernetes/manifests.d" 2>/dev/null | wc -l)
             echo "   apiserver: $n cluster manifest file(s) baked in"
         fi
@@ -5483,6 +5521,46 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
     # built, so it can simply be in the right place.
     cp "$(musl_bin "$FLOWSDN_SRC" flowsdn-cni)" "$fsd_stage/opt/cni/bin/flowsdn"
     chmod 755 "$fsd_stage/flowsdn-agent" "$fsd_stage/opt/cni/bin/flowsdn"
+    # The agent's datapath: the `local-delivery` BPF object (#261, #145). The
+    # agent refuses to start without one, and it is built here from the same
+    # tree as the agent, so the two always match.
+    #
+    # It needs flowsdn-bpf's pinned nightly (its own rust-toolchain.toml) with
+    # rust-src, and bpf-linker. The build box has neither yet
+    # (stormcentral#367), so this build fetches both onto its own drive:
+    # rustup's signed channel for the nightly, and bpf-linker's official
+    # release checked against the SHA-256 flowsdn pins
+    # (crates/flowsdn-bpftest/README.md). Nothing is installed on the box.
+    BPFL_SHA=e058a6aecc9e65fa4c977b298a8e4b738424d7629769fd352eed409fb57e16e8
+    BPFL_URL=https://github.com/aya-rs/bpf-linker/releases/download/v0.11.1/bpf-linker-x86_64-unknown-linux-musl.tar.zst
+    BPF_NIGHTLY=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$FLOWSDN_SRC/crates/flowsdn-bpf/rust-toolchain.toml")
+    bpf_tools="$BUILD/flowsdn-bpf-tools"
+    mkdir -p "$bpf_tools/bin"
+    if ! command -v bpf-linker > /dev/null 2>&1; then
+        curl -fsSL "$BPFL_URL" -o "$bpf_tools/bpf-linker.tar.zst" \
+            || { echo "   ERROR: cannot fetch bpf-linker from $BPFL_URL" >&2; exit 1; }
+        echo "$BPFL_SHA  $bpf_tools/bpf-linker.tar.zst" | sha256sum -c --quiet - \
+            || { echo "   ERROR: bpf-linker archive does not match the pinned SHA-256" >&2; exit 1; }
+        tar --zstd -xf "$bpf_tools/bpf-linker.tar.zst" -C "$bpf_tools/bin"
+        _bl=$(find "$bpf_tools/bin" -type f -name bpf-linker | head -1)
+        [ -n "$_bl" ] && [ "$_bl" != "$bpf_tools/bin/bpf-linker" ] && mv "$_bl" "$bpf_tools/bin/bpf-linker"
+        chmod 755 "$bpf_tools/bin/bpf-linker"
+    fi
+    if ! ( cd "$FLOWSDN_SRC/crates/flowsdn-bpf" \
+           && export RUSTUP_HOME="$bpf_tools/rustup" CARGO_HOME="$bpf_tools/cargo" \
+           && export PATH="$bpf_tools/bin:$PATH" \
+           && rustup toolchain install "$BPF_NIGHTLY" --profile minimal -c rust-src > "$bpf_tools/toolchain.log" 2>&1 \
+           && CARGO_TARGET_BPFEL_UNKNOWN_NONE_RUSTFLAGS='-C debuginfo=2 -C link-arg=--btf' \
+              rustup run "$BPF_NIGHTLY" cargo build --target bpfel-unknown-none -Z build-std=core \
+                  --release --locked --bin local-delivery --target-dir "$bpf_tools/target" ) \
+           > "$bpf_tools/build.log" 2>&1; then
+        echo "   ERROR: flowsdn's BPF object did not build:" >&2
+        tail -15 "$bpf_tools/toolchain.log" "$bpf_tools/build.log" 2>/dev/null | sed 's/^/     /' >&2
+        exit 1
+    fi
+    mkdir -p "$fsd_stage/bpf"
+    cp "$bpf_tools/target/bpfel-unknown-none/release/local-delivery" "$fsd_stage/bpf/local-delivery"
+    echo "   flowsdn: BPF object local-delivery ($(stat -c %s "$fsd_stage/bpf/local-delivery") bytes, $BPF_NIGHTLY, bpf-linker 0.11.1)"
     # Named for what it is.
     #
     # This was briefly named `cilium`, so that every mount path, manifest and

@@ -179,6 +179,8 @@ case " $ONLY " in *" stormpump "*)
         || fail "stormpump: no nodestate volume (#256)"
     golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | grep -q '^  mount     nodestate /state ro$' \
         || fail "stormpump: fedora does not mount /state read-only (#256)"
+    golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     apipallets /pallets ro$' \
+        || fail "stormpump: the apiserver does not see /pallets, so no network manifests apply (#261)"
     golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     nodestate /state ro$' \
         || fail "stormpump: the apiserver does not mount /state read-only (#256)"
     # boot-ok (#130): the unit, and the script it runs, in PID 1's root.
@@ -296,6 +298,9 @@ case " $ONLY " in *" flowsdn "*)
             || fail "flowsdn: $b is dynamically linked (#171)"
     done
     echo "   flowsdn: agent $(stat -c %s "$OUT/flowsdn/flowsdn-agent") B, cni $(stat -c %s "$OUT/flowsdn/opt/cni/bin/flowsdn") B, both static"
+    # Its datapath: an ELF whose machine is BPF (247), little-endian (#261).
+    python3 -c 'import sys,struct; d=open(sys.argv[1],"rb").read(20); sys.exit(0 if d[:4]==b"\x7fELF" and d[5]==1 and struct.unpack("<H",d[18:20])[0]==247 else 1)' "$OUT/flowsdn/bpf/local-delivery" \
+        || fail "flowsdn: no BPF object at /bpf/local-delivery (#261)"
 esac
 case " $ONLY " in *" fastetcd "*)
     # Metrics readable off the node (#242): the golden's own argv, run in a
@@ -328,6 +333,38 @@ for a in tomllib.loads(os.environ["CFG"])["process"][0]["args"]: print(a)')
     echo "   fastetcd: :2381/metrics $off lines on the node address, $lo on loopback; /v3/kv/range → $api"
 esac
 case " $ONLY " in *" rustkube-apiserver "*)
+    # Each flavor applies only its own pod network (#261): the links in
+    # manifests.d resolve through /pallets/<network>, which only that flavor
+    # mounts. Resolved here against a stand-in root with one network present.
+    APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: network manifests do not follow the mounted network (#261)"
+import os, sys, shutil, tempfile
+g = os.environ["APISRV"]
+md = os.path.join(g, "etc/kubernetes/manifests.d")
+def applied(present):
+    root = tempfile.mkdtemp()
+    shutil.copytree(os.path.join(g, "etc/kubernetes/network"), os.path.join(root, "etc/kubernetes/network"))
+    for n in present:
+        os.makedirs(os.path.join(root, "pallets", n))
+    out = set()
+    for name in os.listdir(md):
+        p = os.path.join(md, name)
+        if os.path.islink(p):
+            t = os.readlink(p)
+            assert t.startswith("/pallets/"), t
+            # the kernel's walk: /pallets/<n> must exist before /.. is taken
+            n = t.split("/")[2]
+            if os.path.isdir(os.path.join(root, "pallets", n)) and os.path.isfile(os.path.normpath(root + t)):
+                out.add(name)
+        elif os.path.isfile(p):
+            out.add(name)
+    shutil.rmtree(root)
+    return out
+cil, fsd = applied(["cilium"]), applied(["flowsdn"])
+assert "60-cilium-agent.yaml" in cil and "60-flowsdn-agent.yaml" not in cil, sorted(cil)
+assert "60-flowsdn-agent.yaml" in fsd and not any("cilium" in n or "hubble" in n for n in fsd), sorted(fsd)
+assert "80-coredns.yaml" in cil and "80-coredns.yaml" in fsd
+print(f"   apiserver manifests: cilium flavor applies {len(cil)}, flowsdn flavor {len(fsd)} (no cilium/hubble)")
+PY
     # The storage roles ride in the apiserver's manifests (#250).
     golden_cat rustkube-apiserver ./etc/kubernetes/manifests.d/47-storage-rbac.yaml | grep -q '^  name: storage-admin$' \
         || fail "rustkube-apiserver: no storage-admin ClusterRole in manifests.d (#250)"
