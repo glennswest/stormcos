@@ -30,7 +30,7 @@ actually differs between the two:
 | `deploy/image.toml` members tagged `edition` | `cilium`, `cilium-operator`, `hubble-relay` | `flowsdn` |
 | kernel command line (`compose-release.py` `cmdline_for`) | mounts the three cilium images | mounts `flowsdn` |
 | `build-goldens.sh` `EDITION=` | pulls and converts the cilium images | builds flowsdn's agent and CNI binaries |
-| the apiserver image's `manifests.d` | Cilium's DaemonSet, operator, relay | **the same Cilium manifests**: nothing flowsdn-specific is applied |
+| the apiserver image's `manifests.d` | Cilium's DaemonSet, operator, relay | until #261, **the same Cilium manifests**; since #261, links pick flowsdn's (agent DaemonSet, CNI install) because only its image is mounted |
 | every other image (stormpump, kubelet, control plane, services) | — | identical: 11.78-flowsdn picks exactly the images 11.78 does |
 
 The last two rows matter. Everything except the network images is already
