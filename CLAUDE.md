@@ -123,6 +123,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - stormcos's share: user-facing docs reworded, docs/GLOSSARY.md, user-words.sh guard. Children: stormcentral#370,
   stormconsole#70 (done)/#79, stormblock-registry#65, stormupdate#5; storminstall's TUI says neither.
+  **Closed 10-04:** sc-build user-words PASS at 8a77ec8.
 
 ### 0000000000000000000000000000000000000000000000000000. 2026-10-04 — #82 (P1): install-config.yaml
 
