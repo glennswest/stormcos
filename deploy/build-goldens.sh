@@ -5547,7 +5547,7 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
         chmod 755 "$bpf_tools/bin/bpf-linker"
     fi
     if ! ( cd "$FLOWSDN_SRC/crates/flowsdn-bpf" \
-           && export RUSTUP_HOME="$bpf_tools/rustup" CARGO_HOME="$bpf_tools/cargo" \
+           && export RUSTUP_HOME="$bpf_tools/rustup" \
            && export PATH="$bpf_tools/bin:$PATH" \
            && rustup toolchain install "$BPF_NIGHTLY" --profile minimal -c rust-src > "$bpf_tools/toolchain.log" 2>&1 \
            && CARGO_TARGET_BPFEL_UNKNOWN_NONE_RUSTFLAGS='-C debuginfo=2 -C link-arg=--btf' \
