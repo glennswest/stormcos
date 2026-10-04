@@ -10,8 +10,16 @@ and unit-tested against a simulated cluster (stormcluster v0.1, 0.0.0); on a
 node it refuses to form until `endpoint.mode` is decided (#47) and refuses
 everything but drain/uncordon until the node lifecycle API exists
 (`node_api.port`, #38). The `stormcos join` / `leave` / `token` commands below
-are the original sketch of the steps; stormcluster's API and its console page
-are how they are asked for. Nothing else here is built yet.
+are the original sketch of the steps. Nothing else here is built yet.
+
+**The API is Kubernetes (owner, #38, 2026-10-03).** Join, promote, demote,
+drain and split are `cluster.storm.io` custom resources: their `spec` says
+what is wanted, their `status` what happened, including what stands in the
+way. stormcluster reconciles them, on the masters for the cluster and on each
+node for that node's own part (stormcluster#12). `sc` is the command line and
+stormconsole the UI, both through the apiserver. The node acts through PID 1
+(stormpump#88): start lines chosen by its role at boot, and the control plane
+started and stopped at runtime.
 
 How a stormcos node that boots alone becomes one of several, without a second
 boot, and where each piece of the Kubernetes stack runs while that happens.

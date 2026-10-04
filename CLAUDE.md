@@ -135,6 +135,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   filed: stormpump#88 (P1, role-chosen start lines at boot + runtime start/stop of a boot.d spec; also serves
   #187/#245). Asked where the service lives: (A) stormcluster's node-local half (rec.), (B) new node service,
   (C) stormpump. stormcos then: unit/mounts (/state rw), start-line roles, stage check.
+  **Owner 10-03:** stormcluster, and the API is Kubernetes CRs (sc is the CLI). Filed stormcluster#12 (P1); sc#19
+  told; CLUSTER.md updated. #38 --after stormcluster#12, stormpump#88.
 
 ### 000000000000000000000000000000000000000000000000. 2026-10-03 — #245 (P2): network type per node, design only
 
