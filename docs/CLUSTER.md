@@ -43,7 +43,7 @@ answers to, and nothing else about how it boots.
 
 ## What runs, and what it is
 
-Everything is a container started by stormpump from a CoW clone of a golden;
+Everything is a container started by stormpump from an image on the node;
 nothing is installed, and nothing pulls at boot.
 
 | Asset | Role | Present when |
@@ -64,7 +64,7 @@ nothing is installed, and nothing pulls at boot.
 **A role is which assets are running, not a property baked into an image.**
 stormpump can start and stop an asset in milliseconds, so promoting or
 demoting a node is starting or stopping four containers — not an install, not
-a reboot, and not a different image. Every node ships every golden.
+a reboot, and not a different image. Every node ships every image.
 
 ## Seconds, not hours
 
@@ -79,7 +79,7 @@ aspiration, and it is achievable only because of what has already been removed:
 | Three-node cluster, nodes already up | **< 15 s** | The three above, in sequence |
 
 Nothing here installs, nothing pulls, and nothing renders a configuration. The
-containers are CoW clones of goldens already in the slab, and stormpump starts
+containers are made from images already on the node, and stormpump starts
 one in milliseconds. A role change is process control — that is the whole
 reason a role is not baked into an image.
 
@@ -288,7 +288,7 @@ CRDs, 2026-09-30, #80):
 
 | Kind | Owner | For | Status |
 |---|---|---|---|
-| `Network` (`network.storm.io`) | `network-operator` | CNI style and its parameters | **exists** (CRD in network-operator); network-operator has no golden in the image yet |
+| `Network` (`network.storm.io`) | `network-operator` | CNI style and its parameters | **exists** (CRD in network-operator); network-operator has no image in the release yet |
 | `WanderingVolume`, `VolumePolicy` (`stormblock.io/v1alpha1`) | `stormblock-operator` (stormblock-csi repo) | a volume that follows its workload (wandering RAID1), and the policy for it | **exists** as CRDs; the operator is not in the image, and the RAID1 work waits on stormblock#179 |
 | `StormVolume`, `StormSnapshot` | `stormblock-operator` | volumes and snapshots as objects, beyond a PVC | *design*: no CRD anywhere |
 | `StormTemplate` | `stormblock-operator` | sealed filesystem templates and their standing clones | *design*: no CRD anywhere |
@@ -296,7 +296,7 @@ CRDs, 2026-09-30, #80):
 | `Registry`, `RegistryMirror` | registry operator | registry configuration and mirroring as cluster state | *design*: the operator doesn't exist |
 
 PVCs need no new kind and no CSI driver: the kubelet serves the built-in
-`stormblock` StorageClass itself (a CoW clone of a sealed blank, attached over
+`stormblock` StorageClass itself (a volume made from a pre-formatted empty image, attached over
 ublk, a PV bound and reclaimed by it). `stormblock-csi` is a separate, optional
 driver with its own class, `stormblock-csi`, which is **not** the default
 (stormblock-csi#23) and is not in the image. The `Storm*` kinds are for the
@@ -307,9 +307,9 @@ policy.
 
 Repos that exist and are not yet integrated into the image:
 
-- `network-operator`, `system-operator`: no golden in the image yet.
+- `network-operator`, `system-operator`: no image in the release yet.
   (`rustkube-node`, `rustkube`'s control plane, `fastetcd` and `cadvisor` are
-  goldens in every image now.)
+  images in every release now.)
 - `stormblock-csi`: not in the image **by design**. It's an optional CSI driver
   with its own non-default class; node PVCs are the kubelet's built-in
   `stormblock` class.

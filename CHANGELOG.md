@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-04
+- **docs:** Users see images and containers, not goldens and CoW clones (#253, owner 10-03): the README overview, CLUSTER.md, storage-story.md and NETWORK-TYPE.md reworded in podman/OpenShift terms; docs/GLOSSARY.md maps the two vocabularies for engineers; goldens.md points to it. `deploy/test/user-words.sh` keeps the words out of the user-facing docs (code spans and link targets exempt). No behaviour or internal names change. Children elsewhere: stormcentral#370, stormconsole#70/#79, stormblock-registry#65, stormupdate#5
+
 ### 2026-10-03
 - **docs:** docs/INSTALL-CONFIG.md (#82): install-config.yaml end to end (storminstall writes it into the ISO's ESP, stormbootx#79 carries it to `/state/config/install-config.yaml`, stormpump#78 applies it at first boot) and the fields stormcos uses. CLUSTER.md no longer says there is no install-config
 - **feat:** Storage security model (#250): the release ships `storage-admin` (every verb) and `storage-viewer` (read) ClusterRoles over `storage.storm.io` (`deploy/manifests/47-storage-rbac.yaml`), not aggregated into admin/edit/view. `deploy/test/storage-rbac.sh` checks them and that no other role writes the group. SECURITY.md describes the model. Children: stormdrive#45, stormraid#8 (told the group), stormblock#274 and stormconsole#82 (new, P1)

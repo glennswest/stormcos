@@ -119,6 +119,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 00000000000000000000000000000000000000000000000000000. 2026-10-04 — #253 (P1): image/container, not golden/CoW
+
+- stormcos's share: user-facing docs reworded, docs/GLOSSARY.md, user-words.sh guard. Children: stormcentral#370,
+  stormconsole#70 (done)/#79, stormblock-registry#65, stormupdate#5; storminstall's TUI says neither.
+
 ### 0000000000000000000000000000000000000000000000000000. 2026-10-04 — #82 (P1): install-config.yaml
 
 - Shape settled (owner 09-29; storminstall's install-config crate; ESP slot). stormcos: docs/INSTALL-CONFIG.md +

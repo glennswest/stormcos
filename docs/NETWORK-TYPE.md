@@ -28,24 +28,24 @@ actually differs between the two:
 | place | cilium | flowsdn |
 |---|---|---|
 | `deploy/image.toml` members tagged `edition` | `cilium`, `cilium-operator`, `hubble-relay` | `flowsdn` |
-| kernel command line (`compose-release.py` `cmdline_for`) | mounts the three cilium goldens | mounts `flowsdn` |
+| kernel command line (`compose-release.py` `cmdline_for`) | mounts the three cilium images | mounts `flowsdn` |
 | `build-goldens.sh` `EDITION=` | pulls and converts the cilium images | builds flowsdn's agent and CNI binaries |
-| the apiserver golden's `manifests.d` | Cilium's DaemonSet, operator, relay | **the same Cilium manifests**: nothing flowsdn-specific is applied |
-| every other golden (stormpump, kubelet, control plane, services) | — | identical: 11.78-flowsdn picks exactly the goldens 11.78 does |
+| the apiserver image's `manifests.d` | Cilium's DaemonSet, operator, relay | **the same Cilium manifests**: nothing flowsdn-specific is applied |
+| every other image (stormpump, kubelet, control plane, services) | — | identical: 11.78-flowsdn picks exactly the images 11.78 does |
 
-The last two rows matter. Everything except the network goldens is already
+The last two rows matter. Everything except the network images is already
 shared. And **the flowsdn flavor is not yet a working pod network**: nothing
-starts `flowsdn-agent`, its golden lacks the BPF object, and its manifests,
+starts `flowsdn-agent`, its image lacks the BPF object, and its manifests,
 operator and relay are open questions (stormcos#145, flowsdn#296). A runtime
 switch therefore needs a second network that works before it has anything to
 switch to.
 
 ## The design
 
-**1. The release carries every network type's goldens.** Drop the `edition`
-filter from the network members and their mounts. Each node then has every
-network golden in its slab. A golden is only a thin, read-only volume until
-something clones it, so the unchosen one costs slab space and nothing else.
+**1. The release carries every network type's images.** Drop the `edition`
+filter from the network members and their mounts. Each node then carries
+every network image. An image nothing runs takes its own space and nothing
+more, so the unchosen one costs slab space and nothing else.
 
 **2. The node records its type.** The node's own manifest gets
 `/state/config/stormcos.toml` → `[network] type = "cilium"`. It comes from the
@@ -55,7 +55,7 @@ boot by #82's apply. `/state` survives updates, so the choice does too.
 
 **3. The cluster applies only that type's manifests.** The network is
 deployed through Kubernetes objects the apiserver applies at startup from
-`/etc/kubernetes/manifests.d` in its golden. The change:
+`/etc/kubernetes/manifests.d` in its image. The change:
 - **Layout:** the common manifests stay where they are, and each network's
   set moves to `manifests.d/network/<type>/`.
 - **Selection:** the apiserver applies the chosen subdirectory.
@@ -79,15 +79,15 @@ must agree, so stormcluster refuses a join with a different type (#47/#38).
 - **Testing:** test machines carry a network type in their boothost record or
   install-config, and the release gate runs each type as a mode on the same
   release.
-- **A third type** adds goldens, a `manifests.d/network/<type>/` directory and
+- **A third type** adds images, a `manifests.d/network/<type>/` directory and
   a schema value, not another release.
 
 ## Size cost
 
-These are golden device sizes (`build-goldens.sh`); the content is close to
+These are image sizes (`build-goldens.sh`); the content is close to
 the device size for the converted images.
 
-| network | goldens | size |
+| network | images | size |
 |---|---|---|
 | cilium | cilium 944 MiB, cilium-operator 192 MiB, hubble-relay 128 MiB | 1,264 MiB |
 | flowsdn | flowsdn (agent + CNI, static musl) | 64 MiB |

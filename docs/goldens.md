@@ -1,5 +1,8 @@
 # Building goldens
 
+> Engineering document: a **golden** is what users see as an **image**, and a
+> **CoW clone** of one is a **container** or **instance** ([GLOSSARY.md](GLOSSARY.md), #253).
+
 A golden is a sealed, read-only volume that nodes clone. `deploy/build-goldens.sh`
 makes them; `deploy/compose-release.py` assembles them into a release image.
 This is what those two do, in what order, and which parts are load-bearing.

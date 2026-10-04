@@ -15,8 +15,8 @@ envelope, not retrofitted to it.
 
 ## What you get
 
-**Volumes in an instant.** Every volume starts as a copy-on-write clone of a
-sealed, pre-formatted *golden*. A Kubernetes claim is a clone of a blank of its
+**Volumes in an instant.** Every volume starts as an instant copy of a
+sealed, pre-formatted *image*. A Kubernetes claim is a copy of an empty image of its
 size: no formatting, no copying, no provisioner round trip — it exists the
 moment it is asked for and takes no space until written. Boot images work the
 same way: a machine boots a fresh clone of its own sealed image, so nothing
@@ -73,7 +73,7 @@ What ships today and what is being built, so every claim above is backed.
 
 | | status | tracked in |
 |---|---|---|
-| Golden + CoW clone volumes; instant claims from pre-formatted blanks | **shipping**, proven to 1 GiB; larger classes building | rustkube-node `storage.rs`, stormblock#141 |
+| Volumes as instant copies of images; instant claims from pre-formatted empty images | **shipping**, proven to 1 GiB; larger classes building | rustkube-node `storage.rs`, stormblock#141 |
 | Fresh boot clone per boot | **shipping** | stormbootx, stormblock |
 | Per-host sealed boot images, claimable only by that host | building | stormblock#107 |
 | Built-in PVC driver, PV/PVC objects | **shipping**; placement info on PVs building | rustkube-node#59, #60 |
