@@ -125,6 +125,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   Verify `EDITION=flowsdn ONLY=flowsdn` stage. B (glibc agent + Fedora openssl-libs closure, providers, crypto-policy,
   CA trust, RPM provenance, x86_64+arm64 startup and k8s HTTPS) needs an agent that links flowsdn-k8s: flowsdn main is
   still 14a8b6d (09-28) and does not. B queued after flowsdn#291.
+  **Done A 10-04:** sc-build PASS (both static), golden-flowsdn-2773cb4931dd (#255). #171 --after flowsdn#291.
 
 ### 00000000000000000000000000000000000000000000000000000. 2026-10-04 — #253 (P1): image/container, not golden/CoW
 
