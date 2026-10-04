@@ -305,6 +305,9 @@ for a in tomllib.loads(os.environ["CFG"])["process"][0]["args"]: print(a)')
     echo "   fastetcd: :2381/metrics $off lines on the node address, $lo on loopback; /v3/kv/range → $api"
 esac
 case " $ONLY " in *" rustkube-apiserver "*)
+    # The storage roles ride in the apiserver's manifests (#250).
+    golden_cat rustkube-apiserver ./etc/kubernetes/manifests.d/47-storage-rbac.yaml | grep -q '^  name: storage-admin$' \
+        || fail "rustkube-apiserver: no storage-admin ClusterRole in manifests.d (#250)"
     l=$(listing rustkube-apiserver)
     for b in kube-apiserver stormcert-agent stormcertctl stormcert; do
         grep -q " ./usr/bin/$b\$" <<< "$l" || fail "apiserver: no $b"
