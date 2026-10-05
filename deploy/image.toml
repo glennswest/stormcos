@@ -66,11 +66,12 @@ members = [
   # brings its own modules. It is also what keeps the initramfs small: it
   # carries only what reaches the root, and these are mounted once it is up.
   { name = "modules", role = "modules", kind = "raw", file = "build/goldens/modules.img" },
-  # Split out because a machine is one kind of machine. A headless storage node
-  # never loads either of these, and an image for such nodes can simply omit
-  # them and be 300 MB smaller.
-  { name = "gpu",  role = "firmware", kind = "raw", file = "build/goldens/gpu.img" },
-  { name = "misc", role = "firmware", kind = "raw", file = "build/goldens/misc.img" },
+  # Not here: `gpu` (GPU drivers and firmware) and `misc` (wireless, bluetooth,
+  # sound and media). A server release carries the core only; those two are
+  # optional images a node takes from the site forge (tier 2) when it needs
+  # them, mounted at /usr/lib/kernel-gpu and /usr/lib/kernel-wireless, where
+  # the modules golden's links already point. A laptop image carries both
+  # (owner, #254).
   # The control-plane volumes are mounted here too, though nothing starts them
   # (see boot.d/30-kube). stormpump's manifest registers *directories*, so a
   # spec can only be started later if its volume is already mounted — and the
@@ -600,16 +601,6 @@ tier = "hot"
   [[slab.golden]]
   name = "modules"
   from = "pallet:kernel1/modules"
-
-  # Cloned but not mounted: a node that has no GPU never pays for it beyond the
-  # golden itself, and a node that does mounts the clone by hand.
-  [[slab.golden]]
-  name = "gpu"
-  from = "pallet:kernel1/gpu"
-
-  [[slab.golden]]
-  name = "misc"
-  from = "pallet:kernel1/misc"
 
   # The node's web services. A clone each, because a golden is never written
   # to; what they keep is a `-data` clone in the data slab.

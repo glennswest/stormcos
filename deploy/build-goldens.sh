@@ -4359,39 +4359,18 @@ FWSRC="$(ls -d /usr/lib/firmware /lib/firmware 2>/dev/null | head -1 || true)"
 # SAS3008. No GPU, no WiFi, no Bluetooth, no audio, no SoC media block. None of
 # the above can ever be asked for.
 #
-# `FW_PROFILE=all` restores the old behaviour for a machine that genuinely has
-# a GPU or a wireless NIC. It is a profile rather than a deletion because the
-# right answer is hardware-dependent and should be stated, not assumed.
-#
-# This is the interim shape. Once a release is a composition over sealed
-# goldens rather than a copy of them (stormpump#20), the profile stops being a
-# *build* decision and becomes a *composition* one: the GPU firmware golden is
-# built once, content-addressed, and kept — and a server release simply does
-# not compose it in. Nothing is duplicated between variants, so having the
-# golden costs nothing and only carrying it does.
-#
-# Which is the better shape, and the reason not to over-invest here: today the
-# profile decides what gets built because a release copies what it is given.
-FW_PROFILE="${FW_PROFILE:-server}"
-if [ "$FW_PROFILE" = all ]; then
-    FW_GPU="nvidia amdgpu radeon i915 xe amdnpu"
-    FW_MISC="mediatek ath9k_htc ath10k ath11k ath12k ath6k ar3k brcm cypress rtw88
-             rtw89 rtlwifi iwlwifi cirrus qca ti-connectivity mrvl libertas mwl8k
-             rsi wfx av7110 cpia2 as102 ene-ubox go7007 s2250 s5p-mfc vpu mt76
-             rockchip amlogic sun8i-a83t meson tegra"
-else
-    # Still excluded from `modules` and still given their own goldens, so the
-    # pallet keeps its shape and a profile change is a rebuild rather than an
-    # image restructure. The goldens are simply empty.
-    FW_GPU=""
-    FW_MISC="mediatek ath9k_htc ath10k ath11k ath12k ath6k ar3k brcm cypress rtw88
-             rtw89 rtlwifi iwlwifi cirrus qca ti-connectivity mrvl libertas mwl8k
-             rsi wfx av7110 cpia2 as102 ene-ubox go7007 s2250 s5p-mfc vpu mt76
-             rockchip amlogic sun8i-a83t meson tegra"
-    FW_MISC_SHIP=""
-fi
-FW_GPU_SHIP="${FW_GPU_SHIP-$FW_GPU}"
-FW_MISC_SHIP="${FW_MISC_SHIP-$FW_MISC}"
+# Since #254 these are no longer excluded and thrown away: GPU firmware goes
+# into the optional `gpu` image and wifi/media firmware into `misc`, each with
+# its drivers, and a server release simply does not carry them. That is the
+# composition-time choice this comment used to wish for (stormpump#20).
+# Since #254 every set is built, always: which ones a machine carries is the
+# release's choice (a server release carries `modules` only), not the build's.
+FW_GPU="nvidia amdgpu radeon i915 xe amdnpu"
+FW_MISC="mediatek ath9k_htc ath10k ath11k ath12k ath6k ar3k brcm cypress rtw88
+         rtw89 rtlwifi iwlwifi cirrus qca ti-connectivity mrvl libertas mwl8k
+         rsi wfx av7110 cpia2 as102 ene-ubox go7007 s2250 s5p-mfc vpu mt76
+         rockchip amlogic sun8i-a83t meson tegra"
+[ -n "${FW_PROFILE:-}" ] && echo "   FW_PROFILE is no longer used (#254): every set is built, the release picks"
 
 # Sized from what goes in: a read-only golden that is mostly free space is slab
 # wasted on every node that carries it.
@@ -4428,18 +4407,54 @@ for _fn in pinned_repo pinned_digest golden_from_registry golden_from_dir \
 done
 unset _fn
 
-# --- modules: everything, minus the two sets below ---
-MOD_K=$(du -sk "$MODSRC" | cut -f1)
+# --- the split (#254) --------------------------------------------------
+#
+# Owner, 2026-10-03: servers need no wireless or sound, and the GPU drivers are
+# a separate image that is optional: off on a server, on for an AI server or a
+# laptop. Laptops carry everything in their own image; servers take the
+# optional images from the site forge (tier 2) when they need them.
+#
+#   modules  every module but the two sets below, and every firmware file but
+#            theirs. What a server release carries.
+#   gpu      GPU and compute drivers (amdgpu, radeon, i915, xe, nouveau,
+#            accel) with their firmware. Mounted at /usr/lib/kernel-gpu.
+#   misc     wireless, bluetooth, sound and media drivers with their firmware.
+#            Mounted at /usr/lib/kernel-wireless.
+#
+# **One index for all three.** The moved modules go to extra/<set>/ in one tree
+# and depmod runs once over all of it; in the modules golden, extra/gpu and
+# extra/wireless are links into the optional images' mount points, and so are
+# their firmware directories. Where an optional image is not mounted its links
+# dangle and its modules are simply not there; where it is, modprobe and the
+# firmware loader find them through the same paths, with no depmod on the node.
+# modsplit.py keeps in the core anything a core module depends on, so the
+# core always loads on its own.
+MODSPLIT="$BUILD/modsplit"
+rm -rf "$MODSPLIT"; mkdir -p "$MODSPLIT/lib/modules"
+cp -a "$MODSRC" "$MODSPLIT/lib/modules/"
+python3 "$(dirname "$0")/kernel/modsplit.py" "$MODSPLIT/lib/modules/$KVER" > "$MODSPLIT/split.json" \
+    || { echo "   ERROR: the module split failed" >&2; exit 1; }
+depmod -b "$MODSPLIT" "$KVER" 2>/dev/null || { echo "   ERROR: depmod over the split tree failed" >&2; exit 1; }
+echo "   split: $(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["total"], "modules;", ", ".join(f"{k} {v}" for k,v in d["moved"].items()), "moved;", len(d["kept"]), "kept in the core for its own dependencies")' "$MODSPLIT/split.json")"
+MODCORE="$MODSPLIT/lib/modules/$KVER"
+OPT_GPU=/usr/lib/kernel-gpu
+OPT_WIRELESS=/usr/lib/kernel-wireless
+
+# --- modules: the core ---
+MOD_K=$(du -sk --exclude=extra "$MODCORE" | cut -f1)
 FW_K=0; [ -n "$FWSRC" ] && FW_K=$(du -sk "$FWSRC" | cut -f1)
 EXCL_K=0
 for d in $FW_GPU $FW_MISC; do
     [ -e "$FWSRC/$d" ] && EXCL_K=$(( EXCL_K + $(du -sk "$FWSRC/$d" | cut -f1) ))
 done
-GOLDEN_KEY="kernel $KVER tree $(tree_key "$MODSRC" "$FWSRC")@$(recipe_at $LINENO)"
+GOLDEN_KEY="kernel $KVER split tree $(tree_key "$MODSRC" "$FWSRC")@$(recipe_at $LINENO)"
 if ! golden_unchanged modules "$GOLDEN_KEY"; then
 MNT=$(golden_for modules $(( MOD_K + FW_K - EXCL_K )))
-mkdir -p "$MNT/lib/modules" "$MNT/lib/firmware"
-cp -a "$MODSRC" "$MNT/lib/modules/"
+mkdir -p "$MNT/lib/modules/$KVER" "$MNT/lib/firmware"
+( cd "$MODCORE" && tar --exclude=./extra -cf - . ) | ( cd "$MNT/lib/modules/$KVER" && tar -xf - )
+mkdir -p "$MNT/lib/modules/$KVER/extra"
+ln -s "$OPT_GPU/modules" "$MNT/lib/modules/$KVER/extra/gpu"
+ln -s "$OPT_WIRELESS/modules" "$MNT/lib/modules/$KVER/extra/wireless"
 # Copied selectively, not copied-then-pruned: the golden is sized for what it
 # keeps, so staging the whole 310 MB inside it first runs it out of space
 # before the delete ever happens.
@@ -4448,15 +4463,17 @@ if [ -n "$FWSRC" ]; then
         [ -e "$entry" ] || continue
         base=$(basename "$entry")
         skip=""
-        for d in $FW_GPU $FW_MISC; do
-            [ "$base" = "$d" ] && { skip=yes; break; }
+        for d in $FW_GPU; do
+            [ "$base" = "$d" ] && { ln -s "$OPT_GPU/firmware/$d" "$MNT/lib/firmware/$d"; skip=yes; break; }
+        done
+        [ -n "$skip" ] && continue
+        for d in $FW_MISC; do
+            [ "$base" = "$d" ] && { ln -s "$OPT_WIRELESS/firmware/$d" "$MNT/lib/firmware/$d"; skip=yes; break; }
         done
         [ -n "$skip" ] && continue
         cp -a "$entry" "$MNT/lib/firmware/"
     done
 fi
-# depmod against this tree, so the tables describe what is actually here.
-depmod -b "$MNT" "$KVER" 2>/dev/null || true
 # The initramfs build reads lib/modules/<kver>/modules.dep from this golden to
 # close its driver set (#246). A golden without it is sealed, recorded and
 # then refused by every initramfs build after it, so it is refused here.
@@ -4466,51 +4483,38 @@ for _f in modules.dep modules.dep.bin; do
         find "$MNT" -maxdepth 5 -name 'modules.dep*' 2>/dev/null | sed 's/^/     found: /' >&2
         exit 1; }
 done
+echo "   modules: $(du -sh --exclude=extra "$MNT/lib/modules/$KVER" | cut -f1) of modules (of $(du -sh "$MODSRC" | cut -f1) before the split), $(du -sh "$MNT/lib/firmware" | cut -f1) of firmware"
 seal "$MNT"
-golden_source modules "kernel $KVER modules + storage firmware"
+golden_source modules "kernel $KVER modules (core) + firmware, no GPU/wireless/sound/media"
 stamp_golden modules "$GOLDEN_KEY"
 report modules
 fi
 
-# --- gpu: display and compute ---
-echo "== gpu — display and compute firmware =="
-GPU_K=0
-for d in $FW_GPU_SHIP; do
-    [ -e "$FWSRC/$d" ] && GPU_K=$(( GPU_K + $(du -sk "$FWSRC/$d" | cut -f1) ))
-done
-GOLDEN_KEY="kernel $KVER gpu $(tree_key "$FWSRC")@$(recipe_at $LINENO)"
-if ! golden_unchanged gpu "$GOLDEN_KEY"; then
-MNT=$(golden_for gpu $(( GPU_K > 0 ? GPU_K : 1024 )))
-mkdir -p "$MNT/lib/firmware"
-for d in $FW_GPU_SHIP; do
-    [ -e "$FWSRC/$d" ] && cp -a "$FWSRC/$d" "$MNT/lib/firmware/"
-done
-[ -z "$FW_GPU_SHIP" ] && echo "   FW_PROFILE=$FW_PROFILE — no GPU firmware shipped"
-seal "$MNT"
-golden_source gpu "kernel $KVER GPU firmware"
-stamp_golden gpu "$GOLDEN_KEY"
-report gpu
-fi
-
-# --- misc: wifi, bluetooth, media, SoCs ---
-echo "== misc — wifi, bluetooth, media, SoC firmware =="
-MISC_K=0
-for d in $FW_MISC_SHIP; do
-    [ -e "$FWSRC/$d" ] && MISC_K=$(( MISC_K + $(du -sk "$FWSRC/$d" | cut -f1) ))
-done
-GOLDEN_KEY="kernel $KVER misc $(tree_key "$FWSRC")@$(recipe_at $LINENO)"
-if ! golden_unchanged misc "$GOLDEN_KEY"; then
-MNT=$(golden_for misc $(( MISC_K > 0 ? MISC_K : 1024 )))
-mkdir -p "$MNT/lib/firmware"
-for d in $FW_MISC_SHIP; do
-    [ -e "$FWSRC/$d" ] && cp -a "$FWSRC/$d" "$MNT/lib/firmware/"
-done
-[ -z "$FW_MISC_SHIP" ] && echo "   FW_PROFILE=$FW_PROFILE — no wifi/media firmware shipped"
-seal "$MNT"
-golden_source misc "kernel $KVER misc firmware"
-stamp_golden misc "$GOLDEN_KEY"
-report misc
-fi
+# --- the optional images: their modules and their firmware ---
+#   opt_golden <name> <set> <firmware dirs> <what>
+opt_golden() {
+    local name=$1 set=$2 fw=$3 what=$4 k
+    echo "== $name — $what =="
+    k=$(du -sk "$MODCORE/extra/$set" 2>/dev/null | cut -f1); k=${k:-0}
+    for d in $fw; do
+        [ -e "$FWSRC/$d" ] && k=$(( k + $(du -sk "$FWSRC/$d" | cut -f1) ))
+    done
+    GOLDEN_KEY="kernel $KVER $name split $(tree_key "$MODSRC" "$FWSRC")@$(recipe_at $LINENO)"
+    golden_unchanged "$name" "$GOLDEN_KEY" && return 0
+    MNT=$(golden_for "$name" $(( k > 0 ? k : 1024 )))
+    mkdir -p "$MNT/modules" "$MNT/firmware"
+    [ -d "$MODCORE/extra/$set" ] && cp -a "$MODCORE/extra/$set/." "$MNT/modules/"
+    for d in $fw; do
+        [ -e "$FWSRC/$d" ] && cp -a "$FWSRC/$d" "$MNT/firmware/"
+    done
+    echo "   $name: $(find "$MNT/modules" -name '*.ko*' | wc -l) modules, $(du -sh "$MNT" | cut -f1) with firmware"
+    seal "$MNT"
+    golden_source "$name" "kernel $KVER $what"
+    stamp_golden "$name" "$GOLDEN_KEY"
+    report "$name"
+}
+opt_golden gpu gpu "$FW_GPU" "GPU and compute drivers with their firmware (optional, /usr/lib/kernel-gpu)"
+opt_golden misc wireless "$FW_MISC" "wireless, bluetooth, sound and media drivers with their firmware (optional, /usr/lib/kernel-wireless)"
 fi   # wanted modules, gpu or misc
 
 # ----------------------------------------------------------- control plane

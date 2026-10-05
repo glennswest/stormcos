@@ -273,7 +273,47 @@ case " $ONLY " in *" modules "*)
         [ -s "$OUT/modules/lib/modules/$kv/$f" ] || fail "modules: no lib/modules/$kv/$f (#246): the initramfs cannot close its driver set"
     done
     grep -qE '/mlx4_en\.ko(\.xz|\.zst)?$' <<< "$ml" || fail "modules: no mlx4_en (#211)"
+    # The split (#254): the core has no GPU, wireless, sound or media drivers,
+    # keeps what a server's console needs, and loads on its own: every
+    # dependency of a core module is in the core. The optional sets are links.
+    OUTD="$OUT" KV="$kv" python3 - << 'PY' || fail "modules: the split is not self-contained (#254)"
+import os, re, sys
+out, kv = os.environ["OUTD"], os.environ["KV"]
+core = os.path.join(out, "modules/lib/modules", kv)
+bad = []
+for line in open(os.path.join(core, "modules.dep")):
+    mod, _, rest = line.partition(":")
+    if mod.startswith("extra/"):
+        continue
+    if not os.path.exists(os.path.join(core, mod)):
+        bad.append(f"{mod} missing")
+    bad += [f"{mod} needs {d}" for d in rest.split() if d.startswith("extra/")]
+names = {re.sub(r"\.ko(\.xz|\.zst)?$", "", os.path.basename(l.split(":")[0]))
+         for l in open(os.path.join(core, "modules.dep")) if not l.startswith("extra/")}
+for gone in ("amdgpu", "i915", "iwlwifi", "snd-hda-intel"):
+    if gone in names: bad.append(f"{gone} is still in the core")
+for kept in ("ast", "mgag200", "mlx4_en"):
+    if kept not in names: bad.append(f"{kept} left the core")
+for s, tgt in (("gpu", "/usr/lib/kernel-gpu/modules"), ("wireless", "/usr/lib/kernel-wireless/modules")):
+    p = os.path.join(core, "extra", s)
+    if not (os.path.islink(p) and os.readlink(p) == tgt): bad.append(f"extra/{s} is not a link to {tgt}")
+fw = os.path.join(out, "modules/lib/firmware/amdgpu")
+if os.path.lexists(fw) and os.readlink(fw) != "/usr/lib/kernel-gpu/firmware/amdgpu":
+    bad.append("firmware/amdgpu does not point into the gpu image")
+for b in bad[:20]: print("     ", b)
+sys.exit(1 if bad else 0)
+PY
+    echo "   modules: core $(du -sh --exclude=extra "$OUT/modules/lib/modules/$kv" | cut -f1), firmware $(du -sh "$OUT/modules/lib/firmware" | cut -f1)"
     echo "   modules: $(grep -cE '\.ko(\.xz|\.zst)?$' <<< "$ml") modules, $(grep -oE 'lib/modules/[^/]+' <<< "$ml" | head -1)"
+esac
+case " $ONLY " in *" gpu "*)
+    find "$OUT/gpu/modules" -name 'amdgpu.ko*' | grep -q . || fail "gpu: no amdgpu module (#254)"
+    [ -d "$OUT/gpu/firmware/amdgpu" ] || [ -d "$OUT/gpu/firmware/i915" ] || fail "gpu: no GPU firmware (#254)"
+    echo "   gpu: $(find "$OUT/gpu/modules" -name '*.ko*' | wc -l) modules, $(du -sh "$OUT/gpu" | cut -f1)"
+esac
+case " $ONLY " in *" misc "*)
+    find "$OUT/misc/modules" -name 'iwlwifi.ko*' | grep -q . || fail "misc: no iwlwifi module (#254)"
+    echo "   misc: $(find "$OUT/misc/modules" -name '*.ko*' | wc -l) modules, $(du -sh "$OUT/misc" | cut -f1)"
 esac
 case " $ONLY " in *" fedora "*)
     l=$(listing fedora)

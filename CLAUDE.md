@@ -134,6 +134,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 0000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #254 (P1): module images split
+
+- modsplit.py (core keeps what it depends on), one depmod, links extra/{gpu,wireless} + firmware dirs to
+  /usr/lib/kernel-{gpu,wireless}; gpu/misc goldens = modules/ + firmware/; server image.toml drops gpu/misc.
+  Verify: stage modules gpu misc at 7.2.8 (sizes before/after). Left: laptop image spec (no laptop edition yet), node
+  pulling an optional image from tier 2 and mounting it day 2 (filing), flow-over timing.
+
 ### 000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #129 (P0): VM images from forge
 
 - vmimages by default: done (#147). SBREGISTRY_MEDIA_MIRRORS dropped: the operator asks the forge itself
