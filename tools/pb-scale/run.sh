@@ -33,7 +33,7 @@ engine() {   # engine <tag> <count> <size> <port> -> runs run.py against it
   local tag=$1 count=$2 size=$3 port=$4
   local d="$W/$tag"; mkdir -p "$d/data" "$d/backing"
   python3 - "$d" "$count" "$size" "$port" << 'PY'
-import sys, secrets
+import os, sys, secrets
 d, n, size, port = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
 tok, adm = secrets.token_hex(16), secrets.token_hex(16)
 open(f"{d}/token", "w").write(tok); open(f"{d}/admin", "w").write(adm)
@@ -41,7 +41,7 @@ c = ["[management]", f'listen_addr = "127.0.0.1:{port}"', f'data_dir = "{d}/data
      f'api_token = "{tok}"', f'admin_token = "{adm}"', ""]
 for i in range(n):
     c += ["[[drives]]", 'kind = "emulated"', f'size = "{size}"', f'name = "{d.rsplit("/",1)[1]}{i:03d}"',
-          f'backing = "{d}/backing/{i:03d}"', ""]
+          *([f'backing = "{d}/backing/{i:03d}"'] if os.environ.get("BACKING", "1") == "1" else []), ""]
 open(f"{d}/config.toml", "w").write("\n".join(c))
 PY
   python3 "$HERE/run.py" --bin "$BIN" --dir "$d" --port "$port" --count "$count" --size "$size" --tag "$tag"
