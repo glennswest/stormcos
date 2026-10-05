@@ -191,7 +191,7 @@ case " $ONLY " in *" stormpump "*)
     # stormcluster on every node (#47, #210): the unit, its read-only tier-0 and
     # release mounts, and a start line outside the sno-only block.
     svc40=$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)
-    case " ${ABSENT-stormrdp stormcluster} " in
+    case " ${ABSENT-} " in
     *" stormcluster "*)
         ! grep -q '^start   stormcluster$' <<< "$svc40" || fail "stormcluster: started though ABSENT names it (#217)" ;;
     *)
@@ -229,7 +229,7 @@ case " $ONLY " in *" stormpump "*)
     # stormrdp (#69): the host's /run (for /run/stormvm) and tier-0, read-only.
     # What the release carries (#217): stormrdp and stormcluster are left out by
     # default until stormcentral#86, and `ABSENT=` (empty) stages them.
-    absent="${ABSENT-stormrdp stormcluster}"
+    absent="${ABSENT-}"
     case " $absent " in
         *" stormrdp "*) ! grep -q '^start   stormrdp$' <<< "$svc" || fail "stormrdp: started though ABSENT names it (#217)" ;;
         *) grep -q '^spec    stormrdp$' <<< "$svc" || fail "stormrdp: no unit — not in the ONLY carried list? (#69)" ;;

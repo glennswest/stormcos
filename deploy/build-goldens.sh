@@ -1074,16 +1074,12 @@ STORMCLUSTER_BUILT="$HAVE_stormcluster"
 # build would stage a stormpump that starts none of the node's services.
 # Every service is carried unless ABSENT names it.
 #
-# By default ABSENT names stormrdp and stormcluster (#217): their goldens are
-# image.toml members newer than the spec stormcentral's compose reads (it
-# reads image.toml at the base's commit, stormcentral#86), so no release
-# carries them yet. A stormpump that starts them anyway chroots into an
-# empty /pallets/<name>, and the node reports two Failed pods for ever
-# ("failed while entering the root (errno 2)", 11.61 on server1). Leave them
-# out of the node until a release can carry them; `ABSENT=` (empty)
-# stages them, and this default goes when #86 lands.
+# ABSENT names services a release does not carry. It defaulted to stormrdp
+# and stormcluster until compose read a current image.toml (#217,
+# stormcentral#86, closed): releases carry both now (11.80), and that default
+# kept every staged stormpump from starting them. Empty by default.
 if [ -n "$ONLY" ]; then
-    ABSENT="${ABSENT-stormrdp stormcluster}"
+    ABSENT="${ABSENT-}"
     for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster; do
         _v="$(echo "$_svc" | tr "[:lower:]" "[:upper:]")_BUILT"
         case " ${ABSENT:-} " in
