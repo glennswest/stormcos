@@ -101,6 +101,7 @@ def _reap():
 
 import atexit
 atexit.register(_reap)
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 
 
 def start(label):
