@@ -6506,10 +6506,14 @@ fi
 # One writer each, always. A single shared log volume would be several
 # containers writing one ext4 filesystem at once, which corrupts it — the same
 # rule that governs every other volume on this node.
-for who in stormblock registry; do
-    wanted "$who-data" && echo "== $who data — an empty filesystem to be kept =="
-    blank_golden "$who-data" 64M
-done
+wanted stormblock-data && echo "== stormblock data — an empty filesystem to be kept =="
+blank_golden stormblock-data 64M
+# The node registry's blob store and its upload staging (#122, owner chose A):
+# every image pushed to the node lands here, so 64 MiB refused anything over
+# ~60 MB with ENOSPC (507). 4 GiB, as kubelet-data: thin, so it costs only what
+# is written, and it lives on the data slab, which grows to the disk at install.
+wanted registry-data && echo "== registry data — the node registry's blob store =="
+blank_golden registry-data 4G
 
 # Blank goldens for PersistentVolumeClaims, one per size class.
 #

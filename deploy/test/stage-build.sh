@@ -384,6 +384,13 @@ case " $ONLY " in *" flowsdn "*)
         || fail "flowsdn: no manifests/flowsdn.yaml with the agent DaemonSet and egress: stack (#264)"
     echo "   flowsdn: manifests/flowsdn.yaml, $(grep -c '^kind:' "$fm") objects"
 esac
+case " $ONLY " in *" registry-data "*)
+    # The node registry's blob store has room for real images (#122): a 4 GiB
+    # blank, as kubelet-data, not the 64 MiB that refused every push.
+    [ "$(cat "$STAGE/registry-data.size" 2>/dev/null)" = 4G ] \
+        || fail "registry-data: staged at $(cat "$STAGE/registry-data.size" 2>/dev/null || echo ?), not 4G (#122)"
+    echo "   registry-data: $(cat "$STAGE/registry-data.size"), $(du -sh "$OUT/registry-data" | cut -f1) used"
+esac
 case " $ONLY " in *" fips-base "*)
     [ -f "$OUT/fips-base/usr/lib64/ossl-modules/fips.so" ] || fail "fips-base: no ossl-modules/fips.so (#172)"
     [ -f "$OUT/fips-base/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem" ] || fail "fips-base: no CA trust (#172)"
