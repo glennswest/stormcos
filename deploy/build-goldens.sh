@@ -5561,7 +5561,7 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
         # The kernel fetch's options (#199): staged, dnf is uid 0 in a user
         # namespace and must keep its state on the build's drive.
         ( cd "$ossl/rpm" && dnf -q --setopt=cachedir="$BUILD/tmp/odnf/cache" --setopt=persistdir="$BUILD/tmp/odnf/persist" \
-              --setopt=logdir="$BUILD/tmp/odnf/log" --setopt=countme=0 --arch=x86_64 download openssl-devel openssl-libs ) > "$ossl/dnf.out" 2>&1 \
+              --setopt=logdir="$BUILD/tmp/odnf/log" --setopt=countme=0 download --arch=x86_64 openssl-devel openssl-libs ) > "$ossl/dnf.out" 2>&1 \
             || { echo "   ERROR: cannot fetch openssl-devel and openssl-libs:"; tail -n 8 "$ossl/dnf.out" | sed 's/^/     /'; exit 1; }
         for r in "$ossl"/rpm/*.rpm; do ( cd "$ossl/root" && rpm2cpio "$r" | cpio -idm --quiet ); done
         osslv=$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$ossl"/rpm/openssl-libs-*.rpm 2>/dev/null | head -1)
