@@ -134,6 +134,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #129 (P0): VM images from forge
+
+- vmimages by default: done (#147). SBREGISTRY_MEDIA_MIRRORS dropped: the operator asks the forge itself
+  (vmcloud-image-operator#29, golden-vmimages-682e768bc6af, #124). Forge (old sbregistry, holds nothing): filed
+  stormcentral#410 (P0). Per-node mode: vmcloud-image-operator#18. #129 --after stormcentral#410, vco#29.
+
 ### 00000000000000000000000000000000000000000000000000000000. 2026-10-05 — #264/#265 (P0, master): flowsdn working
 
 - #264 **closed**: flowsdn golden carries flowsdn's deploy/stormcos/manifests (one file), apiserver links 60-flowsdn.yaml
