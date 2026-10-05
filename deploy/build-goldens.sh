@@ -5550,22 +5550,23 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
     # trust, all from this build box's own RPMs, each recorded with its RPM.
     # The CNI plugin stays static musl: it links no TLS.
     #
-    # Headers: openssl-devel matching the box's openssl-libs, fetched onto the
-    # build's drive (nothing is installed on the box).
+    # OpenSSL: the current openssl-devel and openssl-libs from Fedora, fetched
+    # as a pair onto the build's drive (nothing is installed on the box), built
+    # against and shipped together, so headers and libraries always match.
     FSD_KUBE=""
     if grep -q '^kubernetes *=' "$FLOWSDN_SRC/crates/flowsdn-agent/Cargo.toml" 2>/dev/null; then
         FSD_KUBE=yes
         ossl="$BUILD/flowsdn-openssl"; rm -rf "$ossl"; mkdir -p "$ossl/rpm" "$ossl/root" "$ossl/lib" "$BUILD/tmp/odnf/log"
-        osslv=$(rpm -q --qf '%{VERSION}-%{RELEASE}' openssl-libs)
         mkdir -p "$BUILD/tmp/odnf/cache" "$BUILD/tmp/odnf/persist"
         # The kernel fetch's options (#199): staged, dnf is uid 0 in a user
         # namespace and must keep its state on the build's drive.
         ( cd "$ossl/rpm" && dnf -q --setopt=cachedir="$BUILD/tmp/odnf/cache" --setopt=persistdir="$BUILD/tmp/odnf/persist" \
-              --setopt=logdir="$BUILD/tmp/odnf/log" --setopt=countme=0 download "openssl-devel-$osslv" ) > "$ossl/dnf.out" 2>&1 \
-            || { echo "   ERROR: cannot fetch openssl-devel-$osslv:"; tail -n 8 "$ossl/dnf.out" | sed 's/^/     /'; exit 1; }
+              --setopt=logdir="$BUILD/tmp/odnf/log" --setopt=countme=0 --arch=x86_64 download openssl-devel openssl-libs ) > "$ossl/dnf.out" 2>&1 \
+            || { echo "   ERROR: cannot fetch openssl-devel and openssl-libs:"; tail -n 8 "$ossl/dnf.out" | sed 's/^/     /'; exit 1; }
         for r in "$ossl"/rpm/*.rpm; do ( cd "$ossl/root" && rpm2cpio "$r" | cpio -idm --quiet ); done
-        ln -s /usr/lib64/libssl.so.3 "$ossl/lib/libssl.so"
-        ln -s /usr/lib64/libcrypto.so.3 "$ossl/lib/libcrypto.so"
+        osslv=$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$ossl"/rpm/openssl-libs-*.rpm 2>/dev/null | head -1)
+        ln -s "$ossl/root/usr/lib64/libssl.so.3" "$ossl/lib/libssl.so"
+        ln -s "$ossl/root/usr/lib64/libcrypto.so.3" "$ossl/lib/libcrypto.so"
         if ! ( cd "$FLOWSDN_SRC" \
                && OPENSSL_NO_VENDOR=1 OPENSSL_INCLUDE_DIR="$ossl/root/usr/include" OPENSSL_LIB_DIR="$ossl/lib" \
                   cargo build --release --quiet --locked --target x86_64-unknown-linux-gnu \
@@ -5595,6 +5596,16 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
             cp -aL "$f" "$fsd_stage$f" 2>/dev/null || cp -L "$f" "$fsd_stage$f"
             printf '%s\t%s\n' "$f" "$(rpm -qf "$f" 2>/dev/null | head -1)" >> "$rt"
         done
+        # libssl/libcrypto and the providers are the fetched pair, not the box's.
+        for f in "$ossl"/root/usr/lib64/libssl.so.3* "$ossl"/root/usr/lib64/libcrypto.so.3* ; do
+            [ -e "$f" ] || continue
+            cp -L "$f" "$fsd_stage/usr/lib64/$(basename "$f")"
+        done
+        if [ -d "$ossl/root/usr/lib64/ossl-modules" ]; then
+            mkdir -p "$fsd_stage/usr/lib64/ossl-modules"; cp -L "$ossl"/root/usr/lib64/ossl-modules/* "$fsd_stage/usr/lib64/ossl-modules/"
+        fi
+        sed -i '/libssl\.so\.3\|libcrypto\.so\.3\|ossl-modules/d' "$rt"
+        for f in libssl.so.3 libcrypto.so.3; do printf '/usr/lib64/%s\t%s\n' "$f" "$(basename "$ossl"/rpm/openssl-libs-*.rpm .rpm)" >> "$rt"; done
         ln -sfn usr/lib64 "$fsd_stage/lib64"
         mkdir -p "$fsd_stage/etc/pki/tls/certs"
         ln -sfn /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem "$fsd_stage/etc/pki/tls/certs/ca-bundle.crt"
