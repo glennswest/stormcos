@@ -3151,10 +3151,7 @@ FEDORA_RELEASE="${FEDORA_RELEASE:-43}"
 FEDORA_PACKAGES="fedora-release bash coreutils findutils grep sed gawk tar gzip \
     vim-minimal shadow-utils util-linux less hostname which ncurses \
     openssh-server openssh-clients iproute procps-ng curl iputils \
-    kmod pciutils ethtool net-tools mstflint dnf5 iptables-nft"
-# iptables-nft: kube-proxy runs in this image in the flowsdn edition, where it
-# programs ClusterIPs as iptables rules (#265); it is also the obvious tool in
-# the login container for looking at the node's netfilter.
+    kmod pciutils ethtool net-tools mstflint dnf5"
 if wanted fedora-base; then
 echo "== fedora-base — a Fedora userland, no kernel =="
 # A way in that is not the console.
@@ -5295,8 +5292,10 @@ STRICT
             # carries them, built from the same commit as its binaries, and
             # this link resolves only where that golden is mounted.
             ln -s /pallets/flowsdn/manifests/flowsdn.yaml "$stage/etc/kubernetes/manifests.d/60-flowsdn.yaml"
-            # stormcos's own additions for the flowsdn edition (kube-proxy,
-            # #265) live in network/flowsdn/, linked the same way as Cilium's.
+            # stormcos's own additions for the flowsdn edition, if any, live in
+            # network/flowsdn/ and are linked the same way as Cilium's. There
+            # is no kube-proxy: ClusterIPs are flowsdn's own (owner, #265;
+            # flowsdn#292).
             for _m in "$MANIFESTS_DIR"/network-flowsdn/*.yaml; do
                 [ -f "$_m" ] || continue
                 _b=$(basename "$_m")

@@ -139,7 +139,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - #264 **closed**: flowsdn golden carries flowsdn's deploy/stormcos/manifests (one file), apiserver links 60-flowsdn.yaml
   via /pallets/flowsdn; stormcos copy + BPF build removed. golden-flowsdn-26c1f90b5d46, golden-rustkube-apiserver-
   6c97c9197f5e, stormpump b82b55eca24b: master told on #261 to compose/test the flowsdn flavor.
-- #265: kube-proxy DaemonSet (flowsdn only, network-flowsdn/65-kube-proxy.yaml, image fedora, ip_forward + masquerade),
+- #265 **owner 10-05: no kube-proxy**, flowsdn's own service handling (flowsdn#292); kube-proxy DS + iptables-nft reverted.
+  (Was: kube-proxy DaemonSet (flowsdn only, network-flowsdn/65-kube-proxy.yaml, image fedora, ip_forward + masquerade),
   fedora + iptables-nft (d1159e6). Agreed on flowsdn#292. Waits on rustkube-node#145 (P0, TLS+token) and
   stormcentral#379 (P0, fedora stage inputs). Then stage fedora-base+fedora, master retests kube-dns.
 - #261 10-05: 11.80-flowsdn was composed with the pre-#264 goldens (flowsdn 600aa332b66d, apiserver 78b0da695e16).
