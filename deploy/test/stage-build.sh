@@ -332,15 +332,23 @@ case " $ONLY " in *" fedora "*)
     golden_cat fedora ./etc/shadow | grep -q '^root:\*:' || fail "fedora: root is still locked"
 esac
 case " $ONLY " in *" flowsdn "*)
-    # The agent and the CNI plugin, static musl, built without the workspace's
-    # OpenSSL crate (#171): a static binary has no ELF interpreter.
-    for b in flowsdn-agent opt/cni/bin/flowsdn; do
-        f="$OUT/flowsdn/$b"
-        [ -x "$f" ] || { fail "flowsdn: no executable $b"; continue; }
-        python3 -c 'import sys; d=open(sys.argv[1],"rb").read(4096); sys.exit(1 if b"ld-linux" in d or b"ld-musl" in d else 0)' "$f" \
-            || fail "flowsdn: $b is dynamically linked (#171)"
-    done
-    echo "   flowsdn: agent $(stat -c %s "$OUT/flowsdn/flowsdn-agent") B, cni $(stat -c %s "$OUT/flowsdn/opt/cni/bin/flowsdn") B, both static"
+    # The CNI plugin stays static musl: it links no TLS (#171).
+    f="$OUT/flowsdn/opt/cni/bin/flowsdn"
+    [ -x "$f" ] || fail "flowsdn: no executable opt/cni/bin/flowsdn"
+    python3 -c 'import sys; d=open(sys.argv[1],"rb").read(4096); sys.exit(1 if b"ld-linux" in d or b"ld-musl" in d else 0)' "$f" \
+        || fail "flowsdn: the CNI plugin is dynamically linked (#171)"
+    # The Kubernetes agent is GNU/glibc with Fedora's OpenSSL, so it must start
+    # inside the golden's own root with only what the golden carries (#171).
+    if [ -s "$OUT/flowsdn/usr/share/flowsdn/runtime-rpms.txt" ]; then
+        v=$(chroot "$OUT/flowsdn" /flowsdn-agent --version 2>&1) || fail "flowsdn: the agent does not start in its own root: $v"
+        n=$(chroot "$OUT/flowsdn" /usr/sbin/nft --version 2>&1) || fail "flowsdn: nft does not start in its own root: $n"
+        [ -f "$OUT/flowsdn/etc/pki/tls/openssl.cnf" ] && [ -s "$OUT/flowsdn/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem" ] \
+            || fail "flowsdn: no OpenSSL config or CA trust in the golden (#171)"
+        echo "   flowsdn: agent in its own root: $v; $n; runtime from $(cut -f2 "$OUT/flowsdn/usr/share/flowsdn/runtime-rpms.txt" | sort -u | tr '\n' ' ')"
+    else
+        python3 -c 'import sys; d=open(sys.argv[1],"rb").read(4096); sys.exit(1 if b"ld-linux" in d else 0)' "$OUT/flowsdn/flowsdn-agent" \
+            || fail "flowsdn: a dynamic agent with no runtime in the golden (#171)"
+    fi
     # flowsdn's own manifests ride in its golden (#264): the agent DaemonSet,
     # and the config with egress: stack (Services through the host, #265).
     fm="$OUT/flowsdn/manifests/flowsdn.yaml"
@@ -412,6 +420,8 @@ def applied(present):
 cil, fsd = applied(["cilium"]), applied(["flowsdn"])
 assert "60-cilium-agent.yaml" in cil and "60-flowsdn.yaml" not in cil, sorted(cil)
 assert "60-flowsdn.yaml" in fsd and not any("cilium" in n or "hubble" in n for n in fsd), sorted(fsd)
+# Masquerade for the flowsdn edition's pods, where nothing else provides it (#261).
+assert "63-flowsdn-masquerade.yaml" in fsd and "63-flowsdn-masquerade.yaml" not in cil, (sorted(fsd), sorted(cil))
 # No kube-proxy in either flavor: Cilium replaces it, and flowsdn handles its
 # own Services (owner, #265; flowsdn#292).
 assert not any("kube-proxy" in n for n in fsd | cil), (sorted(fsd), sorted(cil))

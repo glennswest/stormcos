@@ -5540,6 +5540,66 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
     # built, so it can simply be in the right place.
     cp "$(musl_bin "$FLOWSDN_SRC" flowsdn-cni)" "$fsd_stage/opt/cni/bin/flowsdn"
     chmod 755 "$fsd_stage/flowsdn-agent" "$fsd_stage/opt/cni/bin/flowsdn"
+    # **The Kubernetes-connected agent and its Fedora runtime (#171 part B).**
+    # flowsdn's `kubernetes` feature (Node/Pod watches, pod CIDRs from the
+    # Node, direct node routes) links kube with Fedora's system OpenSSL
+    # (flowsdn ADR-0016), so that agent is GNU/glibc, not static musl. The
+    # golden then carries what it needs to run in its own root: the ELF
+    # interpreter, glibc, libssl/libcrypto, zlib, libgcc_s, OpenSSL's config
+    # (and the crypto-policies it includes), its provider modules and the CA
+    # trust, all from this build box's own RPMs, each recorded with its RPM.
+    # The CNI plugin stays static musl: it links no TLS.
+    #
+    # Headers: openssl-devel matching the box's openssl-libs, fetched onto the
+    # build's drive (nothing is installed on the box).
+    FSD_KUBE=""
+    if grep -q '^kubernetes *=' "$FLOWSDN_SRC/crates/flowsdn-agent/Cargo.toml" 2>/dev/null; then
+        FSD_KUBE=yes
+        ossl="$BUILD/flowsdn-openssl"; rm -rf "$ossl"; mkdir -p "$ossl/rpm" "$ossl/root" "$ossl/lib" "$BUILD/tmp/odnf/log"
+        osslv=$(rpm -q --qf '%{VERSION}-%{RELEASE}' openssl-libs)
+        mkdir -p "$BUILD/tmp/odnf/cache" "$BUILD/tmp/odnf/persist"
+        # The kernel fetch's options (#199): staged, dnf is uid 0 in a user
+        # namespace and must keep its state on the build's drive.
+        ( cd "$ossl/rpm" && dnf -q --setopt=cachedir="$BUILD/tmp/odnf/cache" --setopt=persistdir="$BUILD/tmp/odnf/persist" \
+              --setopt=logdir="$BUILD/tmp/odnf/log" --setopt=countme=0 download "openssl-devel-$osslv" ) > "$ossl/dnf.out" 2>&1 \
+            || { echo "   ERROR: cannot fetch openssl-devel-$osslv:"; tail -n 8 "$ossl/dnf.out" | sed 's/^/     /'; exit 1; }
+        for r in "$ossl"/rpm/*.rpm; do ( cd "$ossl/root" && rpm2cpio "$r" | cpio -idm --quiet ); done
+        ln -s /usr/lib64/libssl.so.3 "$ossl/lib/libssl.so"
+        ln -s /usr/lib64/libcrypto.so.3 "$ossl/lib/libcrypto.so"
+        if ! ( cd "$FLOWSDN_SRC" \
+               && OPENSSL_NO_VENDOR=1 OPENSSL_INCLUDE_DIR="$ossl/root/usr/include" OPENSSL_LIB_DIR="$ossl/lib" \
+                  cargo build --release --quiet --locked --target x86_64-unknown-linux-gnu \
+                      -p flowsdn-agent --features kubernetes ) > "$ossl/build.log" 2>&1; then
+            echo "   ERROR: the Kubernetes agent did not build:"; tail -n 15 "$ossl/build.log" | sed 's/^/     /'; exit 1
+        fi
+        kagent="$(target_dir "$FLOWSDN_SRC")/x86_64-unknown-linux-gnu/release/flowsdn-agent"
+        cp "$kagent" "$fsd_stage/flowsdn-agent"; chmod 755 "$fsd_stage/flowsdn-agent"
+        # nft, for the edition's masquerade (the node provides it: flowsdn
+        # docs/runtime.md; #261).
+        nftbin=$(command -v nft)
+        mkdir -p "$fsd_stage/usr/sbin"; cp "$nftbin" "$fsd_stage/usr/sbin/nft"
+        # The runtime closure: every library the two binaries load, at its own
+        # path, and the files OpenSSL reads.
+        rt="$fsd_stage/usr/share/flowsdn/runtime-rpms.txt"; mkdir -p "$(dirname "$rt")"
+        {
+            for b in "$fsd_stage/flowsdn-agent" "$fsd_stage/usr/sbin/nft"; do
+                ldd "$b" | awk '/=> \//{print $3} /^\t\/lib64\/ld-linux/{print $1}'
+            done
+            echo /etc/pki/tls/openssl.cnf
+            find /etc/crypto-policies/back-ends /usr/share/crypto-policies/back-ends/DEFAULT -maxdepth 1 2>/dev/null
+            find /usr/lib64/ossl-modules -maxdepth 1 -type f 2>/dev/null
+            echo /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+        } | sort -u | while read -r f; do
+            [ -e "$f" ] || continue
+            mkdir -p "$fsd_stage$(dirname "$f")"
+            cp -aL "$f" "$fsd_stage$f" 2>/dev/null || cp -L "$f" "$fsd_stage$f"
+            printf '%s\t%s\n' "$f" "$(rpm -qf "$f" 2>/dev/null | head -1)" >> "$rt"
+        done
+        ln -sfn usr/lib64 "$fsd_stage/lib64"
+        mkdir -p "$fsd_stage/etc/pki/tls/certs"
+        ln -sfn /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem "$fsd_stage/etc/pki/tls/certs/ca-bundle.crt"
+        echo "   flowsdn: Kubernetes agent (GNU, Fedora OpenSSL $osslv), runtime $(wc -l < "$rt") files from $(cut -f2 "$rt" | sort -u | grep -c .) RPMs; nft $(nft --version 2>/dev/null | awk '{print $2}')"
+    fi
     # flowsdn's own manifests for this edition (#264): RBAC, its config
     # (egress: stack) and the agent DaemonSet, from deploy/stormcos/manifests
     # at the same commit as the binaries, so the two always match. The agent
@@ -5547,6 +5607,10 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
     # 00-flowsdn.conflist. One file, in order, so the apiserver's single link
     # to it never goes stale when flowsdn renames one.
     _fm="$FLOWSDN_SRC/deploy/stormcos/manifests"
+    # With the Kubernetes agent, its own set: pools from the Node, direct
+    # node routes (flowsdn deploy/stormcos/manifests-kubernetes, #291).
+    [ -n "$FSD_KUBE" ] && [ -d "$FLOWSDN_SRC/deploy/stormcos/manifests-kubernetes" ] \
+        && _fm="$FLOWSDN_SRC/deploy/stormcos/manifests-kubernetes"
     ls "$_fm"/*.yaml > /dev/null 2>&1 || { echo "   ERROR: no manifests at $_fm" >&2; exit 1; }
     mkdir -p "$fsd_stage/manifests"
     for _f in $(ls "$_fm"/*.yaml | LC_ALL=C sort); do

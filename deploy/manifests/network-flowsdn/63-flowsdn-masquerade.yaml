@@ -1,0 +1,74 @@
+# Pod traffic leaving the node is masqueraded to the node's address, in the
+# flowsdn edition only (stormcos#261). flowsdn's agent turns on forwarding but
+# leaves masquerade to the node (flowsdn docs/runtime.md: "the node provides
+# masquerade"); in the cilium edition Cilium does both. Without it a pod's
+# query to the site resolver leaves with a pod address nothing routes back to,
+# and coredns never hears its upstream.
+#
+# 10.0.0.0/8 covers every flowsdn pod pool: the static 10.244.0.0/24 and the
+# Kubernetes-mode pools 10.<last byte of the node's address>.0.0/16. Traffic
+# between pods and to Services (10.96.0.0/12) stays inside it and is not
+# rewritten.
+#
+# Linked into the apiserver's manifests.d through /pallets/flowsdn/../.., so the
+# cilium edition never applies it. The rule is installed by `nft` from the
+# flowsdn golden (#171); the table is replaced whole on every start, so a
+# restart never duplicates it. busybox then just holds the pod.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flowsdn-masquerade
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+data:
+  masquerade.nft: |
+    table ip stormcos-flowsdn
+    delete table ip stormcos-flowsdn
+    table ip stormcos-flowsdn {
+      chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        ip saddr 10.0.0.0/8 ip daddr != 10.0.0.0/8 masquerade
+      }
+    }
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: flowsdn-masquerade
+  namespace: kube-system
+  labels:
+    k8s-app: flowsdn-masquerade
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  selector:
+    matchLabels:
+      k8s-app: flowsdn-masquerade
+  template:
+    metadata:
+      labels:
+        k8s-app: flowsdn-masquerade
+    spec:
+      hostNetwork: true
+      automountServiceAccountToken: false
+      priorityClassName: system-node-critical
+      tolerations:
+        - operator: Exists
+      initContainers:
+        - name: nft
+          image: flowsdn
+          command: ["/usr/sbin/nft", "-f", "/etc/flowsdn-masquerade/masquerade.nft"]
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: rules
+              mountPath: /etc/flowsdn-masquerade
+              readOnly: true
+      containers:
+        - name: hold
+          image: busybox
+          command: ["/bin/sh", "-c", "exec sleep 2147483647"]
+      volumes:
+        - name: rules
+          configMap:
+            name: flowsdn-masquerade
