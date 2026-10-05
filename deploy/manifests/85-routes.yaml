@@ -6,6 +6,11 @@
 # address: `storm.io/backend` is loopback-plus-port, which means "this
 # node's own service" on whichever node the router runs.
 #
+# Not routed: cadvisor (#143). Its container and process lists were
+# reachable here with no authentication; cadvisor now serves TLS and checks
+# bearer tokens itself (cadvisor#4), and stormlb dials backends in plaintext
+# (stormlb#13), so a route could not reach it anyway. Scrape it on :9096.
+#
 # HTTPRoute rather than an invented kind, because rustkube already serves and
 # status-reconciles gateway.networking.k8s.io — an OpenShift-style Route can
 # become sugar for this later. A route for a *pod* service omits the
@@ -48,14 +53,3 @@ metadata:
 spec:
   hostnames:
     - storage.storm1.g8.lo
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: cadvisor
-  namespace: default
-  annotations:
-    storm.io/backend: "127.0.0.1:9096"
-spec:
-  hostnames:
-    - cadvisor.storm1.g8.lo
