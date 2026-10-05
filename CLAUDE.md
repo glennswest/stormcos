@@ -134,6 +134,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #191 (P1): node name from DHCP
+
+- stormblock#238 closed (1566f6c: option 12 → confirmed PTR → storm-<mac>, says why, sends option 12, FQDN). g16 pool
+  sends DNS 192.168.31.252 (the API's `dns: null` is a different field), so PTR → stormblock1 should work even without
+  microdns#14. Doing: `component stage stormblock` at head (golden + initramfs), BOOT.md. Live check (Node stormblock1
+  on the Dell) = master's release + install.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #122 (P0): registry-data 4 GiB
 
 - Owner chose A. d3aa3ef: registry-data blank 4G; stage PASS; golden-registry-data-67636bc8d7d8 (#292). `shipped`.

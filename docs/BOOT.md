@@ -342,8 +342,22 @@ hardware) is the one identifier a machine has before anyone has named it.
 
 **The name source today** (2026-09-30): microdns does not send option 12 yet
 (microdns#14), so on g16 a machine is named by its PTR (`192.168.30.2 →
-stormblock1.g16.lo`). The same chain names the running node, in stormblock's
-initramfs (stormblock#238, stormcos#191).
+stormblock1.g16.lo`).
+
+**The running node's name** (its hostname, so its Node name, `${NODE_NAME}`
+and its certificate CN) comes from the same chain, in stormblock's initramfs
+(stormblock#238, at stormblock 1566f6c and later; stormcos#191):
+1. DHCP option 12, else a forward-confirmed PTR of its address, else
+   `storm-<mac>`. The console says why each step gave no name (`the lease
+   names no host`, `no DNS server in the lease`, `DNS has no name for <ip>`).
+2. The domain comes from option 15, else 119, else the FQDN's own domain. It
+   is written to the kernel's domainname, and the console prints `fqdn:`.
+3. Every DHCP request the initramfs makes sends a name (option 12). The name
+   is the node's declared `[node] hostname` from its `stormcos.toml`, else
+   the name stormbootx booted it as. The running node's stormpump sends the
+   kernel hostname on every renew.
+4. A `[node] hostname` in `/state/config/stormcos.toml` overrides all of
+   this. A changed reservation renames the node at its next boot.
 
 **A VM** is named the same way, by its DHCP reservation and DNS, and needs
 nothing special: `pvetest1` is `boothost/pvetest1`. stormcentral also gives

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-05
+- **docs:** BOOT.md: how the running node is named (DHCP option 12 → confirmed PTR → storm-<mac>, FQDN, the name sent in DHCP requests) since stormblock#238; stormblock golden staged at its head for #191
 - **feat:** The apiserver takes install-config's apiToken (#256, #82): `--token-auth-file /state/config/token-auth.csv`, where stormpump writes it at first boot (stormpump#78); rustkube re-reads it every 5 s and tolerates its absence (rustkube#188). Stage check
 - **fix:** stormcluster mounts `/run/stormblock` read-only (#283): it calls the engine's `/api/v1/forge` every 30 s (stormcluster#16) and lists volumes, and without the token every call was refused (`unauthorized GET /api/v1/forge`, `/api/v1/volumes` on the Dell's console). Stage check
 - **fix:** `[data_slab]` 16G (was 8G) in image.toml, 8G (was 2G) in image-storage.toml (#122, P0): the slab reserves each data golden's full size in slots, and with registry-data and kubelet-data at 4 GiB they add up to ~11.5 GiB; compose of 11.83 refused ("needs 4096 slots and the slab has 748 left of 8189"). New `deploy/test/slab-fits.sh` adds the data goldens up against the slab size for both specs at every push
