@@ -134,6 +134,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 00000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #229: stormpanel on tty8
+
+- edc22c1: member stormpanel (/p/stormpanel), 50-stormpanel host task on tty8; stage PASS (21 start lines), cmdline
+  1984. golden-stormpump-bb874ad86ba0. `shipped` (Alt-F8 check = master). Also 10-05: #151 --after #164 (publishing
+  kubelet not in a release yet); #282 --after stormd#37; #122 waits on the owner (A/B/C).
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #143 (P1): cadvisor route
 
 - f1e11c9: cadvisor HTTPRoute dropped (no DNS record; wildcard only). TLS+bearer in the golden waits on
