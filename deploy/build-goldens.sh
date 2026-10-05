@@ -224,6 +224,7 @@ STORMIMDS_SRC="${STORMIMDS_SRC:-$SRC_DEFAULT/stormimds}"
 STORMIPMI_SRC="${STORMIPMI_SRC:-$SRC_DEFAULT/stormipmi}"
 STORMRDP_SRC="${STORMRDP_SRC:-$SRC_DEFAULT/stormrdp}"
 STORMCLUSTER_SRC="${STORMCLUSTER_SRC:-$SRC_DEFAULT/stormcluster}"
+STORMUPDATE_SRC="${STORMUPDATE_SRC:-$SRC_DEFAULT/stormupdate}"
 
 # Which pod network this image carries.
 #
@@ -423,6 +424,7 @@ stormipmi|$STORMIPMI_SRC|stormipmi|no
 stormrdp|$STORMRDP_SRC|stormrdp|no
 fastetcd|$FASTETCD_SRC|fastetcd fastetcd-ctl fastetcd-migrate|yes
 stormcluster|$STORMCLUSTER_SRC|stormcluster|no
+stormupdate|$STORMUPDATE_SRC|stormupdate|no
 "
 if [ "$EDITION" = flowsdn ]; then
     # Two binaries from one tree: the agent that runs on every node and the
@@ -1066,6 +1068,7 @@ STORMIMDS_BUILT="$HAVE_stormimds"
 STORMIPMI_BUILT="$HAVE_stormipmi"
 STORMRDP_BUILT="$HAVE_stormrdp"
 STORMCLUSTER_BUILT="$HAVE_stormcluster"
+STORMUPDATE_BUILT="$HAVE_stormupdate"
 # Under ONLY these mean "the release carries it", not "this run built it".
 #
 # They decide the stormpump golden's boot.d start lines and each service's
@@ -1080,7 +1083,7 @@ STORMCLUSTER_BUILT="$HAVE_stormcluster"
 # kept every staged stormpump from starting them. Empty by default.
 if [ -n "$ONLY" ]; then
     ABSENT="${ABSENT-}"
-    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster; do
+    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate; do
         _v="$(echo "$_svc" | tr "[:lower:]" "[:upper:]")_BUILT"
         case " ${ABSENT:-} " in
             *" $_svc "*) eval "$_v=''" ;;
@@ -2985,6 +2988,25 @@ spec    stormcluster
 UNIT
 fi
 
+if [ -n "${STORMUPDATE_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# stormupdate — TODO: say what this is and why a node runs it.
+volume  stormu      /pallets/stormupdate
+volume  stormudata  /data/stormupdate
+volume  stormulogs  /logs/stormupdate
+spec    stormupdate
+  domain    container
+  root      stormu
+  profile   host
+  share     uts
+  mount     stormudata /var/lib/stormupdate
+  mount     stormulogs /var/log/stormd
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
 # What starts at boot, and what merely exists.
 #
 # stormdrive starts everywhere: a node's drives are worth watching whether or
@@ -3032,6 +3054,9 @@ start   stormvm
 UNIT
     [ -n "${STORMRDP_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 start   stormrdp
+UNIT
+    [ -n "${STORMUPDATE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   stormupdate
 UNIT
     # add-component: new start lines go above this line.
     #
@@ -6289,6 +6314,19 @@ else
     drop_stale_golden stormcluster-logs
 fi
 
+if [ -n "${STORMUPDATE_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # TODO: say what this serves, and why /healthz is the right probe.
+    service_golden stormupdate 32M "$STORMUPDATE_SRC" 9088 \
+'# stormupdate under stormd, in a golden.
+[server]
+listen = "0.0.0.0:9088"' /healthz
+else
+    echo "== stormupdate — SKIPPED: no source at $STORMUPDATE_SRC =="
+    drop_stale_golden stormupdate
+    drop_stale_golden stormupdate-data
+    drop_stale_golden stormupdate-logs
+fi
+
 # ------------------------------------------------------- data containers
 #
 # A data container is a CoW of an empty golden. That is the whole difference
@@ -6465,7 +6503,7 @@ fi
 # One writer each. A single shared volume would be several containers writing
 # one ext4 filesystem at once, which corrupts it: the rule that governs every
 # other volume on this node.
-for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster; do
+for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate; do
     var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
     [ -n "${!var:-}" ] || continue
     wanted_any "$who-data" "$who-logs" && echo "== $who data and logs =="
