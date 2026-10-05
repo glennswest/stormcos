@@ -134,6 +134,16 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 00000000000000000000000000000000000000000000000000000000000. 2026-10-05 — P0s from the master: #171 B, #261 coredns loop
+
+- #261 reopened: coredns "Loop (127.0.0.1->127.0.0.1:53)" = stormcoredns's loop plugin counting its own retried probe
+  (no reply in 2 s because the flowsdn edition had no masquerade) → stormcoredns#18 (P0). stormcos: masquerade
+  DaemonSet network-flowsdn/63-flowsdn-masquerade.yaml (nft from the flowsdn golden, 10.0.0.0/8 off-node).
+- #171 B: flowsdn golden = GNU agent --features kubernetes + Fedora OpenSSL 3.5.8 pair fetched (box's 3.5.4 not in
+  repos), runtime closure 44 files/15 RPMs (runtime-rpms.txt), nft; manifests-kubernetes. Stage PASS (agent and nft
+  start in own root). Doing: apiserver stage + goldens flowsdn, rustkube-apiserver; then tell the master on #261.
+  Not done: arm64, live Kubernetes HTTPS (master's install).
+
 ### 0000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #254 (P1): module images split
 
 - modsplit.py (core keeps what it depends on), one depmod, links extra/{gpu,wireless} + firmware dirs to
