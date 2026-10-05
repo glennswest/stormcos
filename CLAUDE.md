@@ -284,6 +284,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (initramfs copy), rustkube#188, stormblock-registry#67, stormimds#14.
   **#256:** harness PASS (ONLY=stormpump; fedora is platform-only, auto-filed #257 closed). Goldens failed 2/2 on
   stormcentral#361. #256 --after #361; #82 --after stormblock#275, rustkube#188, #256.
+  **10-05:** 7333dd7 `--token-auth-file /state/config/token-auth.csv`; stage PASS; golden-fedora/rustkube-apiserver-
+  fe7de48d54eb. Registry pull secret left: #256 --after stormblock-registry#67.
 
 ### 000000000000000000000000000000000000000000000000000. 2026-10-03 — #250 (P1): storage security model
 
