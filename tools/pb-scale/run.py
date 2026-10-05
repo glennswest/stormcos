@@ -168,20 +168,41 @@ R.update(format_s_per_drive=round(fmt / COUNT, 3), format_worst_s=round(worst, 2
 (ok if len(slabs) >= COUNT else bad)(
     f"format: {len(slabs)} slabs, {fmt / COUNT:.3f} s a drive (worst {worst:.2f} s), RSS {rss:.0f} MiB = {rss / PIB:.1f} MiB/PiB")
 
-# 3. a drive-sized filesystem, clone, snapshot, files, fsck
-fs_size = A.size  # the volume spans its slab's drive and more: thin, placed by the registry
-st, js, _, dt = timed("POST", "/api/v1/fstemplates", {"name": f"{A.tag}-fs", "size": fs_size, "fs": "ext4"}, admin=True)
-R["mkfs_s"] = round(dt, 1)
-if st in (200, 201):
-    ok(f"mkfs: a {fs_size} ext4 template formatted and sealed in {dt:.1f} s")
-    st, js, _, dt = timed("POST", f"/api/v1/fstemplates/{A.tag}-fs/clone", {"name": f"{A.tag}-clone"}, admin=True)
+# 3. filesystems in the engine (fstemplates: userspace mkfs.ext4 on a thin
+# volume, so its metadata really lands on the emulated drives), at growing
+# sizes, each capped; the largest that formats is cloned, snapshotted, written
+# and checked.
+FS_SIZES = os.environ.get("FS_SIZES", "1T 16T " + A.size).split()
+MKFS_CAP = int(os.environ.get("MKFS_CAP", "900"))
+R["mkfs"] = {}
+fs_name = None
+for size in dict.fromkeys(FS_SIZES):
+    name = f"{A.tag}-fs-{size.lower()}"
+    try:
+        st, js, _, dt = timed("POST", "/api/v1/fstemplates", {"name": name, "size": size, "fs": "ext4"}, admin=True, timeout=MKFS_CAP)
+    except Exception as e:  # the cap: the engine is still formatting
+        R["mkfs"][size] = f"over {MKFS_CAP} s"
+        bad(f"mkfs {size}: not done in {MKFS_CAP} s ({type(e).__name__})")
+        break
+    if st in (200, 201):
+        R["mkfs"][size] = round(dt, 1)
+        ok(f"mkfs: a {size} ext4 template formatted and sealed in {dt:.1f} s")
+        fs_name = name
+    else:
+        R["mkfs"][size] = f"{st}: {str(js)[:200]}"
+        bad(f"mkfs {size}: {st} after {dt:.1f} s: {str(js)[:300]}")
+        break
+if fs_name:
+    st, js, _, dt = timed("POST", f"/api/v1/fstemplates/{fs_name}/clone", {"name": f"{A.tag}-clone"}, admin=True)
     R["clone_s"] = round(dt, 2)
     clone = None
     if st in (200, 201):
         clone = (js.get("volume") or {}).get("id") or js.get("volume_id") or js.get("id")
-        ok(f"clone: {dt:.2f} s (CoW, {clone})")
+        ok(f"clone of {fs_name}: {dt:.2f} s (CoW, {clone})")
     else:
         bad(f"clone: {st} {str(js)[:300]}")
+    if os.environ.get("SHAPES"):
+        print("   shape clone: " + json.dumps(js)[:800])
     if clone:
         files = [{"path": f"/scale/{i}.txt", "contents": f"pb-scale {A.tag} {i}\n" * 64} for i in range(256)]
         st, js, _, dt = timed("POST", f"/api/v1/volumes/{clone}/files", {"files": files}, admin=True)
@@ -190,71 +211,55 @@ if st in (200, 201):
         st, js, _, dt = timed("POST", "/api/v1/volumes/snapshots", {"name": f"{A.tag}-snap", "source_volume_id": clone}, admin=True)
         R["snapshot_s"] = round(dt, 2)
         (ok if st in (200, 201) else bad)(f"snapshot of the clone: {dt:.2f} s: {st} {str(js)[:160]}")
-        st, js, _, dt = timed("POST", f"/api/v1/volumes/{clone}/fsck", {}, admin=True)
-        R["fsck_s"] = round(dt, 1)
-        R["fsck"] = js if isinstance(js, dict) else str(js)[:300]
-        (ok if st == 200 else bad)(f"fsck of the {fs_size} clone: {dt:.1f} s: {st} {str(js)[:200]}")
-else:
-    R["mkfs"] = str(js)[:300]
-    bad(f"mkfs {fs_size}: {st} after {dt:.1f} s: {str(js)[:300]}")
+        try:
+            st, js, _, dt = timed("POST", f"/api/v1/volumes/{clone}/fsck", {}, admin=True, timeout=MKFS_CAP)
+            R["fsck_s"] = round(dt, 1)
+            (ok if st == 200 else bad)(f"fsck of the clone: {dt:.1f} s: {st} {str(js)[:200]}")
+        except Exception as e:
+            R["fsck_s"] = f"over {MKFS_CAP} s"
+            bad(f"fsck: not done in {MKFS_CAP} s")
 rss, hwm = mem(p.pid)
 R.update(after_fs_rss_mib=round(rss, 1), after_fs_hwm_mib=round(hwm, 1))
 print(f"   RSS after the filesystem steps: {rss:.0f} MiB (peak {hwm:.0f})", flush=True)
 
-# 4. mirror, fail a drive, resync
-st, js, _, _ = api("POST", "/api/v1/volumes", {"name": f"{A.tag}-mirror", "size": "64G", "redundancy": "mirror:2", "role": "data"}, admin=True)
-mid = (js or {}).get("id") if isinstance(js, dict) else None
-if st in (200, 201) and mid:
-    ok(f"mirror:2 volume {mid}")
-    st, js, _ = api("GET", f"/api/v1/volumes/{mid}")
-    vol = js if isinstance(js, dict) else {}
-    # Data into it: a filesystem is not needed for the legs, writes are. Use a
-    # template clone's path when there is none (files need ext4).
-    st, js, _ = api("POST", f"/api/v1/fstemplates", {"name": f"{A.tag}-m", "size": "1G", "fs": "ext4", "redundancy": "mirror:2"}, admin=True)
-    st, js, _ = api("POST", f"/api/v1/fstemplates/{A.tag}-m/clone", {"name": f"{A.tag}-mclone", "redundancy": "mirror:2"}, admin=True)
-    mc = (js or {}).get("volume", {}).get("id") if isinstance(js, dict) else None
-    target = mc or mid
-    st, js, _ = api("GET", f"/api/v1/volumes/{target}/health")
-    R["mirror_health_before"] = js
-    legs = json.dumps(js)
-    victim = None
-    for d in drives:
-        if d.get("id") is not None and str(d.get("serial") or d.get("path") or "") and (
-                str(d.get("id")) in legs or (d.get("emulated") or {}).get("name", "") in legs):
-            victim = d
-            break
-    if victim is None:
-        # Which slabs the volume's extents name, then which drive holds that slab.
-        st, js, _ = api("GET", f"/api/v1/volumes/{target}")
-        vjs = json.dumps(js)
-        for s in slabs:
-            if str(s.get("id") or s.get("slab_id")) in vjs:
-                path = s.get("device_path") or s.get("device")
-                victim = next((d for d in drives if (d.get("path") or d.get("device_path")) == path), None)
-                if victim:
-                    break
-    if victim is None:
-        bad(f"mirror: cannot tell which drive holds a leg of {target}: {legs[:300]}")
-    else:
-        did = victim.get("id")
-        st, js, _ = api("POST", f"/api/v1/drives/{did}/emulate", {"failed": True}, admin=True)
-        (ok if st == 200 else bad)(f"fail drive {did}: {st}")
-        files = [{"path": f"/after-fail/{i}.txt", "contents": f"degraded {i}\n" * 256} for i in range(64)]
-        st, js, _ = api("POST", f"/api/v1/volumes/{target}/files", {"files": files}, admin=True)
-        (ok if st == 200 else bad)(f"write with a leg's drive failed: {st} {str(js)[:160]}")
-        st, h, _ = api("GET", f"/api/v1/volumes/{target}/health")
-        R["mirror_health_failed"] = h
-        print(f"   health with the drive failed: {str(h)[:200]}")
-        api("POST", f"/api/v1/drives/{did}/emulate", {"failed": False}, admin=True)
-        st, js, _, dt = timed("POST", f"/api/v1/volumes/{target}/resync", admin=True)
-        R["resync_s"] = round(dt, 2)
-        R["resync"] = js
-        healthy = "healthy" in json.dumps((js or {}).get("health", "")).lower()
-        (ok if st == 200 and healthy else bad)(f"resync: {dt:.2f} s, {st} {str(js)[:240]}")
-        st, js, _ = api("GET", f"/api/v1/volumes/{target}/files?path=/after-fail/7.txt")
-        (ok if st == 200 and "degraded 7" in json.dumps(js) else bad)(f"read back after resync: {st} {str(js)[:120]}")
+# 4. a mirror:2 filesystem, the drive under one leg failed, then resync
+st, js, _ = api("POST", "/api/v1/fstemplates", {"name": f"{A.tag}-m", "size": "4G", "fs": "ext4", "redundancy": "mirror:2"}, admin=True)
+(ok if st in (200, 201) else bad)(f"mirror:2 template: {st} {str(js)[:160] if st not in (200, 201) else ''}")
+st, js, _ = api("POST", f"/api/v1/fstemplates/{A.tag}-m/clone", {"name": f"{A.tag}-mirror"}, admin=True)
+target = ((js or {}).get("volume") or {}).get("id") if isinstance(js, dict) else None
+target = target or ((js or {}).get("id") if isinstance(js, dict) else None)
+victim = None
+if target:
+    st, vol, _ = api("GET", f"/api/v1/volumes/{target}")
+    if os.environ.get("SHAPES"):
+        print("   shape mirror volume: " + json.dumps(vol)[:1200])
+    vjs = json.dumps(vol)
+    by_serial = {d.get("serial"): d for d in drives}
+    for sl in our_slabs():
+        if sl.get("id") and sl["id"] in vjs:
+            victim = by_serial.get((sl.get("drive") or {}).get("serial"))
+            if victim:
+                break
+if victim is None:
+    bad(f"mirror: no volume, or cannot tell which drive holds a leg of it ({target})")
 else:
-    bad(f"mirror volume: {st} {str(js)[:300]}")
+    did = victim["uuid"]
+    st, js, _ = api("POST", f"/api/v1/drives/{did}/emulate", {"failed": True}, admin=True)
+    (ok if st == 200 else bad)(f"fail {victim.get('serial')} under a leg of {target}: {st}")
+    files = [{"path": f"/after-fail/{i}.txt", "contents": f"degraded {i}\n" * 256} for i in range(64)]
+    st, js, _ = api("POST", f"/api/v1/volumes/{target}/files", {"files": files}, admin=True)
+    (ok if st == 200 else bad)(f"write with that drive failed: {st} {str(js)[:160]}")
+    st, h, _ = api("GET", f"/api/v1/volumes/{target}/health")
+    R["mirror_health_failed"] = h
+    print(f"   health with the drive failed: {str(h)[:240]}", flush=True)
+    api("POST", f"/api/v1/drives/{did}/emulate", {"failed": False}, admin=True)
+    st, js, _, dt = timed("POST", f"/api/v1/volumes/{target}/resync", admin=True)
+    R["resync_s"] = round(dt, 2)
+    R["resync"] = js
+    healthy = "healthy" in json.dumps((js or {}).get("health", "") if isinstance(js, dict) else "").lower()
+    (ok if st == 200 and healthy else bad)(f"resync: {dt:.2f} s, {st} {str(js)[:240]}")
+    st, js, _ = api("GET", f"/api/v1/volumes/{target}/files?path=/after-fail/7.txt")
+    (ok if st == 200 and "degraded 7" in json.dumps(js) else bad)(f"read back after resync: {st} {str(js)[:120]}")
 
 # 5. what a UI pays to list this many
 for path in ("/api/v1/drives", "/api/v1/slabs", "/api/v1/volumes", "/api/v1/slabs/pool"):
