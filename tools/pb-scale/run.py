@@ -224,6 +224,10 @@ if fs_name:
         except Exception as e:
             R["fsck_s"] = f"over {MKFS_CAP} s"
             bad(f"fsck: not done in {MKFS_CAP} s")
+if os.environ.get("ONLY_MKFS"):
+    print("RESULT " + json.dumps(R), flush=True)
+    stop(p)
+    sys.exit(1 if fails else 0)
 rss, hwm = mem(p.pid)
 R.update(after_fs_rss_mib=round(rss, 1), after_fs_hwm_mib=round(hwm, 1))
 print(f"   RSS after the filesystem steps: {rss:.0f} MiB (peak {hwm:.0f})", flush=True)
