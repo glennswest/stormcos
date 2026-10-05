@@ -4435,7 +4435,14 @@ cp -a "$MODSRC" "$MODSPLIT/lib/modules/"
 python3 "$(dirname "$0")/kernel/modsplit.py" "$MODSPLIT/lib/modules/$KVER" > "$MODSPLIT/split.json" \
     || { echo "   ERROR: the module split failed" >&2; exit 1; }
 depmod -b "$MODSPLIT" "$KVER" 2>/dev/null || { echo "   ERROR: depmod over the split tree failed" >&2; exit 1; }
-echo "   split: $(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["total"], "modules;", ", ".join(f"{k} {v}" for k,v in d["moved"].items()), "moved;", len(d["kept"]), "kept in the core for its own dependencies")' "$MODSPLIT/split.json")"
+python3 - "$MODSPLIT/split.json" << 'PY'
+import json, os, sys
+d = json.load(open(sys.argv[1]))
+n = lambda ms: ", ".join(sorted({os.path.basename(m).split(".ko")[0] for m in ms})[:20])
+print(f"   split: {d['total']} modules; " + ", ".join(f"{k} {v}" for k, v in d["moved"].items()) + " moved")
+print(f"   split: joined their set ({len(d['joined'])}): {n(d['joined'])}")
+print(f"   split: kept in the core for its own dependencies ({len(d['kept'])}): {n(d['kept'])}")
+PY
 MODCORE="$MODSPLIT/lib/modules/$KVER"
 OPT_GPU=/usr/lib/kernel-gpu
 OPT_WIRELESS=/usr/lib/kernel-wireless

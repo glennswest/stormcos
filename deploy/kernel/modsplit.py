@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Split a kernel's module tree into the core image and the optional sets (#254).
 
-    modsplit.py <tree>    # <tree> = .../lib/modules/<kver>, depmod'ed
+    modsplit.py [--dry-run] <tree>    # <tree> = .../lib/modules/<kver>, depmod'ed
 
 Owner, 2026-10-03: servers don't need wireless or sound; GPU drivers are a
 separate, optional image (AI servers, laptops); laptops carry everything.
@@ -31,7 +31,7 @@ SETS = {
     ],
 }
 
-def main(tree):
+def main(tree, dry=False):
     deps = {}
     for line in open(os.path.join(tree, "modules.dep")):
         mod, _, rest = line.partition(":")
@@ -41,30 +41,59 @@ def main(tree):
         for s, prefixes in SETS.items():
             if any(mod.startswith(p) for p in prefixes):
                 want[mod] = s
-    # Keep what the core needs, and what one optional set needs of the other.
     kept = {}
+
+    def keep_closure(cross_only=False):
+        # Keep in the core whatever a core module needs, and whatever one
+        # optional set needs of the other (cec, used by GPU and media alike).
+        changed = True
+        while changed:
+            changed = False
+            for mod, ds in deps.items():
+                home = want.get(mod)
+                if cross_only and home is None:
+                    continue
+                for d in ds:
+                    if d in want and (home is None or want[d] != home):
+                        kept[d] = f"needed by {mod}"
+                        del want[d]
+                        changed = True
+
+    rdeps = {}
+    for mod, ds in deps.items():
+        for d in ds:
+            rdeps.setdefault(d, set()).add(mod)
+    keep_closure(cross_only=True)
+    # A core module that exists only for a set's driver goes with it: one that
+    # depends on exactly one set and that no core module depends on in turn
+    # (a GPU's vfio variant driver, a sound card's glue). Then the closure
+    # again, since a joined module may need something of the other set.
+    joined = {}
     changed = True
     while changed:
         changed = False
         for mod, ds in deps.items():
-            home = want.get(mod)
-            if mod in kept:
-                home = None
-            for d in ds:
-                if d in want and d not in kept and (home is None or want[d] != home):
-                    kept[d] = f"needed by {mod}"
-                    changed = True
+            if mod in want or mod in kept:
+                continue
+            sets = {want[d] for d in ds if d in want}
+            if len(sets) != 1 or any(r not in want for r in rdeps.get(mod, ())):
+                continue
+            want[mod] = joined[mod] = sets.pop()
+            changed = True
+    keep_closure()
     moved = {}
     for mod, s in want.items():
         if mod in kept:
             continue
-        dst = os.path.join(tree, "extra", s, mod)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        os.rename(os.path.join(tree, mod), dst)
+        if not dry:
+            dst = os.path.join(tree, "extra", s, mod)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            os.rename(os.path.join(tree, mod), dst)
         moved.setdefault(s, []).append(mod)
     json.dump({"moved": {s: len(m) for s, m in moved.items()},
-               "kept": kept, "total": len(deps)}, sys.stdout, indent=1)
+               "joined": joined, "kept": kept, "total": len(deps)}, sys.stdout, indent=1)
     print()
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    dry = "--dry-run" in sys.argv
+    main([a for a in sys.argv[1:] if a != "--dry-run"][0], dry)
