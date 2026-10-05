@@ -163,6 +163,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   the master's pod-network result.
 - 10-05 later: kube-proxy reverted (6e21cbe), apiserver golden-rustkube-apiserver-1d821b26e89f posted on #261 for the
   master. #265 --after flowsdn#292; rustkube-node#145 → P3; stormcentral#379 → P1 (still blocks #256).
+- **#261 closed 10-05:** 11.81-flowsdn container probe passed 0.2 s on pvetest1 (flowsdn Running, no cilium objects).
+  coredns loop there likely kube-proxy DNAT (removed since); reopen as new issue if it recurs without kube-proxy.
 
 ### 0000000000000000000000000000000000000000000000000000000. 2026-10-04 — #261 (P0): flowsdn flavor has no pod network
 
