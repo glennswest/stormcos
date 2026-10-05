@@ -134,6 +134,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 0000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #52 (P3): builds on disposable VMs
+
+- stormcentral#107 closed (SC_BUILD_VM=1). Tried: 409 "no build VM template". Filed stormcentral#417 (P2, bake once
+  on F43, record it, prove a job, make default). #52 --after it; re-run `SC_BUILD_VM=1 sc-build` then close.
+
 ### 000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #273 (P1): prototype forge on server8
 
 - Owner: forge on by default in every SNO, no modifications. Not implemented in stormblock (#272 = API only; a baked
