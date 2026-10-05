@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# PB scale without the hardware (stormcos#92): a real stormblock engine with
+# 160 emulated 256 TiB drives and a set of 1 PiB ones, driven over its API.
+#
+#   sc-build 'tools/pb-scale/run.sh'
+#
+# Builds stormblock at STORMBLOCK_REV (a commit with emulated drives,
+# stormblock#208), starts it as the build user (no root, no ublk: the engine's
+# userspace API is the whole surface used), and runs run.py against it. The
+# emulated drives keep what is written in sparse chunk files under the job's
+# own drive, so the engine's resident memory is its metadata, not the data.
+#
+#   COUNT=160 SIZE=256T     the shelf (owner, 2026-09-25: 160 x 256 TB in 4U)
+#   PB_COUNT=8              1 PiB drives, a second engine (0 skips it)
+#   STORMBLOCK_REV=<sha>    which engine
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+REV="${STORMBLOCK_REV:-08b6d72}"
+W="${TMPDIR:-$HERE/../../tmp}/pb-scale"
+rm -rf "$W"; mkdir -p "$W"
+
+echo "== stormblock@$REV"
+git clone -q https://github.com/glennswest/stormblock "$W/src"
+git -C "$W/src" checkout -q "$REV"
+t=$(date +%s)
+( cd "$W/src" && cargo build --release --locked --bin stormblock 2>&1 | tail -n 3 )
+echo "   built in $(( $(date +%s) - t )) s"
+BIN="$W/src/target/release/stormblock"
+
+engine() {   # engine <tag> <count> <size> <port> -> runs run.py against it
+  local tag=$1 count=$2 size=$3 port=$4
+  local d="$W/$tag"; mkdir -p "$d/data" "$d/backing"
+  python3 - "$d" "$count" "$size" "$port" << 'PY'
+import sys, secrets
+d, n, size, port = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+tok, adm = secrets.token_hex(16), secrets.token_hex(16)
+open(f"{d}/token", "w").write(tok); open(f"{d}/admin", "w").write(adm)
+c = ["[management]", f'listen_addr = "127.0.0.1:{port}"', f'data_dir = "{d}/data"',
+     f'api_token = "{tok}"', f'admin_token = "{adm}"', ""]
+for i in range(n):
+    c += ["[[drives]]", 'kind = "emulated"', f'size = "{size}"', f'name = "{d.rsplit("/",1)[1]}{i:03d}"',
+          f'backing = "{d}/backing/{i:03d}"', ""]
+open(f"{d}/config.toml", "w").write("\n".join(c))
+PY
+  python3 "$HERE/run.py" --bin "$BIN" --dir "$d" --port "$port" --count "$count" --size "$size" --tag "$tag"
+}
+
+rc=0
+engine shelf "${COUNT:-160}" "${SIZE:-256T}" 18480 || rc=1
+if [ "${PB_COUNT:-8}" -gt 0 ]; then
+  engine pb "${PB_COUNT:-8}" 1P 18481 || rc=1
+fi
+du -sh "$W"/*/backing 2>/dev/null | sed 's/^/   backing stored: /'
+[ $rc = 0 ] && echo "PASS: pb-scale" || { echo "FAIL: pb-scale"; exit 1; }
