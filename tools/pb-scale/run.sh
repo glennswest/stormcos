@@ -47,10 +47,14 @@ PY
   python3 "$HERE/run.py" --bin "$BIN" --dir "$d" --port "$port" --count "$count" --size "$size" --tag "$tag"
 }
 
+# Ports are picked free: a build box runs other jobs, including an earlier run
+# of this one whose engine may still be listening.
+freeport() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'; }
+
 rc=0
-engine shelf "${COUNT:-160}" "${SIZE:-256T}" 18480 || rc=1
+engine shelf "${COUNT:-160}" "${SIZE:-256T}" "$(freeport)" || rc=1
 if [ "${PB_COUNT:-8}" -gt 0 ]; then
-  engine pb "${PB_COUNT:-8}" 1P 18481 || rc=1
+  engine pb "${PB_COUNT:-8}" 1P "$(freeport)" || rc=1
 fi
 du -sh "$W"/*/backing 2>/dev/null | sed 's/^/   backing stored: /'
 [ $rc = 0 ] && echo "PASS: pb-scale" || { echo "FAIL: pb-scale"; exit 1; }

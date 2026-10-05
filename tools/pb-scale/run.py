@@ -29,6 +29,8 @@ TOK = open(f"{A.dir}/token").read().strip()
 ADM = open(f"{A.dir}/admin").read().strip()
 UNIT = {"T": 1 << 40, "P": 1 << 50}
 SIZE_B = int(A.size[:-1]) * UNIT[A.size[-1]]
+import socket
+_s = socket.socket(); _s.bind(("127.0.0.1", 0)); NVME_PORT = _s.getsockname()[1]; _s.close()
 PIB = SIZE_B * COUNT / (1 << 50)
 R = {"tag": A.tag, "drives": COUNT, "size": A.size, "pib": round(PIB, 3)}
 fails = 0
@@ -93,7 +95,7 @@ def start(label):
     t = time.time()
     p = subprocess.Popen(
         [A.bin, "--config", f"{A.dir}/config.toml", "--data-dir", f"{A.dir}/data",
-         "--no-iscsi", "--nvmeof-addr", f"127.0.0.1:{int(A.port) + 100}"],
+         "--no-iscsi", "--nvmeof-addr", f"127.0.0.1:{NVME_PORT}"],
         stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     while time.time() - t < 1800:
         if p.poll() is not None:
@@ -104,6 +106,10 @@ def start(label):
             st, _, _ = api("GET", "/api/v1/health", timeout=5)
             if st == 200:
                 return p, time.time() - t
+            if st in (401, 403):
+                bad(f"{label}: /health on :{A.port} answers {st}: another engine holds the port")
+                p.kill()
+                sys.exit(1)
         except Exception:
             pass
         time.sleep(0.5)
