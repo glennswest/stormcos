@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000. 2026-10-04 — test/performance crawl since 10-04
+
+- One new sample: pvetest2 11.79-flowsdn (first flowsdn install) failed its probes (no pod network) = #261. Dell/server3
+  11.79 and pvetest1 11.78 are already tracked (stormblock#278/#269). Test runs: stormraid short+medium passed at cf3ac24
+  on pvetest1; three flowsdn runs hit 507 on push (pvetest1+pvetest2) = stormcentral#376. CI: nana red→green the same
+  night (fixed); filed ironrdp-storm#5 (P3 label, not a stormcentral project: weekly Fuzz red since 09-27, no Azure secret).
+
 ### 00000000000000000000000000000000000000000000000000000000. 2026-10-03 — test/performance crawl since 10-03
 
 - New samples: C2NR0Q2 11.72/11.76–11.79, pvetest1 11.71–11.73 + 11.78, server3 11.72 + 11.79. Filed: stormblock#278
