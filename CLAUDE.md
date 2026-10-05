@@ -134,6 +134,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #146 (P1): fastetcd mTLS
+
+- bf15180: fastetcd https + client-cert-auth (tier-0 ro at /etc/stormcert), mints (serving fastetcd; clients apiserver,
+  stormconsole, stormcluster), apiserver https etcd flags, console mount + registry [fastetcd]. Stage PASS (plain 000,
+  no-cert 000, cert 200). Goldens ship together: fastetcd/stormpump 614ff77a3782, apiserver 9b13e578581b, console
+  0ff677c771d5. stormcluster#26, stormcos_qa#51 filed. `shipped`.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #38 (P0): lifecycle node side
 
 - #268 closed (manifest [cluster]/[network] type). #282: roles= start lines every profile, stormcluster /state +
