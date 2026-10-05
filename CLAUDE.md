@@ -134,6 +134,14 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #92 (P2): PB scale on emulated drives
+
+- stormblock#208 done (`emulated://<n>?size=256T|1P&backing=<dir>`, `/drives/{id}/emulate` fail, golden e0fa3ba8c191).
+  Doing: tools/pb-scale (run.sh builds stormblock at a pinned rev, starts a real engine as stormbuild, no root, with
+  160 × 256 TiB emulated drives on sparse backing; run.py drives the API): enrol + format slabs (time, RSS/PiB),
+  1 PiB set, thin volumes, mkfs via fstemplates at 256T/1P, clone + snapshot, files + fsck, mirror fail + resync,
+  restart (open time), API/UI list at 160 drives. Results → docs/SCALE.md. `sc-build 'tools/pb-scale/run.sh'`.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #191 (P1): node name from DHCP
 
 - stormblock#238 closed (1566f6c: option 12 → confirmed PTR → storm-<mac>, says why, sends option 12, FQDN). g16 pool
