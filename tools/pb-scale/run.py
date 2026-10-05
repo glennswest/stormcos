@@ -90,6 +90,19 @@ def mem(pid):
     return out.get("VmRSS", 0), out.get("VmHWM", 0)
 
 
+ENGINES = []
+
+
+def _reap():
+    for e in ENGINES:
+        if e.poll() is None:
+            e.kill()
+
+
+import atexit
+atexit.register(_reap)
+
+
 def start(label):
     log = open(f"{A.dir}/engine-{label}.log", "w")
     t = time.time()
@@ -97,6 +110,7 @@ def start(label):
         [A.bin, "--config", f"{A.dir}/config.toml", "--data-dir", f"{A.dir}/data",
          "--no-iscsi", "--nvmeof-addr", f"127.0.0.1:{NVME_PORT}"],
         stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    ENGINES.append(p)
     while time.time() - t < 1800:
         if p.poll() is not None:
             bad(f"{label}: the engine exited {p.returncode} (tail of its log below)")
