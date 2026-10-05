@@ -134,6 +134,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 00000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #38 (P0): lifecycle node side
+
+- #268 closed (manifest [cluster]/[network] type). #282: roles= start lines every profile, stormcluster /state +
+  tier-0 rw + kapi (stormcert-agent); stage PASS; golden-stormpump-7dd3152ef6a5. stormd#37 (P1, env_default) for
+  fastetcd data dir / kubelet apiserver URL. #38 --after stormd#37, stormcluster#21. Storage role: owner (stormcluster#25).
+
 ### 0000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #208 (P1): stormupdate on every node
 
 - add-component.py edits on branch wip/208-stormupdate: cilium cmdline would be 2050 > 2047. stormblock#262 (mount
