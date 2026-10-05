@@ -83,7 +83,7 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 |---|---|---|---|---|---|
 | 22 | sshd (fedora login container) | ssh | nothing (key only) | people, stormcentral | — |
 | 6443 | apiserver | yes, node CA (`CN=<node>.cluster.local`) | `/metrics`, and on `sno` everything (anonymous is cluster-admin) | control plane, kubelet, services, sc | #76, rustkube#90 |
-| 2379 | fastetcd client | **no** | the whole datastore, every Secret included, on the node's address | the apiserver (over loopback) | #146 (both ends support mTLS; waits on stormconsole#47) |
+| 2379 | fastetcd client | **mutual TLS** from #146 (node CA; not on 11.50) | nothing without a client pair from the node CA | the apiserver (`apiserver-etcd-client`), the console (`stormconsole-etcd`), stormcluster (`stormcluster-etcd`, its client: stormcluster#26) | — (peer :2380 still plaintext) |
 | 2381 | fastetcd metrics (#242; not on 11.50) | **no** | `/metrics` only, read-only (WAL fsync, checkpoint, group-commit times); no client API | stormcentral's probes, the node's scraper | fastetcd serves metrics without TLS; same class as 10257/10259 |
 | 2380 | fastetcd peer | **no** | raft, on the node's address | other members | fastetcd#23 (peer TLS flags discarded) |
 | 9090 | storage engine | **no** | nothing (401, bearer required) | registry, kubelet, stormstorage, console, stormdrive, stormvm | stormblock#107 (token, done); TLS: stormblock#203 |

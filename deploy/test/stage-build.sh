@@ -178,6 +178,9 @@ case " $ONLY " in *" stormpump "*)
         [ "$(readlink "$OUT/stormpump/${l%%:*}")" = "${l#*:}" ] && [ -d "$OUT/stormpump/${l#*:}" ] \
             || fail "stormpump: /${l%%:*} is not a link to ${l#*:} (#236)"
     done
+    # fastetcd and the console see tier-0 for fastetcd's mutual TLS (#146).
+    golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     stormcertdata /etc/stormcert ro$' \
+        || fail "stormpump: fastetcd does not mount tier-0 read-only (#146)"
     # The control plane starts by role on every profile (#38, #282, stormpump#88).
     for s in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; do
         golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -qE "^start +$s +roles=sno,master$" \
@@ -415,25 +418,45 @@ case " $ONLY " in *" fastetcd "*)
 import os, tomllib
 for a in tomllib.loads(os.environ["CFG"])["process"][0]["args"]: print(a)')
     printf '%s\n' "${fe_args[@]}" | grep -qx 0.0.0.0:2381 || fail "fastetcd: no --listen-metrics-url 0.0.0.0:2381 (#242)"
+    printf '%s\n' "${fe_args[@]}" | grep -qx -- --client-cert-auth || fail "fastetcd: no --client-cert-auth (#146)"
+    # Mutual TLS on :2379 (#146), against a throwaway CA standing in for the
+    # node's: the golden's argv with /etc/stormcert pointed at it.
+    pki="$WORK/fe-pki"; mkdir -p "$pki"
+    ( cd "$pki"
+      openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout ca.key -out ca.crt -subj /CN=stage-node-ca -days 1 2>/dev/null
+      openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout fastetcd.key -out fe.csr -subj /CN=fastetcd 2>/dev/null
+      printf 'subjectAltName=IP:192.0.2.10,IP:127.0.0.1,DNS:localhost\nextendedKeyUsage=serverAuth\n' > fe.ext
+      openssl x509 -req -in fe.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out fastetcd.crt -days 1 -extfile fe.ext 2>/dev/null
+      openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout client.key -out cl.csr -subj /CN=stage-client 2>/dev/null
+      printf 'extendedKeyUsage=clientAuth\n' > cl.ext
+      openssl x509 -req -in cl.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out client.crt -days 1 -extfile cl.ext 2>/dev/null )
     ans=$(unshare -n -- bash -c '
-        bin=$1 log=$2 dir=$3; shift 3
+        bin=$1 log=$2 dir=$3 pki=$4; shift 4
         mkdir -p "$dir"
         ip link set lo up
         ip link add n0 type dummy && ip addr add 192.0.2.10/32 dev n0 && ip link set n0 up
-        args=(); for a in "$@"; do a=${a//\$\{NODE_IP\}/192.0.2.10}; [ "$a" = /data/fastetcd ] && a=$dir; args+=("$a"); done
+        args=(); for a in "$@"; do a=${a//\$\{NODE_IP\}/192.0.2.10}; a=${a/#\/etc\/stormcert/$pki}; [ "$a" = /data/fastetcd ] && a=$dir; args+=("$a"); done
         "$bin" "${args[@]}" > "$log" 2>&1 & pid=$!
         for i in $(seq 75); do
             m=$(curl -sf http://192.0.2.10:2381/metrics) && break; sleep 0.2
         done
         l=$(curl -sf http://127.0.0.1:2381/metrics | wc -l)
         api=$(curl -s -o /dev/null -w "%{http_code}" -X POST -d "{}" http://192.0.2.10:2381/v3/kv/range)
-        echo "$(wc -l <<< "$m") $l $api"
-        kill $pid 2>/dev/null; wait $pid 2>/dev/null' _ "$OUT/fastetcd/usr/bin/fastetcd" "$WORK/fastetcd.log" "$WORK/fastetcd-data" "${fe_args[@]}" || true)
-    read -r off lo api <<< "$ans"
+        # :2379: no plaintext, no answer without a client pair, an answer with one.
+        plain=$(curl -s -o /dev/null -m 5 -w "%{http_code}" -X POST -d "{}" http://192.0.2.10:2379/v3/kv/range)
+        nocert=$(curl -s -o /dev/null -m 5 -w "%{http_code}" --cacert "$pki/ca.crt" -X POST -d "{}" https://192.0.2.10:2379/v3/kv/range)
+        cert=$(curl -s -o /dev/null -m 5 -w "%{http_code}" --cacert "$pki/ca.crt" --cert "$pki/client.crt" --key "$pki/client.key" -X POST -d "{\"key\":\"Zm9v\"}" https://192.0.2.10:2379/v3/kv/range)
+        echo "$(wc -l <<< "$m") $l $api $plain $nocert $cert"
+        kill $pid 2>/dev/null; wait $pid 2>/dev/null' _ "$OUT/fastetcd/usr/bin/fastetcd" "$WORK/fastetcd.log" "$WORK/fastetcd-data" "$pki" "${fe_args[@]}" || true)
+    read -r off lo api plain nocert cert <<< "$ans"
     [ "${off:-0}" -gt 1 ] || fail "fastetcd: no /metrics on the node address :2381 (#242): $(tail -5 "$WORK/fastetcd.log")"
     [ "${lo:-0}" -gt 1 ] || fail "fastetcd: no /metrics on 127.0.0.1:2381 (ironprom-node.yml reads it)"
     [ "$api" = 404 ] || fail "fastetcd: :2381 answered the client API ($api), not only metrics"
+    [ "$plain" != 200 ] || fail "fastetcd: :2379 answered plaintext (#146)"
+    [ "$nocert" != 200 ] || fail "fastetcd: :2379 answered without a client certificate (#146)"
+    [ "$cert" = 200 ] || fail "fastetcd: :2379 refused a client pair from its CA ($cert) (#146): $(tail -5 "$WORK/fastetcd.log")"
     echo "   fastetcd: :2381/metrics $off lines on the node address, $lo on loopback; /v3/kv/range → $api"
+    echo "   fastetcd: :2379 plaintext → ${plain:-none}, TLS without a client pair → ${nocert:-none}, with one → $cert (#146)"
 esac
 case " $ONLY " in *" rustkube-apiserver "*)
     # Each flavor applies only its own pod network (#261): the links in
@@ -477,6 +500,14 @@ assert not any("kube-proxy" in n for n in fsd | cil), (sorted(fsd), sorted(cil))
 assert "80-coredns.yaml" in cil and "80-coredns.yaml" in fsd
 print(f"   apiserver manifests: cilium flavor applies {len(cil)}, flowsdn flavor {len(fsd)} (no cilium/hubble)")
 PY
+    # fastetcd over mutual TLS (#146): the pairs are minted, and the apiserver
+    # dials https with its own.
+    acfg=$(golden_cat rustkube-apiserver ./etc/stormd/config.toml)
+    for m in stormcert-serving-fastetcd stormcert-client-apiserver-etcd stormcert-client-stormconsole-etcd stormcert-client-stormcluster-etcd; do
+        grep -q "name = \"$m\"" <<< "$acfg" || fail "rustkube-apiserver: no $m mint (#146)"
+    done
+    grep -q '"--etcd-servers", "https://127.0.0.1:2379"' <<< "$acfg" && grep -q '"--etcd-cert", "/data/stormcert/apiserver-etcd-client.crt"' <<< "$acfg" \
+        || fail "rustkube-apiserver: does not dial fastetcd over mutual TLS (#146)"
     # stormcluster's CRDs and identity (#278): the objects sc reads, and the
     # token its controller uses on the node's own apiserver.
     for m in 81-cluster-storm-io-crd.yaml 87-stormcluster.yaml; do

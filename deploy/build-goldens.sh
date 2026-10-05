@@ -2380,6 +2380,9 @@ spec    fastetcd
   share     uts
   mount     fedata /data
   mount     felogs /var/log/stormd
+  # Its serving pair and the node CA, for mutual TLS on :2379 (#146).
+  # Read-only, and not under /data: that is fastetcd's own data volume.
+  mount     stormcertdata /etc/stormcert ro
   logs      combined
   argv      /stormd
 
@@ -2733,6 +2736,9 @@ spec    stormconsole
   share     uts
   mount     scondata /var/lib/stormconsole
   mount     sconlogs /var/log/stormd
+  # The node CA and its stormconsole-etcd pair, for the datastore page over
+  # fastetcd's mutual TLS (#146, stormconsole#47).
+  mount     stormcertdata /data/stormcert ro
   # The engine's token (#104), for the stormblock plugin's reads.
   mount     sbrun /run/stormblock ro
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
@@ -4842,13 +4848,25 @@ args = [
   "--data-dir", "/data/fastetcd",
   # Every address, not 127.0.0.1: the default binds loopback, and an apiserver
   # on another node then cannot reach it. A single-node cluster still works.
-  "--listen-client-urls", "http://0.0.0.0:2379",
+  "--listen-client-urls", "https://0.0.0.0:2379",
   "--listen-peer-urls", "http://0.0.0.0:2380",
   # What a peer is told to dial. A wildcard is what to *listen* on and says
   # nothing about how to be reached; advertising one would hand every member a
   # address that means "itself".
-  "--advertise-client-urls", "http://${NODE_IP}:2379",
+  "--advertise-client-urls", "https://${NODE_IP}:2379",
   "--initial-advertise-peer-urls", "http://${NODE_IP}:2380",
+  # Mutual TLS on the client port (#146): the whole datastore, every Secret
+  # included, was plaintext and anonymous on the node's address. A serving
+  # pair from the node CA, and only clients holding a pair from the same CA
+  # (the apiserver, the console, stormcluster) are answered. Tier-0 is mounted
+  # read-only at /etc/stormcert. The pairs are minted by the apiserver golden;
+  # until they exist fastetcd exits and stormd restarts it. The peer port
+  # stays plaintext for now: one member per node today (peer TLS is a
+  # follow-up, fastetcd >= 1.4.1 supports it).
+  "--cert-file", "/etc/stormcert/fastetcd.crt",
+  "--key-file", "/etc/stormcert/fastetcd.key",
+  "--trusted-ca-file", "/etc/stormcert/ca.crt",
+  "--client-cert-auth",
   # Prometheus /metrics on every address, not just loopback: WAL fsync,
   # checkpoint and group-commit times are read off the node by stormcentral's
   # probes, which may not ssh in (#242). The listener serves /metrics and
@@ -5160,6 +5178,62 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-init"]
 
+# fastetcd's mutual TLS (#146): its serving pair, named for what clients dial
+# (the node's name and address, and loopback), and a client pair for each
+# process that talks to it: the apiserver, the console's datastore page, and
+# stormcluster (member add/remove on join and release). fastetcd starts once
+# its pair exists (it exits on a missing file and stormd restarts it).
+[[process]]
+name = "stormcert-serving-fastetcd"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "fastetcd",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
+[[process]]
+name = "stormcert-client-apiserver-etcd"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "apiserver-etcd-client", "--cn", "kube-apiserver-etcd-client",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
+[[process]]
+name = "stormcert-client-stormconsole-etcd"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "stormconsole-etcd", "--cn", "stormconsole-etcd",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
+[[process]]
+name = "stormcert-client-stormcluster-etcd"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "stormcluster-etcd", "--cn", "stormcluster-etcd",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
 # The kubelet's serving certificate (#81). Without it the kubelet serves
 # :10250 with a self-signed pair it makes at start (rcgen), which nothing can
 # verify, so the apiserver and every scraper either skip verification or fail.
@@ -5247,7 +5321,12 @@ command = "/usr/bin/kube-apiserver"
 # Cilium's k8s-api-server, CoreDNS's endpoint. Two workarounds for one missing
 # thing, and the next workload would have needed a third.
 args = [
-  "--etcd-servers", "http://127.0.0.1:2379",
+  # fastetcd over mutual TLS (#146): the node CA, and the apiserver's own
+  # client pair (minted below).
+  "--etcd-servers", "https://127.0.0.1:2379",
+  "--etcd-cacert", "/data/stormcert/ca.crt",
+  "--etcd-cert", "/data/stormcert/apiserver-etcd-client.crt",
+  "--etcd-key", "/data/stormcert/apiserver-etcd-client.key",
   "--bind-addr", "0.0.0.0",
   "--advertise-address", "${NODE_IP}",
   "--tls-cert-file", "/data/stormcert/apiserver.crt",
