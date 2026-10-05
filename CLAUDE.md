@@ -134,6 +134,14 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #280 (P0): drivers by PCI ID
+
+- Exists: initramfs modalias passes + mlx4 halves (stormblock#250), stormpump coldplug() + modules-load.d mlx4_en (#211).
+  Done c66000d: modprobe.d softdep mlx4_core post: mlx4_en; golden-stormpump-48a7389895b1 (also ABSENT fix).
+  stormpump#91 (new, P0), #65/#75 raised to P0. server8 consoles all end in UEFI (SOL keepalive lost at
+  stormnic-mlx4): no Linux evidence; asked the master. #280 --after stormpump#91, #75.
+- Also 10-05: #139 closed (stormstorage answers on 11.80); ABSENT default dropped (stormrdp/stormcluster start).
+
 ### 00000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #278 (P1): stormcluster CRDs + identity
 
 - c2044fe: 81-cluster-storm-io-crd.yaml (stormcluster 41ae6a5), 87-stormcluster.yaml (SA + ClusterRole), sa-token mint
