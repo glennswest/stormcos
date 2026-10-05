@@ -1712,6 +1712,10 @@ clone_golden() {
     for i in $(seq 600); do mountpoint -q "$dir" && break; sleep 0.5; done
     mountpoint -q "$dir" || { echo "   $name: the platform did not provide $dir" >&2; return 1; }
     printf '%s\n' "$name" > "$GOLDEN_STATE/$name.owner"
+    # What the staged summary reads, as mkfs_golden writes it (#172: a clone
+    # was otherwise reported as "named in ONLY and not staged").
+    printf '%s\n' "$(echo "$size" | tr 'kmgt' 'KMGT')" > "$STAGE_DIR/$name.size"
+    printf 'clone\n' > "$STAGE_DIR/$name.kind"
     echo "$dir"
 }
 
