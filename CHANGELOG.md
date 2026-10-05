@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-05
+- **fix:** `[data_slab]` 16G (was 8G) in image.toml, 8G (was 2G) in image-storage.toml (#122, P0): the slab reserves each data golden's full size in slots, and with registry-data and kubelet-data at 4 GiB they add up to ~11.5 GiB; compose of 11.83 refused ("needs 4096 slots and the slab has 748 left of 8189"). New `deploy/test/slab-fits.sh` adds the data goldens up against the slab size for both specs at every push
 - **fix:** The node registry has room for pushes (#122, owner chose A): `registry-data`, its blob store and upload staging, is a 4 GiB blank (was 64 MiB, so any image over ~60 MB failed with 507/ENOSPC), like kubelet-data: thin, and on the data slab that grows to the disk at install. Stage check on the staged size
 - **feat:** stormpanel, the graphical node status panel, on tty8 (#229, stormpanel#1): image member `stormpanel` (its binaries golden, mounted at `/p/stormpanel`) and a `50-stormpanel` boot.d unit, a host task (`domain task`, `tty tty8`, `/pallets/stormpanel/bin/stormpanel`): the host's /dev/dri, /dev/kmsg, block devices, /proc, /sys, /run and loopback services are what it reads. Cilium command line 1984 bytes
 - **fix:** The unauthenticated `cadvisor.storm1.g8.lo` route is gone from `85-routes.yaml` (#143): it exposed every node's container and process lists through stormlb with no auth. cadvisor is scraped on :9096; its TLS and bearer auth (cadvisor#4) go into the golden once stormcentral's service goldens can probe health over https (stormcentral#431)

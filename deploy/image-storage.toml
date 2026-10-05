@@ -149,10 +149,11 @@ members = [
 # argument; the short version is that a reinstall replaces the system slab, and
 # what the node wrote must not be in it (#12, stormblock#88).
 #
-# 2G rather than the node image's 8G: no control plane, no datastore and no PVC
-# classes — a storage appliance keeps a record, not a workload's data.
+# 8G rather than the node image's 16G: no control plane, no datastore and no
+# PVC classes. It still holds every data golden's full size in slots
+# (registry-data alone is 4 GiB, #122); deploy/test/slab-fits.sh checks it.
 [data_slab]
-size = "2G"
+size = "8G"
 tier = "hot"
 
   [[data_slab.golden]]

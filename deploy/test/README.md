@@ -62,6 +62,7 @@ mounted filesystem on the node.
 | `timesync.sh` | `deploy/node/timesync.sh` against a stub busybox: the build-date floor, the DHCP-then-fixed servers, the RTC written back on each ntpd hook (#213) |
 | `user-words.sh` | the user-facing docs (README overview, CLUSTER, storage-story, INSTALL-CONFIG, NETWORK-TYPE) say image/container, never golden/CoW outside code spans (#253) |
 | `storage-rbac.sh` | the `storage-admin` / `storage-viewer` ClusterRoles: admin owns `storage.storm.io`, viewer reads it, neither aggregates, no other role in the release writes it (#250) |
+| `slab-fits.sh` | every data golden image.toml (and image-storage.toml) puts in `[data_slab]` fits its size: the slab reserves a blank's full size in slots (#122) |
 | `cmdline-fits.sh` | the kernel command line, as compose writes it for each edition, fits in 2047 bytes; each data/logs mount is one a manifest registers; the stormpump root links pallets/data/logs to p/d/l (#236) |
 | `engine-token.sh` | every release script sends the engine's bearer token, against a stand-in engine that requires it (#89) |
 | `esp-fat.sh` | the release ESP's FAT type matches its cluster count (64 MiB → FAT16 at 4K sectors) and a mismatch is refused (#188) |
