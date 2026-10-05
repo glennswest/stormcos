@@ -192,6 +192,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   `component initramfs --commit 71785d4`.
   **10-03:** harness PASS (modules.dep at the exact path; an initramfs builds). stormcentral's stage dies 2/2 at
   `sync … Link has been severed` on the output device (stormcentral#361, P0, commented). #246 --after it.
+  **Closed 10-05:** dev on 7.2.8 (#361 closed), golden-modules-170e6573915a; initramfs blob-da8964d0160d0fbc built at
+  stormblock f697c28. Now unblocked too: #261/#250/#256 goldens (restage).
 
 ### 0000000000000000000000000000000000000000000000000. 2026-10-03 — #38 (P1): node lifecycle API — waiting on the owner
 
