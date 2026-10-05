@@ -134,6 +134,15 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 00000000000000000000000000000000000000000000000000000000. 2026-10-05 — #264/#265 (P0, master): flowsdn working
+
+- #264 **closed**: flowsdn golden carries flowsdn's deploy/stormcos/manifests (one file), apiserver links 60-flowsdn.yaml
+  via /pallets/flowsdn; stormcos copy + BPF build removed. golden-flowsdn-26c1f90b5d46, golden-rustkube-apiserver-
+  6c97c9197f5e, stormpump b82b55eca24b: master told on #261 to compose/test the flowsdn flavor.
+- #265: kube-proxy DaemonSet (flowsdn only, network-flowsdn/65-kube-proxy.yaml, image fedora, ip_forward + masquerade),
+  fedora + iptables-nft (d1159e6). Agreed on flowsdn#292. Waits on rustkube-node#145 (P0, TLS+token) and
+  stormcentral#379 (P0, fedora stage inputs). Then stage fedora-base+fedora, master retests kube-dns.
+
 ### 0000000000000000000000000000000000000000000000000000000. 2026-10-04 — #261 (P0): flowsdn flavor has no pod network
 
 - stormcentral stages the apiserver only as cilium, so per-edition manifests can't live in edition-built goldens.
