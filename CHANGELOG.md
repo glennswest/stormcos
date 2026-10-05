@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-05
+- **refactor:** flowsdn's manifests have one source, flowsdn's own (#264, P0): the flowsdn golden carries `deploy/stormcos/manifests` (RBAC, config with `egress: stack`, the agent DaemonSet whose `flowsdn install` init writes the CNI plugin and `00-flowsdn.conflist`) from the commit its binaries come from, as `manifests/flowsdn.yaml`; the apiserver golden links `60-flowsdn.yaml` to it through `/pallets/flowsdn`. stormcos's `deploy/manifests/flowsdn/` and the recipe's BPF build are gone: the agent embeds its BPF object. stormcos-owned additions for the edition go in `deploy/manifests/network-flowsdn/`
+
 ### 2026-10-04
 - **docs:** Work plan: test/performance crawl since 2026-10-04 (one new sample, pvetest2 11.79-flowsdn = #261; filed ironrdp-storm#5).
 - **fix:** The flowsdn flavor gets a pod network (#261, P0). (1) The apiserver golden keeps each network's manifests in `network/<type>/` and links them into `manifests.d` through `/pallets/<type>/../..`, which resolves only where that network's golden is mounted, so the cilium flavor applies Cilium's and the flowsdn flavor flowsdn's from one golden (the apiserver container now mounts `/pallets` read-only). (2) New `deploy/manifests/flowsdn/`: namespace and token-less service account, the agent's config (one IPv4 pool, SNO) and CNI conflist, and the agent DaemonSet (`image: flowsdn`), whose busybox init container installs the plugin into the host's `/opt/cni/bin` and the conflist into `/etc/cni/net.d`. (3) The flowsdn golden carries its `local-delivery` BPF object, built from the same tree with flowsdn-bpf's pinned nightly and the official bpf-linker 0.11.1 (SHA-256 checked) fetched onto the build's drive until the build box has them (stormcentral#367). Stage checks for each

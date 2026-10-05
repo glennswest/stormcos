@@ -5288,7 +5288,13 @@ STRICT
                     *)  cp "$_m" "$stage/etc/kubernetes/manifests.d/" ;;
                 esac
             done
-            for _m in "$MANIFESTS_DIR"/flowsdn/*.yaml; do
+            # flowsdn's manifests are flowsdn's (#264): the flowsdn golden
+            # carries them, built from the same commit as its binaries, and
+            # this link resolves only where that golden is mounted.
+            ln -s /pallets/flowsdn/manifests/flowsdn.yaml "$stage/etc/kubernetes/manifests.d/60-flowsdn.yaml"
+            # stormcos's own additions for the flowsdn edition (kube-proxy,
+            # #265) live in network/flowsdn/, linked the same way as Cilium's.
+            for _m in "$MANIFESTS_DIR"/network-flowsdn/*.yaml; do
                 [ -f "$_m" ] || continue
                 _b=$(basename "$_m")
                 cp "$_m" "$stage/etc/kubernetes/network/flowsdn/"
@@ -5521,48 +5527,21 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
     # built, so it can simply be in the right place.
     cp "$(musl_bin "$FLOWSDN_SRC" flowsdn-cni)" "$fsd_stage/opt/cni/bin/flowsdn"
     chmod 755 "$fsd_stage/flowsdn-agent" "$fsd_stage/opt/cni/bin/flowsdn"
-    # The agent's datapath: the `local-delivery` BPF object (#261, #145). The
-    # agent refuses to start without one, and it is built here from the same
-    # tree as the agent, so the two always match.
-    #
-    # It needs flowsdn-bpf's pinned nightly (its own rust-toolchain.toml) with
-    # rust-src, and bpf-linker. The build box has neither yet
-    # (stormcentral#367), so this build fetches both onto its own drive:
-    # rustup's signed channel for the nightly, and bpf-linker's official
-    # release checked against the SHA-256 flowsdn pins
-    # (crates/flowsdn-bpftest/README.md). Nothing is installed on the box.
-    BPFL_SHA=e058a6aecc9e65fa4c977b298a8e4b738424d7629769fd352eed409fb57e16e8
-    BPFL_URL=https://github.com/aya-rs/bpf-linker/releases/download/v0.11.1/bpf-linker-x86_64-unknown-linux-musl.tar.zst
-    BPF_NIGHTLY=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$FLOWSDN_SRC/crates/flowsdn-bpf/rust-toolchain.toml")
-    bpf_tools="$BUILD/flowsdn-bpf-tools"
-    mkdir -p "$bpf_tools/bin"
-    if ! command -v bpf-linker > /dev/null 2>&1; then
-        curl -fsSL "$BPFL_URL" -o "$bpf_tools/bpf-linker.tar.zst" \
-            || { echo "   ERROR: cannot fetch bpf-linker from $BPFL_URL" >&2; exit 1; }
-        echo "$BPFL_SHA  $bpf_tools/bpf-linker.tar.zst" | sha256sum -c --quiet - \
-            || { echo "   ERROR: bpf-linker archive does not match the pinned SHA-256" >&2; exit 1; }
-        tar --zstd -xf "$bpf_tools/bpf-linker.tar.zst" -C "$bpf_tools/bin"
-        _bl=$(find "$bpf_tools/bin" -type f -name bpf-linker | head -1)
-        [ -n "$_bl" ] && [ "$_bl" != "$bpf_tools/bin/bpf-linker" ] && mv "$_bl" "$bpf_tools/bin/bpf-linker"
-        chmod 755 "$bpf_tools/bin/bpf-linker"
-    fi
-    if ! ( cd "$FLOWSDN_SRC/crates/flowsdn-bpf" \
-           && export RUSTUP_HOME="$bpf_tools/rustup" \
-           && export PATH="$bpf_tools/bin:$PATH" \
-           && rustup toolchain install "$BPF_NIGHTLY" --profile minimal -c rust-src > "$bpf_tools/toolchain.log" 2>&1 \
-           && CARGO_TARGET_BPFEL_UNKNOWN_NONE_RUSTFLAGS='-C debuginfo=2 -C link-arg=--btf' \
-              rustup run "$BPF_NIGHTLY" cargo build --target bpfel-unknown-none -Z build-std=core \
-                  --release --locked --bin local-delivery --target-dir "$bpf_tools/target" ) \
-           > "$bpf_tools/build.log" 2>&1; then
-        # On stdout: a staged build's stderr carries only the platform's
-        # protocol, so this is where anyone reading the log will look.
-        echo "   ERROR: flowsdn's BPF object did not build:"
-        tail -n 15 "$bpf_tools/toolchain.log" "$bpf_tools/build.log" 2>&1 | sed 's/^/     /'
-        exit 1
-    fi
-    mkdir -p "$fsd_stage/bpf"
-    cp "$bpf_tools/target/bpfel-unknown-none/release/local-delivery" "$fsd_stage/bpf/local-delivery"
-    echo "   flowsdn: BPF object local-delivery ($(stat -c %s "$fsd_stage/bpf/local-delivery") bytes, $BPF_NIGHTLY, bpf-linker 0.11.1)"
+    # flowsdn's own manifests for this edition (#264): RBAC, its config
+    # (egress: stack) and the agent DaemonSet, from deploy/stormcos/manifests
+    # at the same commit as the binaries, so the two always match. The agent
+    # embeds its BPF object, and its `install` writes the CNI plugin and
+    # 00-flowsdn.conflist. One file, in order, so the apiserver's single link
+    # to it never goes stale when flowsdn renames one.
+    _fm="$FLOWSDN_SRC/deploy/stormcos/manifests"
+    ls "$_fm"/*.yaml > /dev/null 2>&1 || { echo "   ERROR: no manifests at $_fm" >&2; exit 1; }
+    mkdir -p "$fsd_stage/manifests"
+    for _f in $(ls "$_fm"/*.yaml | LC_ALL=C sort); do
+        printf -- '---\n# from flowsdn deploy/stormcos/manifests/%s\n' "$(basename "$_f")"
+        cat "$_f"
+        echo
+    done > "$fsd_stage/manifests/flowsdn.yaml"
+    echo "   flowsdn: manifests $(ls "$_fm"/*.yaml | xargs -n1 basename | tr '\n' ' ')"
     # Named for what it is.
     #
     # This was briefly named `cilium`, so that every mount path, manifest and

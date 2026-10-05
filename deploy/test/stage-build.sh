@@ -298,9 +298,12 @@ case " $ONLY " in *" flowsdn "*)
             || fail "flowsdn: $b is dynamically linked (#171)"
     done
     echo "   flowsdn: agent $(stat -c %s "$OUT/flowsdn/flowsdn-agent") B, cni $(stat -c %s "$OUT/flowsdn/opt/cni/bin/flowsdn") B, both static"
-    # Its datapath: an ELF whose machine is BPF (247), little-endian (#261).
-    python3 -c 'import sys,struct; d=open(sys.argv[1],"rb").read(20); sys.exit(0 if d[:4]==b"\x7fELF" and d[5]==1 and struct.unpack("<H",d[18:20])[0]==247 else 1)' "$OUT/flowsdn/bpf/local-delivery" \
-        || fail "flowsdn: no BPF object at /bpf/local-delivery (#261)"
+    # flowsdn's own manifests ride in its golden (#264): the agent DaemonSet,
+    # and the config with egress: stack (Services through the host, #265).
+    fm="$OUT/flowsdn/manifests/flowsdn.yaml"
+    grep -q '^kind: DaemonSet' "$fm" && grep -q '"egress": "stack"' "$fm" \
+        || fail "flowsdn: no manifests/flowsdn.yaml with the agent DaemonSet and egress: stack (#264)"
+    echo "   flowsdn: manifests/flowsdn.yaml, $(grep -c '^kind:' "$fm") objects"
 esac
 case " $ONLY " in *" fastetcd "*)
     # Metrics readable off the node (#242): the golden's own argv, run in a
@@ -345,6 +348,10 @@ def applied(present):
     shutil.copytree(os.path.join(g, "etc/kubernetes/network"), os.path.join(root, "etc/kubernetes/network"))
     for n in present:
         os.makedirs(os.path.join(root, "pallets", n))
+    # The flowsdn golden carries flowsdn's own manifests (#264).
+    if "flowsdn" in present:
+        os.makedirs(os.path.join(root, "pallets/flowsdn/manifests"))
+        open(os.path.join(root, "pallets/flowsdn/manifests/flowsdn.yaml"), "w").write("kind: DaemonSet\n")
     out = set()
     for name in os.listdir(md):
         p = os.path.join(md, name)
@@ -360,8 +367,8 @@ def applied(present):
     shutil.rmtree(root)
     return out
 cil, fsd = applied(["cilium"]), applied(["flowsdn"])
-assert "60-cilium-agent.yaml" in cil and "60-flowsdn-agent.yaml" not in cil, sorted(cil)
-assert "60-flowsdn-agent.yaml" in fsd and not any("cilium" in n or "hubble" in n for n in fsd), sorted(fsd)
+assert "60-cilium-agent.yaml" in cil and "60-flowsdn.yaml" not in cil, sorted(cil)
+assert "60-flowsdn.yaml" in fsd and not any("cilium" in n or "hubble" in n for n in fsd), sorted(fsd)
 assert "80-coredns.yaml" in cil and "80-coredns.yaml" in fsd
 print(f"   apiserver manifests: cilium flavor applies {len(cil)}, flowsdn flavor {len(fsd)} (no cilium/hubble)")
 PY
