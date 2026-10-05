@@ -2064,6 +2064,23 @@ done
 # The script says what it does and why: deploy/node/boot-ok.sh.
 mkdir -p "$MNT/usr/libexec/stormcos"
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/boot-ok.sh" "$MNT/usr/libexec/stormcos/boot-ok"
+# The node status panel on tty8, Alt-F8 (#229, stormpanel#1, stormpump#81's
+# final layout). A host task, not a container: it draws on the GPU through
+# /dev/dri (simpledrm on the X9 blades), logs to /dev/kmsg because its stderr
+# is the VT, reads SMART through /dev/nvme* and /dev/sd*, and reads the node's
+# own state (/proc, /sys incl. efivars, /etc/stormcos, /run/stormpump,
+# /run/stormblock, /data/stormcert) and its loopback services (stormblock
+# :9090, stormcluster :9102, cilium :9879, the apiserver :6443) — all of
+# which PID 1's own root has. The binary comes from the stormpanel golden,
+# mounted at /pallets/stormpanel. It switches VTs itself (VT_PROCESS);
+# stormpump only gives it tty8 and restarts it if it exits.
+cat > "$MNT/etc/stormpump/boot.d/50-stormpanel" << 'UNIT'
+spec    stormpanel
+  domain    task
+  tty       tty8
+  argv      /pallets/stormpanel/bin/stormpanel
+start   stormpanel
+UNIT
 cat > "$MNT/etc/stormpump/boot.d/90-boot-ok" << 'UNIT'
 # Mark the booted pallet successful once the node is healthy (#130). Last,
 # because it waits on the node rather than anything waiting on it. It sleeps

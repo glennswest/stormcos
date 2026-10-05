@@ -178,6 +178,11 @@ case " $ONLY " in *" stormpump "*)
         [ "$(readlink "$OUT/stormpump/${l%%:*}")" = "${l#*:}" ] && [ -d "$OUT/stormpump/${l#*:}" ] \
             || fail "stormpump: /${l%%:*} is not a link to ${l#*:} (#236)"
     done
+    # The node status panel on tty8, a host task from its golden (#229).
+    sp=$(golden_cat stormpump ./etc/stormpump/boot.d/50-stormpanel)
+    grep -q '^  domain    task$' <<< "$sp" && grep -q '^  tty       tty8$' <<< "$sp" \
+        && grep -q '^  argv      /pallets/stormpanel/bin/stormpanel$' <<< "$sp" && grep -q '^start   stormpanel$' <<< "$sp" \
+        || fail "stormpump: no stormpanel task on tty8 (#229)"
     # fastetcd and the console see tier-0 for fastetcd's mutual TLS (#146).
     golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     stormcertdata /etc/stormcert ro$' \
         || fail "stormpump: fastetcd does not mount tier-0 read-only (#146)"
