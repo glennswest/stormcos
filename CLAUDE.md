@@ -134,6 +134,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 0000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #143 (P1): cadvisor route
+
+- f1e11c9: cadvisor HTTPRoute dropped (no DNS record; wildcard only). TLS+bearer in the golden waits on
+  stormcentral#431 (P1, https liveness for service goldens). #143 --after it.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #146 (P1): fastetcd mTLS
 
 - bf15180: fastetcd https + client-cert-auth (tier-0 ro at /etc/stormcert), mints (serving fastetcd; clients apiserver,
