@@ -31,6 +31,12 @@ SETS = {
     ],
 }
 
+# What an optional set may depend on besides the core. A machine that carries
+# `wireless` (a laptop) carries `gpu` too, so wireless may need gpu (AMD's audio
+# co-processor sits on amdgpu); an AI server carries gpu without wireless, so
+# gpu must never need wireless.
+MAY_NEED = {("wireless", "gpu")}
+
 def main(tree, dry=False):
     deps = {}
     for line in open(os.path.join(tree, "modules.dep")):
@@ -54,6 +60,8 @@ def main(tree, dry=False):
                 if cross_only and home is None:
                     continue
                 for d in ds:
+                    if d in want and home is not None and (home, want[d]) in MAY_NEED:
+                        continue
                     if d in want and (home is None or want[d] != home):
                         kept[d] = f"needed by {mod}"
                         del want[d]
@@ -76,6 +84,9 @@ def main(tree, dry=False):
             if mod in want or mod in kept:
                 continue
             sets = {want[d] for d in ds if d in want}
+            # A module needing both goes with the set that may need the other.
+            if sets == {"gpu", "wireless"}:
+                sets = {"wireless"}
             if len(sets) != 1 or any(r not in want for r in rdeps.get(mod, ())):
                 continue
             want[mod] = joined[mod] = sets.pop()

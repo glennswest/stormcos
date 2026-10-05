@@ -4441,7 +4441,7 @@ d = json.load(open(sys.argv[1]))
 n = lambda ms: ", ".join(sorted({os.path.basename(m).split(".ko")[0] for m in ms})[:20])
 print(f"   split: {d['total']} modules; " + ", ".join(f"{k} {v}" for k, v in d["moved"].items()) + " moved")
 print(f"   split: joined their set ({len(d['joined'])}): {n(d['joined'])}")
-print(f"   split: kept in the core for its own dependencies ({len(d['kept'])}): {n(d['kept'])}")
+print(f"   split: kept in the core for its own dependencies ({len(d['kept'])}): " + "; ".join(f"{os.path.basename(k).split('.ko')[0]} ({os.path.basename(v.split()[-1]).split('.ko')[0]})" for k, v in list(d["kept"].items())[:20]))
 PY
 MODCORE="$MODSPLIT/lib/modules/$KVER"
 OPT_GPU=/usr/lib/kernel-gpu

@@ -283,6 +283,9 @@ core = os.path.join(out, "modules/lib/modules", kv)
 bad = []
 for line in open(os.path.join(core, "modules.dep")):
     mod, _, rest = line.partition(":")
+    # An AI server carries gpu without wireless: gpu may need only the core.
+    if mod.startswith("extra/gpu/"):
+        bad += [f"{mod} needs {d}" for d in rest.split() if d.startswith("extra/wireless/")]
     if mod.startswith("extra/"):
         continue
     if not os.path.exists(os.path.join(core, mod)):
