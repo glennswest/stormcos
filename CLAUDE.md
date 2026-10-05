@@ -146,6 +146,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - #261 10-05: 11.80-flowsdn was composed with the pre-#264 goldens (flowsdn 600aa332b66d, apiserver 78b0da695e16).
   Told master: compose with flowsdn 84a7153fcfd0 (flowsdn@26b7aea, egress fix) + apiserver 6c97c9197f5e. Closes on
   the master's pod-network result.
+- 10-05 later: kube-proxy reverted (6e21cbe), apiserver golden-rustkube-apiserver-1d821b26e89f posted on #261 for the
+  master. #265 --after flowsdn#292; rustkube-node#145 → P3; stormcentral#379 → P1 (still blocks #256).
 
 ### 0000000000000000000000000000000000000000000000000000000. 2026-10-04 — #261 (P0): flowsdn flavor has no pod network
 
