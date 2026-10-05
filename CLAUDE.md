@@ -134,6 +134,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #122 (P0): registry-data 4 GiB
+
+- Owner chose A. d3aa3ef: registry-data blank 4G; stage PASS; golden-registry-data-67636bc8d7d8 (#292). `shipped`.
+  Upgraded nodes keep their 64 MiB clone (option B would grow it).
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #229: stormpanel on tty8
 
 - edc22c1: member stormpanel (/p/stormpanel), 50-stormpanel host task on tty8; stage PASS (21 start lines), cmdline
