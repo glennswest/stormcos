@@ -3016,6 +3016,10 @@ spec    stormcluster
   # role` (and env.d/<spec>) there, atomically, and stormpump follows it
   # (stormpump#88).
   mount     nodestate /state
+  # The engine's token (#283, stormcluster#16): it keeps this node's forge
+  # mode to the owner's rule through 127.0.0.1:9090/api/v1/forge, and lists
+  # volumes before a release. Read-only, as for every engine caller (#104).
+  mount     sbrun /run/stormblock ro
   # The release and edition it announces: build-manifest.tsv and the release
   # manifest. Missing, those fields are left out and nothing breaks.
   mount     stormcosetc /etc/stormcos ro
