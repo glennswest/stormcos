@@ -2563,18 +2563,21 @@ UNIT
 # each waits for what it needs rather than racing it. Without those a boot
 # would be three crash loops that eventually settle, which works and is
 # unreadable.
-case "$PROFILE" in
-  sno|storage|bastion)
-    cat >> "$MNT/etc/stormpump/boot.d/30-kube" << 'UNIT'
+#
+# **By role, on every profile (#38, #282).** The node's role is no longer
+# baked into the image: stormpump reads `[cluster] role` from
+# /state/config/stormcos.toml (absent means sno) and runs only the lines whose
+# `roles=` hold, starting and stopping them live when stormcluster changes the
+# role (stormpump#88). An sno or a master runs its own control plane; a worker
+# runs the kubelet alone and reaches the cluster through its endpoint.
+cat >> "$MNT/etc/stormpump/boot.d/30-kube" << 'UNIT'
 
-start   fastetcd
-start   rustkube-apiserver
-start   rustkube-controller-manager
-start   rustkube-scheduler
+start   fastetcd                     roles=sno,master
+start   rustkube-apiserver           roles=sno,master
+start   rustkube-controller-manager  roles=sno,master
+start   rustkube-scheduler           roles=sno,master
 start   rustkube-node
 UNIT
-    ;;
-esac
 
 # A storage node registers tainted, so nothing schedules onto it without an
 # explicit toleration. This is the line that means "no user containers, no user
@@ -2979,8 +2982,17 @@ spec    stormcluster
   mount     stormcdata /var/lib/stormcluster
   mount     stormclogs /var/log/stormd
   # The node CA: its pin is the cluster id while the node is an sno, and the
-  # CA its kube and stormcert clients verify against.
-  mount     stormcertdata /data/stormcert ro
+  # CA its kube and stormcert clients verify against. Read-write (#38, #282):
+  # a join runs `stormcert-agent csr`/`adopt` into tier-0, and a release runs
+  # `leave` + `init` on it.
+  mount     stormcertdata /data/stormcert
+  # stormcert-agent itself, from the apiserver golden where it ships:
+  # /opt/rustkube-apiserver/usr/bin/stormcert-agent (stormcluster#21).
+  mount     kapi /opt/rustkube-apiserver ro
+  # The node's own declaration, read-write: stormcluster writes `[cluster]
+  # role` (and env.d/<spec>) there, atomically, and stormpump follows it
+  # (stormpump#88).
+  mount     nodestate /state
   # The release and edition it announces: build-manifest.tsv and the release
   # manifest. Missing, those fields are left out and nothing breaks.
   mount     stormcosetc /etc/stormcos ro

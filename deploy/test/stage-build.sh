@@ -178,6 +178,13 @@ case " $ONLY " in *" stormpump "*)
         [ "$(readlink "$OUT/stormpump/${l%%:*}")" = "${l#*:}" ] && [ -d "$OUT/stormpump/${l#*:}" ] \
             || fail "stormpump: /${l%%:*} is not a link to ${l#*:} (#236)"
     done
+    # The control plane starts by role on every profile (#38, #282, stormpump#88).
+    for s in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; do
+        golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -qE "^start +$s +roles=sno,master$" \
+            || fail "stormpump: $s does not start by role (#282)"
+    done
+    golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -qE '^start +rustkube-node$' \
+        || fail "stormpump: the kubelet does not start on every role (#282)"
     golden_cat stormpump ./etc/stormpump/boot.d/15-stormcert | grep -q '^volume  stormcertdata' \
         || fail "stormpump: no 15-stormcert unit"
     # install-config's applied files reach the login container and the
@@ -203,7 +210,11 @@ case " $ONLY " in *" stormpump "*)
         ! grep -q '^start   stormcluster$' <<< "$svc40" || fail "stormcluster: started though ABSENT names it (#217)" ;;
     *)
         sc=$(awk '/^spec    stormcluster/{f=1} f&&/^  argv/{exit} f' <<< "$svc40")
-        grep -q '^  mount     stormcertdata /data/stormcert ro$' <<< "$sc" || fail "stormcluster: no read-only /data/stormcert (#210)"
+        # The lifecycle's node side (#38, #282): tier-0 and /state writable,
+        # stormcert-agent in reach.
+        grep -q '^  mount     stormcertdata /data/stormcert$' <<< "$sc" || fail "stormcluster: /data/stormcert is not read-write (#282)"
+        grep -q '^  mount     nodestate /state$' <<< "$sc" || fail "stormcluster: /state is not read-write (#282)"
+        grep -q '^  mount     kapi /opt/rustkube-apiserver ro$' <<< "$sc" || fail "stormcluster: no stormcert-agent in reach (#282)"
         grep -q '^  mount     stormcosrel /etc/stormcos/release ro$' <<< "$sc" || fail "stormcluster: no release manifest (#210)"
         grep -q '^  profile   host$' <<< "$sc" || fail "stormcluster: not on the host network (#210)"
         grep -q '^start   stormcluster$' <<< "$svc40" || fail "stormcluster: not started (#210)" ;;

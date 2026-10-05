@@ -19,7 +19,10 @@ way. stormcluster reconciles them, on the masters for the cluster and on each
 node for that node's own part (stormcluster#12). `sc` is the command line and
 stormconsole the UI, both through the apiserver. The node acts through PID 1
 (stormpump#88): start lines chosen by its role at boot, and the control plane
-started and stopped at runtime. The CRDs ship in the apiserver's manifests
+started and stopped at runtime: 30-kube's control-plane lines carry
+`roles=sno,master` on every profile, and stormcluster writes `[cluster] role`
+into `/state/config/stormcos.toml` (mounted read-write, with tier-0 and
+`stormcert-agent` in reach; #282). The CRDs ship in the apiserver's manifests
 (`81-cluster-storm-io-crd.yaml`), and stormcluster reaches the node's apiserver
 as `kube-system/stormcluster` (`87-stormcluster.yaml`, its token minted into
 `/data/stormcert/stormcluster.token`; #278).
