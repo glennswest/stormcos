@@ -140,6 +140,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   sends DNS 192.168.31.252 (the API's `dns: null` is a different field), so PTR → stormblock1 should work even without
   microdns#14. Doing: `component stage stormblock` at head (golden + initramfs), BOOT.md. Live check (Node stormblock1
   on the Dell) = master's release + install.
+  **Done 10-05:** golden-stormblock-e0fa3ba8c191 (#168) + initramfs blob-8aaab5eba650c099 at stormblock@08b6d72; `shipped`.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #122 (P0): registry-data 4 GiB
 
