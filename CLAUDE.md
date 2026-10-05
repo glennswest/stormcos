@@ -134,6 +134,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #273 (P1): prototype forge on server8
+
+- Owner: forge on by default in every SNO, no modifications. Not implemented in stormblock (#272 = API only; a baked
+  [nvmeof] would 409 the off switch). Filed stormblock#287 (P1, default on unless persisted off) and stormcentral#416
+  (P1, second forge target: build/compose/boot/measure, auth to server8's engine). stormcos builds nothing; #273
+  --after both. Install of server8 = master.
+
 ### 00000000000000000000000000000000000000000000000000000000000. 2026-10-05 — P0s from the master: #171 B, #261 coredns loop
 
 - #261 reopened: coredns "Loop (127.0.0.1->127.0.0.1:53)" = stormcoredns's loop plugin counting its own retried probe
