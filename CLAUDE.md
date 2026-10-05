@@ -143,6 +143,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   repos), runtime closure 44 files/15 RPMs (runtime-rpms.txt), nft; manifests-kubernetes. Stage PASS (agent and nft
   start in own root). Doing: apiserver stage + goldens flowsdn, rustkube-apiserver; then tell the master on #261.
   Not done: arm64, live Kubernetes HTTPS (master's install).
+  **10-05:** goldens flowsdn 4e9e3f0bc876, apiserver 4f41518ea7f0 (flowsdn flavor 9 manifests); picks on #261; #171
+  and #261 `shipped` (close on the master's install).
 
 ### 0000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #254 (P1): module images split
 
