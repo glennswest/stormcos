@@ -142,6 +142,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - #265: kube-proxy DaemonSet (flowsdn only, network-flowsdn/65-kube-proxy.yaml, image fedora, ip_forward + masquerade),
   fedora + iptables-nft (d1159e6). Agreed on flowsdn#292. Waits on rustkube-node#145 (P0, TLS+token) and
   stormcentral#379 (P0, fedora stage inputs). Then stage fedora-base+fedora, master retests kube-dns.
+- #261 10-05: 11.80-flowsdn was composed with the pre-#264 goldens (flowsdn 600aa332b66d, apiserver 78b0da695e16).
+  Told master: compose with flowsdn 84a7153fcfd0 (flowsdn@26b7aea, egress fix) + apiserver 6c97c9197f5e. Closes on
+  the master's pod-network result.
 
 ### 0000000000000000000000000000000000000000000000000000000. 2026-10-04 — #261 (P0): flowsdn flavor has no pod network
 
