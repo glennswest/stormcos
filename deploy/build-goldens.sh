@@ -4923,7 +4923,7 @@ FE_IN="$STAGE_IN/fastetcd/usr/bin/fastetcd"
       -p iron-bootstrap --bin iron-bootstrap ) > "$TMPDIR/build-irondirectory.log" 2>&1 || {
     echo "   irondirectory: the daemons did not build:"; tail -n 15 "$TMPDIR/build-irondirectory.log" | sed 's/^/     /'; exit 1; }
 IRON_R="$(target_dir "$IRONDIRECTORY_SRC")/release"
-GOLDEN_KEY="irondirectory $(git -C "$IRONDIRECTORY_SRC" rev-parse --short=12 HEAD) fastetcd $(sha256sum < "$FE_IN" | cut -c1-16) fedora $FEDORA_RELEASE@$(recipe_at $LINENO)"
+GOLDEN_KEY="irondirectory@$(git -C "$IRONDIRECTORY_SRC" rev-parse --short=12 HEAD) fastetcd $(sha256sum < "$FE_IN" | cut -c1-16) fedora $FEDORA_RELEASE@$(recipe_at $LINENO)"
 if ! golden_unchanged irondirectory "$GOLDEN_KEY"; then
 MNT=$(clone_golden irondirectory 192M fips-base) || exit 1
 [ -f "$MNT/usr/lib64/ossl-modules/fips.so" ] || { echo "   irondirectory: the clone is not fips-base" >&2; exit 1; }
