@@ -5352,6 +5352,13 @@ args = [
   "--advertise-address", "${NODE_IP}",
   "--tls-cert-file", "/data/stormcert/apiserver.crt",
   "--tls-private-key-file", "/data/stormcert/apiserver.key",
+  # install-config's apiToken (#256, #82): stormpump writes it at first boot
+  # as /state/config/token-auth.csv (`<token>,system:admin,system:admin,
+  # "system:masters"`), the admin bearer storminstall hands to sc and the
+  # console. The file may be absent; rustkube re-reads it every 5 s, so a
+  # first-boot write, a rotation or a removal applies without a restart
+  # (rustkube#188). /state is mounted read-only in this container.
+  "--token-auth-file", "/state/config/token-auth.csv",
   "--service-account-signing-key-file", "/data/stormcert/sa-token.key",
   "--service-account-key-file", "/data/stormcert/sa-token.pub",
   # Ask for a client certificate and verify it against the node CA (#76).

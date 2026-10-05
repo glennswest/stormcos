@@ -513,6 +513,9 @@ assert not any("kube-proxy" in n for n in fsd | cil), (sorted(fsd), sorted(cil))
 assert "80-coredns.yaml" in cil and "80-coredns.yaml" in fsd
 print(f"   apiserver manifests: cilium flavor applies {len(cil)}, flowsdn flavor {len(fsd)} (no cilium/hubble)")
 PY
+    # install-config's apiToken as a static admin bearer (#256, rustkube#188).
+    golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '"--token-auth-file", "/state/config/token-auth.csv"' \
+        || fail "rustkube-apiserver: no --token-auth-file for install-config's apiToken (#256)"
     # fastetcd over mutual TLS (#146): the pairs are minted, and the apiserver
     # dials https with its own.
     acfg=$(golden_cat rustkube-apiserver ./etc/stormd/config.toml)
