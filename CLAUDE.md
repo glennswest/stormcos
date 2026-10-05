@@ -148,6 +148,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   Done c66000d: modprobe.d softdep mlx4_core post: mlx4_en; golden-stormpump-48a7389895b1 (also ABSENT fix).
   stormpump#91 (new, P0), #65/#75 raised to P0. server8 consoles all end in UEFI (SOL keepalive lost at
   stormnic-mlx4): no Linux evidence; asked the master. #280 --after stormpump#91, #75.
+  **10-05 later:** stormpump#91/#65/#75 closed; golden-stormpump-e7f5eb32a606 (stormpump@82a5cea) posted on #280;
+  `shipped` (closes on server8's install). #172 closed (recipes verified; platform = stormcentral#78).
 - Also 10-05: #139 closed (stormstorage answers on 11.80); ABSENT default dropped (stormrdp/stormcluster start).
 
 ### 00000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #278 (P1): stormcluster CRDs + identity
