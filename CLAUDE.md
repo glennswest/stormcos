@@ -138,6 +138,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Owner chose A. d3aa3ef: registry-data blank 4G; stage PASS; golden-registry-data-67636bc8d7d8 (#292). `shipped`.
   Upgraded nodes keep their 64 MiB clone (option B would grow it).
+  **Reopened 10-05:** compose 11.83 refused — slab reserves full sizes; [data_slab] 16G (storage 8G), slab-fits.sh;
+  c426ac4; golden-stormpump-31038dc3bbad sealed; master told on #122.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #229: stormpanel on tty8
 
