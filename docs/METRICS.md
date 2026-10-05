@@ -30,7 +30,7 @@ endpoint behind a token counts as **guarded**; given `KUBELET_TOKEN` or
 | console | stormconsole `:9094/metrics` | **200 with HTML** | stormconsole#41 |
 | every service's supervisor | stormd, port+100 (`:9192` …, stormlb `:180`, stormimds `:8269`) | ok | — |
 | stormd: stormrdp, stormcluster | `:9201`, `:9202` | not in a release yet (their goldens wait on compose reading a current spec) | stormcentral#86 |
-| stormd: stormstorage, stormipmi | `:9193`, `:9197` | **no answer** | #139 |
+| stormd: stormstorage, stormipmi | `:9193`, `:9197` | stormstorage ok (11.80, after stormpump#54); stormipmi only on a bastion (`PROFILE=bastion`) | — |
 
 kube-proxy has no level: Cilium replaces it (`kube-proxy-replacement: 'true'`).
 

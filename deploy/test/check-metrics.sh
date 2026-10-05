@@ -32,14 +32,14 @@ network: hubble                | http://$NODE:9965/metrics                | open
 network: stormlb               | http://$NODE:80/metrics                  | open    | stormlb#12
 console (stormconsole)         | http://$NODE:9094/metrics                | open    | stormconsole#41
 stormd: stormdrive             | http://$NODE:9192/metrics                | open    | -
-stormd: stormstorage           | http://$NODE:9193/metrics                | open    | stormcos#139
+stormd: stormstorage           | http://$NODE:9193/metrics                | open    | -
 stormd: stormconsole           | http://$NODE:9194/metrics                | open    | -
 stormd: stormvm                | http://$NODE:9195/metrics                | open    | -
 stormd: cadvisor               | http://$NODE:9196/metrics                | open    | -
 stormd: vmimages               | http://$NODE:9199/metrics                | open    | -
 stormd: stormlb                | http://$NODE:180/metrics                 | open    | -
 stormd: stormimds              | http://$NODE:8269/metrics                | open    | -
-stormd: stormipmi              | http://$NODE:9197/metrics                | open    | stormcos#139
+stormd: stormipmi (bastion)    | http://$NODE:9197/metrics                | bastion | -
 stormd: stormrdp               | http://$NODE:9201/metrics                | open    | stormcentral#86
 stormd: stormcluster           | http://$NODE:9202/metrics                | open    | stormcentral#86
 "
@@ -51,6 +51,12 @@ body=$(mktemp -p "${TMPDIR:-$PWD}")
 trap 'rm -f "$body"' EXIT
 while IFS='|' read -r level url auth owner; do
     level=$(echo $level); url=$(echo $url); auth=$(echo $auth); owner=$(echo $owner)
+    # stormipmi starts only on a bastion (PROFILE=bastion, #90): an SNO has no
+    # such listener, which is not a gap. BASTION=1 probes it.
+    if [ "$auth" = bastion ]; then
+        [ -n "${BASTION:-}" ] || continue
+        auth=open
+    fi
     [ -n "$url" ] || continue
     hdr=()
     case "$auth" in
