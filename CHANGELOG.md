@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-05
+- **feat:** ClusterIPs in the flowsdn edition (#265, P0): until flowsdn's own service datapath (flowsdn#292), rustkube-node's kube-proxy runs there as a DaemonSet (`deploy/manifests/network-flowsdn/65-kube-proxy.yaml`, linked through `/pallets/flowsdn`, so the cilium edition never gets it): image `fedora`, the node's static kube-proxy from `/pallets/rustkube-node/usr/bin`, a ServiceAccount with read-only RBAC on services/endpoints/endpointslices/nodes, and a start script that sets `net.ipv4.ip_forward=1` and masquerades the pod CIDR off-node. The fedora image gains `iptables-nft`. kube-proxy itself needs the node CA and a token: rustkube-node#145 (P0)
 - **refactor:** flowsdn's manifests have one source, flowsdn's own (#264, P0): the flowsdn golden carries `deploy/stormcos/manifests` (RBAC, config with `egress: stack`, the agent DaemonSet whose `flowsdn install` init writes the CNI plugin and `00-flowsdn.conflist`) from the commit its binaries come from, as `manifests/flowsdn.yaml`; the apiserver golden links `60-flowsdn.yaml` to it through `/pallets/flowsdn`. stormcos's `deploy/manifests/flowsdn/` and the recipe's BPF build are gone: the agent embeds its BPF object. stormcos-owned additions for the edition go in `deploy/manifests/network-flowsdn/`
 
 ### 2026-10-04

@@ -1,0 +1,115 @@
+# kube-proxy, in the flowsdn edition only (stormcos#265). flowsdn has no
+# service datapath until its milestone 2 (flowsdn#292); until then ClusterIPs
+# (kubernetes 10.96.0.1, kube-dns 10.96.0.10) are rustkube-node's kube-proxy's,
+# as iptables rules on the node. flowsdn's config sends anything that is not a
+# local pod to the host stack (`egress: stack`), which is where these rules are.
+#
+# Linked into the apiserver's manifests.d through /pallets/flowsdn/../.., so it
+# is applied only where the flowsdn golden is mounted. The cilium edition has
+# no kube-proxy: Cilium replaces it.
+#
+# The image is `fedora` (the node's Fedora userland: iptables-nft and sysctl);
+# the binary is the node's own, static, from the rustkube-node golden.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-proxy
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:kube-proxy
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["services", "endpoints", "nodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:kube-proxy
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:kube-proxy
+subjects:
+  - kind: ServiceAccount
+    name: kube-proxy
+    namespace: kube-system
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: kube-proxy
+  namespace: kube-system
+  labels:
+    k8s-app: kube-proxy
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  selector:
+    matchLabels:
+      k8s-app: kube-proxy
+  template:
+    metadata:
+      labels:
+        k8s-app: kube-proxy
+    spec:
+      serviceAccountName: kube-proxy
+      hostNetwork: true
+      priorityClassName: system-node-critical
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: kube-proxy
+          image: fedora
+          # The node's forwarding and the pod network's way out, then the
+          # proxy. hostNetwork, so these are the node's own settings. Both are
+          # idempotent: a restart adds nothing twice.
+          #  - ip_forward: a ClusterIP DNATed to a pod, and any pod traffic
+          #    leaving the node, is forwarded by the host.
+          #  - masquerade the pod CIDR (flowsdn's pool) to anything outside it.
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              sysctl -w net.ipv4.ip_forward=1
+              iptables -t nat -C POSTROUTING -s 10.244.0.0/24 ! -d 10.244.0.0/24 -j MASQUERADE 2>/dev/null \
+                || iptables -t nat -A POSTROUTING -s 10.244.0.0/24 ! -d 10.244.0.0/24 -j MASQUERADE
+              exec /kube-proxy/kube-proxy --apiserver "https://${NODE_IP}:6443" --node-name "${NODE_NAME}"
+          env:
+            - name: NODE_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: kube-proxy-bin
+              mountPath: /kube-proxy
+              readOnly: true
+            - name: xtables-lock
+              mountPath: /run/xtables.lock
+      volumes:
+        - name: kube-proxy-bin
+          hostPath:
+            path: /pallets/rustkube-node/usr/bin
+            type: Directory
+        - name: xtables-lock
+          hostPath:
+            path: /run/xtables.lock
+            type: FileOrCreate

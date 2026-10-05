@@ -369,6 +369,8 @@ def applied(present):
 cil, fsd = applied(["cilium"]), applied(["flowsdn"])
 assert "60-cilium-agent.yaml" in cil and "60-flowsdn.yaml" not in cil, sorted(cil)
 assert "60-flowsdn.yaml" in fsd and not any("cilium" in n or "hubble" in n for n in fsd), sorted(fsd)
+# kube-proxy serves ClusterIPs in the flowsdn edition only; Cilium replaces it (#265).
+assert "65-kube-proxy.yaml" in fsd and "65-kube-proxy.yaml" not in cil, (sorted(fsd), sorted(cil))
 assert "80-coredns.yaml" in cil and "80-coredns.yaml" in fsd
 print(f"   apiserver manifests: cilium flavor applies {len(cil)}, flowsdn flavor {len(fsd)} (no cilium/hubble)")
 PY

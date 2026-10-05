@@ -3151,7 +3151,10 @@ FEDORA_RELEASE="${FEDORA_RELEASE:-43}"
 FEDORA_PACKAGES="fedora-release bash coreutils findutils grep sed gawk tar gzip \
     vim-minimal shadow-utils util-linux less hostname which ncurses \
     openssh-server openssh-clients iproute procps-ng curl iputils \
-    kmod pciutils ethtool net-tools mstflint dnf5"
+    kmod pciutils ethtool net-tools mstflint dnf5 iptables-nft"
+# iptables-nft: kube-proxy runs in this image in the flowsdn edition, where it
+# programs ClusterIPs as iptables rules (#265); it is also the obvious tool in
+# the login container for looking at the node's netfilter.
 if wanted fedora-base; then
 echo "== fedora-base — a Fedora userland, no kernel =="
 # A way in that is not the console.
