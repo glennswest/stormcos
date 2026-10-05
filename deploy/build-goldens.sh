@@ -1847,6 +1847,20 @@ mkdir -p "$MNT/var/lib/kubelet"
 # /etc/modules-load.d is the systemd-modules-load convention, used so that
 # somebody looking for what this node loads finds it where they would look on
 # any other Linux box.
+# Soft dependencies the kernel does not declare itself (#280), in the
+# modprobe.d form every module loader reads: kmod's modprobe in the initramfs
+# and in containers, and stormpump's loader (stormpump#91). Audited against
+# the 7.2.8 modules for the NICs the fleet and its likely additions carry
+# (mlx4, mlx5, ixgbe, i40e, ice, bnxt, tg3, igb, e1000e, r8169, virtio_net):
+# only mlx4 splits its network half into a second module that nothing loads.
+# mlx4_ib is not wanted: no InfiniBand.
+mkdir -p "$MNT/etc/modprobe.d"
+cat > "$MNT/etc/modprobe.d/stormcos.conf" <<'MODPROBE'
+# ConnectX-3: mlx4_core claims the PCI ID (15b3:1003/1007); its Ethernet ports
+# are mlx4_en, which binds only to the auxiliary device mlx4_core creates at
+# the end of its probe. Without this the port never appears (#211, #280).
+softdep mlx4_core post: mlx4_en
+MODPROBE
 mkdir -p "$MNT/etc/modules-load.d"
 cat > "$MNT/etc/modules-load.d/stormcos.conf" <<'MODULES'
 # Pod interfaces: every container gets one end of a veth pair.

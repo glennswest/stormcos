@@ -207,6 +207,8 @@ case " $ONLY " in *" stormpump "*)
     grep -qE '^FLOOR="\$\{TIMESYNC_FLOOR:-[0-9]{10}\}"$' "$OUT/stormpump/usr/libexec/stormcos/timesync" \
         || fail "stormpump: timesync's build-date floor was not filled in (#213)"
     # The ConnectX-3 Ethernet driver is asked for by name (#211): no modalias loads it.
+    golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx 'softdep mlx4_core post: mlx4_en' \
+        || fail "stormpump: no mlx4_core -> mlx4_en softdep (#280)"
     golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'mlx4_en' \
         || fail "stormpump: mlx4_en not in modules-load.d (#211)"
     golden_cat stormpump ./etc/stormpump/boot.d/40-services | grep -q '^start   stormdrive' \

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-05
+- **feat:** `/etc/modprobe.d/stormcos.conf` in the stormpump root with `softdep mlx4_core post: mlx4_en` (#280): the one soft dependency the kernel doesn't declare among the fleet's NICs (audited: mlx4, mlx5, ixgbe, i40e, ice, bnxt, tg3, igb, e1000e, r8169, virtio_net). Honoured by kmod's modprobe; stormpump's loader is stormpump#91
 - **fix:** Staged stormpump starts stormrdp and stormcluster again: the stage-mode default `ABSENT="stormrdp stormcluster"` (#217) outlived its reason, since compose reads a current image.toml (stormcentral#86, closed) and 11.80 carries both. On C2NR0Q2 11.80 their stormd ports (:9201, :9202) did not answer
 - **fix:** check-metrics.sh: stormstorage's stormd answers again (#139, verified on C2NR0Q2 11.80), and stormipmi's is probed only with `BASTION=1`, since an SNO doesn't start it (#90)
 - **feat:** stormcluster's lifecycle objects and identity (#278, #38): `81-cluster-storm-io-crd.yaml` (stormcluster's `deploy/crd.yaml` at 41ae6a5, verbatim: `Cluster`, `ClusterMember`, with status) and `87-stormcluster.yaml` (ServiceAccount `kube-system/stormcluster`, ClusterRole `stormcos:stormcluster`: cluster.storm.io, CRDs, nodes, pods, evictions) in the apiserver's manifests; the apiserver golden mints its token into `/data/stormcert/stormcluster.token`, which stormcluster reads as `kube.token_file` (set in stormcentral's registry entry)
