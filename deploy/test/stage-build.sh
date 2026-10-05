@@ -428,6 +428,13 @@ assert not any("kube-proxy" in n for n in fsd | cil), (sorted(fsd), sorted(cil))
 assert "80-coredns.yaml" in cil and "80-coredns.yaml" in fsd
 print(f"   apiserver manifests: cilium flavor applies {len(cil)}, flowsdn flavor {len(fsd)} (no cilium/hubble)")
 PY
+    # stormcluster's CRDs and identity (#278): the objects sc reads, and the
+    # token its controller uses on the node's own apiserver.
+    for m in 81-cluster-storm-io-crd.yaml 87-stormcluster.yaml; do
+        [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/$m" ] || fail "rustkube-apiserver: no $m (#278)"
+    done
+    golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '"kube-system/stormcluster"' \
+        || fail "rustkube-apiserver: no sa-token mint for kube-system/stormcluster (#278)"
     # The storage roles ride in the apiserver's manifests (#250).
     golden_cat rustkube-apiserver ./etc/kubernetes/manifests.d/47-storage-rbac.yaml | grep -q '^  name: storage-admin$' \
         || fail "rustkube-apiserver: no storage-admin ClusterRole in manifests.d (#250)"

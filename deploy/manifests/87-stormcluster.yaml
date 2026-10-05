@@ -1,0 +1,54 @@
+# stormcluster's identity on the node's own apiserver (stormcos#278, #38).
+#
+# The cluster operator reads and writes the cluster.storm.io objects and their
+# status, applies their CRDs when missing, and cordons, evicts and deletes
+# Nodes and Pods when it drains or splits a node (stormcluster docs/api.md).
+# Its token is minted on the node by the apiserver golden
+# (`stormcert-agent sa-token --serviceaccount kube-system/stormcluster`) into
+# /data/stormcert/stormcluster.token (0600), which stormcluster mounts
+# read-only, and its config names it as `kube.token_file`.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormcluster
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:stormcluster
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["cluster.storm.io"]
+    resources: ["*"]
+    verbs: ["*"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/eviction"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:stormcluster
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:stormcluster
+subjects:
+  - kind: ServiceAccount
+    name: stormcluster
+    namespace: kube-system

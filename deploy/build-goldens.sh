@@ -4971,6 +4971,22 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# stormcluster's token (#278): kube-system/stormcluster, bound to
+# stormcos:stormcluster (87-stormcluster.yaml): the cluster.storm.io objects,
+# their CRDs, and cordon/evict/delete of Nodes and Pods for drain and split.
+# stormcluster reads it read-only as kube.token_file. `ignore`, like stormrdp.
+[[process]]
+name = "stormcert-sa-stormcluster"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormcluster",
+  "--out", "/data/stormcert/stormcluster.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # Client identities for the control plane (#76, stormcert#27). Without them
 # the controller-manager, scheduler and kubelet reach the apiserver as
 # system:anonymous, which only works because sno makes anonymous
