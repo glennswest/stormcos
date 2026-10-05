@@ -134,6 +134,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 00000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #278 (P1): stormcluster CRDs + identity
+
+- c2044fe: 81-cluster-storm-io-crd.yaml (stormcluster 41ae6a5), 87-stormcluster.yaml (SA + ClusterRole), sa-token mint
+  in the apiserver golden; registry entry kube.token_file set. Stage PASS; apiserver cfcbc725e164, stormcluster
+  951da6bbe26d. `shipped` (live check = master's install).
+
 ### 0000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #52 (P3): builds on disposable VMs
 
 - stormcentral#107 closed (SC_BUILD_VM=1). Tried: 409 "no build VM template". Filed stormcentral#417 (P2, bake once
