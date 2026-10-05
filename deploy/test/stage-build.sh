@@ -54,7 +54,8 @@ rustkube rustkube RUSTKUBE_SRC
 rustkube-node rustkube-node RUSTKUBE_NODE_SRC
 stormcert stormcert STORMCERT_SRC
 fastetcd fastetcd FASTETCD_SRC
-flowsdn flowsdn FLOWSDN_SRC"
+flowsdn flowsdn FLOWSDN_SRC
+irondirectory irondirectory IRONDIRECTORY_SRC"
 while read -r name repo var; do
     rev=main
     for p in ${PIN:-}; do [ "${p%%=*}" = "$name" ] && rev="${p#*=}"; done
@@ -91,7 +92,9 @@ j = json.loads(sys.argv[1]); print(j["name"], j["kind"], j.get("from", "-"))' "$
         d="$OUT/$name"
         mkdir -p "$d"
         if [ "$kind" = clone ]; then
-            if [ ! -d "${STAGE_IN:-/nonexistent}/$from" ]; then
+            # The platform clones a sealed golden; here, one staged earlier in
+            # this run (ONLY="fips-base irondirectory") stands in for it.
+            if [ ! -d "$STAGE_IN/$from" ]; then
                 echo "platform: $name is a clone of $from, and STAGE_IN has no $from" >&2
                 continue
             fi
@@ -101,6 +104,9 @@ j = json.loads(sys.argv[1]); print(j["name"], j["kind"], j.get("from", "-"))' "$
         echo "platform: $name ($kind) at $d" >&2
     done
 }
+# The platform's input goldens: those staged earlier in this run, unless the
+# caller names a directory of them.
+export STAGE_IN="${STAGE_IN:-$OUT}"
 mkfifo "$WORK/stderr"
 platform < "$WORK/stderr" &
 PLATFORM=$!
@@ -357,6 +363,35 @@ case " $ONLY " in *" flowsdn "*)
     grep -q '^kind: DaemonSet' "$fm" && grep -q '"egress": "stack"' "$fm" \
         || fail "flowsdn: no manifests/flowsdn.yaml with the agent DaemonSet and egress: stack (#264)"
     echo "   flowsdn: manifests/flowsdn.yaml, $(grep -c '^kind:' "$fm") objects"
+esac
+case " $ONLY " in *" fips-base "*)
+    [ -f "$OUT/fips-base/usr/lib64/ossl-modules/fips.so" ] || fail "fips-base: no ossl-modules/fips.so (#172)"
+    [ -f "$OUT/fips-base/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem" ] || fail "fips-base: no CA trust (#172)"
+    echo "   fips-base: $(du -sh "$OUT/fips-base" | cut -f1), fips.so present"
+esac
+case " $ONLY " in *" irondirectory "*)
+    for b in iron-ldapd iron-kdcd iron-kdc-ctl iron-bootstrap fastetcd; do
+        [ -x "$OUT/irondirectory/usr/bin/$b" ] || fail "irondirectory: no /usr/bin/$b (#172)"
+    done
+    [ -f "$OUT/irondirectory/etc/irondirectory/fips.cnf" ] || fail "irondirectory: no fips.cnf (#172)"
+    cmp -s "$OUT/irondirectory/usr/bin/fastetcd" "$OUT/fastetcd/usr/bin/fastetcd" \
+        || fail "irondirectory: /usr/bin/fastetcd is not the fastetcd golden's (#172)"
+    # Every daemon's libraries resolve inside the root, by the root's own loader
+    # (nothing is run): glibc and libcrypto from fips-base.
+    for b in iron-ldapd iron-kdcd iron-kdc-ctl iron-bootstrap; do
+        v=$(chroot "$OUT/irondirectory" /lib64/ld-linux-x86-64.so.2 --list "/usr/bin/$b" 2>&1) \
+            && ! grep -q 'not found' <<< "$v" || fail "irondirectory: $b does not load in its root: $v"
+    done
+    grep -q libcrypto <<< "$v" || fail "irondirectory: the daemons do not link libcrypto"
+    echo "   irondirectory: 4 daemons load in their root (libcrypto from fips-base); fastetcd is the golden's; $(du -sh "$OUT/irondirectory" | cut -f1)"
+    # irondirectory's own acceptance test, when this box has its clients.
+    if command -v ldapwhoami > /dev/null && command -v kinit > /dev/null; then
+        ( cd "$IRONDIRECTORY_SRC" && bash test/golden-e2e.sh "$OUT/irondirectory" ) > "$WORK/iron-e2e.log" 2>&1 \
+            && echo "   irondirectory: test/golden-e2e.sh PASS" \
+            || fail "irondirectory: test/golden-e2e.sh failed: $(tail -n 5 "$WORK/iron-e2e.log")"
+    else
+        echo "   irondirectory: no ldapwhoami/kinit on this box; test/golden-e2e.sh not run"
+    fi
 esac
 case " $ONLY " in *" fastetcd "*)
     # Metrics readable off the node (#242): the golden's own argv, run in a

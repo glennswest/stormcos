@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-05
+- **feat:** The irondirectory golden, as the owner chose it (#172, irondirectory#25): `fips-base` (Fedora's glibc, openssl-libs with `ossl-modules/fips.so`, ca-certificates, by `dnf --installroot`, rebuilt when the Fedora release moves) and `irondirectory`, a platform clone of fips-base plus irondirectory's four glibc daemons (built here on the same Fedora), `/usr/bin/fastetcd` copied from the fastetcd golden, `fips.cnf` and a `golden.txt` of what went in. Both optional: built only when named. `stage-build.sh` can now play the clone and input-golden parts (STAGE_IN = this run's goldens), checks both, and runs irondirectory's `test/golden-e2e.sh` where the box has its clients
 - **feat:** `/etc/modprobe.d/stormcos.conf` in the stormpump root with `softdep mlx4_core post: mlx4_en` (#280): the one soft dependency the kernel doesn't declare among the fleet's NICs (audited: mlx4, mlx5, ixgbe, i40e, ice, bnxt, tg3, igb, e1000e, r8169, virtio_net). Honoured by kmod's modprobe; stormpump's loader is stormpump#91
 - **fix:** Staged stormpump starts stormrdp and stormcluster again: the stage-mode default `ABSENT="stormrdp stormcluster"` (#217) outlived its reason, since compose reads a current image.toml (stormcentral#86, closed) and 11.80 carries both. On C2NR0Q2 11.80 their stormd ports (:9201, :9202) did not answer
 - **fix:** check-metrics.sh: stormstorage's stormd answers again (#139, verified on C2NR0Q2 11.80), and stormipmi's is probed only with `BASTION=1`, since an SNO doesn't start it (#90)

@@ -224,6 +224,7 @@ STORMIMDS_SRC="${STORMIMDS_SRC:-$SRC_DEFAULT/stormimds}"
 STORMIPMI_SRC="${STORMIPMI_SRC:-$SRC_DEFAULT/stormipmi}"
 STORMRDP_SRC="${STORMRDP_SRC:-$SRC_DEFAULT/stormrdp}"
 STORMCLUSTER_SRC="${STORMCLUSTER_SRC:-$SRC_DEFAULT/stormcluster}"
+IRONDIRECTORY_SRC="${IRONDIRECTORY_SRC:-$SRC_DEFAULT/irondirectory}"
 
 # Which pod network this image carries.
 #
@@ -4852,6 +4853,93 @@ initial_delay_secs = 5
 CONF
 golden_stormd fastetcd 64M "$FE_STAGE" "fastetcd@$(src_commit fastetcd)"
 fi   # wanted fastetcd
+
+# ------------------------------------------------------- fips-base, irondirectory
+#
+# irondirectory (optional, #128): LDAP and Kerberos, run by its operator as a
+# pod per directory member. Its daemons link glibc and load the OS's OpenSSL
+# FIPS provider (irondirectory D4), so the image is a Fedora root, not a static
+# binary. Owner, 2026-09-28 (irondirectory#25): "use fips from fedora, you can
+# make a golden bin, and update it when fedora version changes":
+#
+#   fips-base      Fedora's glibc, openssl-libs (ossl-modules/fips.so) and
+#                  ca-certificates, by dnf --installroot, rebuilt when the
+#                  Fedora release moves. Like fedora-base.
+#   irondirectory  a copy-on-write clone of fips-base (made by the platform)
+#                  plus irondirectory's four daemons (glibc, built here against
+#                  the same release), /usr/bin/fastetcd copied from the
+#                  fastetcd golden (never rebuilt), and fips.cnf from the
+#                  irondirectory repo. A code change rebuilds only this step.
+#
+# Fedora's fips.so is not CMVP-certified (irondirectory#30). No -data/-logs:
+# the operator gives each member its own drive.
+FIPS_PACKAGES="glibc openssl-libs ca-certificates"
+# Optional (#128): built only when named, never by a full build.
+if case " $ONLY " in *" fips-base "*) true ;; *) false ;; esac; then
+echo "== fips-base — Fedora $FEDORA_RELEASE glibc and OpenSSL with its FIPS provider =="
+GOLDEN_KEY="fips-base fedora $FEDORA_RELEASE packages $(printf '%s' "$FIPS_PACKAGES" | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
+if ! golden_unchanged fips-base "$GOLDEN_KEY"; then
+MNT=$(mkfs_golden fips-base 160M ro)
+FIPS_DNF="${TMPDIR:-/tmp}/fips-dnf"
+mkdir -p "$FIPS_DNF/cache" "$FIPS_DNF/persist"
+# shellcheck disable=SC2086
+dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config \
+     --setopt=install_weak_deps=False --setopt=tsflags=nodocs --setopt=countme=0 \
+     --setopt=cachedir="$FIPS_DNF/cache" --setopt=persistdir="$FIPS_DNF/persist" \
+     install $FIPS_PACKAGES > "$FIPS_DNF/dnf.log" 2>&1 || {
+    tail -20 "$FIPS_DNF/dnf.log" >&2
+    echo "   fips-base: dnf could not install $FIPS_PACKAGES" >&2; exit 1; }
+rm -rf "$MNT/var/cache/dnf" "$MNT/var/cache/libdnf5" "$MNT/var/log/dnf5.log"* "$MNT/var/lib/dnf" "$FIPS_DNF" 2>/dev/null
+[ -f "$MNT/usr/lib64/ossl-modules/fips.so" ] || {
+    echo "   fips-base: Fedora $FEDORA_RELEASE's openssl-libs has no ossl-modules/fips.so" >&2; exit 1; }
+echo "   fips-base: $(rpm --root "$MNT" -q openssl-libs glibc 2>/dev/null | tr '\n' ' ')"
+seal "$MNT"
+golden_source fips-base "fedora $FEDORA_RELEASE: $FIPS_PACKAGES"
+stamp_golden fips-base "$GOLDEN_KEY"
+report fips-base
+fi
+fi   # wanted fips-base
+
+IRON_BINS="iron-ldapd iron-kdcd iron-kdc-ctl iron-bootstrap"
+if case " $ONLY " in *" irondirectory "*) true ;; *) false ;; esac; then
+echo "== irondirectory — fips-base plus irondirectory's daemons, fastetcd and fips.cnf =="
+[ -n "$STAGE_DIR" ] && [ -n "$STAGE_IN" ] || {
+    echo "   irondirectory is a clone of fips-base plus the fastetcd golden's binary, which only the" >&2
+    echo "   platform provides (stormcentral: stage irondirectory)" >&2; exit 1; }
+FE_IN="$STAGE_IN/fastetcd/usr/bin/fastetcd"
+[ -x "$FE_IN" ] || { echo "   irondirectory: no fastetcd at $FE_IN" >&2; exit 1; }
+[ -f "$IRONDIRECTORY_SRC/deploy/golden/fips.cnf" ] || {
+    echo "   irondirectory: no deploy/golden/fips.cnf in $IRONDIRECTORY_SRC" >&2; exit 1; }
+# Built here against this box's Fedora: the same release fips-base installs.
+. /etc/os-release
+[ "${VERSION_ID:-}" = "$FEDORA_RELEASE" ] || {
+    echo "   irondirectory: this box is Fedora ${VERSION_ID:-?}, fips-base is $FEDORA_RELEASE: the daemons must link the root's glibc/OpenSSL" >&2; exit 1; }
+( cd "$IRONDIRECTORY_SRC" && cargo build --release --quiet --locked \
+      -p iron-ldap --bin iron-ldapd -p iron-kdc --bin iron-kdcd --bin iron-kdc-ctl \
+      -p iron-bootstrap --bin iron-bootstrap ) > "$TMPDIR/build-irondirectory.log" 2>&1 || {
+    echo "   irondirectory: the daemons did not build:"; tail -n 15 "$TMPDIR/build-irondirectory.log" | sed 's/^/     /'; exit 1; }
+IRON_R="$(target_dir "$IRONDIRECTORY_SRC")/release"
+GOLDEN_KEY="irondirectory $(git -C "$IRONDIRECTORY_SRC" rev-parse --short=12 HEAD) fastetcd $(sha256sum < "$FE_IN" | cut -c1-16) fedora $FEDORA_RELEASE@$(recipe_at $LINENO)"
+if ! golden_unchanged irondirectory "$GOLDEN_KEY"; then
+MNT=$(clone_golden irondirectory 192M fips-base) || exit 1
+[ -f "$MNT/usr/lib64/ossl-modules/fips.so" ] || { echo "   irondirectory: the clone is not fips-base" >&2; exit 1; }
+for b in $IRON_BINS; do install -m 755 "$IRON_R/$b" "$MNT/usr/bin/$b"; done
+install -m 755 "$FE_IN" "$MNT/usr/bin/fastetcd"
+mkdir -p "$MNT/etc/irondirectory" "$MNT/var/lib/irondirectory" "$MNT/run" "$MNT/tmp"
+install -m 644 "$IRONDIRECTORY_SRC/deploy/golden/fips.cnf" "$MNT/etc/irondirectory/fips.cnf"
+{
+    echo "fedora $FEDORA_RELEASE"
+    rpm --root "$MNT" -q openssl-libs glibc ca-certificates 2>/dev/null
+    echo "irondirectory $(git -C "$IRONDIRECTORY_SRC" rev-parse HEAD)"
+    for b in $IRON_BINS fastetcd; do echo "$b $(sha256sum < "$MNT/usr/bin/$b" | cut -d' ' -f1)"; done
+} > "$MNT/etc/irondirectory/golden.txt"
+echo "   irondirectory: $(echo $IRON_BINS) + fastetcd, on fips-base"
+seal "$MNT"
+golden_source irondirectory "irondirectory@$(git -C "$IRONDIRECTORY_SRC" rev-parse --short HEAD) on fips-base (fedora $FEDORA_RELEASE)"
+stamp_golden irondirectory "$GOLDEN_KEY"
+report irondirectory
+fi
+fi   # wanted irondirectory
 
 # The control plane, static, with no distribution under it.
 #
