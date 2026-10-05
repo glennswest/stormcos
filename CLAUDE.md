@@ -134,6 +134,14 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube#185, 11.65 Dell old slab = stormblock#261, server3 11.65 reboot = #231, server4 interrupted = stormcentral#251.
   CI: one run since 10-02 (nana, success).
 
+### 0000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #208 (P1): stormupdate on every node
+
+- add-component.py edits on branch wip/208-stormupdate: cilium cmdline would be 2050 > 2047. stormblock#262 (mount
+  list in /etc/stormblock/mounts) is done but one stormpump serves both flavors → asked stormblock#288 (P1, optional
+  `?vol:path` entries). Then: write the list into stormpump, drop rd.stormblock.mount=, guard against older
+  initramfs, rebase the branch; unit mounts (data, release ro, sbrun ro, stormcert ro, /dev), SA token + stormupdate
+  rbac/crd manifests, registry [kube]. Shared /p for test goldens = stormpump boot.d propagation (filed).
+
 ### 000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #280 (P0): drivers by PCI ID
 
 - Exists: initramfs modalias passes + mlx4 halves (stormblock#250), stormpump coldplug() + modules-load.d mlx4_en (#211).
