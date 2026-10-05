@@ -58,6 +58,75 @@ pub struct NodeManifest {
     /// Device bindings (storage-role NVMe/SAS, GPU passthrough nodes).
     #[serde(default, rename = "vfio", skip_serializing_if = "Vec::is_empty")]
     pub vfio: Vec<VfioBinding>,
+    /// The node's place in a cluster (#268, #38): written by stormcluster when
+    /// the node joins, is promoted, demoted or split, and read by stormpump to
+    /// choose its boot.d start lines (`start … roles=sno,master`,
+    /// stormpump#88). Absent means a single-node cluster.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cluster: Option<Cluster>,
+}
+
+/// `[cluster]`: what stormcluster records about this node's membership.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cluster {
+    /// One role or several (`role = "master"`, or `role = ["master", "forge"]`).
+    /// Absent means `sno`.
+    #[serde(default, skip_serializing_if = "Roles::is_empty")]
+    pub role: Roles,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cluster_name: Option<String>,
+    /// The cluster's apiserver endpoint (the stormlb VIP, #47).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
+    /// `sha256:<hex>` of the cluster CA this node trusts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ca_pin: Option<String>,
+}
+
+impl Cluster {
+    /// The roles in force: `sno` when none is recorded.
+    pub fn roles(&self) -> Vec<Role> {
+        let r = self.role.as_slice();
+        if r.is_empty() { vec![Role::Sno] } else { r.to_vec() }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Role {
+    Sno,
+    Master,
+    Worker,
+    Storage,
+    /// Serves boot images and claims to other machines (#187, stormblock#287).
+    Forge,
+}
+
+/// `role` as TOML writes it: one string or a list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Roles {
+    One(Role),
+    Many(Vec<Role>),
+}
+
+impl Default for Roles {
+    fn default() -> Self {
+        Roles::Many(Vec::new())
+    }
+}
+
+impl Roles {
+    pub fn as_slice(&self) -> &[Role] {
+        match self {
+            Roles::One(r) => std::slice::from_ref(r),
+            Roles::Many(v) => v,
+        }
+    }
+    pub fn is_empty(&self) -> bool {
+        self.as_slice().is_empty()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,6 +202,10 @@ pub enum BootMode {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Network {
+    /// The pod network this node runs (#245): stormpump's `network=` start
+    /// condition reads it (stormpump#88). Absent: the image's own.
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+    pub network_type: Option<NetworkType>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interface: Option<String>,
     #[serde(default)]
@@ -143,6 +216,13 @@ pub struct Network {
     pub gateway: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dns: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum NetworkType {
+    Cilium,
+    Flowsdn,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -321,6 +401,52 @@ mod tests {
         assert_eq!(m.node.edition, Edition::Kubernetes);
         assert_eq!(m.boot.mode, BootMode::Netboot);
         assert!(m.kubelet.is_some());
+    }
+
+    #[test]
+    fn cluster_role_absent_is_sno() {
+        let m = NodeManifest::parse("[node]\nhostname = \"n1\"\nedition = \"kubernetes\"\n").unwrap();
+        assert!(m.cluster.is_none());
+        assert_eq!(Cluster::default().roles(), vec![Role::Sno]);
+    }
+
+    #[test]
+    fn cluster_role_one_or_many_round_trips() {
+        let m = NodeManifest::parse(
+            r#"
+            [node]
+            hostname = "n1"
+            edition = "kubernetes"
+            [cluster]
+            role = "worker"
+            cluster_name = "lab"
+            endpoint = "https://192.168.16.50:6443"
+            ca_pin = "sha256:abcd"
+            [network]
+            type = "flowsdn"
+            "#,
+        )
+        .unwrap();
+        let c = m.cluster.clone().unwrap();
+        assert_eq!(c.roles(), vec![Role::Worker]);
+        assert_eq!(c.cluster_name.as_deref(), Some("lab"));
+        assert_eq!(m.network.network_type, Some(NetworkType::Flowsdn));
+        let again = NodeManifest::parse(&toml::to_string(&m).unwrap()).unwrap();
+        assert_eq!(again.cluster, m.cluster);
+        assert_eq!(again.network.network_type, Some(NetworkType::Flowsdn));
+
+        let m = NodeManifest::parse(
+            "[node]\nhostname = \"n1\"\nedition = \"kubernetes\"\n[cluster]\nrole = [\"master\", \"forge\"]\n",
+        )
+        .unwrap();
+        assert_eq!(m.cluster.unwrap().roles(), vec![Role::Master, Role::Forge]);
+    }
+
+    #[test]
+    fn cluster_rejects_unknown_roles_and_keys() {
+        let base = "[node]\nhostname = \"n1\"\nedition = \"kubernetes\"\n";
+        assert!(NodeManifest::parse(&format!("{base}[cluster]\nrole = \"captain\"\n")).is_err());
+        assert!(NodeManifest::parse(&format!("{base}[cluster]\nrole = \"sno\"\ncolour = 1\n")).is_err());
     }
 
     #[test]
