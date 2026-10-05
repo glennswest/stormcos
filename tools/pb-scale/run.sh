@@ -25,7 +25,9 @@ git -C "$W/src" checkout -q "$REV"
 t=$(date +%s)
 ( cd "$W/src" && cargo build --release --locked --bin stormblock 2>&1 | tail -n 3 )
 echo "   built in $(( $(date +%s) - t )) s"
-BIN="$W/src/target/release/stormblock"
+# sc-build points CARGO_TARGET_DIR at its own drive: ask cargo where it built.
+TD=$(cd "$W/src" && cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
+BIN="$TD/release/stormblock"
 
 engine() {   # engine <tag> <count> <size> <port> -> runs run.py against it
   local tag=$1 count=$2 size=$3 port=$4
