@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-06
+- **feat:** The apiserver golden mints the console's own bearer per node, `/data/stormcert/console-admin.token` (0600; `stormcert-console-admin`, a ServiceAccount token nothing binds) (#200). The console reads it once it has `[api] auth_token_file` (stormconsole#102); until then :9094 stays open as before. Stage check
 - **docs:** docs/TESTBED.md: the supported route to a test machine for component sessions (#183): choose, register, install, run, lease, tear down, all through stormcentral with the agent token, no root or ssh; privileges, isolation and ownership; the flowsdn pair is pvetest1 + pvetest2 with the flavor under test (stormcentral#383), the two-node cluster run is stormcentral#360
 - **chore:** `scripts/make-testbed.sh` removed (#183): it made pve VMs over `ssh root@pve`, which no session may do, and stormcentral's test machines replace it
 - **fix:** `ONLY=fips-base` (or `irondirectory`) alone staged nothing (#216): both sections sat inside the control-plane block, which runs only when a stormd-based golden is wanted and stormd is present, so the platform's stage of fips-base ended in "named in ONLY and not staged" (the harness passed only because its ONLY also named fastetcd). Neither needs stormd; they now follow the block. New `deploy/test/only-guards.sh` checks that every golden inside the block is named in its guard

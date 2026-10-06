@@ -589,6 +589,9 @@ PY
     # The RDP gateway's token (#69): minted for kube-system/stormrdp, 0600.
     [ -s "$T/stormrdp.token" ] || fail "no stormrdp.token (#69)"
     [ "$(stat -c %a "$T/stormrdp.token")" = 600 ] || fail "stormrdp.token is not 0600"
+    # The console's own bearer (#200): minted per node, 0600, never in a golden.
+    [ -s "$T/console-admin.token" ] || fail "no console-admin.token (#200)"
+    [ "$(stat -c %a "$T/console-admin.token")" = 600 ] || fail "console-admin.token is not 0600"
     # The kubelet's serving pair (#81): the node CA, a server certificate,
     # for the node's name and address.
     openssl verify -CAfile "$T/ca.crt" "$T/kubelet-serving.crt" > /dev/null \

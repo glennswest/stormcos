@@ -5136,6 +5136,26 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# The console's own bearer (#200): the node's admin credential for :9094, one
+# per node, minted here rather than written into the console's golden, which
+# every node shares and forge publishes. The console reads it from tier-0
+# (`[api] auth_token_file`, stormconsole#102), and an admin reads it over ssh
+# from the login container, which mounts tier-0 read-only. A ServiceAccount
+# token, because that is what stormcert mints offline; nothing binds
+# kube-system/stormconsole-admin, so it opens nothing at the apiserver.
+# `ignore`, like the others: a missing token leaves the console closed, not open.
+[[process]]
+name = "stormcert-console-admin"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormconsole-admin",
+  "--out", "/data/stormcert/console-admin.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # Client identities for the control plane (#76, stormcert#27). Without them
 # the controller-manager, scheduler and kubelet reach the apiserver as
 # system:anonymous, which only works because sno makes anonymous
