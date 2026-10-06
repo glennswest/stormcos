@@ -109,6 +109,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #165 (P0): Dell VM probe
+
+- Left on the issue: the 11.80+ vmimages has vco#22's clone (661ff75 in 8df56c7 = golden-vmimages-4e1ce4fc4655 in
+  11.88), one more Dell install passes, the Dell's data-role room. 11.88 install (15:04Z): placement logged
+  "sealed clone of media-28680fe5b371, already on the node" 15:08:27 (no second download). Probes wait up to 30 min
+  on the flow-over (12155 extents left at 15:36) before claim + VM. Doing: wait for that install's VM result;
+  close on vm_start_ms passing, else take vmimages/stormvm/rustkube-node logs. sda: 33 media errors (warning).
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #300 (P1): boot time, 10 s at a time
 
 - Read the Dell's SOL capture C2NR0Q2-20261005-210407 (install + reboot, `.times` arrival) and both nodes' 11.88 logs
