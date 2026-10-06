@@ -24,13 +24,57 @@ Sizes are `u64` bytes everywhere, and 16 EiB is not the wall. The walls are
 | drives | stormdrive knows shelves and bays | — | 160 per node, 1,600 per rack: discovery, polling, alerting at that count | stormdrive#6, #15 |
 | capacity accounting | **no enforcement today**: claims can overcommit a slab | — | nodes publish real capacity; per-drive overcommit ratio; the CSIDriver honours it | rustkube-node#62, stormdrive#13, stormcos#151 |
 | UI | **shipped** (stormconsole v0.20.0) | chassis drawn bay by bay, every node's drives, grouping and search | at 1,600 bays | stormconsole#32 (closed) |
-| testing without hardware | **engine level only** | the tools above run on dev | an emulated 256 TB / 1 PB drive; where the 160 of them live (owner) | stormcos#92, stormblock#208 |
+| testing without hardware | **a shelf and a PB set, on dev** (stormcos#92, 2026-10-06) | `tools/pb-scale`: a real engine with 160 × 256 TiB emulated drives (40 PiB) and 8 × 1 PiB; format, ext4, clone, snapshot, fsck, mirror fail + resync, restart: see below | ext4 past 64T in the engine (stormblock#300); restart speed (stormblock#307); a node-level run and the console at 160 bays | stormblock#208 (closed) |
 
 ## The owner's decisions this is waiting on
 
 - **stormblock#156:** which extent-size classes (1 MiB hot, 64 MiB bulk?) and how tier and size map to them. Larger extents divide every metadata figure above.
 - **stormblock#158:** whether 64-bit slot and extent indexes ship with the paged on-disk index or first. u32 caps a slab at 4 PiB at 1 MiB.
-- **stormcos#92:** where 160 emulated drives live (C2NR0Q2, a second machine over NVMe/TCP, or dev only for now).
+
+## A shelf on emulated drives (#92, 2026-10-06)
+
+`sc-build 'tools/pb-scale/run.sh'` builds stormblock (08b6d72) and starts real
+engines as the build user, with no root and no ublk: the engine's API is the
+whole surface. Emulated drives (stormblock#208) report their full size and
+keep only what is written, in sparse chunk files on the job's drive. The run
+takes ~47 min, one engine after another:
+
+| | shelf: 160 × 256 TiB | pb: 8 × 1 PiB | fs: 2 × 256 TiB, in memory |
+|---|---|---|---|
+| capacity | 40 PiB | 8 PiB | 0.5 PiB |
+| drives open | 0.51 s | 0.01 s | 0.51 s |
+| format (a slab per drive) | 0.043 s a drive (worst 0.10 s) | 0.12 s a drive | 0.03 s a drive |
+| **engine RAM, formatted** | **5.1 GiB = 129 MiB/PiB** | 1.0 GiB = 131 MiB/PiB | 87 MiB |
+| ext4 template, formatted + sealed | 64G: 1.7 s | 64G: 0.9 s | 1T 5.6 s · 16T 57.6 s (peak 2.1 GiB) · 64T 236.7 s (peak 9.7 GiB) |
+| clone (CoW) / 256 files / snapshot | 0.20 s / 3.19 s / 0.36 s | 0.04 s / 0.13 s / 0.09 s | 64T: 0.74 s / 38.5 s / 0.84 s |
+| fsck of the clone | 0.8 s, clean | 0.1 s, clean | 64T: not done in 600 s (stormblock#300) |
+| mirror:2, a drive failed under a leg | write goes on, resync 0.41 s, read back intact | resync 0.09 s, intact | — |
+| API lists at that count | drives 2 ms (79 KB), slabs 4 ms (87 KB) | 2 ms / 4 ms | — |
+| **restart: /health again** | **1311 s for 160 slabs** (stormblock#307) | 149 s for 8 | — |
+| restart: clone and mirror still there | yes, RSS 132 MiB/PiB | yes | — |
+| data actually stored | 223 MiB | 668 MiB | (memory) |
+
+What this says:
+
+- **RAM per PiB is flat at ~130 MiB for formatted, nearly empty drives.**
+  An empty 40 PiB shelf is 5.1 GiB of engine memory. The figures in the next
+  section are for *full* drives (per allocated slot and extent). This run
+  allocates little, so it measures the floor, not the ceiling.
+- **The shelf works end to end** at 160 drives: placement, CoW, a failed drive
+  under a mirror, resync and restart.
+- **What doesn't scale yet:**
+  - **Restart.** Slabs reopen one at a time, ~8 s per 256 TiB slab: 22 min
+    for a shelf (stormblock#307).
+  - **ext4 at drive size inside the engine.** At 256T the engine's in-core
+    formatter (mkfs-ext4 v3.0.0) plus in-memory drives pass a 40 GiB cap and
+    the engine dies, and a 64T fsck runs past 10 min. mkfs-ext4 4.0.0 (the
+    streaming format, mkfs.ext4.rs#10) is released, and the engine moving to
+    it is stormblock#300. 1 PiB filesystems wait on the same.
+  - **A flush to a mirror whose drive has just failed** returned EIO once
+    instead of degrading the leg: 1 of 3 shelf runs (stormblock#308, P1).
+- **Not covered here:** a node mounting these over ublk, and the console at
+  160 bays. Both need a machine, and the owner chose the simulator first
+  (#204). The API list sizes above are what the console reads.
 
 ## What a shelf costs in RAM today
 

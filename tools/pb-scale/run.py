@@ -47,6 +47,11 @@ KNOWN = {
     # A flush to a mirror whose drive has just failed is EIO, not a degraded
     # leg (seen on the 160-drive shelf; the 1 PiB set passes).
     "write with that drive failed": "stormblock#308",
+    # The engine's in-core fsck is mkfs-ext4 v3.0.0's: a 64T clone does not
+    # finish in 10 min (2026-10-06). 4.0.0 is released; the engine moving to
+    # it is stormblock#300. Only the large sizes: the 64G clones check in <1 s.
+    "fsck 64T:": "stormblock#300",
+    "fsck 256T:": "stormblock#300",
 }
 
 
@@ -228,7 +233,7 @@ for size in dict.fromkeys(FS_SIZES):
         held = sum((d.get('emulated') or {}).get('stored_bytes', 0) for d in emulated_drives()) / (1 << 20)
         R.setdefault("mkfs_mem", {})[size] = {"rss_mib": round(rss), "peak_mib": round(hwm), "stored_mib": round(held)}
         ok(f"mkfs: a {size} ext4 template formatted and sealed in {dt:.1f} s; engine peak {hwm:.0f} MiB, drives hold {held:.0f} MiB")
-        fs_name = name
+        fs_name, fs_size = name, size
     else:
         R["mkfs"][size] = f"{st}: {str(js)[:200]}"
         bad(f"mkfs {size}: {st} after {dt:.1f} s: {str(js)[:300]}")
@@ -258,7 +263,7 @@ if fs_name:
             (ok if st == 200 else bad)(f"fsck of the clone: {dt:.1f} s: {st} {str(js)[:200]}")
         except Exception as e:
             R["fsck_s"] = f"over {MKFS_CAP} s"
-            bad(f"fsck: not done in {MKFS_CAP} s")
+            bad(f"fsck {fs_size}: not done in {MKFS_CAP} s")
 if os.environ.get("ONLY_MKFS"):
     print("RESULT " + json.dumps(R), flush=True)
     stop(p)
