@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #281 closed; Dell down (#337)
+
+- #281 was check-metrics' exit 1 (a report) filed by sc-build: run it with SC_BUILD_NO_ISSUE=1 (8923eb3). Re-run ~20:50Z
+  found C2NR0Q2's engine :9090 and apiserver :6443 refused since ~20:55Z (apiserver pid null after a liveness kill,
+  logs hang) → #337 (P1, master's: SOL, power-cycle/reinstall). Recheck stormcluster's stormd :9202 on a working node.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #132 (P1): fastetcd backups
 
 - fastetcd-backup 2G blank (data1, data slab 13.3/16 GiB), cmdline fastetcd-backup:/d/fe-backup (cilium 2013 B, flowsdn
