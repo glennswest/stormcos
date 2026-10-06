@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #239 (P1): first boot regression
+
+- pvetest1 fixed by 11.82 (flow-over fixes). server3 last installed 11.79 (426 s); its SOL has no kernel lines (#220).
+  Asked master-a2 for a server3 install of 11.88+ (also told it about #337). Close if back near 290 s, else stormblock.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #200 (P1): console auth
 
 - The console has only an inline `[api] auth_token`, and its config is in the shared service golden (one secret on every
