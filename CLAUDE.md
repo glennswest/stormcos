@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #216: fips-base stage
+
+- Everything else on #216 already passed (master's note). Left: platform stage of fips-base → "named in ONLY and not
+  staged". Cause: fips-base/irondirectory sit inside the control-plane block whose wanted_any guard didn't name them;
+  ONLY=fips-base alone skipped it (the harness passed only with fastetcd in ONLY). fc08f16 + deploy/test/only-guards.sh.
+  Doing: harness ONLY=fips-base alone, then `component stage fips-base`, close #216.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #281 closed; Dell down (#337)
 
 - #281 was check-metrics' exit 1 (a report) filed by sc-build: run it with SC_BUILD_NO_ISSUE=1 (8923eb3). Re-run ~20:50Z
