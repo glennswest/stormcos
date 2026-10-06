@@ -2404,13 +2404,25 @@ cat > "$MNT/etc/stormpump/boot.d/30-kube" << 'UNIT'
 volume  fe      /pallets/fastetcd
 volume  fedata  /data/fastetcd
 volume  felogs  /logs/fastetcd
+# Its backups, on a volume of their own (#132): fastetcd restores a corrupt
+# data file from the newest good one instead of exiting 1 forever (fastetcd#37),
+# and a backup on the data volume would go with the data when that volume loses
+# writes (stormblock#171). Mounted inside /data, after it, so the mount point is
+# made on the data volume and needs nothing in the fastetcd golden. The
+# directory is named here, in the same unit as the mount, so a stormpump and a
+# fastetcd golden can't disagree about whether it exists.
+volume  febackup /data/fe-backup
 spec    fastetcd
   domain    container
   root      fe
   profile   host
   share     uts
   mount     fedata /data
+  mount     febackup /data/backup
   mount     felogs /var/log/stormd
+  # Every 900 s or 10000 revisions, 4 kept (fastetcd's defaults). stormd hands
+  # its environment to fastetcd, which reads FASTETCD_BACKUP_DIR.
+  env       FASTETCD_BACKUP_DIR=/data/backup
   # Its serving pair and the node CA, for mutual TLS on :2379 (#146).
   # Read-only, and not under /data: that is fastetcd's own data volume.
   mount     stormcertdata /etc/stormcert ro
@@ -6742,6 +6754,11 @@ if [ "$PROFILE" != storage ]; then
 # blank costs nothing until it is written.
 wanted fastetcd-data && echo "== fastetcd data =="
 blank_golden fastetcd-data 1G
+# fastetcd's periodic backups (#132): `--backup-retain` 4 full copies of the
+# store. 2G holds that for a store up to ~500 MiB, far past a node's own
+# control plane; it is thin, so unused room costs nothing until written.
+wanted fastetcd-backup && echo "== fastetcd backups =="
+blank_golden fastetcd-backup 2G
 
 for who in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
     wanted "$who-logs" && echo "== $who logs =="

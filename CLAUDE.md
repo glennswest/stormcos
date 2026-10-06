@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #132 (P1): fastetcd backups
+
+- fastetcd-backup 2G blank (data1, data slab 13.3/16 GiB), cmdline fastetcd-backup:/d/fe-backup (cilium 2013 B, flowsdn
+  1950 B: both now under stormuefi 0.8's +106, the fix is #208), 30-kube: volume febackup /data/fe-backup, mount at
+  /data/backup after fedata, env FASTETCD_BACKUP_DIR. Doing: stage stormpump + fastetcd-backup, goldens. Live check
+  (RECOVERED FROM BACKUP on a power cut) = master's install + power cut.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #282 (P1): roles= and env.d
 
 - Done before (7dd3152ef6a5): roles= start lines every profile, stormcluster /state + tier-0 rw + agent. stormd#37 done

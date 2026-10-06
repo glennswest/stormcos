@@ -205,6 +205,13 @@ case " $ONLY " in *" stormpump "*)
         || fail "stormpump: the apiserver does not see /pallets, so no network manifests apply (#261)"
     golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     nodestate /state ro$' \
         || fail "stormpump: the apiserver does not mount /state read-only (#256)"
+    # fastetcd's backups on a volume of their own, mounted inside /data after
+    # it, and the directory named in the same unit (#132).
+    kube=$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)
+    grep -q '^volume  febackup /data/fe-backup$' <<< "$kube" || fail "stormpump: no febackup volume (#132)"
+    awk '/^spec    fastetcd$/{f=1} f&&/^  mount     fedata \/data$/{d=NR} f&&/^  mount     febackup \/data\/backup$/{b=NR} /^spec /&&!/fastetcd/{f=0} END{exit !(d && b && b > d)}' <<< "$kube" \
+        || fail "stormpump: fastetcd does not mount febackup at /data/backup after /data (#132)"
+    grep -q '^  env       FASTETCD_BACKUP_DIR=/data/backup$' <<< "$kube" || fail "stormpump: fastetcd has no FASTETCD_BACKUP_DIR (#132)"
     # The engine's destructive-verb gate is audit, not enforce, until the
     # node's storage services hold an admin identity (#250, #296).
     golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock | grep -q '^  env       STORMBLOCK_ADMIN_GATE=audit$' \
