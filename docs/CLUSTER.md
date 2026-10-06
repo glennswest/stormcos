@@ -28,7 +28,7 @@ fastetcd's data dir (`FASTETCD_DATA_DIR`) and the kubelet's apiserver
 (`APISERVER_URL`) are set by stormd's `env_default`, which env.d overrides. A
 node that joins or is promoted then starts fastetcd on a fresh data dir, and a
 worker's kubelet points at the cluster. This needs a stormd with `env_default`
-in the goldens (stormd#43). With an older one, both stay as flags and the build
+in the images (stormd#43). With an older one, both stay as flags and the build
 says so. The CRDs ship in the apiserver's manifests
 (`81-cluster-storm-io-crd.yaml`), and stormcluster reaches the node's apiserver
 as `kube-system/stormcluster` (`87-stormcluster.yaml`, its token minted into
