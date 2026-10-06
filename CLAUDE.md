@@ -115,6 +115,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   default and is in the newest goldens (2639a5d, 67bd313); 11.88's (9cbe6ca) predates it. Callers not moved
   (stormcluster#27, stormstorage#47, stormdrive#46, P3). Doing: STORMBLOCK_ADMIN_GATE=audit in 00-stormblock + stage
   check + SECURITY.md; stage stormpump. #296 → P1, callers → P2; #250 --after #296 (enforcement on), baremetalservices#25.
+  **Done 10-06:** e95d69d, stage PASS, golden-stormpump-d1d51c49a35d (#309, pair with stormblock >= 82a90ac). #296 (P2)
+  --after stormcluster#27, stormstorage#47, stormdrive#46 (P2); #250 --after #296, baremetalservices#25.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #256 (P1): registry pull secret
 
