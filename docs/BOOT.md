@@ -370,7 +370,7 @@ qm set <id> --smbios1 uuid=<its existing uuid>,serial=$(printf %s <name> | base6
 
 Carry the existing `uuid=` forward rather than replacing `smbios1` wholesale: a
 machine that is given a new UUID when you name it is not one you can point a
-release at. `scripts/make-testbed.sh` does this for the testbed VMs.
+release at. stormcentral does this for the pve test machines it makes (docs/TESTBED.md).
 
 A synonym in a `boothost` namespace is the decision written down:
 

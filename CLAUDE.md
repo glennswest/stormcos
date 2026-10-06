@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #183 (P1): testbed route
+
+- The managed route exists in stormcentral (testhost list/install/lease, test run; pve VMs made by install #208, destroyed
+  after use #392); pair = pvetest1 + pvetest2, flavor under test (stormcentral#383, master). Doing: docs/TESTBED.md,
+  make-testbed.sh removed (root ssh). Verify: the master's 11.88-flowsdn install on pvetest2 (21:30Z) delivers a
+  usable flowsdn node through that route. Cluster across the pair = stormcentral#360.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #216: fips-base stage
 
 - Everything else on #216 already passed (master's note). Left: platform stage of fips-base → "named in ONLY and not
