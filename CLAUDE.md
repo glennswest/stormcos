@@ -115,6 +115,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   staged". Cause: fips-base/irondirectory sit inside the control-plane block whose wanted_any guard didn't name them;
   ONLY=fips-base alone skipped it (the harness passed only with fastetcd in ONLY). fc08f16 + deploy/test/only-guards.sh.
   Doing: harness ONLY=fips-base alone, then `component stage fips-base`, close #216.
+  **Closed 10-06:** moved both sections out of the stormd block (f524572); harness PASS; golden-fips-base-4eec6688a200 (#342).
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #281 closed; Dell down (#337)
 
