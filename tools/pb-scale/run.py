@@ -257,8 +257,15 @@ print(f"   RSS after the filesystem steps: {rss:.0f} MiB (peak {hwm:.0f})", flus
 st, js, _ = api("POST", "/api/v1/fstemplates", {"name": f"{A.tag}-m", "size": "4G", "fs": "ext4", "redundancy": "mirror:2"}, admin=True)
 (ok if st in (200, 201) else bad)(f"mirror:2 template: {st} {str(js)[:160] if st not in (200, 201) else ''}")
 st, js, _ = api("POST", f"/api/v1/fstemplates/{A.tag}-m/clone", {"name": f"{A.tag}-mirror"}, admin=True)
-target = ((js or {}).get("volume") or {}).get("id") if isinstance(js, dict) else None
-target = target or ((js or {}).get("id") if isinstance(js, dict) else None)
+def vol_id(js):
+    if not isinstance(js, dict):
+        return None
+    return (js.get("volume") or {}).get("id") or js.get("volume_id") or js.get("id")
+
+
+target = vol_id(js)
+if target is None:
+    print(f"   mirror clone answered {st}: {str(js)[:400]}", flush=True)
 victim = None
 if target:
     st, vol, _ = api("GET", f"/api/v1/volumes/{target}")
