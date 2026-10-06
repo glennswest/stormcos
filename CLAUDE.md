@@ -116,6 +116,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   "sealed clone of media-28680fe5b371, already on the node" 15:08:27 (no second download). Probes wait up to 30 min
   on the flow-over (12155 extents left at 15:36) before claim + VM. Doing: wait for that install's VM result;
   close on vm_start_ms passing, else take vmimages/stormvm/rustkube-node logs. sda: 33 media errors (warning).
+  **Closed 10-06:** 11.88 Dell install passed: vm_start 1.1 s, second VM 1.2 s, warm 1.0 s; data slab 1.87 TB free.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #300 (P1): boot time, 10 s at a time
 
