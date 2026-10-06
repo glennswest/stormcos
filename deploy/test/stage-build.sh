@@ -631,7 +631,9 @@ done
 for pair in "fastetcd fastetcd --data-dir FASTETCD_DATA_DIR" "rustkube-node kubelet --apiserver APISERVER_URL"; do
     set -- $pair
     case " $ONLY " in *" $1 "*)
-        has_ed=0; golden_cat "$1" ./stormd | grep -aq env_default && has_ed=1
+        # The file, not `golden_cat | grep -q`: grep stops at the first match, cat
+        # takes SIGPIPE, and under pipefail the pipeline reads as no match.
+        has_ed=0; grep -aq env_default "$OUT/$1/stormd" && has_ed=1
         CFG="$(golden_cat "$1" ./etc/stormd/config.toml)" python3 - "$2" "$3" "$4" "$has_ed" << 'PY' || fail "$1: $3 is neither in args nor safely in env_default (#282)"
 import os, sys, tomllib
 proc, flag, var, has_ed = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == "1"
