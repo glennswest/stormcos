@@ -115,6 +115,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   after use #392); pair = pvetest1 + pvetest2, flavor under test (stormcentral#383, master). Doing: docs/TESTBED.md,
   make-testbed.sh removed (root ssh). Verify: the master's 11.88-flowsdn install on pvetest2 (21:30Z) delivers a
   usable flowsdn node through that route. Cluster across the pair = stormcentral#360.
+  **Closed 10-06:** pvetest2 11.88-flowsdn via stormcentral (VM remade, checks PASS, 301/300 after power cut); pvetest1 passed
+  earlier. Doc guard PASS at 2bae205.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #216: fips-base stage
 
