@@ -187,6 +187,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   160 × 256 TiB emulated drives on sparse backing; run.py drives the API): enrol + format slabs (time, RSS/PiB),
   1 PiB set, thin volumes, mkfs via fstemplates at 256T/1P, clone + snapshot, files + fsck, mirror fail + resync,
   restart (open time), API/UI list at 160 drives. Results → docs/SCALE.md. `sc-build 'tools/pb-scale/run.sh'`.
+  **10-06:** #297 (mirror id) and #298 (read-back) fixed in e6ee4b6/1b6e03b; #299 = fs engine refused (died). Full run at
+  head (tmp/pb92.log), then SCALE.md results + close #297–#299 on a pass.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #191 (P1): node name from DHCP
 
