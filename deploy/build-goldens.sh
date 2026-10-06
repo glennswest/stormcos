@@ -2207,6 +2207,20 @@ spec    stormblock
   # mounted, read and written in-process by the ext4 library, the same way a
   # golden is built. So the files survive a reboot without the write path ever
   # leaving this process.
+  #
+  # Destructive verbs in audit mode, not enforced, for now (#250, #296). Since
+  # stormblock 82a90ac (stormblock#274) a slab format, an array change or forge
+  # on/off needs the engine's admin token or a storage-admin bearer, and
+  # enforcing is the default. The node's own storage services still call them
+  # with the node token: stormcluster (forge on/off, stormcluster#27),
+  # stormstorage (arrays, stormstorage#47) and stormdrive (slab format, drive
+  # close, stormdrive#46). Under enforce, every such call would be refused on
+  # the first release that carries that stormblock. In audit mode the node token
+  # still gets through, and each such call is written to the engine's
+  # audit.log as `allowed-audit-only`. That log is the list of callers left to
+  # move. This line goes once they have moved and #296 has given them the
+  # admin token or a storage-admin identity. An older stormblock ignores it.
+  env       STORMBLOCK_ADMIN_GATE=audit
   argv      /usr/bin/stormblock adopt-ublk --api 0.0.0.0:9090 --data-dir /run/stormblock/engine
 start   stormblock
 UNIT

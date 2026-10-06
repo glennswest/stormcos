@@ -205,6 +205,10 @@ case " $ONLY " in *" stormpump "*)
         || fail "stormpump: the apiserver does not see /pallets, so no network manifests apply (#261)"
     golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     nodestate /state ro$' \
         || fail "stormpump: the apiserver does not mount /state read-only (#256)"
+    # The engine's destructive-verb gate is audit, not enforce, until the
+    # node's storage services hold an admin identity (#250, #296).
+    golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock | grep -q '^  env       STORMBLOCK_ADMIN_GATE=audit$' \
+        || fail "stormpump: the stormblock unit enforces the admin gate before its callers can pass it (#296)"
     # boot-ok (#130): the unit, and the script it runs, in PID 1's root.
     golden_cat stormpump ./etc/stormpump/boot.d/90-boot-ok | grep -q '^start   boot-ok$' \
         || fail "stormpump: no 90-boot-ok unit"

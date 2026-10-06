@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #250 (P1): storage security
+
+- Children stormdrive#45, stormraid#8, stormblock#274, stormconsole#82 closed. stormblock 82a90ac's gate enforces by
+  default and is in the newest goldens (2639a5d, 67bd313); 11.88's (9cbe6ca) predates it. Callers not moved
+  (stormcluster#27, stormstorage#47, stormdrive#46, P3). Doing: STORMBLOCK_ADMIN_GATE=audit in 00-stormblock + stage
+  check + SECURITY.md; stage stormpump. #296 → P1, callers → P2; #250 --after #296 (enforcement on), baremetalservices#25.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #256 (P1): registry pull secret
 
 - sshd + apiserver halves done (875131b, 7333dd7). Registry: sbregistry reads SBREGISTRY_UPSTREAM_AUTH_FILE (v0.25.0),

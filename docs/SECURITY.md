@@ -43,9 +43,24 @@ stormblock and the console:
 `deploy/test/storage-rbac.sh` checks the two roles, that neither aggregates,
 and that no other role in the release can write `storage.storm.io`.
 
-**Not yet true on a node:** an `sno` image still makes anonymous requests
-cluster-admin (#76 step 2), which includes storage-admin. The components'
-checks are in their own issues above.
+**Not yet true on a node:**
+- An `sno` image still makes anonymous requests cluster-admin (#76 step 2),
+  which includes storage-admin.
+- **The engine's gate runs in audit mode** (`STORMBLOCK_ADMIN_GATE=audit` in
+  the `00-stormblock` unit, #296). The node token still passes destructive
+  verbs, and each such call is logged in the engine's `audit.log` as
+  `allowed-audit-only`. Those callers are the node's own storage services, and
+  each has to move before the gate can enforce:
+  - stormcluster: forge on/off, stormcluster#27;
+  - stormstorage: arrays, stormstorage#47;
+  - stormdrive: slab format and drive close, stormdrive#46.
+  #296 gives them the admin token or a storage-admin identity, and gives the
+  engine its Kubernetes review. The line is then dropped, and the gate enforces.
+- **A blade in maintenance** (baremetalservices#25) can wipe disks with no
+  identity at all.
+- **A DriveOperation** is refused for everyone until the apiserver stamps who
+  created it (rustkube#210). That is safe, but drives cannot yet be formatted
+  through Kubernetes.
 
 ## Latest run: C2NR0Q2 on 11.51, 2026-09-27
 
