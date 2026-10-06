@@ -189,6 +189,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   restart (open time), API/UI list at 160 drives. Results → docs/SCALE.md. `sc-build 'tools/pb-scale/run.sh'`.
   **10-06:** #297 (mirror id) and #298 (read-back) fixed in e6ee4b6/1b6e03b; #299 = fs engine refused (died). Full run at
   head (tmp/pb92.log), then SCALE.md results + close #297–#299 on a pass.
+  **Closed 10-06:** run.sh in order with budgets (#319), fs to 64T; PASS in 2712 s at d81427d. Results in SCALE.md. Filed
+  stormblock#307 (restart 22–29 min, P2), #308 (mirror flush EIO 2/4 shelf runs, P1, `[known]`); 256T/1P = stormblock#300.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-05 — #191 (P1): node name from DHCP
 

@@ -37,7 +37,7 @@ Sizes are `u64` bytes everywhere, and 16 EiB is not the wall. The walls are
 engines as the build user, with no root and no ublk: the engine's API is the
 whole surface. Emulated drives (stormblock#208) report their full size and
 keep only what is written, in sparse chunk files on the job's drive. The run
-takes ~47 min, one engine after another:
+takes ~45–47 min, one engine after another. Figures are from the passing runs of 2026-10-06 (ranges where two runs differed):
 
 | | shelf: 160 × 256 TiB | pb: 8 × 1 PiB | fs: 2 × 256 TiB, in memory |
 |---|---|---|---|
@@ -47,10 +47,10 @@ takes ~47 min, one engine after another:
 | **engine RAM, formatted** | **5.1 GiB = 129 MiB/PiB** | 1.0 GiB = 131 MiB/PiB | 87 MiB |
 | ext4 template, formatted + sealed | 64G: 1.7 s | 64G: 0.9 s | 1T 5.6 s · 16T 57.6 s (peak 2.1 GiB) · 64T 236.7 s (peak 9.7 GiB) |
 | clone (CoW) / 256 files / snapshot | 0.20 s / 3.19 s / 0.36 s | 0.04 s / 0.13 s / 0.09 s | 64T: 0.74 s / 38.5 s / 0.84 s |
-| fsck of the clone | 0.8 s, clean | 0.1 s, clean | 64T: not done in 600 s (stormblock#300) |
-| mirror:2, a drive failed under a leg | write goes on, resync 0.41 s, read back intact | resync 0.09 s, intact | — |
+| fsck of the clone | 0.8–1.2 s, clean | 0.1–1.0 s, clean | 64T: 39.8 s clean; one run not done in 600 s |
+| mirror:2, a drive failed under a leg | **write fails with EIO in 2 of 4 runs** (stormblock#308); otherwise resync 0.41 s, read back intact | write goes on, resync 0.09 s, intact (4 of 4) | — |
 | API lists at that count | drives 2 ms (79 KB), slabs 4 ms (87 KB) | 2 ms / 4 ms | — |
-| **restart: /health again** | **1311 s for 160 slabs** (stormblock#307) | 149 s for 8 | — |
+| **restart: /health again** | **1311–1734 s for 160 slabs** (stormblock#307) | 149–195 s for 8 | — |
 | restart: clone and mirror still there | yes, RSS 132 MiB/PiB | yes | — |
 | data actually stored | 223 MiB | 668 MiB | (memory) |
 
@@ -67,11 +67,14 @@ What this says:
     for a shelf (stormblock#307).
   - **ext4 at drive size inside the engine.** At 256T the engine's in-core
     formatter (mkfs-ext4 v3.0.0) plus in-memory drives pass a 40 GiB cap and
-    the engine dies, and a 64T fsck runs past 10 min. mkfs-ext4 4.0.0 (the
+    the engine dies, and a 64T fsck took 40 s in one run and over 10 min in
+    another. mkfs-ext4 4.0.0 (the
     streaming format, mkfs.ext4.rs#10) is released, and the engine moving to
     it is stormblock#300. 1 PiB filesystems wait on the same.
-  - **A flush to a mirror whose drive has just failed** returned EIO once
-    instead of degrading the leg: 1 of 3 shelf runs (stormblock#308, P1).
+  - **A flush to a mirror whose drive has just failed** returns EIO instead
+    of degrading the leg in 2 of 4 shelf runs, even with nothing else on the
+    box. The 1 PiB set has never hit it (stormblock#308, P1). The harness
+    reports it as `[known stormblock#308]` until it is fixed.
 - **Not covered here:** a node mounting these over ublk, and the console at
   160 bays. Both need a machine, and the owner chose the simulator first
   (#204). The API list sizes above are what the console reads.
