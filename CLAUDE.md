@@ -123,6 +123,10 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   fastetcd + control plane goldens. File: stormcentral (serial capture on pve installs, step 1), stormblock (parallel
   mounts; handover window; flow-over under boot), stormd (start after a file exists), stormpump (coldplug off the
   start path), stormbootx (cap9), stormuefi (pallet list + 128 KiB reads). BIOS list for the owner on #300.
+  **10-06:** liveness fix bf1fbe6; BOOT-TIMING.md "The whole node"; analysis on #300. Filed + prioritised: stormcentral#456
+  (P1), stormblock#302/#303 (P1), stormd#38 (P1) — all four proposed; rustkube-node#160, stormpump#96, stormbootx#99/#100,
+  stormuefi#25 (P2); data on stormblock#278. Left: stage check (tmp/stage300.log) → `component stage fastetcd
+  rustkube-apiserver rustkube-controller-manager rustkube-scheduler` → `shipped`; the measuring is the master's install.
 
 ### 000000000000000000000000000000000000000000000000000000000. 2026-10-04 — test/performance crawl since 10-04
 
