@@ -3,7 +3,11 @@
 # from off the node, the way stormcentral's install checks run.
 #
 #   NODE=192.168.30.2 deploy/test/check-metrics.sh
-#   sc-build 'NODE=192.168.30.2 deploy/test/check-metrics.sh'
+#   SC_BUILD_NO_ISSUE=1 sc-build 'NODE=192.168.30.2 deploy/test/check-metrics.sh'
+#
+# SC_BUILD_NO_ISSUE=1 because this is a report on a node, not a build: it exits
+# 1 while any gap is open, and each gap already has its issue (named on its
+# line). Plain sc-build files that exit as a build failure on stormcos (#281).
 #
 # ok       answered 200 with at least one Prometheus sample
 # guarded  answered 401/403: served, behind a token this check does not hold

@@ -6,6 +6,7 @@ owns each gap. `deploy/test/check-metrics.sh` checks the same list:
 
 ```bash
 NODE=192.168.30.2 deploy/test/check-metrics.sh      # exit 1 while anything is missing
+SC_BUILD_NO_ISSUE=1 sc-build 'NODE=192.168.30.2 deploy/test/check-metrics.sh'   # from dev; no build-failure issue (#281)
 ```
 
 It probes from off the node, the way stormcentral's install checks do. An
