@@ -109,6 +109,21 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #300 (P1): boot time, 10 s at a time
+
+- Read the Dell's SOL capture C2NR0Q2-20261005-210407 (install + reboot, `.times` arrival) and both nodes' 11.88 logs
+  (console :9094 logs plugin; it holds every node's syslog, split by `host`: Dell storm-06f96d, pvetest1 storm-003101).
+  Scripts in tmp/boot300 (annot.py, lag.py, tl.py). Write-up: docs/BOOT-TIME.md.
+- Found (same on metal and VM = P1): initramfs mounts 63 volumes one at a time (8.6–10.5 s, kernel clock);
+  stormcert-init 5.4 s Dell / 5.7 s pve, finishing as the engine handover ("Adopted 65") ends; fastetcd starts before
+  its cert and backs off (2–4 s). Reboot only: liveness kills fastetcd 15 s in (failure_threshold defaults to 1), then
+  the apiserver (~20 s); flow-over finishing on the HDD under the boot. Dell only: firmware (CSIOR 23 s, floppy),
+  ConnectX-4 cap9 2 s × 2 in stormbootx, ACPI IPMI 2 s in coldplug.
+- Doing: stormcos fix = `failure_threshold = 3` on every liveness in build-goldens.sh + stage check; stage
+  fastetcd + control plane goldens. File: stormcentral (serial capture on pve installs, step 1), stormblock (parallel
+  mounts; handover window; flow-over under boot), stormd (start after a file exists), stormpump (coldplug off the
+  start path), stormbootx (cap9), stormuefi (pallet list + 128 KiB reads). BIOS list for the owner on #300.
+
 ### 000000000000000000000000000000000000000000000000000000000. 2026-10-04 — test/performance crawl since 10-04
 
 - One new sample: pvetest2 11.79-flowsdn (first flowsdn install) failed its probes (no pod network) = #261. Dell/server3
