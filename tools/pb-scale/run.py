@@ -203,7 +203,10 @@ for size in dict.fromkeys(FS_SIZES):
         st, js, _, dt = timed("POST", "/api/v1/fstemplates", {"name": name, "size": size, "fs": "ext4"}, admin=True, timeout=MKFS_CAP)
     except Exception as e:  # the cap: the engine is still formatting
         R["mkfs"][size] = f"over {MKFS_CAP} s"
-        bad(f"mkfs {size}: not done in {MKFS_CAP} s ({type(e).__name__})")
+        rss, hwm = mem(p.pid)
+        bad(f"mkfs {size}: not done in {MKFS_CAP} s ({type(e).__name__}); engine RSS {rss:.0f} MiB (peak {hwm:.0f}), "
+            f"drives hold {sum((d.get('emulated') or {}).get('stored_bytes', 0) for d in emulated_drives()) / (1 << 20):.0f} MiB")
+        os.system(f"tail -n 15 {A.dir}/engine-first.log | cut -c1-300")
         break
     if st in (200, 201):
         R["mkfs"][size] = round(dt, 1)
