@@ -11,7 +11,9 @@
 # own drive, so the engine's resident memory is its metadata, not the data.
 #
 #   COUNT=160 SIZE=256T     the shelf (owner, 2026-09-25: 160 x 256 TB in 4U)
-#   PB_COUNT=8              1 PiB drives, a second engine (0 skips it)
+#   COUNT=0 / PB_COUNT=0 / FS_ENGINE_SIZES=""   skip that engine
+#   PB_COUNT=8              1 PiB drives
+#   FS_ENGINE_SIZES="1T 16T 64T 256T"   in-core ext4 sizes on the fs engine (FS_CAP s each)
 #   STORMBLOCK_REV=<sha>    which engine
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -53,8 +55,10 @@ freeport() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0
 
 rc=0
 # shelf: the owner's unit, on sparse files so a restart reopens it.
-BACKING=1 FS_SIZES="${SHELF_FS:-64G 256G}" \
-  engine shelf "${COUNT:-160}" "${SIZE:-256T}" "$(freeport)" || rc=1
+if [ "${COUNT:-160}" -gt 0 ]; then
+  BACKING=1 FS_SIZES="${SHELF_FS:-64G 256G}" \
+    engine shelf "${COUNT:-160}" "${SIZE:-256T}" "$(freeport)" || rc=1
+fi
 # fs: filesystems the size of drives, formatted in the engine. In memory:
 # directory backing is too slow for it today (stormblock#300). Address space
 # capped: the in-core formatter is mkfs-ext4 v3.0.0, ~18 GiB at 256 TiB.
