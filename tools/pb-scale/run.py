@@ -297,7 +297,9 @@ else:
     healthy = "healthy" in json.dumps((js or {}).get("health", "") if isinstance(js, dict) else "").lower()
     (ok if st == 200 and healthy else bad)(f"resync: {dt:.2f} s, {st} {str(js)[:240]}")
     st, js, _ = api("GET", f"/api/v1/volumes/{target}/files?path=/after-fail/7.txt")
-    (ok if st == 200 and "degraded 7" in json.dumps(js) else bad)(f"read back after resync: {st} {str(js)[:120]}")
+    import base64
+    body = base64.b64decode((js or {}).get("contents_base64", "")).decode(errors="replace") if isinstance(js, dict) else ""
+    (ok if st == 200 and body == "degraded 7\n" * 256 else bad)(f"read back after resync: {st}, {len(body)} bytes, {'intact' if body == 'degraded 7\n' * 256 else 'WRONG'}")
 
 # 5. what a UI pays to list this many
 for path in ("/api/v1/drives", "/api/v1/slabs", "/api/v1/volumes", "/api/v1/slabs/pool"):
