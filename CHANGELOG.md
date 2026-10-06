@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-06
+- **docs:** BOOT-TIMING.md: the whole node to all pods Running (#300): the Dell's install and reboot phase by phase, what each second is spent on, what is the same on a VM, the issues filed per fix (stormblock#302/#303, stormd#38, stormpump#96, stormbootx#99/#100, stormuefi#25, rustkube-node#160, stormcentral#456), and the owner's BIOS list
 - **fix:** Every stormd liveness probe in the goldens allows three misses (`failure_threshold = 3`; stormd's default is 1) (#300): on the Dell's reboot from its own disk, fastetcd was still opening its store when the first probe ran 15 s in, and one miss SIGKILLed it and then the apiserver (~20 s lost before the apiserver was ready). Stage check for fastetcd and the control plane goldens
 
 ### 2026-10-05

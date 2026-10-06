@@ -131,3 +131,55 @@ findings above came from reading those two columns side by side.
 - **SHA-NI.** ~66 MB is hashed per boot. At 0.4 s for verify *including* the
   reads, hardware SHA would save a fraction of that. Real, small, and no longer
   where the time is.
+
+## The whole node, to all pods Running (#300, 2026-10-06)
+
+Everything above stops where the engine serves. A node's boot ends when every
+pod is Running, and on the Dell (C2NR0Q2, R230, a 2 TB HDD) that was 203 s
+for an install and 166 s for a reboot from its own disk (stormcentral's
+phase breakdown, Releases → Performance). Where those seconds went, read from
+the Dell's SOL capture (`/var/lib/stormcentral/console/C2NR0Q2-20261005-210407.log`
+and its `.times`: one install boot, then the reboot) and from both nodes' own
+logs on 11.88 (the console's logs plugin on :9094 holds every node's syslog;
+split by `host`):
+
+| phase | install | reboot | on what |
+|---|---|---|---|
+| firmware | 97.9 s | 60.5 s | Dell POST: Lifecycle Controller inventory 23.4 s (4 s on the reboot), firmware interfaces → boot options 16.3 s, the Virtual Floppy tried first |
+| stormbootx | 14.1 s | 12.6 s | ConnectX-4 Lx cap9 wait 2 s × 2 (stormbootx#99), platform drivers 2 s, claim 3–4 s |
+| bootloader | 7.5 s | 7.0 s | stormuefi lists 4 pallets in 3–3.5 s (stormuefi#25); 90 MiB read at 46 MiB/s (stormbootx#100) |
+| kernel | 6.3 s | | |
+| initramfs | 32.7 s | 34.0 s (with kernel) | drivers 6.5 s (iDRAC virtual USB ~2.5 s), boot claim 5–7 s, **63 volume mounts one at a time 8.6–10.5 s** (stormblock#302) |
+| stormpump | 6.5 s | 15.4 s | modules + coldplug before any unit 4.5–5.5 s, 2 s of it acpi_power_meter's IPMI timeout (stormpump#96); on the reboot the units sit in D state |
+| apiserver | 13.1 s | 32.7 s | **stormcert-init 5.4 s, waiting out the engine handover** (stormblock#303); fastetcd crash-loops until its cert exists, 2–4 s of back-off (stormd#38); on the reboot **liveness SIGKILLed fastetcd 15 s in, then the apiserver** (~20 s; fixed here) |
+| kubelet → network → pods | 25.5 s | | Node Ready 6 s after the apiserver; cilium init 5 s, agent 7 s; **coredns 7 s after the network was ready** (rustkube-node#160) |
+
+**The same on metal and on a VM**, so software, and first: the serial mounts,
+stormcert-init (5449 ms on the Dell, 5730 ms on pvetest1 on 11.88), and the
+fastetcd cert back-off (on both). pvetest1's other phases cannot be put beside the Dell's yet. The
+pve installs have no serial capture (stormcentral#456, the first step).
+
+**Only on the Dell's reboot:** the flow-over was still moving 7068 extents
+onto the same HDD the boot read from (stormblock#278). Every unit waited on
+I/O, and fastetcd was not listening when its first liveness probe ran. stormd's
+default `failure_threshold` is 1, so one miss killed it, and the apiserver's
+probe then failed against the missing datastore. Every liveness probe in the
+goldens now allows three misses (stage-build checks it).
+
+**Reading SOL arrival times:** the engine and every unit log to ttyS0 at
+115200 baud, and the console fell up to 8 s behind the node on the reboot.
+A phase timed by arrival is late by the backlog. Prefer a line's own stamp
+(stormcentral#456).
+
+### The Dell's firmware: the owner's BIOS/iDRAC list
+
+60–98 s of each boot is POST, and none of it is the image's. To try, in the
+R230's System Setup / iDRAC:
+
+- **Collect System Inventory on Restart (CSIOR): off.** The "Lifecycle
+  Controller: Collecting System Inventory" step is 23.4 s on a cold boot.
+- **Boot order:** take the Virtual Floppy (and anything else that fails) out,
+  so the first entry is what boots (1.3–2.5 s per boot).
+- **Memory test / Fast Boot:** skip the memory test.
+- **Option ROMs:** disable the PXE/legacy ROMs of NICs that do not boot (the
+  tg3 ports), and the SAS HBA's if the node never boots from it.
