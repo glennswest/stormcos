@@ -619,6 +619,20 @@ PY
         echo "   $comp: :$h/healthz → $ans"
     esac
 done
+# One missed probe is not a dead process (#300): stormd's default threshold is
+# 1, and on a slow boot it killed a fastetcd still opening its store, and the
+# apiserver after it. Every liveness probe on the boot path allows three.
+for g in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; do
+    case " $ONLY " in *" $g "*)
+        CFG="$(golden_cat "$g" ./etc/stormd/config.toml)" python3 - "$g" << 'PY' || fail "$g: a liveness probe kills on fewer than 3 misses (#300)"
+import os, sys, tomllib
+probes = [p["liveness"] for p in tomllib.loads(os.environ["CFG"])["process"] if "liveness" in p]
+assert probes, "no liveness probe"
+assert all(p.get("failure_threshold", 1) >= 3 for p in probes), probes
+print(f"   {sys.argv[1]}: {len(probes)} liveness probe(s), failure_threshold >= 3")
+PY
+    esac
+done
 case " $ONLY " in *" rustkube-node "*)
     cfg=$(golden_cat rustkube-node ./etc/stormd/config.toml)
     grep -q '"--client-certificate", "/data/stormcert/kubelet.crt"' <<< "$cfg" || fail "kubelet: no client certificate"

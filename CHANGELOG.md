@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-06
+- **fix:** Every stormd liveness probe in the goldens allows three misses (`failure_threshold = 3`; stormd's default is 1) (#300): on the Dell's reboot from its own disk, fastetcd was still opening its store when the first probe ran 15 s in, and one miss SIGKILLed it and then the apiserver (~20 s lost before the apiserver was ready). Stage check for fastetcd and the control plane goldens
+
 ### 2026-10-05
 - **docs:** BOOT.md: how the running node is named (DHCP option 12 → confirmed PTR → storm-<mac>, FQDN, the name sent in DHCP requests) since stormblock#238; stormblock golden staged at its head for #191
 - **feat:** The apiserver takes install-config's apiToken (#256, #82): `--token-auth-file /state/config/token-auth.csv`, where stormpump writes it at first boot (stormpump#78); rustkube re-reads it every 5 s and tolerates its absence (rustkube#188). Stage check

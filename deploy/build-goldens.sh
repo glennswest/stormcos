@@ -4901,10 +4901,19 @@ on_exit = "restart"
 
 # It answers on the client port or it is not a datastore. TCP rather than
 # HTTP because the client port speaks gRPC.
+#
+# Three misses, not stormd's default of one (#300). The first probe is 15 s
+# after the start, and on the Dell's reboot from its own disk (a flow-over
+# still moving extents onto the same HDD) fastetcd was still opening its
+# store then: one miss SIGKILLed it, the apiserver's own probe failed against
+# the missing datastore and was killed too, and the control plane came up
+# ~20 s later than it would have. A store that is really gone is still
+# restarted, 20 s later. Every liveness probe in this file says the same.
 [process.liveness]
 type = "tcp"
 port = 2379
 initial_delay_secs = 5
+failure_threshold = 3
 CONF
 golden_stormd fastetcd 64M "$FE_STAGE" "fastetcd@$(src_commit fastetcd)"
 fi   # wanted fastetcd
@@ -5384,6 +5393,7 @@ ready_probe = { type = "tcp", port = 2379, interval_secs = 1 }
 type = "http"
 url = "https://127.0.0.1:6443/healthz"
 initial_delay_secs = 10
+failure_threshold = 3
 CONF
         # sno is a test rig, and a test rig nobody can point kubectl at is not
         # one. The flag says DEV ONLY in rustkube's own help and it means it:
@@ -5619,6 +5629,7 @@ ready_probe = { type = "http", url = "https://127.0.0.1:6443/healthz", interval_
 type = "http"
 url = "http://127.0.0.1:$health/healthz"
 initial_delay_secs = 10
+failure_threshold = 3
 CONF
         golden_stormd "rustkube-$comp" 64M "$stage" "rustkube@$(src_commit rustkube)"
     done
@@ -6180,6 +6191,7 @@ no_restart_exit_codes = [78]
 type = "http"
 url = "http://127.0.0.1:$port$health"
 initial_delay_secs = 5
+failure_threshold = 3
 CONF
     golden_stormd "$name" "$size" "$stage" "$name@$(src_commit "$name")"
 }
