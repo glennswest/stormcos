@@ -115,6 +115,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   1950 B: both now under stormuefi 0.8's +106, the fix is #208), 30-kube: volume febackup /data/fe-backup, mount at
   /data/backup after fedata, env FASTETCD_BACKUP_DIR. Doing: stage stormpump + fastetcd-backup, goldens. Live check
   (RECOVERED FROM BACKUP on a power cut) = master's install + power cut.
+  **Done 10-06:** stage PASS at 8722b97; golden-stormpump-3ebbbf5a8159 (#309), golden-fastetcd-backup-3ebbbf5a8159 (#335),
+  ship together; `shipped`.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #282 (P1): roles= and env.d
 
