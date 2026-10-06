@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-06
+- **chore:** test-fixture credentials marked `not a secret` (inline, or `.github/secret_scanning.yml` for files that cannot hold a comment) — owner
 - **feat:** The apiserver golden mints the console's own bearer per node, `/data/stormcert/console-admin.token` (0600; `stormcert-console-admin`, a ServiceAccount token nothing binds) (#200). The console reads it once it has `[api] auth_token_file` (stormconsole#102); until then :9094 stays open as before. Stage check
 - **docs:** docs/TESTBED.md: the supported route to a test machine for component sessions (#183): choose, register, install, run, lease, tear down, all through stormcentral with the agent token, no root or ssh; privileges, isolation and ownership; the flowsdn pair is pvetest1 + pvetest2 with the flavor under test (stormcentral#383), the two-node cluster run is stormcentral#360
 - **chore:** `scripts/make-testbed.sh` removed (#183): it made pve VMs over `ssh root@pve`, which no session may do, and stormcentral's test machines replace it
