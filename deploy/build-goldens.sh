@@ -4001,6 +4001,48 @@ stormd_applets() {
     printf '%s\n' "$list"
 }
 
+# Move one of a process's flags into `env_default` (#282), so stormcluster's
+# /state/config/env.d/<spec> can override it: stormd sets an env_default key
+# only when it did not inherit it, and stormpump passes env.d in. Args always
+# win over env, which is why the flag cannot stay.
+#
+#   env_default_flag <config.toml> <process> <--flag> <ENV_VAR>
+#
+# Only when the stormd being staged honours env_default (stormd#37, c34b849).
+# An older stormd ignores the key without a word (its config has no
+# deny_unknown_fields). fastetcd would then run on its relative default data
+# dir and come up as an empty cluster. With such a stormd the flag stays in
+# args, as before, and the build says so. The platform's stormd input golden
+# moves to a newer stormd in stormd#43.
+env_default_flag() {
+    local cfg=$1 proc=$2 flag=$3 var=$4
+    if ! grep -aq 'env_default' "$STORMD_STATIC"; then
+        echo "   $proc: $flag stays in args: this stormd has no env_default (stormd#37, stormd#43)"
+        return 0
+    fi
+    python3 - "$cfg" "$proc" "$flag" "$var" << 'PY' || return 1
+import re, sys
+path, proc, flag, var = sys.argv[1:]
+lines = open(path).read().split("\n")
+# The [[process]] table of that name, not [general]'s name.
+def header(i):
+    return next((lines[j].strip() for j in range(i, -1, -1) if lines[j].startswith("[")), "")
+start = next(i for i, l in enumerate(lines) if l.strip() == f'name = "{proc}"' and header(i) == "[[process]]")
+end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
+arg = re.compile(r'^\s*"' + re.escape(flag) + r'",\s*"([^"]*)",\s*$')
+hit = [(i, arg.match(lines[i]).group(1)) for i in range(start, end) if arg.match(lines[i])]
+if len(hit) != 1:
+    sys.exit(f"{proc}: expected one `{flag}` line in its args, found {len(hit)}")
+i, value = hit[0]
+del lines[i]
+end -= 1
+at = next(i for i in range(start, end) if lines[i].startswith("on_failure"))
+lines.insert(at, f'env_default = {{ {var} = "{value}" }}')
+open(path, "w").write("\n".join(lines))
+print(f"   {proc}: {flag} {value} -> env_default {var} (env.d may override it)")
+PY
+}
+
 # The log volume is 64 MiB, so the defaults — rotate at 100 MiB, keep 10
 # generations — would never rotate and would simply fill it. Sized to what is
 # actually there: 8 MiB a file, three generations, five finished runs, which is
@@ -4929,6 +4971,9 @@ port = 2379
 initial_delay_secs = 5
 failure_threshold = 3
 CONF
+# The data dir from env, so a node that joins or is promoted starts on a fresh
+# one that stormcluster writes into env.d/fastetcd (#282, stormcluster#21).
+env_default_flag "$FE_STAGE/etc/stormd/config.toml" fastetcd --data-dir FASTETCD_DATA_DIR || exit 1
 golden_stormd fastetcd 64M "$FE_STAGE" "fastetcd@$(src_commit fastetcd)"
 fi   # wanted fastetcd
 
@@ -6112,6 +6157,10 @@ ready_probe = { type = "http", url = "https://127.0.0.1:6443/healthz", interval_
 # thing, one of them programming rules the other would fight over, is worse
 # than either.
 CONF
+        # The apiserver URL from env: a worker's kubelet, or a demoted master's,
+        # points at the cluster's endpoint, which stormcluster writes into
+        # env.d/rustkube-node (#282, stormcluster#21).
+        env_default_flag "$stage/etc/stormd/config.toml" kubelet --apiserver APISERVER_URL || exit 1
         golden_stormd rustkube-node 64M "$stage" "rustkube-node@$(src_commit rustkube-node)"
     else
         echo "   MISSING: kubelet or kube-proxy in $NB"

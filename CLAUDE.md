@@ -109,6 +109,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #282 (P1): roles= and env.d
+
+- Done before (7dd3152ef6a5): roles= start lines every profile, stormcluster /state + tier-0 rw + agent. stormd#37 done
+  (env_default), but the platform's stormd input golden is 8edb89c (09-29) and silently ignores env_default → fastetcd
+  would start an empty cluster. Doing: env_default_flag in build-goldens (only if the staged stormd knows it, else the
+  flag stays), fastetcd --data-dir / kubelet --apiserver, stage check. Filed stormd#43 (P1) for the input golden.
+  Storage role: stormcluster#15/#25 closed, node side = stormcluster#21 (theirs).
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #250 (P1): storage security
 
 - Children stormdrive#45, stormraid#8, stormblock#274, stormconsole#82 closed. stormblock 82a90ac's gate enforces by

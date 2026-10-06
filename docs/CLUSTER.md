@@ -22,7 +22,14 @@ stormconsole the UI, both through the apiserver. The node acts through PID 1
 started and stopped at runtime: 30-kube's control-plane lines carry
 `roles=sno,master` on every profile, and stormcluster writes `[cluster] role`
 into `/state/config/stormcos.toml` (mounted read-write, with tier-0 and
-`stormcert-agent` in reach; #282). The CRDs ship in the apiserver's manifests
+`stormcert-agent` in reach; #282). It overrides a unit's settings through
+`/state/config/env.d/<spec>` (`KEY=VALUE`, and a change restarts the unit).
+fastetcd's data dir (`FASTETCD_DATA_DIR`) and the kubelet's apiserver
+(`APISERVER_URL`) are set by stormd's `env_default`, which env.d overrides. A
+node that joins or is promoted then starts fastetcd on a fresh data dir, and a
+worker's kubelet points at the cluster. This needs a stormd with `env_default`
+in the goldens (stormd#43). With an older one, both stay as flags and the build
+says so. The CRDs ship in the apiserver's manifests
 (`81-cluster-storm-io-crd.yaml`), and stormcluster reaches the node's apiserver
 as `kube-system/stormcluster` (`87-stormcluster.yaml`, its token minted into
 `/data/stormcert/stormcluster.token`; #278).
