@@ -143,6 +143,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - #281 was check-metrics' exit 1 (a report) filed by sc-build: run it with SC_BUILD_NO_ISSUE=1 (8923eb3). Re-run ~20:50Z
   found C2NR0Q2's engine :9090 and apiserver :6443 refused since ~20:55Z (apiserver pid null after a liveness kill,
   logs hang) → #337 (P1, master's: SOL, power-cycle/reinstall). Recheck stormcluster's stormd :9202 on a working node.
+  22:20Z: master power-cycled (off hung), reinstall 11.88 queued (lease 6c50ed360c); server3 11.88 install queued for #239.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #132 (P1): fastetcd backups
 
