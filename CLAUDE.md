@@ -116,6 +116,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   would start an empty cluster. Doing: env_default_flag in build-goldens (only if the staged stormd knows it, else the
   flag stays), fastetcd --data-dir / kubelet --apiserver, stage check. Filed stormd#43 (P1) for the input golden.
   Storage role: stormcluster#15/#25 closed, node side = stormcluster#21 (theirs).
+  **10-06:** 87d1290 + a143d94; harness PASS (head stormd → env_default; #334 was my pipefail bug, closed). #282 --after
+  stormd#43, then `component stage fastetcd rustkube-node` and close.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #250 (P1): storage security
 
