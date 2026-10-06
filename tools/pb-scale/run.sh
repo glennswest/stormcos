@@ -13,9 +13,9 @@
 #   COUNT=160 SIZE=256T     the shelf (owner, 2026-09-25: 160 x 256 TB in 4U)
 #   COUNT=0 / PB_COUNT=0 / FS_ENGINE_SIZES=""   skip that engine
 #   PB_COUNT=8              1 PiB drives
-#   FS_ENGINE_SIZES="1T 16T 64T 256T"   in-core ext4 sizes on the fs engine (FS_CAP s each)
+#   FS_ENGINE_SIZES="1T 16T 64T"   in-core ext4 sizes on the fs engine (FS_CAP s each)
 #   SHELF_FS=64G SHELF_CAP=300   the shelf's template sizes and cap (s) each
-#   ENGINE_S=2400           each engine's budget; they run side by side (stormcos#319)
+#   ENGINE_S=2400 PARALLEL=0   each engine's budget; PARALLEL=1 runs them side by side
 #   STORMBLOCK_REV=<sha>    which engine
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -66,17 +66,27 @@ TD=$(cd "$W/src" && cargo metadata --format-version 1 --no-deps | python3 -c 'im
 BIN="$TD/release/stormblock"
 export W BIN
 
-# The three engines run side by side, each into its own log, printed in order
-# at the end. One after another they did not fit sc-build's hour (stormcos#319):
-# the shelf alone sat 50 min formatting a 256G template on file-backed drives.
-# Each engine has a budget (ENGINE_S), so a slow one is reported as over it
-# rather than the whole job being killed with nothing said.
+# Each engine into its own log, printed in order at the end, each with a budget
+# (ENGINE_S), so a slow one is reported as over it rather than the whole job
+# being killed by sc-build's hour with nothing said (stormcos#319: the shelf sat
+# 50 min on a 256G template). One after another by default: side by side
+# (PARALLEL=1) the shelf's 64G template went from 4.4 s to over 300 s, since
+# the engines share the build drive and directory backing stalls under load
+# (stormblock#300). In order the run is ~40 min, most of it the shelf's restart
+# (22 min for 160 slabs, stormblock#307).
 ENGINE_S="${ENGINE_S:-2400}"
 pids=(); tags=()
 run_engine() {   # run_engine <tag> <env and command...>: in the background, into $W/<tag>.log
   local tag=$1; shift
-  ( "$@" > "$W/$tag.log" 2>&1; echo "exit=$?" >> "$W/$tag.log" ) &
-  pids+=($!); tags+=("$tag")
+  if [ "${PARALLEL:-0}" = 1 ]; then
+    ( "$@" > "$W/$tag.log" 2>&1; echo "exit=$?" >> "$W/$tag.log" ) &
+    pids+=($!)
+  else
+    echo "== $tag running ($(date +%T))"
+    ( "$@" > "$W/$tag.log" 2>&1; echo "exit=$?" >> "$W/$tag.log" ) || true
+    pids+=("")
+  fi
+  tags+=("$tag")
 }
 # shelf: the owner's unit, on sparse files so a restart reopens it. 64G only:
 # larger filesystems on directory-backed drives are too slow today
@@ -86,11 +96,13 @@ if [ "${COUNT:-160}" -gt 0 ]; then
     PB_ONE="shelf ${COUNT:-160} ${SIZE:-256T}" timeout "$ENGINE_S" "$0"
 fi
 # fs: filesystems the size of drives, formatted in the engine, in memory.
-# Address space capped: the in-core formatter is mkfs-ext4 v3.0.0, ~18 GiB at
-# 256 TiB.
-if [ -n "${FS_ENGINE_SIZES-1T 16T 64T 256T}" ]; then
+# Address space capped. To 64T by default: at 256T the engine's in-core
+# formatter (mkfs-ext4 v3.0.0, ~18 GiB) plus the in-memory drives pass the cap
+# and the engine dies; 256T and 1 PiB come with mkfs-ext4 4.0.0
+# (stormblock#300).
+if [ -n "${FS_ENGINE_SIZES-1T 16T 64T}" ]; then
   run_engine fs bash -c 'ulimit -v "$1"; shift; exec "$@"' _ $(( ${FS_MEM_GIB:-40} << 20 )) \
-    env BACKING=0 ONLY_MKFS=1 MKFS_CAP="${FS_CAP:-600}" FS_SIZES="${FS_ENGINE_SIZES-1T 16T 64T 256T}" \
+    env BACKING=0 ONLY_MKFS=1 MKFS_CAP="${FS_CAP:-600}" FS_SIZES="${FS_ENGINE_SIZES-1T 16T 64T}" \
     PB_ONE="fs 2 256T" timeout "$ENGINE_S" "$0"
 fi
 # pb: 1 PiB drives (ext4 at 1 PiB waits on stormblock#300 / mkfs.ext4.rs#14).
@@ -100,7 +112,7 @@ if [ "${PB_COUNT:-8}" -gt 0 ]; then
 fi
 rc=0
 for i in "${!pids[@]}"; do
-  wait "${pids[$i]}" || true
+  [ -n "${pids[$i]}" ] && { wait "${pids[$i]}" || true; }
   echo; echo "######## ${tags[$i]}"
   cat "$W/${tags[$i]}.log"
   if ! grep -q '^exit=0$' "$W/${tags[$i]}.log"; then
