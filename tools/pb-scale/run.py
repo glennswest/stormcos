@@ -210,7 +210,10 @@ for size in dict.fromkeys(FS_SIZES):
         break
     if st in (200, 201):
         R["mkfs"][size] = round(dt, 1)
-        ok(f"mkfs: a {size} ext4 template formatted and sealed in {dt:.1f} s")
+        rss, hwm = mem(p.pid)
+        held = sum((d.get('emulated') or {}).get('stored_bytes', 0) for d in emulated_drives()) / (1 << 20)
+        R.setdefault("mkfs_mem", {})[size] = {"rss_mib": round(rss), "peak_mib": round(hwm), "stored_mib": round(held)}
+        ok(f"mkfs: a {size} ext4 template formatted and sealed in {dt:.1f} s; engine peak {hwm:.0f} MiB, drives hold {held:.0f} MiB")
         fs_name = name
     else:
         R["mkfs"][size] = f"{st}: {str(js)[:200]}"
