@@ -127,6 +127,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (P1), stormblock#302/#303 (P1), stormd#38 (P1) — all four proposed; rustkube-node#160, stormpump#96, stormbootx#99/#100,
   stormuefi#25 (P2); data on stormblock#278. Left: stage check (tmp/stage300.log) → `component stage fastetcd
   rustkube-apiserver rustkube-controller-manager rustkube-scheduler` → `shipped`; the measuring is the master's install.
+  **Done 10-06:** stage PASS (2nd run; 1st hit fastetcd#107, auto-filed #301 closed); golden-fastetcd-007cc449c75c (#160),
+  rustkube-* 4d8b7c0232e8 (from 05811b1); `shipped`.
 
 ### 000000000000000000000000000000000000000000000000000000000. 2026-10-04 — test/performance crawl since 10-04
 
