@@ -4674,7 +4674,10 @@ fi   # wanted modules, gpu or misc
 # 2026-09-28). Its data golden (1G, below) is headroom on top of the
 # datastore's own bounded growth (fastetcd#14), not the fix for it.
 
-if ! wanted_any qemu cloud-hypervisor fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; then
+# fips-base and irondirectory are inside this block too: named alone in ONLY
+# (as the platform stages them), they were skipped and the build ended in
+# "named in ONLY and not staged" (#216). Every golden built below is listed.
+if ! wanted_any qemu cloud-hypervisor fastetcd fips-base irondirectory rustkube-apiserver rustkube-controller-manager rustkube-scheduler; then
     :   # ONLY names none of these
 elif [ "$PROFILE" = storage ]; then
     echo "== control plane — not in a storage appliance =="
