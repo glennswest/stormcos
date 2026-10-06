@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #256 (P1): registry pull secret
+
+- sshd + apiserver halves done (875131b, 7333dd7). Registry: sbregistry reads SBREGISTRY_UPSTREAM_AUTH_FILE (v0.25.0),
+  but stormpump writes /state/config/pull-secret.json beside token-auth.csv, and boot.d `mount` is whole-directory,
+  never optional. Filed stormpump#98 (P1: /state/config/registry/, made every boot); #256 --after it. Then: 10-registry
+  gets `volume regauth /state/config/registry`, `mount regauth /etc/sbregistry/upstream ro`, the env, a stage check.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #165 (P0): Dell VM probe
 
 - Left on the issue: the 11.80+ vmimages has vco#22's clone (661ff75 in 8df56c7 = golden-vmimages-4e1ce4fc4655 in
