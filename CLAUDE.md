@@ -112,7 +112,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #288: VirtualMachineInstanceMigration CRD
 
 - Appended to 90-virtualmachineinstances-crd.yaml as proposed (rustkube#184 closed), stage check, CLUSTER.md CRD table
-  (+ stormraid row from #293). Verify: stage apiserver on a build VM; golden with #279/#289/#293 after stormcentral#362.
+  (+ stormraid row from #293). **Done 10-07:** stage PASS (325 s); golden-rustkube-apiserver-fb2a0303d598 @848a5db
+  (#306) carries #288, #289, #279, #293's manifests; #288/#289/#279 `shipped`.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #279: stormcluster :9102 pairs
 
