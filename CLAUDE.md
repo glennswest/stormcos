@@ -116,6 +116,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (edition volumes ?-optional, release: added); stage check = compose's per-edition line. Unused while the cmdline has
   its list. Phase 2: drop the list from image.toml once compose refuses pairing with an initramfs < ef4c376 (stormcentral
   issue) and an initramfs >= ef4c376 exists (`component initramfs`). #208's wip branch then rebases on this.
+  **10-06:** phase 1 stage PASS (cilium 65, flowsdn 63 = compose); golden-stormpump-85893b2c6324 (#309); initramfs
+  blob-80a02048013b8a4b @141d419. Filed stormcentral#496 (P1, guard); #259 --after it for phase 2.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #239 (P1): first boot regression
 
