@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **feat:** build-manifest.tsv gains `network` and `formfactor` rows (`FORMFACTOR=server|laptop`, default server), so stormcluster can refuse a laptop (#272, stormcluster#19); docs/goldens.md says what each row means; stage check
 - **docs:** #276: optional GPU image on day 2 (asked for, or automatic) asked of the owner; flow-over comparison waits on stormcentral#363
 - **docs:** FORGE.md: forge is a day-2 fact of every SNO (stormblock#287, stormcluster#16), not an install choice; the install-config rows are gone and the table is current (#260)
 - **docs:** docs/STORAGE-TIERS.md: two storage tiers on two storage nodes (#251): slab tier → stormstorage pool → StorageClass, formatting by policy (stormdrive#50), what is left and who owns it

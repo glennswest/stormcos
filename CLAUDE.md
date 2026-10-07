@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #272 (P2): formfactor row
+
+- stormcluster#18 reads `formfactor` (+ optional `network`). Doing: FORMFACTOR=server|laptop in build-goldens, rows
+  network/formfactor beside edition, goldens.md table, stage check (ONLY=stormpump); stormpump golden; `shipped`.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #248 (P2): VLAN mode — after #249
 
 - Its owner points (shared by pods/VMs, per-pod override) = #249 Q2/Q3 (needs-owner). --after #249; file

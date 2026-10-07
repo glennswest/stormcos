@@ -135,6 +135,18 @@ Every artefact is recorded in `build/manifest.tsv` as
 the manifest is what a node is checked against and a 64-bit prefix is fine for
 noticing staleness and useless when the question is adversarial.
 
+Three rows say what the build is, each a `key<TAB>value` (#272):
+
+| row | values | read by |
+|---|---|---|
+| `edition` | `cilium`, `flowsdn` | compose (which spec entries apply); kept until the network type moves to the node manifest (#245) |
+| `network` | the same value | stormcluster (the network type must match across a cluster), and any new reader |
+| `formfactor` | `server` (default), `laptop` (`FORMFACTOR=`) | stormcluster: a laptop never forms or joins a cluster (stormcluster#19) |
+
+"Edition" means the pod network here. The owner's "laptop edition" (#254)
+is the form factor, which is why it has a row of its own. The stormpump
+golden carries this manifest as `/etc/stormcos/build-manifest.tsv`.
+
 Each build is kept in `build/ledger/<timestamp>-<commit>.tsv`, and
 `audit_goldens` re-reads every golden and checks it against the manifest.
 

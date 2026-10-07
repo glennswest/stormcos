@@ -172,6 +172,14 @@ extra=$(cd "$STAGE" && ls | grep -vE '\.(size|kind)$|^manifest\.tsv$|^tmp$' || t
 [ -z "$extra" ] || fail "left in the stage: $extra"
 case " $ONLY " in *" stormpump "*)
     listing stormpump | grep -q ' ./sbin/init$' || fail "stormpump: no /sbin/init"
+    # What the build is, on rows of their own (#272): the network type and the
+    # form factor stormcluster reads to refuse a laptop (stormcluster#19).
+    bm=$(golden_cat stormpump ./etc/stormcos/build-manifest.tsv)
+    grep -qx "network	${EDITION:-cilium}" <<< "$bm" && grep -qx "edition	${EDITION:-cilium}" <<< "$bm" \
+        || fail "stormpump: build-manifest.tsv has no network/edition row for ${EDITION:-cilium} (#272)"
+    grep -qx "formfactor	${FORMFACTOR:-server}" <<< "$bm" \
+        || fail "stormpump: build-manifest.tsv has no formfactor ${FORMFACTOR:-server} row (#272)"
+    echo "   build-manifest: network ${EDITION:-cilium}, formfactor ${FORMFACTOR:-server}"
     # rd.stormblock.mount= mounts at /p, /d and /l; every manifest says
     # /pallets, /data and /logs (#236).
     for l in pallets:p data:d logs:l; do

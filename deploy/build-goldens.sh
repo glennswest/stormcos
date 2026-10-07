@@ -246,6 +246,18 @@ cilium|flowsdn) ;;
 *)  echo "EDITION must be cilium or flowsdn, not '$EDITION'" >&2; exit 1 ;;
 esac
 
+# Server or laptop (#272, stormcluster#19): the form factor, a different axis
+# from the edition above, which is the pod network. The owner calls server vs
+# laptop an "edition" too (#254), so the manifest names each on its own row and
+# never makes a reader infer one from the other. stormcluster refuses to form
+# or join a laptop ("laptop can only be a sno node"); a node with no row is a
+# server. Nothing builds a laptop image yet (#276), so the default is the truth.
+FORMFACTOR="${FORMFACTOR:-server}"
+case "$FORMFACTOR" in
+server|laptop) ;;
+*)  echo "FORMFACTOR must be server or laptop, not '$FORMFACTOR'" >&2; exit 1 ;;
+esac
+
 
 # Decided here, before anything is written, because the boot manifest is built
 # into the stormpump golden — the *first* thing this script makes — and it must
@@ -1027,6 +1039,13 @@ BUILD_ID="${BUILD_STARTED//[:-]/}-$BUILD_COMMIT"
     # carries, and a node has to be able to say which pod network it is
     # running without anyone inferring it from a golden's name.
     printf 'edition\t%s\n' "$EDITION"
+    # The same value under the name a reader should use (#272): the pod
+    # network. `edition` stays for compose and older readers until the network
+    # type moves to the node manifest (#245, `[network] type`).
+    printf 'network\t%s\n' "$EDITION"
+    # Server or laptop (#272): stormcluster refuses a laptop as a cluster
+    # member (stormcluster#18/#19).
+    printf 'formfactor\t%s\n' "$FORMFACTOR"
 } >> "$MANIFEST"
 
 # Scratch — stage trees, tar files and loop mount points — on the build drive
