@@ -216,6 +216,55 @@ pub struct Network {
     pub gateway: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dns: Vec<String>,
+    // The rest of what stormpump reads (#28, stormpump docs/network.md "Keys"):
+    // the manifest is deny_unknown_fields, so anything stormpump accepts and
+    // this crate did not made every other reader refuse the whole file.
+    /// The DHCP budget after the carrier wait; stormpump clamps it to 1-300.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dhcp_timeout_secs: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mtu: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
+    /// Whether a learned (DHCP) router may become the node's default route.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_route: Option<bool>,
+    /// The kernel driver of the device, when its name is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub driver: Option<String>,
+    /// Every other NIC on the node: `[[network.interfaces]]`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interfaces: Vec<NetworkInterface>,
+}
+
+/// One `[[network.interfaces]]` entry: what stormpump configures on a NIC
+/// other than the boot one (stormpump docs/network.md). `name` and `driver`
+/// narrow each other; stormpump enforces that a static address needs an exact
+/// name. Bridges, VLANs and bonds are not here yet (#248, #249).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkInterface {
+    /// An exact interface name, or one ending in `*` for a prefix.
+    #[serde(default, alias = "interface", skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub driver: Option<String>,
+    #[serde(default)]
+    pub mode: NetworkMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub addresses: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gateway: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_route: Option<bool>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dns: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mtu: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -231,6 +280,11 @@ pub enum NetworkMode {
     #[default]
     Dhcp,
     Static,
+    /// Link only, no address (a bond member, a port a workload claims, a
+    /// storage port that must not lease on a LAN). stormpump also reads it as
+    /// `link` or `none`.
+    #[serde(alias = "link", alias = "none")]
+    Up,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -508,6 +562,59 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(err, ManifestError::Invalid(_)));
+    }
+
+    #[test]
+    fn network_reads_what_stormpump_reads() {
+        // stormpump docs/network.md's example, plus the single-form keys (#28).
+        let m = NodeManifest::parse(
+            r#"
+            [node]
+            hostname = "n1"
+            edition = "kubernetes"
+            [network]
+            dhcp_timeout_secs = 15
+            mtu = 1500
+            domain = "g16.lo"
+            default_route = true
+            driver = "igb"
+
+            [[network.interfaces]]
+            name    = "enp1s0f0"
+            mode    = "static"
+            address = "10.10.0.20/24"
+            mtu     = 9000
+
+            [[network.interfaces]]
+            driver  = "mlx5_core"
+            mode    = "dhcp"
+
+            [[network.interfaces]]
+            interface = "eno2"
+            mode = "link"
+
+            [[network.interfaces]]
+            name = "ens*"
+            mode = "up"
+            default_route = false
+            addresses = ["10.0.0.5/24", "fd00::5/64"]
+            "#,
+        )
+        .unwrap();
+        let n = m.network;
+        assert_eq!(n.dhcp_timeout_secs, Some(15));
+        assert_eq!(n.default_route, Some(true));
+        assert_eq!(n.interfaces.len(), 4);
+        assert_eq!(n.interfaces[0].mtu, Some(9000));
+        assert_eq!(n.interfaces[1].driver.as_deref(), Some("mlx5_core"));
+        assert_eq!(n.interfaces[2].name.as_deref(), Some("eno2"));
+        assert_eq!(n.interfaces[2].mode, NetworkMode::Up);
+        assert_eq!(n.interfaces[3].mode, NetworkMode::Up);
+        // Still strict: a key nobody reads is refused.
+        let err = NodeManifest::parse(
+            "[node]\nhostname = \"n1\"\nedition = \"kubernetes\"\n[[network.interfaces]]\nnmae = \"eth0\"\n",
+        );
+        assert!(err.is_err(), "a misspelt key is still refused");
     }
 
     #[test]

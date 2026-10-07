@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **feat:** stormcos-manifest reads everything stormpump reads under [network]: `[[network.interfaces]]` (name/driver/mode/address(es)/gateway/default_route/dns/domain/mtu), `mode = "up"` (`link`/`none`), and `dhcp_timeout_secs`/`mtu`/`domain`/`default_route`/`driver` in the single form; still deny_unknown_fields (#28)
 - **docs:** README Rule 5: images are verified by their whole sha256 (recorded at seal, re-checked daily by stormcentral#130, checked where taken into use), not dm-verity, as the owner decided (#197)
 - **docs:** goldens.md: "did this change" is the content digest (tree_digest, compared by stormcentral) and the input keys, not the device digest (#175)
 - **fix:** the kube-dns Service declares CoreDNS's metrics port 9153, so the node scraper's 10.96.0.10:9153 has a backend (#152)
