@@ -296,8 +296,11 @@ SSH_PUBKEY_FILE=<keys> KERNEL=keep EDITION=cilium PROFILE=sno \
 ## The engine's token
 
 From stormblock v17 (stormblock#107) an engine answers 401 to its management
-API without `Authorization: Bearer <token>`; only health and the boot claim
-stay open. Everything here that talks to forge's engine sends one:
+API without `Authorization: Bearer <token>`. What stays open is health and
+a machine's own boot path: the claim (`POST …/boothost/<tag>/claim`), and since
+v20 (stormblock#148) its intent (`GET …/boothost/<tag>/intent`) and its install
+report (`POST …/boothost/<tag>/installed`); stormblock `src/serve/api.rs`
+`is_boot_claim`. Everything here that talks to forge's engine sends one:
 `build-goldens.sh` (`gv_api`, and sbregistry's conversions through
 `STORMBLOCKMK_API_TOKEN`), `compose-release.py` and `boothost.py`,
 `publish-to-forge.sh`, `scripts/which-release.py` and `scripts/release-notes.py`.

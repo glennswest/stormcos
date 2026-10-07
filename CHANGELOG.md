@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** stale cross-references fixed in BOOT, CLUSTER, STORAGE, FORGE, RUNTIME, goldens, kernel/README, README and the work plan; the stormcluster golden config drops a `[node]` table nothing read (#214)
 - **docs:** #271: where a node learns its forge (install-config, DNS, or baked) asked of the owner
 - **feat:** build-manifest.tsv gains `network` and `formfactor` rows (`FORMFACTOR=server|laptop`, default server), so stormcluster can refuse a laptop (#272, stormcluster#19); docs/goldens.md says what each row means; stage check
 - **docs:** #276: optional GPU image on day 2 (asked for, or automatic) asked of the owner; flow-over comparison waits on stormcentral#363

@@ -6686,11 +6686,12 @@ if [ -n "${STORMCLUSTER_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
     # Its API on :9102, and /healthz is its own liveness path (stormcluster
     # README). node_api.port and endpoint.mode stay unset until #38 and #47's
     # endpoint decision; until then it refuses those operations with the reason.
+    # No [node] table: stormd fills ${NODE_NAME}/${NODE_IP} only in argv and
+    # env, never in a config file, and stormcluster ignores a value that still
+    # holds `${` (its identity.rs), so the table did nothing. stormcluster finds
+    # its name and address itself (#214; the registry copy is stormcluster#32).
     service_golden stormcluster 32M "$STORMCLUSTER_SRC" 9102 \
-'# stormcluster under stormd, in a golden.
-[node]
-name = "${NODE_NAME}"
-addr = "${NODE_IP}"' /healthz
+'# stormcluster under stormd, in a golden.' /healthz
 else
     echo "== stormcluster — SKIPPED: no source at $STORMCLUSTER_SRC =="
     drop_stale_golden stormcluster

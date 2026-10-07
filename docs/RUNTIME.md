@@ -6,9 +6,12 @@
 containers); pallets and goldens are how a release ships (`deploy/image.toml`);
 a node **flows over** from its network clone onto its own disk (the
 assimilation below, as stormblock's boot-local); sbregistry turns images into
-goldens and every consumer takes a CoW clone. **Not built:** a separate
-stormboot, and the microVM domains. The open decisions at the end are not
-made.
+goldens and every consumer takes a CoW clone. stormpump's spawn path for the
+machine domains (microVM booted, microVM forked, VM: 3, 4, 5) is built
+(stormpump `docs/VM.md`), and the engine is handed over to the running system
+by `00-stormblock` running `stormblock adopt-ublk` (hazard 2 below).
+**Not built:** a separate stormboot. The other open decisions at the end are
+not made.
 
 Companion to the pivot section in [`../README.md`](../README.md). Supersedes
 the CRI-O / containers-storage / static-pod model that release
@@ -52,19 +55,21 @@ stormpump; stormpump starts everything else.
 ## The isolation ladder
 
 Six domains, one root-filesystem mechanism. Ordered by isolation, which is
-also roughly the cost order:
+also roughly the cost order. The numbers are stormpump's ABI
+(`stormpump-abi` `Domain`): 0 is `Spin`, a process with no root of its own.
 
 | # | Domain | Isolation | Root filesystem | Notes |
 |---|---|---|---|---|
-| 1 | **task** (working name) | mount namespace only; shares net/PID/IPC with host | CoW clone, `pivot_root` | The systemd-unit replacement — "a fork with a chroot". No sandbox to build, so cost is fork+exec. |
+| 1 | **task** | mount namespace only; shares net/PID/IPC with host | CoW clone, `pivot_root` | The systemd-unit replacement — "a fork with a chroot". No sandbox to build, so cost is fork+exec. |
 | 2 | **container / pod** | full namespaces + cgroups | CoW clone | The OCI case. Pod = shared sandbox, N containers. |
-| 3 | **LXC** *(maybe)* | full-OS container, own init | CoW clone | Open whether this earns its place — see below. |
+| 3 | **microVM, booted** | KVM | CoW clone as virtio-blk | **stormvisor-guest** direct-boot (`root=/dev/vda init=/sbin/guest-agent`), Cloud Hypervisor / Firecracker. Pod-shaped workloads needing hardware isolation. |
 | 4 | **microVM, forked** | KVM | CoW clone via in-process virtio-blk | **stormfork**: snapshot mapped `MAP_PRIVATE`, sub-ms, never boots. Agents and throwaway sandboxes. |
-| 5 | **microVM, booted** | KVM | CoW clone as virtio-blk | **stormvisor-guest** direct-boot (`root=/dev/vda init=/sbin/guest-agent`), Cloud Hypervisor / Firecracker. Pod-shaped workloads needing hardware isolation. |
-| 6 | **VM** | KVM, full | CoW clone | KubeVirt-shaped, full guest OS. |
+| 5 | **VM** | KVM, full | CoW clone | KubeVirt-shaped, full guest OS. |
 
-Domains 4 and 5 are the "two flavors" — and the distinction is real, not
-cosmetic: **flavor 4 forks and never boots; flavor 5 boots.** They have
+An LXC-style full-OS container is not a domain (see "On LXC" below).
+
+Domains 3 and 4 are the "two flavors" — and the distinction is real, not
+cosmetic: **flavor 4 forks and never boots; flavor 3 boots.** They have
 different cold-start costs, different snapshot semantics, and different guest
 contracts.
 
@@ -85,9 +90,9 @@ workload container, at fork-and-exec cost, without pretending it is a pod.
 It is also the most likely answer to the open systemd question: if system tasks
 are domain-1 workloads under stormpump, most of what PID1 is for moves.
 
-### On domain 3
+### On LXC
 
-LXC is listed as "maybe" and should stay that way until something needs it.
+LXC was listed as "maybe" and is not in the ABI; it stays out until something needs it.
 Domains 1 and 2 bracket it closely — a full-OS container with its own init is
 mostly domain 2 with a different PID 1 — so it needs a workload that neither
 neighbour serves before it earns a code path.
@@ -164,7 +169,11 @@ one. That constraint moves to stormcos rather than disappearing. Deciding
 *what* the irreducible floor is — ESP, firmware/iPXE, or a network leg — is
 prerequisite to "kernel and initramfs are CoW images", not independent of it.
 
-**2. The storage engine has to survive the root pivot.** Today's initramfs runs
+**2. The storage engine has to survive the root pivot.** *Answered since: the
+third option. The initramfs's engine hands the ublk devices over, and
+`00-stormblock` runs `stormblock adopt-ublk` under stormpump, which takes over
+serving them (deploy/build-goldens.sh). The design note follows as written.*
+The initramfs of the time ran
 `stormblock boot-local` in the background and then `exec switch_root /sysroot
 /sbin/init` — which frees the initramfs contents out from under a process that
 is, at that moment, *serving the root filesystem*. It works today, but it is a

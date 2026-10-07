@@ -98,8 +98,9 @@ the one write a clone costs is the slot its stamped superblock sits in (#76).
 A node opens it as it opens any slab.
 
 Every input is a blob volume named by its content digest, written once, ever.
-`deploy/compose-release.py` in stormpump runs the three compositions from the
-same `image.toml` that `image build` reads, so the layout is declared once.
+Releases are composed by stormcentral from the same `image.toml` that `image
+build` reads, so the layout is declared once. stormcos's
+`deploy/compose-release.py` only makes a base (the master's, as root on dev).
 
 **Measured, 10.39 on forge (2026-09-07):**
 

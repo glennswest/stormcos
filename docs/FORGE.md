@@ -91,7 +91,7 @@ The path is the OCI distribution API, `/v2/`, on `:5100`:
 
 ```
 dev builds  →  push blobs + manifest to forge :5100/v2/…
-            →  sbregistry resolves content, calls /v1/pallets on the engine
+            →  sbregistry serves /v1/pallets itself, passing through to the engine's /api/v1/pallets
             →  the engine allocates, writes and verifies inside the partition
 ```
 
@@ -307,7 +307,8 @@ What this page's *not done* list says has since changed:
 - **Builds write goldens into forge.** stormcentral's component and stage
   builds write each golden straight into a volume on forge's engine and seal
   it (stormcentral#128); releases are composed on it.
-- **Auth:** forge's engine still answers without a token (`require_auth` off);
+- **Auth:** forge's engine still answers without a token: it runs a stormblock
+  from before closed-by-default (v17), which has no `require_auth` at all;
   the build scripts send one when they have it (#89).
 - **Its replacement** is planned as a stormcos instance on pve with its data on
   sas-lvm-thin, rebuilt from source (#187).

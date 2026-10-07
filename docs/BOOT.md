@@ -25,7 +25,8 @@ kernel + initial userspace
 ```
 
 **A kernel pallet is labelled with its kernel** (#57). stormuefi prints each
-pallet's `version_label` in its boot ladder, and stormupgrade compares them. A
+pallet's `version_label` in its boot ladder, for a person reading it. (The updater, stormupdate, reads
+`/etc/stormcos/release/version` and rolls back by kind, never by a label.) A
 pallet carrying a kernel takes its label from the kernel the build packed, the
 `kernel <uname -r>` row of `build/manifest.tsv`, less the arch (`7.2.5-100.fc43`).
 `compose-release.py` refuses a spec label that disagrees, and `image.toml`
@@ -331,8 +332,9 @@ its L7 proxy need, the VM modules (`vhost`, `vhost_net`, `vhost_vsock`, `tun`,
 modalias, but the Ethernet half has none, so on the X9 blades the card was in
 `lspci` and its port never appeared. A module whose hardware is absent loads
 and binds nothing. `stage-build.sh` checks `mlx4_en` is listed. The initramfs
-half was stormblock#250 (closed). stormpump brings up only the NICs the node
-manifest names, so link on an undeclared port is stormpump#73.
+half was stormblock#250 (closed). stormpump brings every undeclared, idle NIC
+link-up as well as the ones the node manifest names (stormpump#73, `wake_undeclared`
+in its `network.rs`), so an unconfigured port still reports link.
 
 ## Which image a machine boots
 
@@ -349,7 +351,7 @@ boots and claims `boothost/<name>`, in this order (stormbootx `src/dnsname.rs`,
 | 1 | a **tag stated on the boot media** (`tag =`) | a person wrote it there |
 | 2 | its **DNS name**, first label (`stormblock1.g16.lo` → `boothost/stormblock1`) | DHCP option 12 from the lease; else the PTR of its address, asked over TCP of the lease's DNS server |
 | 3 | **`boothost/default`, claimed with its MAC** (`{"mac", "serial"}`) | no name from 1 or 2: the engine gives it its own clone of the default release, recorded as host `mac-<hex>` until someone names it; the same MAC gets the same host back |
-| 4 | its **SMBIOS serial** (`/sys/class/dmi/id/product_serial`) | only against an engine too old for 3 (stormblock ≤ 19.3.0) |
+| 4 | its **SMBIOS serial** (type 1/2/3 records from the EFI configuration table, stormbootx `src/smbios.rs`) | only against an engine too old for 3 (stormblock ≤ 19.3.0) |
 
 A claim under a name also carries the MAC and serial, so the engine can tie a
 name it hasn't seen to a host it already knows by either. stormcentral names
@@ -368,6 +370,11 @@ hardware) is the one identifier a machine has before anyone has named it.
 **The name source today** (2026-09-30): microdns does not send option 12 yet
 (microdns#14), so on g16 a machine is named by its PTR (`192.168.30.2 →
 stormblock1.g16.lo`).
+
+**The initramfs takes stormbootx's name first** (stormblock#249): stormbootx
+hands down the name it claimed under, and its host NQN, as EFI variables
+(`StormBootTag`, `StormBootHostNqn`), and `/init` uses that name before working
+one out again (stormblock `docs/boot-hooks.md`).
 
 **The running node's name** (its hostname, so its Node name, `${NODE_NAME}`
 and its certificate CN) comes from the same chain, in stormblock's initramfs
@@ -455,11 +462,10 @@ image, with no claim call in the firmware at all.
   nothing yet verifies a *signature* over that manifest. The format reserves
   `manifest_digest` as the signed quantity, so adding it changes no layout —
   what is missing is an algorithm and key handling.
-- **A mounted initfs.** The initfs is still a cpio inside an ext4 member, so the
-  kernel unpacks it — the pattern this design exists to avoid, arriving at the
-  last moment before userspace. Fixing it means the kernel mounting a member
-  directly, which needs
-  [stormblock#58](https://github.com/glennswest/stormblock/issues/58).
+- **A mounted initfs** is not planned (stormblock#58, closed not planned
+  2026-09-28). The initramfs is still a cpio the kernel unpacks, but it is small,
+  and the root it hands over to is an erofs thin volume served over ublk, not an
+  unpacked tree.
 - **Secure Boot.** `LoadImage` from a buffer goes through the same image
   verification policy as from a file, so a signed kernel is verified by firmware
   and an unsigned one is refused — correct, and it means the kernel member needs

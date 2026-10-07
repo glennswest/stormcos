@@ -1,5 +1,11 @@
 # Kernel: RHEL-kABI lineage (issue #10)
 
+> **History (2026-07).** This was the plan before the pivot. Releases do not
+> ship a Rocky kernel: they ship Fedora's signed kernel RPMs as kernel goldens
+> (`modules`, `gpu`, `misc`), staged from `KERNEL=<n-v-r>` (e.g.
+> `7.2.8-200.fc44`) by `deploy/build-goldens.sh`; see docs/goldens.md and
+> docs/BOOT.md. The Rocky pin below is kept as the record of that evaluation.
+
 stormcos ships a RHEL-kABI-compatible kernel from a rebuild project — the
 stable-kABI contract is what lets vendor kmod RPMs built for RHEL (NVIDIA
 precompiled, Mellanox/Broadcom NIC, HBA, DPU) load unmodified. We consume

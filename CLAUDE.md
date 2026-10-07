@@ -71,7 +71,7 @@ base, as root on dev, which is the master's.
 
 Releases 11.5x are composed and published by stormcentral. `C2NR0Q2` and
 `pvetest1` point at 11.56; both last installs failed, and C2NR0Q2 was not
-answering on 09-30 (the master's). pve boot waits on the ESP (#188).
+answering on 09-30 (the master's). pve boots since the FAT16 ESP (#188, closed 10-02).
 The rest of this section is the 2026-09-23 record, still true where not
 superseded.
 
@@ -108,6 +108,13 @@ fastetcd's corrupted DB from the first test is kept at
 (`release compose/publish`, `testhost install`). This session builds goldens,
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
+
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #214: stale cross-references
+
+- Fixed every item: kernel/README (history), BOOT (stormupdate, NIC wake, SMBIOS from EFI, StormBootTag, #58), goldens
+  (open boot paths), RUNTIME (ABI numbering, machine domains built, adopt-ublk), CLUSTER (ntp switch, multicast from
+  stormpump, beacon built), STORAGE (stormcentral composes), FORGE (pallets passthrough, pre-v17), README/CLAUDE #188,
+  stormcluster [node] table dropped, #105/§1 plan notes. Verify: user-words + ONLY=stormpump stage (bash -n) — then close.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #271 (P2): forge peer for sbregistry — waiting on the owner
 
@@ -1111,7 +1118,8 @@ Dell.
   gate on every listener (blocks every publish until all gaps close) or ratchet (known gaps listed
   with their issue report skip; a new or regressed listener fails).
 - **#105, fastetcd power-cut corruption.** Root cause stormblock#171 (P0),
-  recovery fastetcd#37 (raised to P0 on 09-26). **Waiting on #37.** When it
+  recovery fastetcd#37 (raised to P0 on 09-26). *(Since: fastetcd#37 and #105 closed; the backup volume shipped as
+  #132, golden-fastetcd-backup-3ebbbf5a8159.)* When it
   lands, one commit: a `fastetcd-backup` blank golden (data1, image.toml
   pallet + volume + `rd.stormblock.mount`), mounted in `30-kube`'s fastetcd
   unit, with #37's `--backup-dir` in fastetcd's config. Not before #37: a
@@ -1199,7 +1207,8 @@ Dell.
 Once a node has flowed over, the probe boots its disk whenever the volume names
 match, while stormbootx still loads the *new* release's kernel and initramfs
 from its claim. So a release change is currently half-applied, and the update
-path does not adopt the kept data half. Build the boot intent (install / local /
+path does not adopt the kept data half. *(Since: the boot intent is built, stormblock#148 / v20; what is left is
+stormbootx#11 and stormblock#122.)* Build the boot intent (install / local /
 auto, stormbootx#11) and the data-half adoption (stormblock#122) before
 repointing boothost to a different release. Test the way #118 was tested: a
 marker, a release change, a power cycle, and the marker still there.

@@ -742,8 +742,8 @@ def pallet_label(pallet, kver):
     A pallet that carries a kernel is labelled with that kernel's version,
     taken from what the build packed rather than from the spec: a label
     written by hand in image.toml said 6.17.1-300.fc43 for weeks while the
-    pallet booted 7.2.5, and stormuefi's boot ladder, an operator and
-    stormupgrade all read the label. A spec label that disagrees is refused,
+    pallet booted 7.2.5, and stormuefi's boot ladder and an operator both
+    read the label. A spec label that disagrees is refused,
     so the two cannot drift silently again. Any other pallet keeps its spec
     label.
     """

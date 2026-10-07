@@ -10,8 +10,8 @@ release has nothing left to install.
 > **Status, 2026-10-02.** Releases are built, composed and published by
 > [stormcentral](https://github.com/glennswest/stormcentral) (11.5x). The test
 > machines are the Dell R230 `C2NR0Q2` (boots from its own disk since 11.33;
-> data survives a hard power cut) and pve VMs (`pvetest1`), whose boot waits on
-> the ESP fix (#188). No release has been installed over a running node as an
+> data survives a hard power cut), the pve VMs `pvetest1`/`pvetest2` (booting
+> since the FAT16 ESP, #188) and the blades (docs/TESTBED.md). No release has been installed over a running node as an
 > upgrade yet (stormcentral#225). The per-component plan is in
 > [CLAUDE.md](CLAUDE.md). What a node looked like before the pivot (Rocky 10,
 > CRI-O) is [history](docs/history/2026-08-readme.md).

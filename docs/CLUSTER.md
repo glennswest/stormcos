@@ -10,7 +10,7 @@ and unit-tested against a simulated cluster (stormcluster v0.1, 0.0.0); on a
 node it refuses to form until `endpoint.mode` is decided (#47) and refuses
 everything but drain/uncordon until the node lifecycle API exists
 (`node_api.port`, #38). The `stormcos join` / `leave` / `token` commands below
-are the original sketch of the steps. Nothing else here is built yet.
+are the original sketch of the steps. Discovery and the capability beacon below are built.
 
 **The API is Kubernetes (owner, #38, 2026-10-03).** Join, promote, demote,
 drain and split are `cluster.storm.io` custom resources: their `spec` says
@@ -246,18 +246,18 @@ That changes what the console can promise:
 ### Finding the nodes
 
 A node announces itself by existing. It already emits to the multicast group
-(`239.255.42.1:5514`) from the moment its network is up in the initramfs —
-hostname, boot id, and everything it is doing — so a console that joins the
+(`239.255.42.1:5514`) from the moment stormpump's log service starts (the
+initramfs sends nothing) — hostname, boot id, and everything it is doing — so a console that joins the
 group sees every node on the segment with no configuration on either side.
 That is the same channel `mcastsyslog` reads, and the same reason it is
 multicast: nodes do not know who is listening, and listeners do not have to be
 registered.
 
-What the log stream does not carry is a node's *capabilities* — cores, memory,
-drives and their wear, which pallets it booted, whether it has joined anything.
-That wants a small periodic beacon alongside the logs rather than an inventory
-protocol: the console needs enough to list a node and decide it is a candidate,
-and everything else it can ask the node's own API for once it has an address.
+A node's *capabilities* — cores, memory, drives, which pallets it booted, its
+release and role — travel on a small periodic beacon beside the logs, not an
+inventory protocol: stormpump's `storm-beacon@0` (#26, closed 10-01), which
+stormcluster reads. That is enough to list a node and decide it is a candidate;
+everything else comes from the node's own API once it has an address.
 
 ### What it is for after day 1
 
@@ -275,7 +275,8 @@ Three tiers, and nothing else:
 1. **The kernel command line** — only what is needed before storage exists:
    which slab, which volume is root, what to mount, `ip=`, `stormpump.syslog=`.
    (Time servers come from DHCP option 42, written to `/run/ntp-servers` for the
-   `timesync` service; there is no `rd.stormblock.ntp=`.) These cannot come from the cluster because they are
+   `timesync` service. `rd.stormblock.ntp=` only switches the initramfs's clock
+   step on or off, stormblock#251.) These cannot come from the cluster because they are
    how the node gets far enough to have one.
 2. **The node's own data volume** — what it learned about itself: its identity,
    its join state, its device claims. Written by the node, read by the node.
