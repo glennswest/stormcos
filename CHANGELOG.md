@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** #177 (GPU drivers) deferred by the owner: nothing built, stays open at P3
+
+### 2026-10-07
 - **chore:** registry: smbop (9107) and rocketsmbd (9108) added as optional service components (owner #376); goldens built; carrying them in releases is #390 (#149)
 - **docs:** the fastetcd probe comment says why it is TCP (2379 is mutual TLS, stormd's HTTP probe has no client cert) and what moves it to HTTP (fastetcd#133, #69) (#192)
 - **docs:** SECRETS.md and CLUSTER.md no longer say CI runs anything: the secrets check is the pre-commit hook and sc-build, the join timing a stormcentral test run; GitHub Actions is off (#126)

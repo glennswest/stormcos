@@ -109,6 +109,10 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #177 (P3): GPU drivers — deferred by the owner
+
+- Owner 10-07: "We dont need them now." Nothing built; stays open at P3 with its four questions; queue item withdrawn.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #266: kernel requirements
 
 - deploy/kernel-requirements.txt + check-kernel-config.sh, run on the fetched kernel after depmod; goldens.md. Verify:
