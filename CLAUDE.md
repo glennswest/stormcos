@@ -113,6 +113,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - DaemonSets (cilium agent, flowsdn agent, masquerade) tolerate all already. CoreDNS fixed; cilium-operator +
   hubble-relay = stormcos-cilium#21 (generated). storage-tolerations.sh. Doing: stage apiserver, golden, `shipped`.
+  **Done 10-07:** PASS; golden-rustkube-apiserver-d2f95d20fd13; `shipped`.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #290: stormstorage tier-0 + PV/PVC read
 
