@@ -180,7 +180,7 @@ fastetcd is multi-node Raft, so a member is added rather than a log merged:
 **The ServiceAccount signing key is cluster material** (#176). Every apiserver
 of a cluster must hold the same `sa-token.key`/`.pub`, or a token one replica
 signs fails on the other. Each node mints its own in tier-0 as an SNO (the
-apiserver golden's `stormcert-sa` one-shot, which keeps a key that is already
+apiserver image's `stormcert-sa` one-shot, which keeps a key that is already
 there). So the promote carries the seed's keypair, and the node writes it
 before its role becomes `master`, refusing to flip if it can't
 (stormcluster#38). Rotating it needs two verifying keys at once
