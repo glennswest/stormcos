@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #362: API VIP on the masters
+
+- Items 2 (caps: boot.d keeps the full set until stormpump#47; then stormlb needs caps add NET_ADMIN NET_RAW) and 3
+  (stormlb tier-0 ro since #352) already true. Item 1: stormcert-init `--ip …,${CLUSTER_VIP}` + env_default
+  CLUSTER_VIP="" after stormcert#71 (P2, filed: skip empty items), stormcluster#21 (writes env.d; asked who restarts
+  the spec), stormd#43 (env_default stormd). #362 --after all three.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #227: sectionsystems on every node
 
 - Now: Event identity: 96-sectionsystems.yaml (SA, get nodes, create/patch events in default), stormcert-sa-sectionsystems
