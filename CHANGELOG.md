@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **feat:** Snapshot CRDs in the release (#170): `91-volumesnapshot-crds.yaml`, the three external-snapshotter v8.6.0 CRDs verbatim (the version rustkube's e2e proves with upstream's controller), and `92-kubevirt-snapshot-crds.yaml`, `VirtualMachineSnapshot`/`VirtualMachineRestore` (`snapshot.kubevirt.io/v1beta1`, /status) that the kubelet serves through stormvm. The snapshot-controller waits on an image golden path (#357, stormcentral#272). Stage check
 - **docs:** STORAGE.md "Filesystems at PB scale": re-measured on mkfs.ext4.rs v4.1.0 (#91): clean at 16, 64 and 256 TiB at the default inode ratio (v3.0.0 wrapped at 256 TiB), 1 PiB formats in 168–213 s and 4.6 GiB, its check is mkfs.ext4.rs#11; tools/fs-scale pinned to the v4.1.0 tag. Nothing forces XFS
 ### 2026-10-06
 - **feat:** The stormpump image carries `/etc/stormblock/mounts` (#259): the mount list, from image.toml's command-line list, with volumes only one edition has as optional `?vol:path` entries (stormblock#288) and the release manifest's volume added. Unused while the command line keeps its list, which wins. Stage check: per edition, the file gives exactly the mounts compose writes on the command line

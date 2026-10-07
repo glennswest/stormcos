@@ -563,6 +563,24 @@ PY
     done
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '"kube-system/stormcluster"' \
         || fail "rustkube-apiserver: no sa-token mint for kube-system/stormcluster (#278)"
+    # Snapshots (#170): the external-snapshotter CRDs and KubeVirt's VM
+    # snapshot/restore CRDs, each with its /status subresource where it has one.
+    APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: the snapshot CRDs are not baked as expected (#170)"
+import os, yaml
+md = os.path.join(os.environ["APISRV"], "etc/kubernetes/manifests.d")
+want = {"volumesnapshots.snapshot.storage.k8s.io": True, "volumesnapshotcontents.snapshot.storage.k8s.io": True,
+        "volumesnapshotclasses.snapshot.storage.k8s.io": False,
+        "virtualmachinesnapshots.snapshot.kubevirt.io": True, "virtualmachinerestores.snapshot.kubevirt.io": True}
+got = {}
+for f in ("91-volumesnapshot-crds.yaml", "92-kubevirt-snapshot-crds.yaml"):
+    for d in yaml.safe_load_all(open(os.path.join(md, f))):
+        if d and d.get("kind") == "CustomResourceDefinition":
+            stored = [v for v in d["spec"]["versions"] if v.get("served") and v.get("storage")]
+            assert len(stored) == 1, (d["metadata"]["name"], "one served storage version")
+            got[d["metadata"]["name"]] = "status" in (stored[0].get("subresources") or {})
+assert got == want, (got, want)
+print(f"   snapshot CRDs baked: {len(got)}, /status where expected")
+PY
     # The storage roles ride in the apiserver's manifests (#250).
     golden_cat rustkube-apiserver ./etc/kubernetes/manifests.d/47-storage-rbac.yaml | grep -q '^  name: storage-admin$' \
         || fail "rustkube-apiserver: no storage-admin ClusterRole in manifests.d (#250)"

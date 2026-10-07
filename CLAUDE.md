@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #170 (P1): snapshot CRDs
+
+- 91-volumesnapshot-crds.yaml (external-snapshotter v8.6.0, verbatim; rustkube e2e proves it) + 92-kubevirt-snapshot-crds
+  (VMSnapshot/VMRestore v1beta1, open, /status). snapshot-controller split to #357 (needs stormcentral#272: image goldens;
+  stormblock-csi#40 sidecar). Doing: stage check, apiserver golden, `shipped`; live = stormvm medium (VM snapshot) on a release.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #91 (P1): ext4 at PB scale
 
 - 2 (raw block) done in rustkube-node#67 (Block mode to 1P, classes ext4); 4 (XFS) not forced; 3 (bigalloc) =

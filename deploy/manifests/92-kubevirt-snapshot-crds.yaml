@@ -1,0 +1,100 @@
+# VM snapshots and restores (#170, stormvm#28): KubeVirt's
+# snapshot.kubevirt.io/v1beta1 VirtualMachineSnapshot and VirtualMachineRestore.
+#
+# No snapshot-controller serves these. The kubelet does (rustkube-node: the
+# snapshot since 347655a, the restore since rustkube-node#53), through stormvm,
+# and writes their status: phase, readyToUse, indications, error, conditions;
+# a restore's complete and restores. So /status is a subresource, as on the
+# VMI next door (90-virtualmachineinstances-crd.yaml).
+#
+# The schema is open, like the VMI's, for the same reason: the fields that are
+# read are checked by the converter (stormvm_spec::snapshot), which refuses
+# what it does not understand with every problem at once.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: virtualmachinesnapshots.snapshot.kubevirt.io
+spec:
+  group: snapshot.kubevirt.io
+  scope: Namespaced
+  names:
+    plural: virtualmachinesnapshots
+    singular: virtualmachinesnapshot
+    kind: VirtualMachineSnapshot
+    shortNames: [vmsnapshot, vmsnapshots]
+  versions:
+    - name: v1beta1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: SourceKind
+          type: string
+          jsonPath: .spec.source.kind
+        - name: SourceName
+          type: string
+          jsonPath: .spec.source.name
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: ReadyToUse
+          type: boolean
+          jsonPath: .status.readyToUse
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          x-kubernetes-preserve-unknown-fields: true
+          properties:
+            spec:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: virtualmachinerestores.snapshot.kubevirt.io
+spec:
+  group: snapshot.kubevirt.io
+  scope: Namespaced
+  names:
+    plural: virtualmachinerestores
+    singular: virtualmachinerestore
+    kind: VirtualMachineRestore
+    shortNames: [vmrestore, vmrestores]
+  versions:
+    - name: v1beta1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: TargetKind
+          type: string
+          jsonPath: .spec.target.kind
+        - name: TargetName
+          type: string
+          jsonPath: .spec.target.name
+        - name: Complete
+          type: boolean
+          jsonPath: .status.complete
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          x-kubernetes-preserve-unknown-fields: true
+          properties:
+            spec:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
