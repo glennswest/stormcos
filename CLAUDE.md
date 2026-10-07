@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #127 (P2): production node gates refreshed
+
+- Done: power cuts (stormblock#171), auth claims (#104), local boot (stormbootx#3/#11, stormuefi#4, stormblock#123).
+  Open: stormblock#172 (P0), stormcentral#225, #50 + stormcos_qa#16 soak, #140 file service, #64, #132 (shipped);
+  multi-drive not shown on hardware. --after the open gates. Tracker, not closable until all are shown.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #125 (P2): orphaned ublk before sync
 
 - Stage builds use `sync -f` (immune); the unstaged path's global sync is guarded by deploy/ublk-orphans.sh (no holder
