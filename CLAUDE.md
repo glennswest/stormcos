@@ -113,6 +113,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Stage builds use `sync -f` (immune); the unstaged path's global sync is guarded by deploy/ublk-orphans.sh (no holder
   of /dev/ublkc<N> = orphan; root only, else skipped). Test with fake /sys + /proc. Verify on dev, close.
+  **Closed 10-07** (1129cdd; test PASS on dev; root path not exercised).
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #128 (P2): optional servers contract
 
