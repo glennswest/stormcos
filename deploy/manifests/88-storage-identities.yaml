@@ -1,0 +1,85 @@
+# Who may make the storage engine's destructive calls (#296, stormblock#274,
+# stormcos#250).
+#
+# The engine takes a destructive verb (slab format, drive close, arrays and
+# their members, forge on/off, sealed goldens, ...) only with its admin token
+# or a Kubernetes bearer that a SubjectAccessReview allows on storage.storm.io.
+# The admin token never leaves the engine's own container, so the node's own
+# storage services present a ServiceAccount token instead, each bound to
+# `storage-admin` (47-storage-rbac.yaml):
+#   - stormdrive: slab format, drive close (stormdrive#46);
+#   - stormstorage: arrays and members (stormstorage#47);
+#   - stormcluster: forge on/off (stormcluster#27; its SA is 87-stormcluster.yaml).
+# The engine checks those bearers itself, with its own token (kube-system/
+# stormblock), which may only create tokenreviews and subjectaccessreviews:
+# rustkube has no built-in system:auth-delegator, so this is that role.
+#
+# Every token is minted on the node by the apiserver golden
+# (`stormcert-agent sa-token`) into tier-0, /data/stormcert/<name>.token (0600).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:token-reviewer
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["tokenreviews"]
+    verbs: ["create"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["subjectaccessreviews"]
+    verbs: ["create"]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormblock
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormdrive
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormstorage
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+# The engine reviews bearers; so does stormdrive, for writes to :9092.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:token-reviewer
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:token-reviewer
+subjects:
+  - { kind: ServiceAccount, name: stormblock, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormdrive, namespace: kube-system }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:storage-admin-services
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: storage-admin
+subjects:
+  - { kind: ServiceAccount, name: stormdrive, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormstorage, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormcluster, namespace: kube-system }

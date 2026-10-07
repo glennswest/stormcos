@@ -279,6 +279,17 @@ PY
         || fail "stormpump: no mlx4_core -> mlx4_en softdep (#280)"
     golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'mlx4_en' \
         || fail "stormpump: mlx4_en not in modules-load.d (#211)"
+    # The engine reviews Kubernetes bearers with its own token from tier-0, and
+    # stormdrive and stormstorage read theirs from it (#296).
+    sbu=$(golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock)
+    for l in '  mount     sbcert /etc/stormcert ro' '  env       STORMBLOCK_KUBE_API=https://127.0.0.1:6443' \
+             '  env       STORMBLOCK_KUBE_CA=/etc/stormcert/ca.crt' '  env       STORMBLOCK_KUBE_TOKEN_FILE=/etc/stormcert/stormblock.token'; do
+        grep -qxF "$l" <<< "$sbu" || fail "00-stormblock: missing '$l' (#296)"
+    done
+    for u in stormdrive stormstorage; do
+        awk -v u="$u" '$0=="spec    "u{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \
+            | grep -qx '  mount     stormcertdata /data/stormcert ro' || fail "$u: no read-only tier-0 for its token (#296)"
+    done
     # stormdrive writes sysfs: locate LEDs, rescans after a format or firmware
     # update (#166). The host's /sys is mounted writable in its unit.
     awk '/^spec    stormdrive/{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \
@@ -712,6 +723,14 @@ PY
     # The RDP gateway's token (#69): minted for kube-system/stormrdp, 0600.
     [ -s "$T/stormrdp.token" ] || fail "no stormrdp.token (#69)"
     [ "$(stat -c %a "$T/stormrdp.token")" = 600 ] || fail "stormrdp.token is not 0600"
+    # The storage services' identities (#296): each token minted, 0600, and the
+    # manifest that binds them (storage-admin; the engine's token reviewer).
+    for n in stormblock stormdrive stormstorage; do
+        [ -s "$T/$n.token" ] && [ "$(stat -c %a "$T/$n.token")" = 600 ] || fail "no 0600 $n.token (#296)"
+    done
+    [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/88-storage-identities.yaml" ] \
+        || fail "rustkube-apiserver: no 88-storage-identities.yaml (#296)"
+    echo "   storage identities: stormblock, stormdrive, stormstorage tokens minted; 88-storage-identities.yaml"
     # The console's own bearer (#200): minted per node, 0600, never in a golden.
     [ -s "$T/console-admin.token" ] || fail "no console-admin.token (#200)"
     [ "$(stat -c %a "$T/console-admin.token")" = 600 ] || fail "console-admin.token is not 0600"

@@ -2215,6 +2215,7 @@ volume  hostdev /dev
 # in /run because it is true for this boot only, and bound in here because a
 # container's /run is its own — the record is on the host's.
 volume  sbrun   /run/stormblock
+volume  sbcert  /data/stormcert
 spec    stormblock
   domain    container
   root      sb
@@ -2288,6 +2289,14 @@ spec    stormblock
   # move. This line goes once they have moved and #296 has given them the
   # admin token or a storage-admin identity. An older stormblock ignores it.
   env       STORMBLOCK_ADMIN_GATE=audit
+  # The engine reviews Kubernetes bearers on destructive verbs (#296,
+  # stormblock#274): the node's apiserver, its CA, and the engine's own token
+  # (kube-system/stormblock, 88-storage-identities.yaml), all from tier-0,
+  # read-only. Read at each review, so a token minted after start is used.
+  mount     sbcert /etc/stormcert ro
+  env       STORMBLOCK_KUBE_API=https://127.0.0.1:6443
+  env       STORMBLOCK_KUBE_CA=/etc/stormcert/ca.crt
+  env       STORMBLOCK_KUBE_TOKEN_FILE=/etc/stormcert/stormblock.token
   argv      /usr/bin/stormblock adopt-ublk --api 0.0.0.0:9090 --data-dir /run/stormblock/engine
 start   stormblock
 UNIT
@@ -2767,6 +2776,9 @@ spec    stormdrive
   mount     sdrvlogs /var/log/stormd
   mount     hostdev2 /dev
   mount     hostsys  /sys
+  # Its storage-admin token for the engine's destructive verbs, and the CA
+  # (#296), from tier-0, read-only.
+  mount     stormcertdata /data/stormcert ro
   # The engine's token (#104): stormdrive enrols drives and pushes health
   # to the engine. Same bind as the registry's.
   mount     sbrun /run/stormblock ro
@@ -2797,6 +2809,9 @@ spec    stormstorage
   share     uts
   mount     sstordata /var/lib/stormstorage
   mount     sstorlogs /var/log/stormd
+  # Its storage-admin token for the engine's array verbs, and the CA (#296),
+  # from tier-0, read-only.
+  mount     stormcertdata /data/stormcert ro
   # The engine's token (#104), for /v1/nodes/capacity and placement.
   mount     sbrun /run/stormblock ro
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
@@ -5214,6 +5229,45 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# stormblock's token (#296, 88-storage-identities.yaml): the engine's own, for its TokenReview and SubjectAccessReview of bearers.
+[[process]]
+name = "stormcert-sa-stormblock"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormblock",
+  "--out", "/data/stormcert/stormblock.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
+# stormdrive's token (#296, 88-storage-identities.yaml): slab format and drive close on the engine, as storage-admin.
+[[process]]
+name = "stormcert-sa-stormdrive"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormdrive",
+  "--out", "/data/stormcert/stormdrive.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
+# stormstorage's token (#296, 88-storage-identities.yaml): arrays and members on the engine, as storage-admin.
+[[process]]
+name = "stormcert-sa-stormstorage"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormstorage",
+  "--out", "/data/stormcert/stormstorage.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # The console's own bearer (#200): the node's admin credential for :9094, one
 # per node, minted here rather than written into the console's golden, which
 # every node shares and forge publishes. The console reads it from tier-0
@@ -6446,7 +6500,18 @@ listen_addr = "0.0.0.0:9092"
 # Without this the inventory is in memory only, and a restart forgets every
 # drive it has ever seen — including the wear and thermal history, which is the
 # part that cannot be re-derived by looking again.
-data_dir = "/var/lib/stormdrive"'
+data_dir = "/var/lib/stormdrive"
+# The node'"'"'s apiserver (#296): stormdrive presents its storage-admin token
+# (kube-system/stormdrive, from tier-0) on the engine'"'"'s destructive verbs (slab
+# format, drive close; stormdrive#46), and reviews bearers on its own writes.
+# controller = false until the release ships stormdrive'"'"'s Drive and
+# DriveOperation CRDs and its controller role.
+[kubernetes]
+api_url = "https://127.0.0.1:6443"
+ca_file = "/data/stormcert/ca.crt"
+token_file = "/data/stormcert/stormdrive.token"
+controller = false
+'
 else
     # Say which precondition failed. "no source" when the source is
     # present and stormd is not sent you looking in the wrong place.
@@ -6490,7 +6555,14 @@ data_dir    = "/var/lib/stormstorage"
 # [local], not the top level, and not from STORMBLOCK_TOKEN_FILE; unset, it
 # looks in /etc/stormblock/api_token, which a node does not have.
 [local]
-token_file = "/run/stormblock/engine/api_token"'
+token_file = "/run/stormblock/engine/api_token"
+# The node'"'"'s apiserver (#296): stormstorage'"'"'s storage-admin token
+# (kube-system/stormstorage, from tier-0), presented on the engine'"'"'s array
+# verbs (stormstorage#47) and for its PV/PVC reads.
+[kubernetes]
+token_file = "/data/stormcert/stormstorage.token"
+ca_file = "/data/stormcert/ca.crt"
+'
 else
     # Say which precondition failed. "no source" when the source is
     # present and stormd is not sent you looking in the wrong place.

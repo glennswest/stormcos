@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **feat:** the engine's destructive callers get storage-admin identities: 88-storage-identities.yaml (token-reviewer role and SA for the engine; stormdrive, stormstorage, stormcluster bound to storage-admin), their tokens minted into tier-0, the engine reviews Kubernetes bearers against the node apiserver, stormdrive/stormstorage mount tier-0 read-only, and their registry configs name their tokens; `STORMBLOCK_ADMIN_GATE=audit` stays until a release carries all of it (#296)
 - **fix:** stormdrive's unit mounts the host's /sys writable, so locate LEDs and the rescans after a sector-size reformat or a firmware update work (they failed with EROFS) (#166)
 - **docs:** build-goldens.sh comments say what flowsdn is (flowsdn.io objects, no Hubble, a socket-only REST subset) and how its CNI plugin reaches /opt/cni/bin (the DaemonSet's install-cni init) (#198)
 - **feat:** the apiserver golden runs `stormcert-agent renew` (last process, after stormcert-init and stormcert-sa, restarting), so every pair the one-shots issued is renewed before it expires; stage check runs the golden's own `renew --once` (#119)
