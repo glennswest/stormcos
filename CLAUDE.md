@@ -116,7 +116,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   kube-{controller-manager,scheduler}-serving; --tls-cert-file/--tls-private-key-file on both; liveness https;
   ironprom-node.yml 3 jobs https + ironprom.token (not node-admin); check-metrics `kube` auth; ironprom-node.sh
   guarded. **Pairing:** cm/scheduler goldens with TLS need an apiserver golden that mints the pairs (else the
-  port never opens and liveness restarts them) — stage all three together. Doing: stage check, goldens.
+  port never opens and liveness restarts them) — stage all three together. **Done 10-07:** stage + ironprom-node PASS
+  (322 s); golden-rustkube-{apiserver,controller-manager,scheduler}-bdae980c6ca5 @ef1396c (#306/#332/#333, ship
+  together; apiserver supersedes 9da351459192); `shipped`.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #270: stormcert one-shots beside stormcert-init
 
