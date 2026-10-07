@@ -109,6 +109,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #251 (P2): two storage tiers, design
+
+- docs/STORAGE-TIERS.md: tier on the slab (stormdrive) → stormstorage pool across nodes → StorageClass (stormblock-csi via
+  stormstorage, owner 10-06); storage nodes = role storage day 2 (stormcluster#25). Filed stormdrive#50 (P2, DrivePolicy:
+  per-node tier + 520 reformat + enrol); stormblock-csi#21 → P2 (`pool` param). Left: stormstorage#32, stormcluster#21,
+  #241 (owner), #357/stormblock-csi#40, stormcentral#349/#337, stormblock2 BMC+tag (owner). Then stormcos ships classes +
+  pools config.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #294 (P2): console client pair for stormcluster :9102
 
 - stormconsole#89 done (v0.29.0, [stormcluster] ca/cert/key, https default with a CA). Doing: mint stormconsole-client

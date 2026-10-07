@@ -129,7 +129,7 @@ follow stormcentral's test standard (the stormcos system suites are
 | [TESTBED.md](docs/TESTBED.md) | test machines: how a session gets one, the flowsdn pair, who owns what |
 | [goldens.md](docs/goldens.md), [ADDING-A-COMPONENT.md](docs/ADDING-A-COMPONENT.md) | building, composing, adding |
 | [GLOSSARY.md](docs/GLOSSARY.md) | what users see (image, container, volume) and what it is underneath (golden, CoW clone) |
-| [STORAGE.md](docs/STORAGE.md), [storage-story.md](docs/storage-story.md), [SCALE.md](docs/SCALE.md) | storage, and PB/EB scale |
+| [STORAGE.md](docs/STORAGE.md), [storage-story.md](docs/storage-story.md), [SCALE.md](docs/SCALE.md), [STORAGE-TIERS.md](docs/STORAGE-TIERS.md) | storage, PB/EB scale, and the two storage tiers |
 | [CLUSTER.md](docs/CLUSTER.md), [RUNTIME.md](docs/RUNTIME.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md) | joining (design), the runtime design, the pre-pivot architecture (history) |
 | [SECURITY.md](docs/SECURITY.md), [SECRETS.md](docs/SECRETS.md), [METRICS.md](docs/METRICS.md) | listeners, secrets, metrics |
 | [FORGE.md](docs/FORGE.md), [BASTION.md](docs/BASTION.md), [BUILD-FARM.md](docs/BUILD-FARM.md) | forge, the bastion profile, the build farm |
