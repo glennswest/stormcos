@@ -185,9 +185,16 @@ would leave an even member count.
 
 ### The token
 
-A join token carries the endpoint, a CA pin, and an expiry. It is minted on a
-control-plane node (`stormcos token create --ttl 1h`) and is single-use by
-default. Nothing about it is in an image, so a node's identity is not decided
+A join token carries the endpoint, a CA pin, and an expiry. It is **built**,
+as a stormcert `Enrollment` (#25): stormcluster mints one for the node being
+joined (`POST /api/v1/enrollments` on stormcert's :9098, stormcluster
+`src/clients.rs` `enroll`) with `endpoint`, `caPin`, `expiresAt`,
+`boundHost` and `singleUse: true`, and the token is the object's name (32
+random bytes). stormcert enforces both bindings: the CSR must claim the bound
+host (CN, `system:node:<host>` or a DNS SAN), and the token is claimed with a
+compare-and-swap before signing, so it works once (stormcert#9, #36, #37). A
+person asks for it through `sc node join` (sc#19), not a `stormcos token`
+command. Nothing about it is in an image, so a node's identity is not decided
 before it boots — which is the point.
 
 ## Choosing the network
