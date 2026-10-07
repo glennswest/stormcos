@@ -113,6 +113,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - hostsys /sys rw in the stormdrive unit (as stormblock's), comment lists the four writes; stage check. Doing:
   ONLY=stormpump stage, golden, `shipped`, note on stormdrive (its README says the golden cannot).
+  **Done 10-07:** stage PASS; golden-stormpump-c809d4b09635 (#309); `shipped`; noted on stormdrive#7.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #198: flowsdn comments
 
