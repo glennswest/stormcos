@@ -117,6 +117,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   stormcluster); mints in the apiserver golden; engine unit tier-0 ro + STORMBLOCK_KUBE_*; stormdrive/stormstorage
   units tier-0 ro; registry [kubernetes]/[forge] token files (stormdrive controller=false: Drive CRDs not shipped,
   filing). Audit stays until a release carries it; then a follow-up drops it.
+  **Done 10-07:** stage + storage-rbac PASS at 67d36ce; goldens stormpump/apiserver 5fd78d266e5e, stormdrive 6fceafa2c0d9,
+  stormstorage 5cb47c094771, stormcluster 7d3d11b1ec41; `shipped`. Enforcement #368 (after #296), Drive CRDs #369.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #166: stormdrive /sys writable
 
