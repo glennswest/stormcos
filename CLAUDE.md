@@ -114,6 +114,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - 7 builds lacked --locked (stormpump, registry, rustkube, stormcert, stormcoredns, rustkube-node, service_golden); all
   repos commit Cargo.lock. Added + deploy/test/locked-builds.sh; harness fetches stormcoredns. Verify: locked-builds +
   ONLY="stormpump registry rustkube-apiserver rustkube-node coredns" stage; close.
+  **Closed 10-07:** 1256fe6, guard + 5-golden stage PASS.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #169 (P2): ship profile dist
 
