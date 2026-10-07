@@ -114,6 +114,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Enrolment built (stormcluster enroll → stormcert Enrollment: endpoint/caPin/expiresAt/boundHost/singleUse; stormcert
   policy + CAS). CLUSTER.md fixed. Restart hook: filed stormd#44 (restart?wait=healthy) + stormcert#68 (driver: k8s
   rollout via restartedAt, or stormd), P2, #68 after #44. Renew loop = #119; kubelet re-read = rustkube-node#77. Close.
+  **Closed 10-07** (7f6cbef, user-words PASS).
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #214: stale cross-references
 
