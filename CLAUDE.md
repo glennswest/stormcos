@@ -137,6 +137,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - pvetest1 fixed by 11.82 (flow-over fixes). server3 last installed 11.79 (426 s); its SOL has no kernel lines (#220).
   Asked master-a2 for a server3 install of 11.88+ (also told it about #337). Close if back near 290 s, else stormblock.
+  **Closed 10-07:** server3 11.88 apiserver 246.9 s (11.65: 290.3, 11.79: 426.8). Also #205 closed (all pods on every 11.88).
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #200 (P1): console auth
 
