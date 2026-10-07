@@ -301,7 +301,7 @@ CRDs, 2026-09-30, #80):
 
 | Kind | Owner | For | Status |
 |---|---|---|---|
-| `VolumeSnapshot`, `VolumeSnapshotContent`, `VolumeSnapshotClass` (`snapshot.storage.k8s.io/v1`) | upstream external-snapshotter v8.6.0 | snapshots of claims | **in the release** (`91-volumesnapshot-crds.yaml`, #170); the snapshot-controller waits on an image golden (#357), the driver's csi-snapshotter on stormblock-csi#40 |
+| `VolumeSnapshot`, `VolumeSnapshotContent`, `VolumeSnapshotClass` (`snapshot.storage.k8s.io/v1`) | upstream external-snapshotter v8.6.0 | snapshots of claims | **in the release** (`91-volumesnapshot-crds.yaml`, #170); the snapshot-controller waits on its image being built and shipped (#357), the driver's csi-snapshotter on stormblock-csi#40 |
 | `VirtualMachineSnapshot`, `VirtualMachineRestore` (`snapshot.kubevirt.io/v1beta1`) | the kubelet (rustkube-node) through stormvm | a VM's snapshot and restore | **in the release** (`92-kubevirt-snapshot-crds.yaml`, #170); served by the kubelet, no controller |
 | `Network` (`network.storm.io`) | `network-operator` | CNI style and its parameters | **exists** (CRD in network-operator); network-operator has no image in the release yet |
 | `WanderingVolume`, `VolumePolicy` (`stormblock.io/v1alpha1`) | `stormblock-operator` (stormblock-csi repo) | a volume that follows its workload (wandering RAID1), and the policy for it | **exists** as CRDs; the operator is not in the image, and the RAID1 work waits on stormblock#179 |

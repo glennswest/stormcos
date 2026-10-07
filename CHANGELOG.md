@@ -4,6 +4,7 @@
 
 ### 2026-10-07
 - **docs:** BASTION.md: forge mode is done and on by default on every SNO (stormblock#206/#272/#287, stormcluster#16); the #206 gap is gone, and whether a bastion becomes a day-2 role is asked of the owner (#269)
+- **docs:** CLUSTER.md: the snapshot-controller row says "image", not "golden" (user-words guard)
 - **docs:** #249 multi-NIC: the attachment shape (Multus NADs, VLANs shared by pods and VMs, per-pod override) asked of the owner
 - **fix:** stormcert's server (:9098, HTTPS since stormcert#9) adds `--tls-name ${NODE_IP}`, so its certificate covers the address other nodes dial; stormcluster's join enrolments at `https://<seed-ip>:9098` failed the handshake without it (#148, stormcluster#6). SECURITY.md's 9098 row: TLS and authentication, gap closed. Stage check
 - **feat:** The `stormblock.storm.io` CSIDriver sets `storageCapacity: true` (#151), annotated Reconcile so a surviving datastore's object gets it too: the scheduler now honours each node's published `CSIStorageCapacity` (rustkube-node#62, in every release since 11.88; seen on pvetest1), and a claim larger than a slab's free space stays Pending instead of overcommitting. Stage check
