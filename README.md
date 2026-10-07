@@ -1,6 +1,6 @@
 # stormcos
 
-**Storm CoreOS — the platform's one operating system.** An image-based node OS
+**stormcos — the platform's one operating system.** An image-based node OS
 where everything a node runs is a read-only **image** from the node's own
 registry, run as a **container** with its own writable layer, and started by
 **stormpump** as PID 1. No systemd, no

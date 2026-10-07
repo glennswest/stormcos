@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** removed references to the CoreOS trademark (owner); the Ignition interface name `opt/com.coreos/config` stays where Ignition requires it
 - **feat:** stormraid's RaidSet/RaidPool/RaidSpare CRDs and its controller identity ship in the apiserver image (94-stormraid-crds.yaml, 94-stormraid.yaml, stormraid.token minted); storage-rbac.sh allows a named controller role that writes only its own kinds and never deletes (#293)
 - **docs:** FORGE.md no longer says dev keeps every cargo build or runs a shared /build/cargo stormblock: builds are sc-build jobs on their own drive (build VMs since 10-07), stormblock is built per job or taken as a golden (#174)
 - **docs:** STORAGE.md says where PVC blanks come from: five in the image as the no-drive fallback, every larger class minted by the kubelet in the node's own data slab on first use (#36)
