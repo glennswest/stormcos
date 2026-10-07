@@ -195,6 +195,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   found C2NR0Q2's engine :9090 and apiserver :6443 refused since ~20:55Z (apiserver pid null after a liveness kill,
   logs hang) → #337 (P1, master's: SOL, power-cycle/reinstall). Recheck stormcluster's stormd :9202 on a working node.
   22:20Z: master power-cycled (off hung), reinstall 11.88 queued (lease 6c50ed360c); server3 11.88 install queued for #239.
+  10-07 02:00Z: the 11.88 reinstall failed at preflight (forge serves no intents; 11.88 = the Dell's last install); in the
+  power-off window until 06:00 CDT. Told master: install a different release. #337 --after stormcentral#198.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #132 (P1): fastetcd backups
 
