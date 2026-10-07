@@ -3,6 +3,7 @@ name = "fs-scale"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license = "MIT"
 description = "Measure mkfs.ext4.rs format and fsck at PB sizes on a sparse in-memory device (stormcos#91)"
 
 # Not a member of the stormcos workspace: it pulls in only mkfs-ext4.

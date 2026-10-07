@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** LICENSE (MIT, Copyright (c) 2026 Glenn West, as the owner's other MIT repos), README License section; tools/fs-scale declares `license = "MIT"` (#243)
 - **test:** ironprom-node gets a stand-in client pair; the renew check names the pair it re-issued and exempts the router's wildcard until stormcert#69 (#352, #363)
 - **feat:** the apiserver golden mints the router's certificate (`*.storm1.g8.lo`, the node's name and address) for stormlb, which mounts tier-0 read-only; per-site zones are #379 (#363)
 - **feat:** stormdrive :9092 TLS: its serving pair and the node scraper's client pair minted from the node CA; ironprom scrapes it over https with that pair; the drive route says `storm.io/backend-protocol: https` and stormlb verifies it against the node CA (tier-0 mounted read-only, `backend_ca_file`); check-metrics probes https with STORAGE_TOKEN (#352)

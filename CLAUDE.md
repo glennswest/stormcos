@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #243: LICENSE
+
+- MIT text from minismbd (Copyright (c) 2026 Glenn West, as every owner MIT repo); fs-scale license field; README.
+  Verify: GitHub license API + cargo metadata on a build VM; close.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — goldens for #352/#363/#330/#320 (+#373)
 
 - Stage on VMs works again. #373: stormpump e30845ec8666 + stormblock 9e02422a8464 + initramfs blob-f3d37a87bb22d387 (master:

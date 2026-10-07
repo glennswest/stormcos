@@ -176,3 +176,7 @@ follow stormcentral's test standard (the stormcos system suites are
    (stormuefi#18). There is no dm-verity (#197). ssh lands in the `fedora` container,
    which has a shell and `dnf` in its own root, not on the host.)*
 
+
+## License
+
+MIT, in [LICENSE](LICENSE). Every crate in the workspace inherits it (`license.workspace = true`); `tools/fs-scale` states it itself.
