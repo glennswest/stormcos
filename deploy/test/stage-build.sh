@@ -841,6 +841,21 @@ PY
         done
     done
     echo "   control-plane metrics: ironprom.token minted, bound to system:monitoring; 10257/10259 serving pairs from the node CA"
+    # sectionsystems' Event identity (#227): token minted; get nodes, create events in default.
+    [ -s "$T/sectionsystems.token" ] && [ "$(stat -c %a "$T/sectionsystems.token")" = 600 ] || fail "no 0600 sectionsystems.token (#227)"
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: kube-system/sectionsystems cannot get nodes or create events in default (#227)"
+import sys, yaml
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
+sa = {"kind": "ServiceAccount", "name": "sectionsystems", "namespace": "kube-system"}
+cr = next(d for d in docs if d["kind"] == "ClusterRole")
+assert cr["rules"] == [{"apiGroups": [""], "resources": ["nodes"], "verbs": ["get"]}], cr
+r = next(d for d in docs if d["kind"] == "Role")
+assert r["metadata"]["namespace"] == "default" and r["rules"][0]["resources"] == ["events"] and "create" in r["rules"][0]["verbs"], r
+for k in ("ClusterRoleBinding", "RoleBinding"):
+    b = next(d for d in docs if d["kind"] == k)
+    assert sa in b["subjects"], b
+PY
+    echo "   sectionsystems: token minted; get nodes, create events in default"
     # kube-dns forwards CoreDNS's metrics port (#152).
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/80-coredns.yaml" << 'PY' || fail "80-coredns.yaml: kube-dns has no 9153 metrics port (#152)"
 import sys, yaml

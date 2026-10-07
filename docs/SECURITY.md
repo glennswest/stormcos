@@ -98,6 +98,12 @@ Changes since the 11.50 table below:
   group, minted by the apiserver golden, #294), at `https://127.0.0.1:9102`
   (stormconsole#89). stormcluster also announces on the stormcast multicast
   group, `239.255.42.1:5514/udp`, and its stormd is on `0.0.0.0:9202`.
+- **sectionsystems** (#227, not in a release yet: its unit waits on #259):
+  `0.0.0.0:9103`, read-only status (`/api/v1/status`) and `/healthz`; its
+  stormd on `0.0.0.0:9203`. It reads goldens through read-only engine exports
+  with the node's engine token, and posts an Event on its Node as
+  `kube-system/sectionsystems` (get nodes, create events in `default`,
+  `96-sectionsystems.yaml`); it never acts on what it finds.
 - **stormrdp** (sno, #69): RDP on `0.0.0.0:3389`, the RD gateway on
   `0.0.0.0:8443` (TLS), admin on loopback `9101`, and its stormd on
   `0.0.0.0:9201` (stormd#32), as every service's stormd.

@@ -109,6 +109,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #227: sectionsystems on every node
+
+- Now: Event identity: 96-sectionsystems.yaml (SA, get nodes, create/patch events in default), stormcert-sa-sectionsystems
+  mint, stage check; registry config [kube] token_file (component edit). Unit + image members (sectionsystems, -data,
+  -logs; 3 mounts) wait on #259 (cilium cmdline 13 B spare). The unit is the issue's sketch (host profile, share uts
+  pid, sbrun ro, /dev, /sys ro, release ro, tier-0 ro). Engine: its DELETE of its own ro export may be gated once
+  #368 enforces (check then). Doing: stage, goldens (apiserver set + sectionsystems), then --after #259.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #384 (P1): control-plane metrics behind a token
 
 - rustkube#90: /metrics on 6443/10257/10259 needs a bearer (SAR get /metrics). Both steps: SA kube-system/ironprom

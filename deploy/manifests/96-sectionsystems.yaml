@@ -1,0 +1,65 @@
+# sectionsystems' identity for its report (#227, stormcos#49).
+#
+# After each pass sectionsystems posts an Event on its Node: it reads the
+# Node (GET /api/v1/nodes/<name>, for the involvedObject's uid) and creates
+# the Event in `default`, where a Node's events go. It presents this
+# ServiceAccount's token, minted by the apiserver golden into
+# /data/stormcert/sectionsystems.token (0600); its config names it as
+# kube.token_file. Nothing else: it never acts on what it finds.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sectionsystems
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:sectionsystems
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:sectionsystems
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:sectionsystems
+subjects:
+  - { kind: ServiceAccount, name: sectionsystems, namespace: kube-system }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:sectionsystems-events
+  namespace: default
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:sectionsystems-events
+  namespace: default
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:sectionsystems-events
+subjects:
+  - { kind: ServiceAccount, name: sectionsystems, namespace: kube-system }
