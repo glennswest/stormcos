@@ -113,8 +113,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Two one-shots in the apiserver golden: stormcert-serving-stormcluster (node name/addr + localhost/127.0.0.1),
   stormcert-client-stormcluster (CN stormcluster:${NODE_NAME}, O stormcluster:nodes), at stormcluster's default paths;
-  stage check (verify, purpose, SANs, subject); SECURITY.md 9102. Doing: stage on a build VM; golden waits on
-  stormcentral#362 like #289.
+  stage check (verify, purpose, SANs, subject); SECURITY.md 9102. **10-07:** stage PASS on a build VM (268 s); golden
+  aborts on stormcentral#362 like #289; one apiserver golden for #279+#289+#293 after it.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #289: stormcert server signs with the node CA
 
