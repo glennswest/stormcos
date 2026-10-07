@@ -22,7 +22,7 @@ Sizes are `u64` bytes everywhere, and 16 EiB is not the wall. The walls are
 | filesystem | **measured** | mkfs.ext4.rs formats and checks clean to 256 TiB (docs/STORAGE.md); ext4 as a format holds | the default inode count wraps at 256 TiB; format RAM ~8 KiB per group (1 PiB > 32 GiB); mount/fill on a node | stormcos#91, mkfs.ext4.rs#9, #10 |
 | claims | the ladder stops at 1 TiB | — | classes past 1 TiB, `volumeMode: Block` | rustkube-node#67 |
 | drives | stormdrive knows shelves and bays | — | 160 per node, 1,600 per rack: discovery, polling, alerting at that count | stormdrive#6, #15 |
-| capacity accounting | **no enforcement today**: claims can overcommit a slab | — | nodes publish real capacity; per-drive overcommit ratio; the CSIDriver honours it | rustkube-node#62, stormdrive#13, stormcos#151 |
+| capacity accounting | **enforced for the built-in class** (stormcos#151): each node publishes `CSIStorageCapacity` (rustkube-node#62), and the CSIDriver's `storageCapacity: true` makes the scheduler honour it | a claim larger than a slab's free space stays Pending | per-drive overcommit ratio; external drivers | stormdrive#13 |
 | UI | **shipped** (stormconsole v0.20.0) | chassis drawn bay by bay, every node's drives, grouping and search | at 1,600 bays | stormconsole#32 (closed) |
 | testing without hardware | **a shelf and a PB set, on dev** (stormcos#92, 2026-10-06) | `tools/pb-scale`: a real engine with 160 × 256 TiB emulated drives (40 PiB) and 8 × 1 PiB; format, ext4, clone, snapshot, fsck, mirror fail + resync, restart: see below | ext4 past 64T in the engine (stormblock#300); restart speed (stormblock#307); a node-level run and the console at 160 bays | stormblock#208 (closed) |
 

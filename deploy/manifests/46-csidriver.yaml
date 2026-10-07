@@ -9,12 +9,28 @@
 # It is also how a claim's provisioner is told apart from an external one: the
 # built-in class is `stormblock.storm.io`, and a StorageClass naming any other
 # provisioner belongs to that driver.
+#
+# storageCapacity (#151): the scheduler places an unbound stormblock claim only
+# on a node whose published CSIStorageCapacity holds it, so a claim larger
+# than a slab's free space stays Pending with the reason instead of
+# overcommitting it (rustkube-node#62). Every release from 11.88 carries the
+# kubelet that publishes `kube-system/stormblock-<node>` (rustkube-node
+# 700483a; seen on pvetest1). A node that publishes nothing gets no unbound
+# claims ("no published storage capacity"), so this must never ship with an
+# older kubelet.
+#
+# Reconcile, not the applier's default EnsureExists: a node whose datastore
+# survives an update keeps the CSIDriver it had, and the flip would never
+# reach it.
 apiVersion: storage.k8s.io/v1
 kind: CSIDriver
 metadata:
   name: stormblock.storm.io
+  annotations:
+    addonmanager.kubernetes.io/mode: Reconcile
 spec:
   attachRequired: false
   podInfoOnMount: false
+  storageCapacity: true
   volumeLifecycleModes:
     - Persistent

@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #151: storageCapacity
+
+- 11.88 (both flavors) carries rustkube-node a318daf (has #62); pvetest1 publishes stormblock-storm-003101. Flipped
+  46-csidriver storageCapacity: true + Reconcile, stage check. Doing: apiserver golden, `shipped`; live = oversized claim
+  Pending with a capacity reason, a normal one binds (next install).
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #346: stormoptions
 
 - Its 3 mounts cost 97 B (cilium 2131, flowsdn 2068 > 2047). Queued --after #259 (phase 2 → stormcentral#496), like #208.

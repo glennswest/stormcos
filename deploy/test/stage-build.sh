@@ -563,6 +563,14 @@ PY
     done
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '"kube-system/stormcluster"' \
         || fail "rustkube-apiserver: no sa-token mint for kube-system/stormcluster (#278)"
+    # Capacity-aware scheduling for stormblock claims (#151).
+    APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: the stormblock CSIDriver does not set storageCapacity (Reconcile) (#151)"
+import os, yaml
+d = yaml.safe_load(open(os.path.join(os.environ["APISRV"], "etc/kubernetes/manifests.d/46-csidriver.yaml")))
+assert d["spec"]["storageCapacity"] is True and d["spec"]["attachRequired"] is False
+assert d["metadata"]["annotations"]["addonmanager.kubernetes.io/mode"] == "Reconcile"
+print("   CSIDriver stormblock.storm.io: storageCapacity true, Reconcile")
+PY
     # LoadBalancer addresses (#215), cilium flavor only: the two Cilium CRDs
     # ahead of their objects, the site's pool linked from /state, and the L2
     # announcement policy, each a link through /pallets/cilium.
