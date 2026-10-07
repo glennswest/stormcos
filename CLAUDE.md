@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — goldens for #352/#363/#330/#320 (+#373)
+
+- Stage on VMs works again. #373: stormpump e30845ec8666 + stormblock 9e02422a8464 + initramfs blob-f3d37a87bb22d387 (master:
+  11.92 with registry v0.39.1). #352/#363/#330/#320: apiserver + stormpump b2bcb83ab712 (19adee0, stage PASS on a build VM);
+  stormimds/stormlb service goldens rebuilt for their registry configs. Found: ironprom#44 (exits on missing cert_file),
+  stormcert#69 (wildcard re-issued every renew). #320 still needs stormconsole#55 for the console config.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #363: router certificate
 
 - Mint stormcert-serving-router (*.storm1.g8.lo + node name/addr), stormlb tier-0 mount from #352; [router.tls] = stormlb#21.
