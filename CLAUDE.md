@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #148: stormcert --tls-name
+
+- 9a11a36 (+ stage check that the served cert names the address, 8fd0e8f/4b495e9); SECURITY.md 9098 row. Stage PASS;
+  golden-rustkube-apiserver-815dc87e522c (#306); `shipped`. #359/#360 (my intermediate runs) closed.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #151: storageCapacity
 
 - 11.88 (both flavors) carries rustkube-node a318daf (has #62); pvetest1 publishes stormblock-storm-003101. Flipped
