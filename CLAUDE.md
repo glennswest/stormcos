@@ -114,6 +114,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - cargo_profile/profile_flag in build-goldens (stormcentral's rule), musl_bin + stormpump/irondirectory/flowsdn paths
   follow it; every `cargo build --release` replaced. Stage check: stormblock golden == target/…/dist/stormblock.
   Doing: `ONLY=stormblock` harness, then `component stage stormblock` (golden + initramfs), `shipped`.
+  **Done 10-07:** harness PASS (golden == dist, 23.7 MB); golden-stormblock-66368e4b66a7 (#353), initramfs
+  blob-ad0e0c2ea72be905 from it; `shipped`.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #176 (P2): SA key is cluster material
 
