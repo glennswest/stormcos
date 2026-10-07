@@ -52,7 +52,7 @@ def main():
     bench = os.path.join(tdir, "release", "fs-scale")
     rows = []
 
-    print("== mkfs.ext4.rs ac2479b (after #10), sparse in-memory device, 4 KiB blocks, lazy itable init")
+    print("== mkfs.ext4.rs v4.1.0 (after #9, #10), sparse in-memory device, 4 KiB blocks, lazy itable init")
     for variant, extra in (("default", []), ("inode-ratio 1 MiB", ["--inode-ratio", "1048576"])):
         for size in ([] if os.environ.get("SKIP_OURS") else SIZES):
             p = subprocess.run([bench, size, *extra], capture_output=True, text=True, preexec_fn=cap, timeout=TIMEOUT * 2)

@@ -9,9 +9,9 @@ description = "Measure mkfs.ext4.rs format and fsck at PB sizes on a sparse in-m
 [workspace]
 
 [dependencies]
-# ac2479b: main after mkfs.ext4.rs#10 (streaming format, bounded memory), which
-# ships in 4.0.0. v3.0.0 ran out of memory formatting 1 PiB. Back to a tag at 4.0.0.
-mkfs-ext4 = { git = "https://github.com/glennswest/mkfs.ext4.rs", rev = "ac2479b", default-features = false, features = ["std"] }
+# v4.1.0: the streaming format (mkfs.ext4.rs#10; v3.0.0 ran out of memory at
+# 1 PiB) and the default inode count that no longer wraps at 256 TiB (#9).
+mkfs-ext4 = { git = "https://github.com/glennswest/mkfs.ext4.rs", tag = "v4.1.0", default-features = false, features = ["std"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 async-trait = "0.1"
 

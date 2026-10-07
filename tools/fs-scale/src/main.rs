@@ -178,7 +178,7 @@ async fn main() {
     let _ = std::io::stdout().flush();
 
     let t = Instant::now();
-    let ck = fsck::check(Shared(&dev), &FsckOptions { repair: false, force: true }).await;
+    let ck = fsck::check(Shared(&dev), &FsckOptions { repair: false, force: true, preen: false }).await;
     let fsck_s = t.elapsed().as_secs_f64();
     let (fsck_ok, fsck_err) = match &ck {
         Ok(r) => (r.is_clean(), String::new()),
