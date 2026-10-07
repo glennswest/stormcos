@@ -109,6 +109,15 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #384 (P1): control-plane metrics behind a token
+
+- rustkube#90: /metrics on 6443/10257/10259 needs a bearer (SAR get /metrics). Both steps: SA kube-system/ironprom
+  bound to rustkube's system:monitoring (95-ironprom.yaml) + ironprom.token mint; serving pairs
+  kube-{controller-manager,scheduler}-serving; --tls-cert-file/--tls-private-key-file on both; liveness https;
+  ironprom-node.yml 3 jobs https + ironprom.token (not node-admin); check-metrics `kube` auth; ironprom-node.sh
+  guarded. **Pairing:** cm/scheduler goldens with TLS need an apiserver golden that mints the pairs (else the
+  port never opens and liveness restarts them) — stage all three together. Doing: stage check, goldens.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #270: stormcert one-shots beside stormcert-init
 
 - stormcert 32b8255 (in e38dcdb, the shipped one) locks init/keypair, so: dropped depends_on stormcert-init from

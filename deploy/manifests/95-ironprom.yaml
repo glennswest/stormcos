@@ -1,0 +1,32 @@
+# The node's scraper's identity for the control plane's metrics (#384,
+# rustkube#90).
+#
+# rustkube's apiserver /metrics is inside authentication and RBAC, and
+# kube-controller-manager :10257 and kube-scheduler :10259 answer /metrics
+# only to a bearer the apiserver's TokenReview accepts and SubjectAccessReview
+# allows (get on the non-resource URL /metrics). ironprom presents this
+# ServiceAccount's token, minted by the apiserver golden into
+# /data/stormcert/ironprom.token (0600). It is bound to `system:monitoring`,
+# the role rustkube bootstraps as upstream does (get on /metrics, /healthz,
+# /livez, /readyz and their sub-paths), and to nothing else: the scraper
+# never holds the node-admin token.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ironprom
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:ironprom-monitoring
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:monitoring
+subjects:
+  - { kind: ServiceAccount, name: ironprom, namespace: kube-system }

@@ -22,7 +22,7 @@ endpoint behind a token counts as **guarded**; given `KUBELET_TOKEN` or
 | workloads per container | cadvisor `:9096/metrics` | serves; **root cgroup only** | cadvisor#3 |
 | node and containers | kubelet `:10250/metrics`, `/metrics/cadvisor` | guarded (bearer) | rustkube-node#36 (done), #21 |
 | apiserver | `:6443/metrics` | ok, but unauthenticated | rustkube#90 |
-| controller-manager, scheduler | `:10257`, `:10259` (plain HTTP) | ok, thin | rustkube#90 |
+| controller-manager, scheduler | `:10257`, `:10259` (HTTPS, node-CA pairs; `/metrics` needs a bearer with `get /metrics`, ironprom's own `kube-system/ironprom` token bound to `system:monitoring`, #384) | ok, thin | rustkube#90 |
 | datastore | fastetcd `:2381` (plain HTTP, `/metrics` only) | loopback only on 11.50; every address from #242 (not in a release yet) | #242 |
 | VMs | stormvm | **missing** (nothing on `:9095`) | stormvm#48 |
 | network | cilium `:9962`, operator `:9963`, hubble `:9965` | ok | — |

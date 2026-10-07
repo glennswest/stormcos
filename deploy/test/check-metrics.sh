@@ -11,7 +11,8 @@
 #
 # ok       answered 200 with at least one Prometheus sample
 # guarded  answered 401/403: served, behind a token this check does not hold
-#          (give it KUBELET_TOKEN / ENGINE_TOKEN and it reads them instead)
+#          (give it KUBELET_TOKEN / ENGINE_TOKEN / STORAGE_TOKEN / KUBE_TOKEN and it
+#          reads them instead)
 # MISSING  anything else; the line names the issue that owns the gap
 #
 # Exit 1 while anything is MISSING. docs/METRICS.md is the same table in prose.
@@ -25,9 +26,9 @@ volumes, slabs, IO (stormblock)| http://$NODE:9090/metrics                | engi
 workloads per container        | http://$NODE:9096/metrics                | cadvisor| cadvisor#3
 node (kubelet)                 | https://$NODE:10250/metrics              | kubelet | rustkube-node#36
 containers (kubelet cadvisor)  | https://$NODE:10250/metrics/cadvisor     | kubelet | rustkube-node#21
-apiserver                      | https://$NODE:6443/metrics               | open    | rustkube#90
-controller-manager             | http://$NODE:10257/metrics               | open    | rustkube#90
-scheduler                      | http://$NODE:10259/metrics               | open    | rustkube#90
+apiserver                      | https://$NODE:6443/metrics               | kube    | rustkube#90
+controller-manager             | https://$NODE:10257/metrics              | kube    | rustkube#90
+scheduler                      | https://$NODE:10259/metrics              | kube    | rustkube#90
 datastore (fastetcd)           | http://$NODE:2381/metrics                | open    | stormcos#242
 VMs (stormvm)                  | http://$NODE:9095/metrics                | open    | stormvm#48
 network: cilium agent          | http://$NODE:9962/metrics                | open    | -
@@ -69,6 +70,10 @@ while IFS='|' read -r level url auth owner; do
         # stormdrive (#352): a bearer whose user may get storage.storm.io
         # (storage-viewer), or the node's admin token.
         storage) [ -n "${STORAGE_TOKEN:-}" ] && hdr=(-H "Authorization: Bearer $STORAGE_TOKEN") ;;
+        # The control plane's /metrics (#384, rustkube#90): a bearer the
+        # apiserver authorises for get /metrics (system:monitoring, e.g. the
+        # node's ironprom.token), or the node's admin token.
+        kube)    [ -n "${KUBE_TOKEN:-}" ]    && hdr=(-H "Authorization: Bearer $KUBE_TOKEN") ;;
     esac
     code=$(curl -sk -m 8 "${hdr[@]}" -o "$body" -w '%{http_code}' "$url" 2>/dev/null)
     code=${code:-000}

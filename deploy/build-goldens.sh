@@ -4784,8 +4784,8 @@ fi   # wanted modules, gpu or misc
 #
 #   fastetcd           2379 client, 2380 peer      stormd API 9081
 #   apiserver          6443                        stormd API 9082
-#   controller-manager 10257 /healthz, /metrics    stormd API 9083
-#   scheduler          10259 /healthz, /metrics    stormd API 9084
+#   controller-manager 10257 /healthz, /metrics (https)  stormd API 9083
+#   scheduler          10259 /healthz, /metrics (https)  stormd API 9084
 #
 # The last two serve only /healthz and /metrics, over plain HTTP on 0.0.0.0
 # (rustkube's apimachinery::metrics::serve, rustkube#90), and are probed for
@@ -5331,6 +5331,20 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# The node scraper's token (#384, 95-ironprom.yaml): kube-system/ironprom, bound
+# to system:monitoring, for the control plane's /metrics (rustkube#90).
+[[process]]
+name = "stormcert-sa-ironprom"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/ironprom",
+  "--out", "/data/stormcert/ironprom.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # The console's own bearer (#200): the node's admin credential for :9094, one
 # per node, minted here rather than written into the console's golden, which
 # every node shares and forge publishes. The console reads it from tier-0
@@ -5552,6 +5566,37 @@ on_exit = "stop"
 # vmimages' serving pair for :9099 (#320, vmcloud-image-operator#16): TLS from
 # the node CA, at the paths vmimages reads by default (api.certFile/keyFile),
 # for the node's name and address and loopback. Re-read when it changes.
+
+# kube-controller-manager's and kube-scheduler's serving pairs for :10257 and
+# :10259 (#384, rustkube#90): with --tls-cert-file those ports speak HTTPS
+# only, and rustkube follows the pair on disk for renewal.
+[[process]]
+name = "stormcert-serving-kube-controller-manager"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "kube-controller-manager-serving",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+
+[[process]]
+name = "stormcert-serving-kube-scheduler"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "kube-scheduler-serving",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
 [[process]]
 name = "stormcert-serving-vmimages"
 command = "/usr/bin/stormcert-agent"
@@ -5962,7 +6007,8 @@ STRICT
     fi
 
     # Each serves /healthz and /metrics on its upstream port, 10257 and 10259,
-    # plain HTTP, and is probed for liveness there (#78). They also get a ready
+    # HTTPS from a node-CA serving pair (#384), and is probed for liveness
+    # there (#78). They also get a ready
     # probe against the apiserver: starting before it is up means a leader
     # election against nothing.
     for comp in controller-manager scheduler; do
@@ -6001,6 +6047,12 @@ args = [
   # Who it is (#76): system:kube-$comp, minted by the apiserver golden.
   "--client-certificate", "/data/stormcert/kube-$comp.crt",
   "--client-key", "/data/stormcert/kube-$comp.key",
+  # Its metrics/health port, HTTPS only (#384, rustkube#90), from the serving
+  # pair the apiserver golden mints. rustkube waits for the pair if it is not
+  # there yet and follows it on disk. /metrics needs a bearer the apiserver
+  # authorises (ironprom's, 95-ironprom.yaml); /healthz stays open.
+  "--tls-cert-file", "/data/stormcert/kube-$comp-serving.crt",
+  "--tls-private-key-file", "/data/stormcert/kube-$comp-serving.key",
 ]
 on_failure = "restart"
 on_exit = "restart"
@@ -6010,11 +6062,11 @@ ready_probe = { type = "http", url = "https://127.0.0.1:6443/healthz", interval_
 
 # Its own /healthz, on loopback: is this process alive, not can the cluster
 # reach it. It answers whether or not this instance holds the lease, so a
-# standby is not restarted for being a standby. If rustkube#90 moves the
-# listener to TLS, this follows it.
+# standby is not restarted for being a standby. HTTPS since #384, as the
+# port is.
 [process.liveness]
 type = "http"
-url = "http://127.0.0.1:$health/healthz"
+url = "https://127.0.0.1:$health/healthz"
 initial_delay_secs = 10
 failure_threshold = 3
 CONF

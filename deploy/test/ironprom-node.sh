@@ -8,7 +8,7 @@
 #    as shipped. It must stay up: a config it cannot parse exits at once.
 # 2. With NODE set, the config is rewritten to scrape NODE instead of
 #    127.0.0.1, and each job's health is read back from /api/v1/targets. The
-#    token-guarded jobs (stormblock, kubelet, apiserver) cannot authenticate
+#    token-guarded jobs (stormblock, kubelet, the control plane) cannot authenticate
 #    from here, since the tokens exist only on the node, so they are reported and not
 #    counted. The others are the same answers the node's own ironprom gets.
 #    CoreDNS's ClusterIP is not routed off the node and is skipped likewise.
@@ -54,6 +54,7 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
     -subj /CN=ironprom -keyout "$F/stormcert/ironprom-client.key" -out "$F/stormcert/ironprom-client.crt" 2> /dev/null
 echo stand-in > "$F/stormcert/node-admin.token"
+echo stand-in > "$F/stormcert/ironprom.token"
 echo stand-in > "$F/stormblock/engine/api_token"
 sed -e "s#/data/stormcert/#$F/stormcert/#g" -e "s#/run/stormblock/#$F/stormblock/#g" "$CONF" > "$W/local.yml"
 
@@ -79,9 +80,10 @@ import json, sys
 t = json.load(open(sys.argv[1]))["data"]["activeTargets"]
 # Served today, by check-metrics.sh on 11.50: these must be up through ironprom.
 # (ironprom itself is not on the node yet, so its own job is not among them.)
-must = {"cadvisor", "controller-manager", "scheduler",
-        "cilium-agent", "cilium-operator", "hubble"}
-guarded = {"stormblock", "kubelet", "kubelet-cadvisor", "apiserver", "stormdrive"}
+must = {"cadvisor", "cilium-agent", "cilium-operator", "hubble"}
+# controller-manager and scheduler joined these with #384 (rustkube#90).
+guarded = {"stormblock", "kubelet", "kubelet-cadvisor", "apiserver", "stormdrive",
+           "controller-manager", "scheduler"}
 off_node = {"coredns"}
 bad = 0
 for x in sorted(t, key=lambda x: (x["labels"]["job"], x["scrapeUrl"])):

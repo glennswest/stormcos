@@ -67,17 +67,30 @@ scrape_configs:
       - targets: ["127.0.0.1:10250"]
 
   # The control plane.
+  # The control plane (#384, rustkube#90): /metrics on all three needs a
+  # bearer the apiserver authorises. ironprom's own ServiceAccount token
+  # (kube-system/ironprom, bound to system:monitoring, 95-ironprom.yaml),
+  # never the node-admin token. 10257 and 10259 are HTTPS from node-CA
+  # serving pairs.
   - job_name: apiserver
     scheme: https
-    bearer_token_file: /data/stormcert/node-admin.token
+    bearer_token_file: /data/stormcert/ironprom.token
     tls_config:
       ca_file: /data/stormcert/ca.crt
     static_configs:
       - targets: ["127.0.0.1:6443"]
   - job_name: controller-manager
+    scheme: https
+    bearer_token_file: /data/stormcert/ironprom.token
+    tls_config:
+      ca_file: /data/stormcert/ca.crt
     static_configs:
       - targets: ["127.0.0.1:10257"]
   - job_name: scheduler
+    scheme: https
+    bearer_token_file: /data/stormcert/ironprom.token
+    tls_config:
+      ca_file: /data/stormcert/ca.crt
     static_configs:
       - targets: ["127.0.0.1:10259"]
 

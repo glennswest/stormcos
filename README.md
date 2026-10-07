@@ -70,7 +70,7 @@ ports and health paths of the service components are stormcentral's registry
 | sbregistry | 5100 | the node's registry: every image, for the kubelet |
 | fastetcd | 2379, 2380 | client, peer |
 | rustkube-apiserver | 6443 | TLS from the node CA; sno still admits anonymous admin (#76 step 2) |
-| kube-controller-manager / kube-scheduler | 10257 / 10259 | `/healthz`, `/metrics`, plain HTTP (rustkube#90) |
+| kube-controller-manager / kube-scheduler | 10257 / 10259 | `/healthz` (open), `/metrics` (a bearer the apiserver authorises), HTTPS from node-CA pairs (rustkube#90, #384) |
 | kubelet | 10250 | serving cert from the node CA (#81) |
 | stormd (per control-plane container) | 9081–9085 | its process API: plaintext and anonymous on nodes today; stormd has TLS and client certificates since stormd#32, turned on by #371 |
 | stormd (per service container) | the service's port + 100, on 0.0.0.0 (9192, 9193, 9194, 9195, 9196, 9197, 9199, 9201, 9202; stormlb 180, stormimds 8269) | the same API, the same gap (#371) |

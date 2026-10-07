@@ -820,6 +820,27 @@ b = next(x for x in docs if x["kind"] == "ClusterRoleBinding" and x["roleRef"]["
 assert {"kind": "ServiceAccount", "name": "stormraid", "namespace": "kube-system"} in b["subjects"], b
 PY
     echo "   stormraid: token minted; 3 CRDs and the controller role in manifests.d"
+    # The control plane's metrics (#384): ironprom's token and binding, and the
+    # node-CA serving pairs for :10257 and :10259.
+    [ -s "$T/ironprom.token" ] && [ "$(stat -c %a "$T/ironprom.token")" = 600 ] || fail "no 0600 ironprom.token (#384)"
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/95-ironprom.yaml" << 'PY' || fail "95-ironprom.yaml: kube-system/ironprom is not bound to system:monitoring (#384)"
+import sys, yaml
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
+b = next(d for d in docs if d["kind"] == "ClusterRoleBinding")
+assert b["roleRef"]["name"] == "system:monitoring", b
+assert b["subjects"] == [{"kind": "ServiceAccount", "name": "ironprom", "namespace": "kube-system"}], b
+PY
+    for c in kube-controller-manager kube-scheduler; do
+        f="$T/$c-serving.crt"
+        [ -s "$f" ] && [ -s "$T/$c-serving.key" ] || fail "no $c-serving pair (#384)"
+        openssl verify -CAfile "$T/ca.crt" "$f" > /dev/null || fail "$c-serving.crt does not verify against the node CA (#384)"
+        openssl x509 -in "$f" -noout -purpose | grep -q '^SSL server : Yes' || fail "$c-serving.crt is not a server certificate (#384)"
+        _s=$(openssl x509 -in "$f" -noout -ext subjectAltName)
+        for want in DNS:localhost "IP Address:127.0.0.1" "IP Address:192.0.2.10"; do
+            grep -q "$want" <<< "$_s" || fail "$c-serving.crt has no $want: $_s"
+        done
+    done
+    echo "   control-plane metrics: ironprom.token minted, bound to system:monitoring; 10257/10259 serving pairs from the node CA"
     # kube-dns forwards CoreDNS's metrics port (#152).
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/80-coredns.yaml" << 'PY' || fail "80-coredns.yaml: kube-dns has no 9153 metrics port (#152)"
 import sys, yaml
@@ -911,27 +932,46 @@ for comp in controller-manager scheduler; do
         cfg=$(golden_cat rustkube-$comp ./etc/stormd/config.toml)
         grep -q "\"--client-certificate\", \"/data/stormcert/kube-$comp.crt\"" <<< "$cfg" || fail "$comp: no client certificate"
         grep -q "\"--client-key\", \"/data/stormcert/kube-$comp.key\"" <<< "$cfg" || fail "$comp: no client key"
+        # HTTPS on its port (#384): the serving pair the apiserver golden mints.
+        grep -q "\"--tls-cert-file\", \"/data/stormcert/kube-$comp-serving.crt\"" <<< "$cfg" \
+            && grep -q "\"--tls-private-key-file\", \"/data/stormcert/kube-$comp-serving.key\"" <<< "$cfg" \
+            || fail "$comp: no --tls-cert-file/--tls-private-key-file (#384)"
+        "$OUT/rustkube-$comp/usr/bin/kube-$comp" --help 2>&1 | grep -q -- '--tls-cert-file' \
+            || fail "$comp: this kube-$comp has no --tls-cert-file (rustkube#90, #384)"
         # Liveness on its own /healthz (#78): 10257 and 10259, as rustkube serves them.
         case "$comp" in controller-manager) h=10257 ;; scheduler) h=10259 ;; esac
         CFG="$cfg" python3 - "$h" << 'PY' || fail "$comp: no liveness probe on :$h/healthz (#78)"
 import os, sys, tomllib
 c = tomllib.loads(os.environ["CFG"])
 l = c["process"][0].get("liveness", {})
-assert l.get("type") == "http" and l.get("url") == f"http://127.0.0.1:{sys.argv[1]}/healthz", l
+assert l.get("type") == "http" and l.get("url") == f"https://127.0.0.1:{sys.argv[1]}/healthz", l
 PY
         # And the golden's own binary answers there: started in a network
         # namespace of its own (no port clash on a shared build box) against
         # an apiserver that is not there, which it waits for while serving.
+        # With a serving pair (#384): a scratch CA and a pair for 127.0.0.1, as
+        # the node's would be. /healthz over HTTPS verifies against that CA;
+        # plain HTTP gets nothing.
+        P="$WORK/tls-$comp"; mkdir -p "$P"
+        openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=stage-ca \
+            -keyout "$P/ca.key" -out "$P/ca.crt" 2> /dev/null
+        openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=kube-$comp-serving \
+            -keyout "$P/s.key" -out "$P/s.csr" 2> /dev/null
+        openssl x509 -req -in "$P/s.csr" -CA "$P/ca.crt" -CAkey "$P/ca.key" -CAcreateserial -days 1 \
+            -extfile <(printf 'subjectAltName=IP:127.0.0.1,DNS:localhost\nextendedKeyUsage=serverAuth\n') -out "$P/s.crt" 2> /dev/null
         ans=$(unshare -n -- bash -c '
             ip link set lo up 2>/dev/null || busybox ip link set lo up
-            "$1" --apiserver https://127.0.0.1:6443 > "$3" 2>&1 & pid=$!
+            "$1" --apiserver https://127.0.0.1:6443 --tls-cert-file "$4/s.crt" --tls-private-key-file "$4/s.key" > "$3" 2>&1 & pid=$!
             for i in $(seq 50); do
-                a=$(curl -sf "http://127.0.0.1:$2/healthz") && { echo "$a"; break; }
+                a=$(curl -sf --cacert "$4/ca.crt" "https://127.0.0.1:$2/healthz") && { echo "$a"; break; }
                 sleep 0.2
             done
-            kill $pid 2>/dev/null; wait $pid 2>/dev/null' _ "$OUT/rustkube-$comp/usr/bin/kube-$comp" "$h" "$WORK/$comp.log" || true)
-        [ "$ans" = ok ] || fail "$comp: :$h/healthz answered '$ans' (#78): $(tail -5 "$WORK/$comp.log")"
-        echo "   $comp: :$h/healthz → $ans"
+            p=$(curl -s -m 2 -o /dev/null -w "%{http_code}" "http://127.0.0.1:$2/healthz")
+            echo "plain=$p"
+            kill $pid 2>/dev/null; wait $pid 2>/dev/null' _ "$OUT/rustkube-$comp/usr/bin/kube-$comp" "$h" "$WORK/$comp.log" "$P" || true)
+        [ "$(head -1 <<< "$ans")" = ok ] || fail "$comp: https://:$h/healthz answered '$ans' (#78, #384): $(tail -5 "$WORK/$comp.log")"
+        grep -q '^plain=\(000\|400\)$' <<< "$ans" || fail "$comp: :$h still answers plain HTTP ($ans) (#384)"
+        echo "   $comp: https://:$h/healthz → ok (node-style pair), plain HTTP refused"
     esac
 done
 # fastetcd's data dir and the kubelet's apiserver URL come from env_default
