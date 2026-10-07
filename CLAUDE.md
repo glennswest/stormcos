@@ -109,6 +109,15 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #296 (P2): destructive callers get storage-admin identities
+
+- Callers moved (stormcluster#27, stormstorage#47, stormdrive#46). The engine's admin token never leaves its container
+  (no /run/stormblock-admin host mount) and would race the services at boot, so: SA route. 88-storage-identities.yaml
+  (stormblock-reviewer role; SAs stormblock/stormdrive/stormstorage; storage-admin → stormdrive, stormstorage,
+  stormcluster); mints in the apiserver golden; engine unit tier-0 ro + STORMBLOCK_KUBE_*; stormdrive/stormstorage
+  units tier-0 ro; registry [kubernetes]/[forge] token files (stormdrive controller=false: Drive CRDs not shipped,
+  filing). Audit stays until a release carries it; then a follow-up drops it.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #166: stormdrive /sys writable
 
 - hostsys /sys rw in the stormdrive unit (as stormblock's), comment lists the four writes; stage check. Doing:
