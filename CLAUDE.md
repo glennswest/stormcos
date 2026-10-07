@@ -114,7 +114,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - stormcert 32b8255 (in e38dcdb, the shipped one) locks init/keypair, so: dropped depends_on stormcert-init from
   stormcert-sa + 15 client/serving one-shots; apiserver now after init and sa; sa-tokens/node-admin stay after sa;
   server and renew unchanged. Stage check: all no-dep one-shots at once on a blank tier-0, one ca.crt. BOOT-TIMING.
-  Doing: stage on a build VM, apiserver golden, `shipped`.
+  **Done 10-07:** stage PASS (17 at once, one CA); golden-rustkube-apiserver-9da351459192 @ff6725c (#306, supersedes
+  fb2a0303d598); `shipped`.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #288: VirtualMachineInstanceMigration CRD
 
