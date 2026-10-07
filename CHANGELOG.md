@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** goldens.md: "did this change" is the content digest (tree_digest, compared by stormcentral) and the input keys, not the device digest (#175)
 - **fix:** the kube-dns Service declares CoreDNS's metrics port 9153, so the node scraper's 10.96.0.10:9153 has a backend (#152)
 - **docs:** GLOSSARY.md: new images are named without `golden-` (stormcentral#389), existing names stay readable, and the digest identifies an image (owner, stormconsole#79) (#267)
 - **fix:** check-secrets.py passes on main: a credential *path* (absolute, or behind a `${VAR:-/path}` default) and an issue reference are not credentials; check-sc-login.sh's fake JWT fixture is marked `# allow-secret` (#206)

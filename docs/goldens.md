@@ -303,6 +303,29 @@ build first runs `deploy/ublk-orphans.sh`, which names every device whose
 refuses to start while any is left. A staged build flushes only its own
 filesystem (`sync -f`), so it does not need the check.
 
+## "Did this change?": the content digest, not the device digest (#175)
+
+Two builds of the same inputs give two different **device** digests: ext4 puts
+a fresh UUID and timestamps in every filesystem it makes. The device digest
+answers "did this arrive intact", which the platform checks when it seals,
+and it keeps answering that. "Did this change" is answered by the **content
+digest**, and the build only rebuilds what changed:
+- `tree_digest` hashes every path with its type, mode, owner, group and link
+  target, then every file's bytes, in sorted order. It leaves out the UUID,
+  mtimes and inode order, so two builds of the same tree agree. Each staged
+  golden reports it as `@@CONTENT … content_sha256`.
+- stormcentral compares it, so a build whose content matches a sealed golden
+  says `unchanged, golden-<name>-… already holds this content` and makes no
+  new one.
+- Before the build, `stamp_golden`/`golden_unchanged` key each hand-assembled
+  golden on its inputs (sources, recipe, stormd), and `blank_golden` keys a
+  blank on its size and format. An unchanged input is skipped outright.
+
+A byte-identical device image (a fixed UUID, zeroed timestamps in
+mkfs.ext4.rs) is not pursued: the question it would answer is already
+answered, and a golden's own UUID is a different thing from the per-clone one
+stamped at clone time.
+
 ## Kernel requirements (#266)
 
 The kernel goldens are Fedora's signed kernel, with no custom config. What a
