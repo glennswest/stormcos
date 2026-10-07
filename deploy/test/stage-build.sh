@@ -670,6 +670,17 @@ PY
         grep -q "$want" <<< "$san" || fail "kubelet-serving.crt has no $want: $san"
     done
     echo "   kubelet-serving: $(tr -d '\n' <<< "$san" | sed 's/.*Alternative Name: *//')"
+    # stormcert's serving certificate names the --tls-name address (#148): the staged server against the
+    # scratch tier-0 the one-shots minted above, on loopback, for a moment.
+    if true; then
+        "$OUT/rustkube-apiserver/usr/bin/stormcert" --tier cluster --data-dir "$T" \
+            --listen 127.0.0.1:19098 --tls-name 192.0.2.10 > "$WORK/stormcert-srv.log" 2>&1 & _scp=$!
+        for _i in $(seq 100); do [ -s "$T/tls/server.crt" ] && break; sleep 0.2; done
+        kill "$_scp" 2>/dev/null; wait "$_scp" 2>/dev/null
+        openssl x509 -in "$T/tls/server.crt" -noout -ext subjectAltName 2>/dev/null | grep -q "IP Address:192.0.2.10" \
+            || fail "stormcert: its serving certificate does not name the --tls-name address (#148): $(tail -3 "$WORK/stormcert-srv.log")"
+        echo "   stormcert: serving certificate names 192.0.2.10"
+    fi
 esac
 # Each consumer presents the pair a mint writes (#76).
 for comp in controller-manager scheduler; do
