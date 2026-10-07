@@ -109,6 +109,15 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #352: stormdrive TLS — paused for P0 #373 (nothing changed yet)
+
+- Plan when resumed: (1) mint stormcert-serving-stormdrive next to vmimages'; (2) tier-0 mount already there (#296);
+  (3a) ironprom-node.yml stormdrive job: scheme https, tls_config ca + a node-CA client pair (mint `ironprom` client);
+  (3b) 85-routes drive.storm1: `storm.io/backend-protocol: https`; stormlb needs `backend_ca_file=/data/stormcert/ca.crt`
+  (registry) and a tier-0 ro mount in its unit (has none); (3c) check-metrics: https://$NODE:9092 with a `storage`
+  auth kind + STORAGE_TOKEN; (3d) the stormdrive test Job SA (per-run ${NAMESPACE}) needs storage-viewer: ask stormcentral
+  how test SAs get roles. Builds blocked on stormcentral#107 (dev retired).
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #330: stormimds kubelet credential
 
 - SA kube-system/stormimds (93-stormimds.yaml), mint stormimds.token, unit tier-0 ro, registry [kubelet] token_file.
