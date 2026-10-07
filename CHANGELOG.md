@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **feat:** kernel requirements: deploy/kernel-requirements.txt (ublk, io_uring, INET_DIAG + INET_DIAG_DESTROY for flowsdn socket termination) checked against the fetched kernel's own config by deploy/check-kernel-config.sh before the modules golden is made (#266)
 - **docs:** LICENSE (MIT, Copyright (c) 2026 Glenn West, as the owner's other MIT repos), README License section; tools/fs-scale declares `license = "MIT"` (#243)
 - **test:** ironprom-node gets a stand-in client pair; the renew check names the pair it re-issued and exempts the router's wildcard until stormcert#69 (#352, #363)
 - **feat:** the apiserver golden mints the router's certificate (`*.storm1.g8.lo`, the node's name and address) for stormlb, which mounts tier-0 read-only; per-site zones are #379 (#363)

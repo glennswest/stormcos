@@ -1,0 +1,18 @@
+# Kernel config options a stormcos release needs (#266).
+#
+# The build reads lib/modules/<kver>/config from the kernel it fetched
+# (Fedora's kernel-core ships it) and refuses a kernel that lacks any of these,
+# before it makes the modules golden. One option per line:
+#   CONFIG_NAME  allowed-values  who needs it
+# allowed-values: y, m, or y|m.
+
+# The storage engine serves every volume through ublk, over io_uring.
+CONFIG_BLK_DEV_UBLK        y|m  stormblock (every volume, the root included)
+CONFIG_IO_URING            y    stormblock (ublk's transport)
+
+# flowsdn terminates sockets to a removed service backend with netlink
+# SOCK_DIAG SOCK_DESTROY (flowsdn#3); without these it fails EOPNOTSUPP.
+CONFIG_INET_DIAG           y|m  flowsdn socket termination
+CONFIG_INET_TCP_DIAG       y|m  flowsdn socket termination (TCP)
+CONFIG_INET_UDP_DIAG       y|m  flowsdn socket termination (UDP)
+CONFIG_INET_DIAG_DESTROY   y    flowsdn socket termination (SOCK_DESTROY)

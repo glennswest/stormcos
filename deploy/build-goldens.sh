@@ -4383,6 +4383,11 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # network.
     depmod -b "$KSTAGE" "$KVER" 2>/dev/null || { echo "   ERROR: depmod failed for $KVER" >&2; exit 1; }
     [ -f "$KSTAGE/lib/modules/$KVER/vmlinuz" ] || { echo "   ERROR: no vmlinuz in $KVER" >&2; exit 1; }
+    # The options a release needs (#266, deploy/kernel-requirements.txt), from
+    # the kernel's own config. A kernel without one is refused here, before it
+    # becomes a modules golden, naming the option and who needs it.
+    "$(dirname "$0")/check-kernel-config.sh" "$KSTAGE/lib/modules/$KVER/config" \
+        || { echo "   ERROR: kernel $KVER lacks options a release needs (#266)" >&2; exit 1; }
     # Everything checked: now, and only now, the old tree goes.
     rm -rf "$KROOT" "$BUILD/kernel-rpms"
     mv "$KSTAGE" "$KROOT"

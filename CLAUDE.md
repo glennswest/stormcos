@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #266: kernel requirements
+
+- deploy/kernel-requirements.txt + check-kernel-config.sh, run on the fetched kernel after depmod; goldens.md. Verify:
+  ONLY=modules stage on a build VM (7.2.8-200.fc44); tell flowsdn#3; close.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #243: LICENSE
 
 - MIT text from minismbd (Copyright (c) 2026 Glenn West, as every owner MIT repo); fs-scale license field; README.

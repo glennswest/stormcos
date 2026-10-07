@@ -303,6 +303,19 @@ build first runs `deploy/ublk-orphans.sh`, which names every device whose
 refuses to start while any is left. A staged build flushes only its own
 filesystem (`sync -f`), so it does not need the check.
 
+## Kernel requirements (#266)
+
+The kernel goldens are Fedora's signed kernel, with no custom config. What a
+release needs from that config is listed in `deploy/kernel-requirements.txt`:
+- ublk and io_uring for the storage engine;
+- `INET_DIAG` with TCP, UDP and `INET_DIAG_DESTROY` for flowsdn's socket
+  termination (SOCK_DIAG SOCK_DESTROY, flowsdn#3).
+
+When the build fetches a kernel, `deploy/check-kernel-config.sh` reads that
+kernel's own `lib/modules/<kver>/config` against the list. It refuses the
+kernel before it becomes a modules golden, naming each missing option and who
+needs it. Adding a requirement is one line in the list.
+
 ## The engine's token
 
 From stormblock v17 (stormblock#107) an engine answers 401 to its management
