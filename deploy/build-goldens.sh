@@ -1842,7 +1842,7 @@ stage_record() {
 # libraries, and the boot manifest that starts everything else.
 if wanted stormpump; then
 echo "== stormpump — PID 1 =="
-( cd "$STORMPUMP_SRC" && cargo build $(profile_flag "$STORMPUMP_SRC") --quiet )
+( cd "$STORMPUMP_SRC" && cargo build $(profile_flag "$STORMPUMP_SRC") --quiet --locked )
 # Where cargo put it, asked rather than assumed: a builder's CARGO_TARGET_DIR
 # is not the tree's own target/.
 STORMPUMP_BIN="$(target_dir "$STORMPUMP_SRC")/$(cargo_profile "$STORMPUMP_SRC")/stormpump"
@@ -3247,7 +3247,7 @@ if wanted registry; then
 echo "== registry — the digest of everything =="
 REG_STATIC="$(musl_bin "$REGISTRY_SRC" sbregistry)"
 if [ ! -x "$REG_STATIC" ]; then
-    ( cd "$REGISTRY_SRC" && cargo build $(profile_flag "$REGISTRY_SRC") --quiet --target x86_64-unknown-linux-musl )
+    ( cd "$REGISTRY_SRC" && cargo build $(profile_flag "$REGISTRY_SRC") --quiet --locked --target x86_64-unknown-linux-musl )
 fi
 GOLDEN_KEY="$(srckey registry)@32M@ro@$(recipe_at $LINENO)"
 if ! golden_unchanged registry "$GOLDEN_KEY"; then
@@ -5070,7 +5070,7 @@ fi   # wanted fastetcd
 if ! wanted_any rustkube-apiserver rustkube-controller-manager rustkube-scheduler; then
     :
 elif [ -d "$RUSTKUBE_SRC" ]; then
-    ( cd "$RUSTKUBE_SRC" && cargo build $(profile_flag "$RUSTKUBE_SRC") --quiet --target x86_64-unknown-linux-musl )
+    ( cd "$RUSTKUBE_SRC" && cargo build $(profile_flag "$RUSTKUBE_SRC") --quiet --locked --target x86_64-unknown-linux-musl )
 
     bin="$(musl_bin "$RUSTKUBE_SRC" kube-apiserver)"
     if ! wanted rustkube-apiserver; then
@@ -5560,7 +5560,7 @@ CONF
                 #
                 # It is going to matter more, not less: every service added
                 # here needs its own identity, and the count only goes up.
-                ( cd "$STORMCERT_SRC" && cargo build $(profile_flag "$STORMCERT_SRC") --quiet \
+                ( cd "$STORMCERT_SRC" && cargo build $(profile_flag "$STORMCERT_SRC") --quiet --locked \
                     --target "$MUSL_TRIPLE" -p stormcert-agent -p stormcertctl -p stormcert ) \
                   && for b in stormcert-agent stormcertctl stormcert; do
                         cp "$(musl_bin "$STORMCERT_SRC" "$b")" "$stage/usr/bin/$b" \
@@ -6157,7 +6157,7 @@ if [ "$PROFILE" != storage ] && wanted coredns; then
     # cluster.local name), fixed in stormcoredns v0.1.1 and closed.
     if [ -d "$STORMCOREDNS_SRC" ] && [ -z "${USE_UPSTREAM_COREDNS:-}" ]; then
         echo "== stormcoredns =="
-        if ( cd "$STORMCOREDNS_SRC" && cargo build $(profile_flag "$STORMCOREDNS_SRC") --quiet --target "$MUSL_TRIPLE" ); then
+        if ( cd "$STORMCOREDNS_SRC" && cargo build $(profile_flag "$STORMCOREDNS_SRC") --quiet --locked --target "$MUSL_TRIPLE" ); then
             scd_stage=$(mktemp -d "$TMPDIR/stormcoredns-XXXXXX")
             mkdir -p "$scd_stage/etc/coredns"
             cp "$(musl_bin "$STORMCOREDNS_SRC" stormcoredns)" "$scd_stage/stormcoredns"
@@ -6212,7 +6212,7 @@ if ! wanted rustkube-node; then
     :
 elif [ "$PROFILE" != storage ] && [ -x "$STORMD_STATIC" ] && [ -d "$RUSTKUBE_NODE_SRC" ]; then
     echo "== rustkube-node — the kubelet and kube-proxy =="
-    ( cd "$RUSTKUBE_NODE_SRC" && cargo build $(profile_flag "$RUSTKUBE_NODE_SRC") --quiet --target x86_64-unknown-linux-musl )
+    ( cd "$RUSTKUBE_NODE_SRC" && cargo build $(profile_flag "$RUSTKUBE_NODE_SRC") --quiet --locked --target x86_64-unknown-linux-musl )
     NB="$(target_dir "$RUSTKUBE_NODE_SRC")/x86_64-unknown-linux-musl/release"
     if [ -x "$NB/kubelet" ] && [ -x "$NB/kube-proxy" ]; then
         stage=$(mktemp -d); stormdbase_stage "$stage"
@@ -6337,7 +6337,7 @@ service_golden() {
     local argv="${7:-\"--config\", \"/etc/$name/$name.toml\"}"
     wanted "$name" || return 0
     echo "== $name — a node web service =="
-    ( cd "$src" && cargo build $(profile_flag "$src") --quiet --target x86_64-unknown-linux-musl )
+    ( cd "$src" && cargo build $(profile_flag "$src") --quiet --locked --target x86_64-unknown-linux-musl )
     local bin; bin="$(musl_bin "$src" "$name")"
     if [ ! -x "$bin" ]; then
         echo "   MISSING: $name in $(dirname "$bin")"

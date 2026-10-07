@@ -55,7 +55,8 @@ rustkube-node rustkube-node RUSTKUBE_NODE_SRC
 stormcert stormcert STORMCERT_SRC
 fastetcd fastetcd FASTETCD_SRC
 flowsdn flowsdn FLOWSDN_SRC
-irondirectory irondirectory IRONDIRECTORY_SRC"
+irondirectory irondirectory IRONDIRECTORY_SRC
+stormcoredns stormcoredns STORMCOREDNS_SRC"
 while read -r name repo var; do
     rev=main
     for p in ${PIN:-}; do [ "${p%%=*}" = "$name" ] && rev="${p#*=}"; done

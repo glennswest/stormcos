@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #181 (P2): --locked everywhere
+
+- 7 builds lacked --locked (stormpump, registry, rustkube, stormcert, stormcoredns, rustkube-node, service_golden); all
+  repos commit Cargo.lock. Added + deploy/test/locked-builds.sh; harness fetches stormcoredns. Verify: locked-builds +
+  ONLY="stormpump registry rustkube-apiserver rustkube-node coredns" stage; close.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #169 (P2): ship profile dist
 
 - cargo_profile/profile_flag in build-goldens (stormcentral's rule), musl_bin + stormpump/irondirectory/flowsdn paths
