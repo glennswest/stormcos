@@ -39,6 +39,9 @@ metadata:
   namespace: default
   annotations:
     storm.io/backend: "127.0.0.1:9092"
+    # stormdrive serves TLS from the node CA (#352, stormdrive#19); the router
+    # verifies it against backend_ca_file, for 127.0.0.1 (an IP SAN).
+    storm.io/backend-protocol: https
 spec:
   hostnames:
     - drive.storm1.g8.lo

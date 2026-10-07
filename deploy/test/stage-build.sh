@@ -292,7 +292,7 @@ PY
         || fail "00-stormblock: no read-only bind of the registry's data at /srv/registry (#373)"
     golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  env       SBREGISTRY_ENGINE_BLOB_DIR=/srv/registry/sbregistry/registry/blobs' \
         || fail "10-registry: no SBREGISTRY_ENGINE_BLOB_DIR for the engine (#373)"
-    for u in stormdrive stormstorage stormimds; do
+    for u in stormdrive stormstorage stormimds stormlb; do
         awk -v u="$u" '$0=="spec    "u{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \
             | grep -qx '  mount     stormcertdata /data/stormcert ro' || fail "$u: no read-only tier-0 for its token (#296)"
     done
@@ -761,6 +761,13 @@ PY
         grep -q "$want" <<< "$vsan" || fail "vmimages.crt has no $want (#320)"
     done
     [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/89-vmimages-console.yaml" ] || fail "no 89-vmimages-console.yaml (#320)"
+    # stormdrive's serving pair and the scraper's client pair (#352).
+    openssl verify -CAfile "$T/ca.crt" "$T/stormdrive.crt" > /dev/null || fail "stormdrive.crt does not verify against the node CA (#352)"
+    openssl x509 -in "$T/stormdrive.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "stormdrive.crt is not a server certificate (#352)"
+    openssl x509 -in "$T/stormdrive.crt" -noout -ext subjectAltName | grep -q 'IP Address:127.0.0.1' || fail "stormdrive.crt has no 127.0.0.1, which the router verifies (#352)"
+    openssl verify -CAfile "$T/ca.crt" "$T/ironprom-client.crt" > /dev/null && openssl x509 -in "$T/ironprom-client.crt" -noout -purpose | grep -q '^SSL client : Yes' \
+        || fail "no node-CA client pair for ironprom (#352)"
+    echo "   stormdrive: serving pair (127.0.0.1 SAN); ironprom: client pair"
     echo "   vmimages: serving pair from the node CA; the console's user may use cloudimages"
     # The console's own bearer (#200): minted per node, 0600, never in a golden.
     [ -s "$T/console-admin.token" ] || fail "no console-admin.token (#200)"

@@ -20,7 +20,7 @@ NODE="${NODE:?set NODE to the address of the node}"
 
 # level | url | auth (open, kubelet, engine) | owner of the gap
 ENDPOINTS="
-drives (stormdrive)            | http://$NODE:9092/metrics                | open    | stormdrive#18
+drives (stormdrive)            | https://$NODE:9092/metrics               | storage | stormdrive#18
 volumes, slabs, IO (stormblock)| http://$NODE:9090/metrics                | engine  | stormblock#197
 workloads per container        | http://$NODE:9096/metrics                | cadvisor| cadvisor#3
 node (kubelet)                 | https://$NODE:10250/metrics              | kubelet | rustkube-node#36
@@ -66,6 +66,9 @@ while IFS='|' read -r level url auth owner; do
     case "$auth" in
         kubelet) [ -n "${KUBELET_TOKEN:-}" ] && hdr=(-H "Authorization: Bearer $KUBELET_TOKEN") ;;
         engine)  [ -n "${ENGINE_TOKEN:-}" ]  && hdr=(-H "Authorization: Bearer $ENGINE_TOKEN") ;;
+        # stormdrive (#352): a bearer whose user may get storage.storm.io
+        # (storage-viewer), or the node's admin token.
+        storage) [ -n "${STORAGE_TOKEN:-}" ] && hdr=(-H "Authorization: Bearer $STORAGE_TOKEN") ;;
     esac
     code=$(curl -sk -m 8 "${hdr[@]}" -o "$body" -w '%{http_code}' "$url" 2>/dev/null)
     code=${code:-000}

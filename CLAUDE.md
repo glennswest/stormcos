@@ -117,6 +117,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (registry) and a tier-0 ro mount in its unit (has none); (3c) check-metrics: https://$NODE:9092 with a `storage`
   auth kind + STORAGE_TOKEN; (3d) the stormdrive test Job SA (per-run ${NAMESPACE}) needs storage-viewer: ask stormcentral
   how test SAs get roles. Builds blocked on stormcentral#107 (dev retired).
+  **10-07 resumed:** (1)(3a)(3b)(3c) done; (3d) = stormdrive's own test/requires.toml cluster_read (told on stormdrive#19).
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #330: stormimds kubelet credential
 

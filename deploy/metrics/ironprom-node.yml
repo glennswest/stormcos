@@ -26,6 +26,13 @@ scrape_configs:
 
   # Drives: SMART, temperature, wear, errors (stormdrive#18).
   - job_name: stormdrive
+    # TLS from the node CA, and the scraper's own node-CA client pair (#352,
+    # stormdrive#19): stormdrive serves reads only to an authenticated caller.
+    scheme: https
+    tls_config:
+      ca_file: /data/stormcert/ca.crt
+      cert_file: /data/stormcert/ironprom-client.crt
+      key_file: /data/stormcert/ironprom-client.key
     static_configs:
       - targets: ["127.0.0.1:9092"]
 

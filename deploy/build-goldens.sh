@@ -2917,6 +2917,9 @@ spec    stormlb
   share     uts
   mount     slbdata /var/lib/stormlb
   mount     slblogs /var/log/stormd
+  # The node CA, read-only (#352): routes with storm.io/backend-protocol:
+  # https (stormdrive's) are verified against it (`backend_ca_file`).
+  mount     stormcertdata /data/stormcert ro
   logs      combined
   argv      /stormd
 UNIT
@@ -5494,6 +5497,39 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-init"]
 
+# stormdrive's serving pair for :9092 (#352, stormdrive#19): TLS from the node
+# CA at its default paths, for the node's name and address and loopback (the
+# router dials it on 127.0.0.1 and verifies that IP).
+[[process]]
+name = "stormcert-serving-stormdrive"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "stormdrive",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
+# The node scraper's client pair (#352, #64): ironprom reads stormdrive's
+# :9092 with it (deploy/metrics/ironprom-node.yml). stormdrive serves reads to
+# any node-CA client certificate; no group, so it is no one's admin.
+[[process]]
+name = "stormcert-client-ironprom"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "ironprom-client", "--cn", "ironprom",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
 # The certificate plane, running.
 #
 # Everything above this is a one-shot: `stormcert-agent` mints what the
@@ -6678,7 +6714,10 @@ if [ -n "${STORMLB_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
 # metadata service binds, and whichever started second crash-looped on
 # EADDRINUSE with neither log saying they were fighting over a port.
 [router]
-listen = "auto:80"' /healthz
+listen = "auto:80"
+# Routes to an https backend (storm.io/backend-protocol: https; stormdrive,
+# #352) are verified against the node CA, from tier-0 (read-only).
+backend_ca_file = "/data/stormcert/ca.crt"' /healthz
 else
     if [ -z "${STORMLB_BUILT:-}" ]; then
         echo "== stormlb — SKIPPED: no source at $STORMLB_SRC =="

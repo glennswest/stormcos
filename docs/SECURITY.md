@@ -108,7 +108,7 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 | 9098 | stormcert cluster tier | **yes**: stormcert's own CA (not the node CA, stormcert#15); the certificate names the node's address (#148) | anonymous: `/healthz`, `/readyz`, trust and federation bundles; everything else needs a client certificate from its CA or an enrolment token; `/metrics` a client certificate | nodes asking for certificates; stormcluster's join enrolments | closed (stormcert#9) |
 | 9081–9085 | stormd of fastetcd, apiserver, controller-manager, scheduler, kubelet | **no** | **`/api/v1/processes`, `/api/v1/logs`**, and the unauthenticated POST start/stop/restart of every process | stormconsole, people | stormd#32 |
 | 9192, 9194–9196, 9199, 180, 8269 | stormd of stormdrive, stormconsole, stormvm, cadvisor, vmimages, stormlb, stormimds | **no** | the same: processes, logs, start/stop/restart | stormconsole, people | stormd#32 |
-| 9092 | stormdrive | **no** | the UI and drive API | stormconsole, people | stormdrive#19 |
+| 9092 | stormdrive | **yes** from stormdrive 0.21 + #352: a node-CA serving pair; plain HTTP answers health only | health; everything else needs a node-CA client certificate, a bearer allowed by storage-viewer/storage-admin, or the node admin token (`allow_anonymous` stays on until the console moves, stormconsole#49) | stormconsole, ironprom (client pair), the router (verifies it), people | stormconsole#49, then drop `allow_anonymous` |
 | 9094 | stormconsole | **no** | the whole console, including its actions (pod delete) | people | TLS: stormconsole#48; login: stormconsole#15 |
 | 9096 | cadvisor | **no** | `/metrics` | scrapers | cadvisor#4, #143 |
 | 9099 | vmimages | **no** | its API | the kubelet, people | vmcloud-image-operator#16 |
