@@ -114,6 +114,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - 11.88 (both flavors) carries rustkube-node a318daf (has #62); pvetest1 publishes stormblock-storm-003101. Flipped
   46-csidriver storageCapacity: true + Reconcile, stage check. Doing: apiserver golden, `shipped`; live = oversized claim
   Pending with a capacity reason, a normal one binds (next install).
+  **Done 10-07:** stage PASS; golden-rustkube-apiserver-15cd75805f53 (#306, pairing noted); `shipped`.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #346: stormoptions
 
