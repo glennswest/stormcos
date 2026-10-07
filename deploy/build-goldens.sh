@@ -5723,6 +5723,9 @@ STRICT
             # a link into the absent network is skipped like a missing file.
             # The apiserver's container sees the host's /pallets (30-kube).
             mkdir -p "$stage/etc/kubernetes/network/cilium" "$stage/etc/kubernetes/network/flowsdn"
+            # Every workload here tolerates the storage taint, so a pure
+            # storage cluster can still run them (#316,
+            # deploy/test/storage-tolerations.sh).
             for _m in "$MANIFESTS_DIR"/*.yaml; do
                 _b=$(basename "$_m")
                 case "$_b" in

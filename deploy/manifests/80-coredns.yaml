@@ -118,6 +118,12 @@ spec:
       - key: node.cilium.io/agent-not-ready
         operator: Exists
         effect: NoSchedule
+      # A storage member's Node is tainted node-role.kubernetes.io/storage
+      # (stormcluster#25: only storage pods run there). In a pure storage
+      # cluster every node is one, and DNS has to run somewhere (#316).
+      - key: node-role.kubernetes.io/storage
+        operator: Exists
+        effect: NoSchedule
       containers:
       - name: coredns
         image: coredns
