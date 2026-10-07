@@ -113,6 +113,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - [[process]] stormcert-renew last, depends_on init+sa only (an ignored failed one-shot never satisfies, stormd README),
   restart. Harness: mint loop limited to one-shots; renew --once exit 0, pairs kept. Doing: stage apiserver, golden.
+  **Done 10-07:** stage PASS (11 pairs kept); golden-rustkube-apiserver-a0b0dd6c31a7 (#306); `shipped`.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #102: console liveness /healthz
 
