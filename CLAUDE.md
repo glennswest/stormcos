@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #198: flowsdn comments
+
+- build-goldens comments corrected (flowsdn.io, no Hubble, socket REST subset; CNI copied by the DaemonSet's
+  install-cni init). **Closed 10-07** (502131a, syntax + guard PASS on dev).
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #119 (P2): stormcert renew in the apiserver golden
 
 - [[process]] stormcert-renew last, depends_on init+sa only (an ignored failed one-shot never satisfies, stormd README),
