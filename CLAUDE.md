@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #321: public pulls only at the forge
+
+- Nodes unchanged (off is the owner's wish); builds import pins by digest. Forge env = stormcentral#516 (P3). FORGE.md.
+  Verify pins are digests; close.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #200 (P1): console auth — waiting on the owner
 
 - stormconsole#102 done (v0.31.0 auth_token_file); token minted; mount there. One registry line left. Asked: closing

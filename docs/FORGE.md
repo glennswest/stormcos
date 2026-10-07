@@ -56,6 +56,18 @@ stormpump with an older stormblock golden would then fail to start the engine,
 and with it the node. The engine owning its forge settings keeps old and new
 goldens pairable.
 
+## Public images: only the forge pulls them (#321)
+
+**Owner (stormblock-registry#57):** no public pulls. From sbregistry v0.30,
+`SBREGISTRY_PULL_THROUGH` is off by default, so a node's registry fetches only
+from its peers (`replication.json` and the cluster's peers file), never from a
+public registry. The forge (tier 2) is the one that may cache public images,
+with `SBREGISTRY_PULL_THROUGH=1` and an allowlist in
+`SBREGISTRY_PULL_THROUGH_ALLOW` (today's pins: `quay.io/cilium/*,docker.io/library/busybox`);
+setting it is stormcentral#516. stormcos's builds take public images as
+**pinned imports** by digest (`deploy/pinned-images.txt`), which are allowed
+either way.
+
 ## What it is
 
 One VM on `pve.g8.lo` that owns everything a node or a build needs to *fetch*,
