@@ -1,0 +1,16 @@
+# LoadBalancer addresses answered on the node's uplink (#215).
+#
+# LB-IPAM (50-cilium-config, enable-lb-ipam) assigns a Service an address from
+# the site's pool (57, from install-config's networking.loadBalancerPool); this
+# makes the address reachable: with enable-l2-announcements, the node holding
+# the Service's lease answers ARP for it on stormbr0, the bridge every node's
+# uplink is enslaved to (stormpump network.rs). One policy for every Service.
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: default
+spec:
+  loadBalancerIPs: true
+  externalIPs: false
+  interfaces:
+    - ^stormbr0$

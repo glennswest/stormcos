@@ -5584,6 +5584,15 @@ STRICT
                     *)  cp "$_m" "$stage/etc/kubernetes/manifests.d/" ;;
                 esac
             done
+            # The site's LoadBalancer pool (#215): a CiliumLoadBalancerIPPool
+            # stormpump writes at first boot from install-config's
+            # networking.loadBalancerPool into /state/config/lb-pool.yaml (the
+            # apiserver mounts /state read-only). Linked through
+            # /pallets/cilium like Cilium's own manifests, so it applies only
+            # in the cilium flavor; with no pool configured the link dangles
+            # and is skipped, and LoadBalancer Services wait for an address.
+            ln -s /pallets/cilium/../../state/config/lb-pool.yaml \
+                "$stage/etc/kubernetes/manifests.d/57-cilium-lb-pool.yaml"
             # flowsdn's manifests are flowsdn's (#264): the flowsdn golden
             # carries them, built from the same commit as its binaries, and
             # this link resolves only where that golden is mounted.

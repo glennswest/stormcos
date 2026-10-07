@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #215 (P1): LoadBalancer pool
+
+- Owner: A (install-config networking.loadBalancerPool). stormcos: 56 Cilium LB CRDs (v1.20.2, applier skips kinds not yet
+  served), 57 link -> /state/config/lb-pool.yaml (cilium-gated), 58 L2 policy on stormbr0, enable-l2-announcements.
+  Doing: stage check, apiserver golden; file storminstall (field), stormpump (write lb-pool.yaml), stormcentral (test
+  machines get a pool); #215 --after them; live = a LoadBalancer Service gets an address and answers ARP.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #170 (P1): snapshot CRDs
 
 - 91-volumesnapshot-crds.yaml (external-snapshotter v8.6.0, verbatim; rustkube e2e proves it) + 92-kubevirt-snapshot-crds

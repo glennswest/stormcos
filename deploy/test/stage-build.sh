@@ -563,6 +563,19 @@ PY
     done
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '"kube-system/stormcluster"' \
         || fail "rustkube-apiserver: no sa-token mint for kube-system/stormcluster (#278)"
+    # LoadBalancer addresses (#215), cilium flavor only: the two Cilium CRDs
+    # ahead of their objects, the site's pool linked from /state, and the L2
+    # announcement policy, each a link through /pallets/cilium.
+    _md="$OUT/rustkube-apiserver/etc/kubernetes/manifests.d"
+    for _l in 56-cilium-lb-crds.yaml 58-cilium-l2-announcement.yaml; do
+        [ "$(readlink "$_md/$_l")" = "/pallets/cilium/../../etc/kubernetes/network/cilium/$_l" ] \
+            || fail "rustkube-apiserver: $_l is not a cilium-only link (#215)"
+    done
+    [ "$(readlink "$_md/57-cilium-lb-pool.yaml")" = /pallets/cilium/../../state/config/lb-pool.yaml ] \
+        || fail "rustkube-apiserver: 57-cilium-lb-pool.yaml does not link the site's pool (#215)"
+    grep -q "^  enable-l2-announcements: 'true'$" "$OUT/rustkube-apiserver/etc/kubernetes/network/cilium/50-cilium-config.yaml" \
+        || fail "rustkube-apiserver: Cilium does not announce LoadBalancer addresses (#215)"
+    echo "   LoadBalancer: CRDs, pool link and L2 policy, cilium only"
     # Snapshots (#170): the external-snapshotter CRDs and KubeVirt's VM
     # snapshot/restore CRDs, each with its /status subresource where it has one.
     APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: the snapshot CRDs are not baked as expected (#170)"

@@ -20,6 +20,7 @@ so the file never forms a cluster. **Owner, 2026-10-02:** it is written by
 | `sshKey` as the VM default | stormimds | | stormimds#14 (open) |
 | `options` → `Option` resources enabled once | stormcos-options | #128 | open |
 | Forge role, network type | storminstall#7, #187; #245 | read from the same file | open |
+| `networking.loadBalancerPool` → LoadBalancer addresses | storminstall (field), stormpump (writes `/state/config/lb-pool.yaml`), stormcos (CRDs, link, L2 policy) | #215 | stormcos side done; storminstall/stormpump/stormcentral issues on #215 |
 
 **After the first boot**, nothing re-reads the file. A change goes through the
 cluster's own objects. `/state` survives updates, so what was applied stays
@@ -34,6 +35,7 @@ applied.
 | `pullSecret` | the node registry's upstream credentials |
 | `apiToken` | an admin bearer for `sc` and the console |
 | `networking.networkType` | cilium or flowsdn: the flavor today, the per-node network type later (#245) |
+| `networking.loadBalancerPool` | the site's addresses for `type: LoadBalancer` Services: a list of CIDRs or `first-last` ranges the site's DHCP does not hand out (owner, #215). stormpump writes it as a `CiliumLoadBalancerIPPool` to `/state/config/lb-pool.yaml`; the apiserver applies it on the cilium flavor, and Cilium answers ARP for each assigned address on `stormbr0`. Without it, LoadBalancer Services wait for an address |
 | `options` | optional services enabled at first boot (#128) |
 | `hosts[]` | this machine's name, interface and address (by `bootMACAddress`) |
 

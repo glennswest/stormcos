@@ -183,6 +183,9 @@ data:
   nat-map-stats-entries: '32'
   nat-map-stats-interval: 30s
   enable-lb-ipam: 'true'
+  # Answer ARP for LoadBalancer addresses on the uplink (#215): without it LB-IPAM
+  # assigns addresses nothing outside the node can reach. 58-cilium-l2-announcement.yaml.
+  enable-l2-announcements: 'true'
   enable-non-default-deny-policies: 'true'
   enable-source-ip-verification: 'true'
   enable-dynamic-config: 'true'
