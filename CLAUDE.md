@@ -113,6 +113,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - FORGE.md next-forge section rewritten (every SNO a forge, stormcluster#16 switches it, #283 token); #187 re-queued
   --after stormcentral#416, stormblock-registry#70, stormcentral#225 (not storminstall#7/#82); #90 told [nvmeof] is engine state.
+  **Closed 10-07:** e368ff5, user-words PASS.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #251 (P2): two storage tiers, design
 
