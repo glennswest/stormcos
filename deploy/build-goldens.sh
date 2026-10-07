@@ -5204,7 +5204,8 @@ args = [
 ]
 on_failure = "fail"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on (#270): its RSA key is made under a tier-0 lock and written by
+# rename (stormcert 32b8255), so it overlaps stormcert-init instead of following it.
 
 # A token for kube-system/node-admin (cluster-admin, bootstrapped by rustkube),
 # signed with the key above, for `sc` in the node's ssh login (stormcos#60).
@@ -5382,7 +5383,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 [[process]]
 name = "stormcert-client-kube-scheduler"
@@ -5394,7 +5396,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 [[process]]
 name = "stormcert-client-kubelet"
@@ -5407,7 +5410,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 # fastetcd's mutual TLS (#146): its serving pair, named for what clients dial
 # (the node's name and address, and loopback), and a client pair for each
@@ -5427,7 +5431,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 [[process]]
 name = "stormcert-client-apiserver-etcd"
@@ -5439,7 +5444,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 [[process]]
 name = "stormcert-client-stormconsole-etcd"
@@ -5451,7 +5457,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 # The console's pair for stormcluster's :9102 (#294, stormcluster#5,
 # stormconsole#89). stormcluster lets any certificate from the node CA read
@@ -5468,7 +5475,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 [[process]]
 name = "stormcert-client-stormcluster-etcd"
@@ -5480,7 +5488,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 # stormcluster's own pairs for :9102 (#279, stormcluster#5): TLS only there,
 # plain HTTP answers /healthz alone. The serving pair names the node's name and
@@ -5501,7 +5510,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 [[process]]
 name = "stormcert-client-stormcluster"
@@ -5514,7 +5524,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 # The kubelet's serving certificate (#81). Without it the kubelet serves
 # :10250 with a self-signed pair it makes at start (rcgen), which nothing can
@@ -5535,7 +5546,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 # vmimages' serving pair for :9099 (#320, vmcloud-image-operator#16): TLS from
 # the node CA, at the paths vmimages reads by default (api.certFile/keyFile),
@@ -5553,7 +5565,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 # stormdrive's serving pair for :9092 (#352, stormdrive#19): TLS from the node
 # CA at its default paths, for the node's name and address and loopback (the
@@ -5571,7 +5584,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 # The router's certificate (#363, stormlb#14): *.storm1.<zone>, the wildcard
 # the routes in 85-routes.yaml use, plus the node's name and address. stormlb
@@ -5591,7 +5605,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 # The node scraper's client pair (#352, #64): ironprom reads stormdrive's
 # :9092 with it (deploy/metrics/ironprom-node.yml). stormdrive serves reads to
@@ -5606,7 +5621,8 @@ args = [
 ]
 on_failure = "ignore"
 on_exit = "stop"
-depends_on = ["stormcert-init"]
+# No depends_on: the agent creates tier-0 under its own lock if init has not
+# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 # The certificate plane, running.
 #
@@ -5714,7 +5730,7 @@ args = [
 ]
 on_failure = "restart"
 on_exit = "restart"
-depends_on = ["stormcert-sa"]
+depends_on = ["stormcert-init", "stormcert-sa"]
 
 # Waits for the datastore rather than crash-looping against it. The apiserver
 # exits when etcd is unreachable, and a restart loop in the first seconds of a

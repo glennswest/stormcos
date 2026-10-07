@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **perf:** stormcert-sa and every client and serving one-shot start beside stormcert-init instead of after it (stormcert 32b8255 locks init and keypair); the apiserver waits on init and sa; the stage check starts them all at once on a blank tier-0 (#270)
 - **feat:** the VirtualMachineInstanceMigration CRD (kubevirt.io/v1, /status) ships beside the VM and VMI kinds, so rustkube's migrate subresources and migration controller have their object (#288)
 - **feat:** the apiserver image mints stormcluster's :9102 serving pair and its node-to-node client pair (O stormcluster:nodes) into tier-0 (#279)
 - **docs:** removed references to the CoreOS trademark (owner); the Ignition interface name `opt/com.coreos/config` stays where Ignition requires it

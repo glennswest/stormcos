@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #270: stormcert one-shots beside stormcert-init
+
+- stormcert 32b8255 (in e38dcdb, the shipped one) locks init/keypair, so: dropped depends_on stormcert-init from
+  stormcert-sa + 15 client/serving one-shots; apiserver now after init and sa; sa-tokens/node-admin stay after sa;
+  server and renew unchanged. Stage check: all no-dep one-shots at once on a blank tier-0, one ca.crt. BOOT-TIMING.
+  Doing: stage on a build VM, apiserver golden, `shipped`.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #288: VirtualMachineInstanceMigration CRD
 
 - Appended to 90-virtualmachineinstances-crd.yaml as proposed (rustkube#184 closed), stage check, CLUSTER.md CRD table

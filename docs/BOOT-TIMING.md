@@ -156,7 +156,10 @@ split by `host`):
 
 **The same on metal and on a VM**, so software, and first: the serial mounts,
 stormcert-init (5449 ms on the Dell, 5730 ms on pvetest1 on 11.88), and the
-fastetcd cert back-off (on both). pvetest1's other phases cannot be put beside the Dell's yet. The
+fastetcd cert back-off (on both). Since #270 the stormcert one-shots (`stormcert-sa`'s
+RSA key and every client and serving pair) start beside stormcert-init instead of
+after it, so the apiserver waits only for the longer of init and `stormcert-sa`
+(about 3–4 s off an install boot, stormcert#64). pvetest1's other phases cannot be put beside the Dell's yet. The
 pve installs have no serial capture (stormcentral#456, the first step).
 
 **Only on the Dell's reboot:** the flow-over was still moving 7068 extents

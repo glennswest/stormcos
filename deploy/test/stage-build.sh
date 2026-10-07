@@ -716,6 +716,39 @@ for p in args:
     if r.returncode:
         print(r.stderr[-800:]); sys.exit(1)
 PY
+    # Beside stormcert-init (#270): every one-shot with no depends_on starts at
+    # once on a blank tier-0, as stormd starts them at boot. All exit 0, every
+    # pair verifies against the one ca.crt they share, and the config keeps the
+    # edges that remain (apiserver after init and sa; sa-tokens after sa).
+    T2="$WORK/tier0-par"; mkdir -p "$T2"
+    python3 - "$B" "$T2" << 'PY' || fail "apiserver: the stormcert one-shots do not run beside stormcert-init (#270)"
+import glob, subprocess, sys, tomllib
+b, t = sys.argv[1], sys.argv[2]
+c = tomllib.load(open(f"{b}/etc/stormd/config.toml", "rb"))
+procs = {p["name"]: p for p in c["process"]}
+first = [p for p in c["process"] if p["command"] == "/usr/bin/stormcert-agent" and p.get("on_exit") == "stop" and not p.get("depends_on")]
+names = {p["name"] for p in first}
+assert "stormcert-init" in names and "stormcert-sa" in names, names
+for p in first:
+    if p["name"] != "stormcert-init":
+        assert p["args"][2] in ("client", "serving", "keypair"), (p["name"], p["args"][2])
+assert set(procs["apiserver"]["depends_on"]) >= {"stormcert-init", "stormcert-sa"}, procs["apiserver"].get("depends_on")
+for p in c["process"]:
+    if p["command"] == "/usr/bin/stormcert-agent" and ("sa-token" in p["args"] or "node-admin-token" in p["args"]) and p["name"] != "stormcert-sa":
+        assert "stormcert-sa" in p.get("depends_on", []), (p["name"], "signs with the SA key: must follow stormcert-sa")
+run = []
+for p in first:
+    a = [x.replace("/data/stormcert", t).replace("${NODE_NAME}", "stage-node").replace("${NODE_IP}", "192.0.2.10") for x in p["args"]]
+    run.append((p["name"], subprocess.Popen([f"{b}/usr/bin/stormcert-agent", *a], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)))
+bad = [(n, r.wait(), r.stdout.read()[-400:]) for n, r in run]
+bad = [x for x in bad if x[1]]
+assert not bad, bad
+crts = [f for f in glob.glob(f"{t}/*.crt") if not f.endswith("/ca.crt")]
+for f in crts:
+    v = subprocess.run(["openssl", "verify", "-CAfile", f"{t}/ca.crt", f], capture_output=True, text=True)
+    assert v.returncode == 0, (f, v.stdout, v.stderr)
+print(f"   {len(first)} one-shots at once on a blank tier-0 (init among them): all exit 0, {len(crts)} certificates chain to one ca.crt")
+PY
     for who in "kube-controller-manager:CN=system:kube-controller-manager" \
                "kube-scheduler:CN=system:kube-scheduler" \
                "kubelet:O=system:nodes, CN=system:node:stage-node"; do
