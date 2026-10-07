@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** test/performance crawl since 10-05: filed stormblock#339, #398, rustkube-node#190/#191, nana#146; comments on #372, stormcentral#397/#459, rustkube-node#95
 - **docs:** #362 (API VIP): stormlb already has its capabilities and tier-0 mount; the VIP SAN waits on stormcert#71, stormcluster#21 and stormd#43
 - **feat:** sectionsystems' Event identity: kube-system/sectionsystems may get nodes and create events in default, its token is minted in tier-0, and its registry config names it; its node unit waits on #259 (#227)
 - **feat:** control-plane metrics behind a token (rustkube#90): kube-system/ironprom bound to system:monitoring with its token minted; kube-controller-manager and kube-scheduler serve :10257/:10259 over HTTPS from node-CA pairs, probed over HTTPS; ironprom's apiserver, controller-manager and scheduler jobs use its own token, never node-admin (#384)

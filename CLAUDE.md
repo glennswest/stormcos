@@ -116,6 +116,19 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   CLUSTER_VIP="" after stormcert#71 (P2, filed: skip empty items), stormcluster#21 (writes env.d; asked who restarts
   the spec), stormd#43 (env_default stormd). #362 --after all three.
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — test/performance crawl since 10-05
+
+- Filed: stormblock#339 (P1, pvetest1 11.93 initramfs root ready +23.7→+46.2 s, apiserver 99→170 s, c2f4507), #398 (P1, ours:
+  11.89 member set +34 s to apiserver on Dell 11.89 and pvetest1 11.93, stormblock unchanged on the Dell — bisect from
+  pvetest1's syslog), rustkube-node#190 (P2, pvetest1 11.91 warm VM guest-up 14.5→46.8 s), rustkube-node#191 (P2, server3
+  11.91 reboot network workloads 30 ms→36 s), nana#146 (P2, CI red since 10-06: private children fetch).
+  Comments: #372 (pvetest1 11.93 VM probe fails the same way), stormcentral#397 (Dell reboot firmware 60→82 s = the 11.88
+  reboot regression), stormcentral#459 (server8 11.91 checks failed, silent), rustkube-node#95 (cold sandbox outliers).
+  Already tracked: test-run errors (stormcentral#526 dev retired, #512 registry did not list, #466 interrupted, #476 uninstalled
+  blades, #438 did not finish), fio.ext4.rs "no results" = rustkube-node#136, stormpump stop 30 s = rustkube-node#174, stormvm
+  64Mi = rustkube-node#164, failed-start = stormvm#21, qa golden 401 = stormcentral#133, pvetest2 11.80 initramfs 414 s =
+  stormblock#321, claim under flow-over = stormblock#338/#269. Dell 11.80→11.82 and pvetest1 11.88 spreads = noise (#245).
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #227: sectionsystems on every node
 
 - Now: Event identity: 96-sectionsystems.yaml (SA, get nodes, create/patch events in default), stormcert-sa-sectionsystems
