@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **feat:** the VirtualMachineInstanceMigration CRD (kubevirt.io/v1, /status) ships beside the VM and VMI kinds, so rustkube's migrate subresources and migration controller have their object (#288)
 - **feat:** the apiserver image mints stormcluster's :9102 serving pair and its node-to-node client pair (O stormcluster:nodes) into tier-0 (#279)
 - **docs:** removed references to the CoreOS trademark (owner); the Ignition interface name `opt/com.coreos/config` stays where Ignition requires it
 - **feat:** the stormcert server runs with --tier0 /data/stormcert, so it signs with the node CA (one CA per node, stormcert#49); the stage check verifies its serving certificate against tier-0's ca.crt (#289)

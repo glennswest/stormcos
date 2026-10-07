@@ -675,6 +675,18 @@ for f in ("91-volumesnapshot-crds.yaml", "92-kubevirt-snapshot-crds.yaml"):
 assert got == want, (got, want)
 print(f"   snapshot CRDs baked: {len(got)}, /status where expected")
 PY
+    # Live migration (#288, rustkube#184): the VirtualMachineInstanceMigration
+    # CRD beside the VM and VMI kinds, kubevirt.io/v1, namespaced, with /status.
+    APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: no VirtualMachineInstanceMigration CRD with /status (#288)"
+import os, yaml
+f = os.path.join(os.environ["APISRV"], "etc/kubernetes/manifests.d/90-virtualmachineinstances-crd.yaml")
+crds = {d["metadata"]["name"]: d for d in yaml.safe_load_all(open(f)) if d and d.get("kind") == "CustomResourceDefinition"}
+m = crds["virtualmachineinstancemigrations.kubevirt.io"]["spec"]
+assert m["group"] == "kubevirt.io" and m["scope"] == "Namespaced" and m["names"]["kind"] == "VirtualMachineInstanceMigration", m
+v = [x for x in m["versions"] if x.get("served") and x.get("storage")]
+assert len(v) == 1 and v[0]["name"] == "v1" and "status" in (v[0].get("subresources") or {}), v
+print(f"   kubevirt.io CRDs baked: {sorted(crds)}")
+PY
     # The storage roles ride in the apiserver's manifests (#250).
     golden_cat rustkube-apiserver ./etc/kubernetes/manifests.d/47-storage-rbac.yaml | grep -q '^  name: storage-admin$' \
         || fail "rustkube-apiserver: no storage-admin ClusterRole in manifests.d (#250)"
