@@ -113,6 +113,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Mount done in #296 (67d36ce). Gap: its SA token only had storage-admin → PV/PVC reads would 403; added
   stormcos:stormstorage (get/list/watch PV, PVC) + stage check. Doing: stage apiserver, golden, `shipped`.
+  **Done 10-07:** golden-rustkube-apiserver/stormpump-91ed045a30fb (fe768f1; stormcentral#515 filed: stage ignores
+  deploy/manifests changes); `shipped`.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #296 (P2): destructive callers get storage-admin identities
 
