@@ -1,7 +1,9 @@
 # Keys and credentials
 
 **Nothing that authenticates goes in git.** Enforced by
-`scripts/check-secrets.py`, which runs as a pre-commit hook and in CI.
+`scripts/check-secrets.py`, which runs as a pre-commit hook (`scripts/install-hooks.sh`)
+and by hand with `sc-build 'python3 scripts/check-secrets.py'`. GitHub Actions is
+off on every stormcos project (#126), so nothing runs it on push.
 
 ```sh
 scripts/install-hooks.sh          # once per clone
@@ -55,7 +57,7 @@ api_key = "..."   # allow-secret: fixture, this key has never been valid
 
 or add the path to `ALLOWLIST` in `scripts/check-secrets.py`, which requires a
 reason in the same tuple. `git commit --no-verify` bypasses the hook and is the
-wrong answer to a true positive — CI runs the same check on the branch.
+wrong answer to a true positive: nothing else re-checks the branch after it.
 
 ## Where credentials do live
 

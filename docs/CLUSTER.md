@@ -118,7 +118,9 @@ into minutes, and two of them have already bitten this stack:
 
 ### Measured, or it is not true
 
-The claim is only worth making if it is checked, so the number belongs in CI:
+The claim is only worth making if it is checked, so the number belongs in a
+test run on stormcentral's test machines (`stormcentral test run`; GitHub Actions
+is off, #126):
 bring up three nodes, `init` one, `join` two, and fail the run if it takes
 longer than the budget. Anything that regresses it then shows up as a failing
 test with a time in it, rather than as a cluster that quietly takes a minute.
