@@ -128,6 +128,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   blades, #438 did not finish), fio.ext4.rs "no results" = rustkube-node#136, stormpump stop 30 s = rustkube-node#174, stormvm
   64Mi = rustkube-node#164, failed-start = stormvm#21, qa golden 401 = stormcentral#133, pvetest2 11.80 initramfs 414 s =
   stormblock#321, claim under flow-over = stormblock#338/#269. Dell 11.80→11.82 and pvetest1 11.88 spreads = noise (#245).
+  **22:15Z recheck:** no new samples, test runs or CI since 21:52Z; pvetest1 11.94 install running (flow-over).
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #227: sectionsystems on every node
 
