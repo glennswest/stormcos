@@ -82,12 +82,19 @@ and owns no compiling. Three jobs, one box:
 **As of 2026-09-02 forge is the only host that does any of this.** Both units
 were removed from `dev.g8.lo` — not merely stopped: unit files, binaries and
 data directories are gone, so neither can be restarted there by habit or by
-accident. dev's build path is untouched; it invokes
-`/build/cargo/stormblock/release/stormblock`, never the pinned serving copy.
+accident.
 
-**It does not build.** `dev.g8.lo` keeps every `cargo build`, and the
-cross-project rule in `~/CLAUDE.md` is unchanged. What moves is the *output* —
-and it moves **by push, not by file**.
+**It does not build.** Builds are `sc-build` jobs, and **nothing is kept
+between them** (owner, 2026-09-28: "private drive per build, and nothing
+kept"): each job gets its own new volume for the checkout, target dir, `TMPDIR`
+and `HOME`, deleted when the job ends. Since 2026-10-07 the jobs run on
+disposable build VMs (`SC_BUILD_VM=1`, stormcentral#107); `dev.g8.lo` is
+retired as a build box. So there is no shared `/build/cargo` and no shared
+stormblock binary (`/build/cargo/stormblock/release/stormblock` is gone, #174).
+Anything that needs stormblock builds a pinned revision inside its own job (as
+stormuefi's stage does, stormuefi ccb9eb3, and `tools/pb-scale/run.sh` here) or
+takes a stormblock golden. What moves to forge is the *output*, and it moves
+**by push, not by file**.
 
 > A build does not write a file into a directory on forge. It **pushes to the
 > registry**, and the engine behind it owns the bytes.
@@ -102,7 +109,7 @@ staging step the design exists to remove.
 The path is the OCI distribution API, `/v2/`, on `:5100`:
 
 ```
-dev builds  →  push blobs + manifest to forge :5100/v2/…
+a build     →  push blobs + manifest to forge :5100/v2/…
             →  sbregistry serves /v1/pallets itself, passing through to the engine's /api/v1/pallets
             →  the engine allocates, writes and verifies inside the partition
 ```
@@ -128,7 +135,8 @@ filed as
 
 ## Why it is not dev.g8.lo
 
-Today `dev.g8.lo` is both. That is wrong in three ways at once:
+Written 2026-09-02, when `dev.g8.lo` both built and served (it does neither
+now). Serving there was wrong in three ways at once:
 
 1. **The wire.** Everything dev serves leaves through `vmbr0` on `lan0`, a
    2.5 GbE Realtek. A node pulling a 32 GB namespace over that is bounded at
@@ -161,8 +169,8 @@ would make that asymmetric. The bridge exists to hand the wire to guests.
 forge keeps **one** default route, via g8. g16 is a directly connected /20, so
 every node on the fabric is reachable over `eth1` without a second gateway.
 
-Fedora 43 Cloud, matching `dev.g8.lo`, so a binary built on dev runs on forge
-without a libc argument.
+Fedora 43 Cloud, matching the build hosts (then `dev.g8.lo`, now the build VMs),
+so a binary built there runs on forge without a libc argument.
 
 ### Storage, and why each disk is where it is
 
@@ -352,6 +360,8 @@ What this page's *not done* list says has since changed:
 - **Builds do not yet push here.** The golden on forge was copied by hand once.
   The registry accepts pushes over `/v2/` from dev today; nothing in the build
   drives it yet, so the copy step this VM exists to remove is still there.
+  *(Since 2026-09-26: stormcentral builds every golden and seals it on forge;
+  no hand copy.)*
 - **No throughput measurement.** Every peer on g16 is either a Rose container
   with no key access or a powered-off blade, so there is nothing to `iperf3`
   against. 31.5 Gb/s remains a slot calculation, not a measurement — and the
@@ -409,4 +419,5 @@ update the reservation when that happens.**
   produces `stormcos-sno-10.20.img` locally and it was copied here once by
   hand. ~~NFS export~~ was considered and is wrong: it reintroduces the staging
   step. Nothing is copied into a filesystem.
+  *(Since 2026-09-26: done by stormcentral, see above.)*
 - **`test-lvm-thin` naming** — see above.
