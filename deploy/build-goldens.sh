@@ -5352,10 +5352,18 @@ name = "stormcert"
 command = "/usr/bin/stormcert"
 # `--data-dir`, not `--tier0`: the agent and the server name the same
 # directory with different flags, and the server rejects the agent's spelling.
+#
+# HTTPS since stormcert#9, with a serving certificate from its own CA that
+# covers localhost, loopback and the host name. `--tls-name ${NODE_IP}` adds
+# the node's address, which is how other nodes dial it: stormcluster's
+# coordinator creates join Enrollments at https://<seed-ip>:9098
+# (stormcluster#6), and without the address in the certificate that
+# handshake fails (#148).
 args = [
   "--tier", "cluster",
   "--data-dir", "/data/stormcert",
   "--listen", "0.0.0.0:9098",
+  "--tls-name", "${NODE_IP}",
 ]
 on_failure = "restart"
 on_exit = "restart"

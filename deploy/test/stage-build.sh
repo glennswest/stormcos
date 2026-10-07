@@ -563,6 +563,13 @@ PY
     done
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '"kube-system/stormcluster"' \
         || fail "rustkube-apiserver: no sa-token mint for kube-system/stormcluster (#278)"
+    # stormcert's server names the node's address in its certificate (#148),
+    # with a flag the staged binary accepts.
+    golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '^  "--tls-name", "${NODE_IP}",$' \
+        || fail "rustkube-apiserver: stormcert has no --tls-name \${NODE_IP} (#148)"
+    "$OUT/rustkube-apiserver/usr/bin/stormcert" --help 2>&1 | grep -q -- '--tls-name' \
+        || fail "rustkube-apiserver: this stormcert has no --tls-name (#148)"
+    echo "   stormcert: --tls-name \${NODE_IP}"
     # Capacity-aware scheduling for stormblock claims (#151).
     APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: the stormblock CSIDriver does not set storageCapacity (Reconcile) (#151)"
 import os, yaml
