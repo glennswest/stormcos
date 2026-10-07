@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #276 (P2): optional module images — waiting on the owner
+
+- 11.82+ carry core modules only (eeb6fc0434f2). flow_over_ms recorded once since (pvetest2 11.82 1526 s), never
+  before: compare after stormcentral#363 goes live. No laptop edition exists. Asked: GPU image (A) asked-for + offered
+  on detection (rec.) / (B) automatic / (C) automatic with opt-out. Then stormblock (pull from tier 2), stormpump
+  (runtime mount), stormcos-manifest setting.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #260: FORGE.md day 2
 
 - FORGE.md next-forge section rewritten (every SNO a forge, stormcluster#16 switches it, #283 token); #187 re-queued
