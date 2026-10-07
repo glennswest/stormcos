@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #249 (P2): multi-NIC — waiting on the owner
+
+- Design umbrella (rustkube-node CNI per attachment, stormvm NIC per attachment, network-operator objects), shape
+  tied to #248. Asked on #249 (needs-owner): (1) Multus NetworkAttachmentDefinition + KubeVirt multus networks
+  (rec.) vs own CRs; (2) #248 VLAN CR renders NADs, shared by pods and VMs (rec.); (3) namespace default VLAN
+  overridable per pod/VM (rec.). Then one issue per component + the NAD CRD in stormcos.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #148: stormcert --tls-name
 
 - 9a11a36 (+ stage check that the served cert names the address, 8fd0e8f/4b495e9); SECURITY.md 9098 row. Stage PASS;

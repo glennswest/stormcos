@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** #249 multi-NIC: the attachment shape (Multus NADs, VLANs shared by pods and VMs, per-pod override) asked of the owner
 - **fix:** stormcert's server (:9098, HTTPS since stormcert#9) adds `--tls-name ${NODE_IP}`, so its certificate covers the address other nodes dial; stormcluster's join enrolments at `https://<seed-ip>:9098` failed the handshake without it (#148, stormcluster#6). SECURITY.md's 9098 row: TLS and authentication, gap closed. Stage check
 - **feat:** The `stormblock.storm.io` CSIDriver sets `storageCapacity: true` (#151), annotated Reconcile so a surviving datastore's object gets it too: the scheduler now honours each node's published `CSIStorageCapacity` (rustkube-node#62, in every release since 11.88; seen on pvetest1), and a claim larger than a slab's free space stays Pending instead of overcommitting. Stage check
 - **feat:** The release's kernel command line names `console=ttyS1,115200` before `console=ttyS0,115200n8` (#220): the X9 blades' SOL is COM2, so their kernel and initramfs messages reach SOL; ttyS0 stays last, so `/dev/console` is unchanged on iDRAC and pve. Both specs; cilium 2034 bytes, flowsdn 1971. stormuefi 0.9's SPCR console (stormuefi#23) ships with the ESP (stormcentral#215). BOOT.md section
