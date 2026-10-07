@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** README Rule 5: images are verified by their whole sha256 (recorded at seal, re-checked daily by stormcentral#130, checked where taken into use), not dm-verity, as the owner decided (#197)
 - **docs:** goldens.md: "did this change" is the content digest (tree_digest, compared by stormcentral) and the input keys, not the device digest (#175)
 - **fix:** the kube-dns Service declares CoreDNS's metrics port 9153, so the node scraper's 10.96.0.10:9153 has a backend (#152)
 - **docs:** GLOSSARY.md: new images are named without `golden-` (stormcentral#389), existing names stay readable, and the digest identifies an image (owner, stormconsole#79) (#267)

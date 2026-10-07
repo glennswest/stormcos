@@ -168,13 +168,16 @@ follow stormcentral's test standard (the stormcos system suites are
 3. **Runtime-only userland.** Nodes ship runtime binaries only. No compilers,
    no build toolchains — ever. Build tooling runs in dev containers.
 4. **Everything we originate is Rust.**
-5. **Immutable + verified**: read-only root, dm-verity, signature-verified
-   images, no package manager, no interactive shell in production editions.
-   *(Today, 2026-09-30: code goldens are sealed and mounted read-only, and a
-   release's manifest records every asset's sha256; nothing on a node checks
-   those digests yet (#45, #49). Pallet signatures are undecided
-   (stormuefi#18). There is no dm-verity (#197). ssh lands in the `fedora` container,
-   which has a shell and `dnf` in its own root, not on the host.)*
+5. **Immutable + verified**: read-only root, images verified by their whole
+   sha256, signature-verified images, no package manager, no interactive shell
+   in production editions. *(Owner, 2026-10-07, #197: "We have a sha for the
+   whole image, so we do a sha on it, we need to verify but not molasses." So
+   there is no dm-verity and no per-read check. Every sealed image's sha256 is
+   recorded at seal and in the release manifest, stormcentral re-checks every
+   image's digest daily (stormcentral#130), and an image is checked where it is
+   taken into use (#45, #49). Pallet signatures are undecided (stormuefi#18).
+   ssh lands in the `fedora` container, which has a shell and `dnf` in its own
+   root, not on the host.)*
 
 
 ## License
