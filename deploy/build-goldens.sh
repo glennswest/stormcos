@@ -243,9 +243,13 @@ IRONDIRECTORY_SRC="${IRONDIRECTORY_SRC:-$SRC_DEFAULT/irondirectory}"
 # bpffs maps and the same CRDs — and a node cannot be told which to run
 # after the fact. It is decided here and recorded in the release.
 #
-# flowsdn is boundary-compatible with Cilium by design (same CRDs, same
-# Hubble gRPC API, same agent REST API), which is what makes swapping one
-# for the other a build choice rather than a rewrite of every manifest.
+# flowsdn is not a drop-in Cilium (#198, flowsdn README "Interfaces"): its
+# objects are `flowsdn.io` (cilium.io is read only to migrate), it has no Hubble
+# service, relay or port yet, and its REST API is a subset served on a mode-0600
+# Unix socket (plus an optional read-only loopback listener for the console). So
+# each edition ships its own manifests (the flowsdn golden carries flowsdn's
+# deploy/stormcos/manifests, #264), and the `cilium`/`hubble` CLIs and the
+# console's flow view are the cilium edition's.
 EDITION="${EDITION:-cilium}"
 case "$EDITION" in
 cilium|flowsdn) ;;
@@ -5984,9 +5988,8 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
     # is pulled, so the "no remote pulls" rule stops being something the
     # build has to work around.
     #
-    # Boundary-compatible by design — same CRDs, same Hubble gRPC API, same
-    # agent REST API — which is what lets the manifests, the console's flow
-    # view and the `cilium`/`hubble` CLIs keep working across the swap.
+    # Not boundary-compatible (#198): flowsdn.io objects, no Hubble, a
+    # socket-only REST subset. See the EDITION comment at the top.
     #
     # No operator golden: flowsdn has no operator binary yet. Said here
     # rather than silently omitted, because "the operator is missing" and
@@ -5996,12 +5999,15 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
     fsd_stage=$(mktemp -d "$TMPDIR/flowsdn-XXXXXX")
     mkdir -p "$fsd_stage/opt/cni/bin"
     cp "$(musl_bin "$FLOWSDN_SRC" flowsdn-agent)" "$fsd_stage/flowsdn-agent"
-    # The CNI plugin ships *inside* the golden rather than being copied into
-    # /opt/cni/bin by an init container at runtime, which is how cilium does
-    # it. That copy is what filled a 64 MiB root and took a node down, and
-    # it is only necessary because the plugin arrives in a container image
-    # that cannot be mounted where the kubelet looks. Ours is a file we
-    # built, so it can simply be in the right place.
+    # The CNI plugin is a file in the golden, at /opt/cni/bin/flowsdn *inside
+    # it*. The golden mounts at /pallets/flowsdn, not where the kubelet looks
+    # (/opt/cni/bin, its own `cni-bin` volume; rustkube-node invoker.rs), so
+    # it does not get there by being in the golden (#198). flowsdn's agent
+    # DaemonSet copies it: an `install-cni` init container runs
+    # `/opt/cni/bin/flowsdn install` with HOST_PREFIX=/host into the node's
+    # /opt/cni/bin (flowsdn deploy/stormcos/manifests/62-flowsdn-agent.yaml).
+    # /opt/cni/bin is the cni-bin volume, not the root, so the copy cannot
+    # fill the 64 MiB root the way cilium's once did (#231).
     cp "$(musl_bin "$FLOWSDN_SRC" flowsdn-cni)" "$fsd_stage/opt/cni/bin/flowsdn"
     chmod 755 "$fsd_stage/flowsdn-agent" "$fsd_stage/opt/cni/bin/flowsdn"
     # **The Kubernetes-connected agent and its Fedora runtime (#171 part B).**

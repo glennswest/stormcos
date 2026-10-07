@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** build-goldens.sh comments say what flowsdn is (flowsdn.io objects, no Hubble, a socket-only REST subset) and how its CNI plugin reaches /opt/cni/bin (the DaemonSet's install-cni init) (#198)
 - **feat:** the apiserver golden runs `stormcert-agent renew` (last process, after stormcert-init and stormcert-sa, restarting), so every pair the one-shots issued is renewed before it expires; stage check runs the golden's own `renew --once` (#119)
 - **fix:** stormconsole's liveness probe is `/healthz`, the path the console serves, in build-goldens.sh and in stormcentral's registry (`component edit stormconsole --set health=/healthz`); `/admin/healthz` fell through to the web UI (#102, stormcentral#226)
 - **fix:** an unstaged golden build names orphaned ublk devices (no process holds `/dev/ublkc<N>`) and refuses to start, instead of hanging on its first `sync` (`deploy/ublk-orphans.sh`, test `deploy/test/ublk-orphans.sh`, docs/goldens.md) (#125)
