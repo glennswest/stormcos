@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #327: Cilium listeners — blocked
+
+- Copy must include stormcos-cilium#18 (L2) → blocked; builds → stormcentral#107. Design gaps posted: per-node certs vs
+  cluster Secrets (wildcard SANs, cluster CA), a Secret-writing one-shot, Cilium host firewall scope. --after both.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #320: vmimages TLS
 
 - Mint stormcert-serving-vmimages; console authenticates with its existing stormconsole-client pair (vmimages accepts
