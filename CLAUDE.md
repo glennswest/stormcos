@@ -109,6 +109,10 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #346: stormoptions
+
+- Its 3 mounts cost 97 B (cilium 2131, flowsdn 2068 > 2047). Queued --after #259 (phase 2 → stormcentral#496), like #208.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #220 (P1): consoles
 
 - Both, as discussed on #220: option 1 now (console=ttyS1,115200 before ttyS0 in both specs, 2034 B cilium), option 2 =
