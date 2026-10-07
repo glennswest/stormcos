@@ -112,7 +112,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #289: stormcert server signs with the node CA
 
 - `--tier0 /data/stormcert` on the server (stormcert#49, 3653db3); stage check: config, --help, served cert chains to
-  tier-0 ca.crt. SECURITY.md 9098 row. Doing: stage apiserver on a build VM, golden, `shipped`.
+  tier-0 ca.crt. SECURITY.md 9098 row. **10-07:** stage PASS on a build VM (275 s); `component stage` aborts twice
+  at the stormd input = stormcentral#362 (P0); #289 --after it, then golden + `shipped`.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #293: stormraid controller on every node
 
