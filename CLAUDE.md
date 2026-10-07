@@ -113,6 +113,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - MIT text from minismbd (Copyright (c) 2026 Glenn West, as every owner MIT repo); fs-scale license field; README.
   Verify: GitHub license API + cargo metadata on a build VM; close.
+  **Closed 10-07:** GitHub reports MIT from LICENSE.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — goldens for #352/#363/#330/#320 (+#373)
 
