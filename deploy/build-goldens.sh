@@ -2216,6 +2216,7 @@ volume  hostdev /dev
 # container's /run is its own — the record is on the host's.
 volume  sbrun   /run/stormblock
 volume  sbcert  /data/stormcert
+volume  sbreg   /data/registry
 spec    stormblock
   domain    container
   root      sb
@@ -2297,6 +2298,12 @@ spec    stormblock
   env       STORMBLOCK_KUBE_API=https://127.0.0.1:6443
   env       STORMBLOCK_KUBE_CA=/etc/stormcert/ca.crt
   env       STORMBLOCK_KUBE_TOKEN_FILE=/etc/stormcert/stormblock.token
+  # The node registry's data, read-only (#373, stormblock-registry#61 option A,
+  # #95): since vmimages asks the registry to hold media, the registry fetches
+  # a file into its own blob store and asks the engine to import it by path.
+  # The registry tells the engine where that is (SBREGISTRY_ENGINE_BLOB_DIR in
+  # 10-registry). Its own name for the volume: 10-registry is parsed later.
+  mount     sbreg /srv/registry ro
   argv      /usr/bin/stormblock adopt-ublk --api 0.0.0.0:9090 --data-dir /run/stormblock/engine
 start   stormblock
 UNIT
@@ -2318,6 +2325,11 @@ spec    registry
   profile   host
   mount     regdata /data
   env       SBREGISTRY_STORMBLOCK_URL=http://127.0.0.1:9090
+  # Where the engine sees this registry's blobs (#373): regdata is the
+  # engine's /srv/registry (read-only), and the registry's data dir is
+  # /data/sbregistry in its own /data, so its blobs are there under
+  # sbregistry/registry/blobs (stormblock-registry v0.39.1).
+  env       SBREGISTRY_ENGINE_BLOB_DIR=/srv/registry/sbregistry/registry/blobs
   # The engine's token (#104). Since stormblock 19 the engine refuses every
   # call without one, and it mints its own at boot into its data directory,
   # /run/stormblock/engine/api_token, on the host's tmpfs. The parent is
@@ -3255,7 +3267,11 @@ fi
 GOLDEN_KEY="$(srckey stormblock)@48M@ro@$(recipe_at $LINENO)"
 if ! golden_unchanged stormblock "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden stormblock 48M ro)
-mkdir -p "$MNT"/{usr/bin,etc/stormblock,data,dev,proc,sys,run/stormblock,tmp}
+# The mount points the 00-stormblock unit binds over: stormpump mounts only
+# onto a directory the image has (stormpump#102). etc/stormcert is tier-0 for
+# the engine's Kubernetes review (#296); srv/registry is the node registry's
+# data, read-only, for media and blob imports (#373).
+mkdir -p "$MNT"/{usr/bin,etc/stormblock,etc/stormcert,srv/registry,data,dev,proc,sys,run/stormblock,tmp}
 cp "$SB_STATIC" "$MNT/usr/bin/stormblock"
 chmod 755 "$MNT/usr/bin/stormblock"
 

@@ -286,6 +286,12 @@ PY
              '  env       STORMBLOCK_KUBE_CA=/etc/stormcert/ca.crt' '  env       STORMBLOCK_KUBE_TOKEN_FILE=/etc/stormcert/stormblock.token'; do
         grep -qxF "$l" <<< "$sbu" || fail "00-stormblock: missing '$l' (#296)"
     done
+    # The engine reads the node registry's blobs by path (#373): its unit binds
+    # the registry's data read-only, and the registry says where.
+    grep -qxF '  mount     sbreg /srv/registry ro' <<< "$sbu" && grep -q '^volume  sbreg   /data/registry$' <<< "$sbu" \
+        || fail "00-stormblock: no read-only bind of the registry's data at /srv/registry (#373)"
+    golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  env       SBREGISTRY_ENGINE_BLOB_DIR=/srv/registry/sbregistry/registry/blobs' \
+        || fail "10-registry: no SBREGISTRY_ENGINE_BLOB_DIR for the engine (#373)"
     for u in stormdrive stormstorage; do
         awk -v u="$u" '$0=="spec    "u{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \
             | grep -qx '  mount     stormcertdata /data/stormcert ro' || fail "$u: no read-only tier-0 for its token (#296)"
@@ -345,6 +351,12 @@ PY
         || fail "stormpump ($PROFILE): a start line names a golden $spec does not carry"
 esac
 case " $ONLY " in *" stormblock "*)
+    # Every directory the 00-stormblock unit binds over exists in the image
+    # (stormpump mounts only onto one that does, stormpump#102): /etc/stormcert
+    # (#296) and /srv/registry (#373).
+    for d in etc/stormcert srv/registry data dev run/stormblock; do
+        [ -d "$OUT/stormblock/$d" ] || fail "stormblock: no /$d mount point in the image (#373, stormpump#102)"
+    done
     # The golden ships the crate's ship profile (#169): stormblock defines
     # [profile.dist] (stormblock#209), so its binary is the dist build,
     # byte for byte, not the thin-LTO release one.

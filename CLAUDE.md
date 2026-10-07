@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #373 (P0): engine reads the registry's blobs
+
+- 00-stormblock: volume sbreg /data/registry, mount at /srv/registry ro; 10-registry: SBREGISTRY_ENGINE_BLOB_DIR=
+  /srv/registry/sbregistry/registry/blobs (registry v0.39.1). Found: stormblock image lacked /etc/stormcert (#296's mount
+  silently skipped, stormpump#102) — mkdir etc/stormcert + srv/registry. Doing: stage stormpump+stormblock, goldens.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #321: public pulls only at the forge
 
 - Nodes unchanged (off is the owner's wish); builds import pins by digest. Forge env = stormcentral#516 (P3). FORGE.md.
