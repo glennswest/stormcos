@@ -5490,6 +5490,27 @@ type = "http"
 url = "https://127.0.0.1:6443/healthz"
 initial_delay_secs = 10
 failure_threshold = 3
+
+# Renewal (#119, stormcert#14): every pair the one-shots above issued is in
+# /data/stormcert/issued.json, and `renew` re-runs those records hourly,
+# re-issuing what is past 80% of its life, no longer chains to the node CA, or
+# no longer matches its key. The apiserver re-reads its serving pair every
+# 30 s, and the controller-manager and scheduler their client pairs
+# (rustkube#105); the kubelet picks up a renewed pair at its next restart
+# (rustkube-node#77). The node CA itself is not renewed (ten years, stormcert#16);
+# renew warns when it is past 80%.
+#
+# Last in the file and waiting only on the two one-shots that `fail` the
+# golden: a one-shot that failed under `ignore` never satisfies a dependency,
+# and every later process would wait behind it (stormd README). renew running
+# beside a one-shot that is still minting is safe (stormcert concurrent_boot).
+[[process]]
+name = "stormcert-renew"
+command = "/usr/bin/stormcert-agent"
+args = ["--tier0", "/data/stormcert", "renew"]
+on_failure = "restart"
+on_exit = "restart"
+depends_on = ["stormcert-init", "stormcert-sa"]
 CONF
         # sno is a test rig, and a test rig nobody can point kubectl at is not
         # one. The flag says DEV ONLY in rustkube's own help and it means it:

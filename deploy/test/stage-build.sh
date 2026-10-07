@@ -661,7 +661,7 @@ PY
 import subprocess, sys, tomllib
 b, t = sys.argv[1], sys.argv[2]
 c = tomllib.load(open(f"{b}/etc/stormd/config.toml", "rb"))
-args = [x for x in c["process"] if x["command"] == "/usr/bin/stormcert-agent"]
+args = [x for x in c["process"] if x["command"] == "/usr/bin/stormcert-agent" and x.get("on_exit") == "stop"]
 assert any("client" in p["args"] for p in args), "no client one-shots"
 apiserver = next(p for p in c["process"] if p["name"] == "apiserver")["args"]
 assert "--client-ca-file" in apiserver, "apiserver does not ask for client certificates"
@@ -688,6 +688,23 @@ PY
         [ "$(stat -c %a "$T/$n.key")" = 600 ] || fail "$n.key is not 0600"
         echo "   $n: $subj"
     done
+    # Renewal runs in the golden (#119): the last process, waiting only on the
+    # two one-shots that fail the golden, restarting, and its pass keeps every
+    # pair that is not due (here: all of them, just minted).
+    python3 - "$B" << 'PY' || fail "apiserver: no stormcert-renew as the last process, after init and sa only (#119)"
+import sys, tomllib
+c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
+p = c["process"][-1]
+assert p["name"] == "stormcert-renew", p["name"]
+assert p["args"] == ["--tier0", "/data/stormcert", "renew"], p["args"]
+assert p["on_failure"] == "restart" and p["on_exit"] == "restart", p
+assert sorted(p["depends_on"]) == ["stormcert-init", "stormcert-sa"], p["depends_on"]
+PY
+    before=$(cd "$T" && sha256sum ./*.crt | sort)
+    "$B/usr/bin/stormcert-agent" --tier0 "$T" renew --once > "$WORK/renew.log" 2>&1 \
+        || { tail -20 "$WORK/renew.log"; fail "stormcert-agent renew --once failed on the minted tier-0 (#119)"; }
+    [ "$(cd "$T" && sha256sum ./*.crt | sort)" = "$before" ] || fail "renew --once re-issued pairs that were not due (#119)"
+    echo "   stormcert-renew: last process, renew --once exit 0, $(wc -l <<< "$before") pairs kept"
     # The RDP gateway's token (#69): minted for kube-system/stormrdp, 0600.
     [ -s "$T/stormrdp.token" ] || fail "no stormrdp.token (#69)"
     [ "$(stat -c %a "$T/stormrdp.token")" = 600 ] || fail "stormrdp.token is not 0600"

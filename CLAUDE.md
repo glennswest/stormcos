@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #119 (P2): stormcert renew in the apiserver golden
+
+- [[process]] stormcert-renew last, depends_on init+sa only (an ignored failed one-shot never satisfies, stormd README),
+  restart. Harness: mint loop limited to one-shots; renew --once exit 0, pairs kept. Doing: stage apiserver, golden.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #102: console liveness /healthz
 
 - build-goldens.sh and registry (component edit) → /healthz. Doing: console golden, check its stormd liveness URL; close
