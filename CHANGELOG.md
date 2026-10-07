@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **fix:** the kube-dns Service declares CoreDNS's metrics port 9153, so the node scraper's 10.96.0.10:9153 has a backend (#152)
 - **docs:** GLOSSARY.md: new images are named without `golden-` (stormcentral#389), existing names stay readable, and the digest identifies an image (owner, stormconsole#79) (#267)
 - **fix:** check-secrets.py passes on main: a credential *path* (absolute, or behind a `${VAR:-/path}` default) and an issue reference are not credentials; check-sc-login.sh's fake JWT fixture is marked `# allow-secret` (#206)
 - **feat:** kernel requirements: deploy/kernel-requirements.txt (ublk, io_uring, INET_DIAG + INET_DIAG_DESTROY for flowsdn socket termination) checked against the fetched kernel's own config by deploy/check-kernel-config.sh before the modules golden is made (#266)

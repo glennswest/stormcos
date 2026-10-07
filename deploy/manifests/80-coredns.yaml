@@ -172,3 +172,9 @@ spec:
   - name: dns-tcp
     port: 53
     protocol: TCP
+  # CoreDNS's /metrics (`prometheus :9153` above), as upstream's coredns.yaml
+  # declares it: a ClusterIP forwards only the ports its Service lists, so the
+  # node scraper's 10.96.0.10:9153 had no backend without it (#152).
+  - name: metrics
+    port: 9153
+    protocol: TCP

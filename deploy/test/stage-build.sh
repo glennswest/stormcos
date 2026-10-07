@@ -759,6 +759,12 @@ b = next(d for d in docs if d["kind"] == "ClusterRoleBinding" and d["roleRef"]["
 assert {"kind": "ServiceAccount", "name": "stormstorage", "namespace": "kube-system"} in b["subjects"], b
 PY
     echo "   storage identities: stormblock, stormdrive, stormstorage tokens minted; 88-storage-identities.yaml"
+    # kube-dns forwards CoreDNS's metrics port (#152).
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/80-coredns.yaml" << 'PY' || fail "80-coredns.yaml: kube-dns has no 9153 metrics port (#152)"
+import sys, yaml
+svc = next(d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["kind"] == "Service" and d["metadata"]["name"] == "kube-dns")
+assert any(p.get("port") == 9153 and p.get("protocol", "TCP") == "TCP" for p in svc["spec"]["ports"]), svc["spec"]["ports"]
+PY
     # vmimages' serving pair (#320): from the node CA, a server certificate for
     # the node's name and address and loopback.
     openssl verify -CAfile "$T/ca.crt" "$T/vmimages.crt" > /dev/null || fail "vmimages.crt does not verify against the node CA (#320)"

@@ -5835,6 +5835,8 @@ STRICT
             # a link into the absent network is skipped like a missing file.
             # The apiserver's container sees the host's /pallets (30-kube).
             mkdir -p "$stage/etc/kubernetes/network/cilium" "$stage/etc/kubernetes/network/flowsdn"
+            # kube-dns lists CoreDNS's metrics port 9153 (#152), so the node
+            # scraper's ClusterIP target has a backend.
             # Every workload here tolerates the storage taint, so a pure
             # storage cluster can still run them (#316,
             # deploy/test/storage-tolerations.sh).
