@@ -113,6 +113,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - deploy/kernel-requirements.txt + check-kernel-config.sh, run on the fetched kernel after depmod; goldens.md. Verify:
   ONLY=modules stage on a build VM (7.2.8-200.fc44); tell flowsdn#3; close.
+  **Closed 10-07:** "all 6 required options present" on 7.2.8-200.fc44 (build VM); flowsdn#3 told.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #243: LICENSE
 
