@@ -140,6 +140,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   /srv/registry/sbregistry/registry/blobs (registry v0.39.1). Found: stormblock image lacked /etc/stormcert (#296's mount
   silently skipped, stormpump#102) — mkdir etc/stormcert + srv/registry. Doing: stage stormpump+stormblock, goldens.
   **10-07:** harness PASS at a9d4e67; dev retired by the owner ("No more dev"), stage can't run → --after stormcentral#107.
+  stormcentral#107 closed but stage still targets dev (bootstrap of the build-VM stormcentral pending) → filed
+  stormcentral#521 (P0); #373 --after it; master asked.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #321: public pulls only at the forge
 
