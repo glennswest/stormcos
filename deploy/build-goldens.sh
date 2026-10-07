@@ -5090,8 +5090,12 @@ args = [
 on_failure = "restart"
 on_exit = "restart"
 
-# It answers on the client port or it is not a datastore. TCP rather than
-# HTTP because the client port speaks gRPC.
+# It answers on the client port or it is not a datastore. TCP, not HTTP
+# /livez: the client port is mutual TLS (#146) and stormd's HTTP probe presents
+# no client certificate, so an HTTP probe there would fail the handshake and
+# restart a healthy member. When fastetcd serves /livez and /readyz on its plain
+# metrics port (fastetcd#133) and they check something (fastetcd#69), this and
+# the apiserver's ready probe move to http://127.0.0.1:2381 (#192).
 #
 # Three misses, not stormd's default of one (#300). The first probe is 15 s
 # after the start, and on the Dell's reboot from its own disk (a flow-over
