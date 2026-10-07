@@ -145,6 +145,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   **10-07:** harness PASS at a9d4e67; dev retired by the owner ("No more dev"), stage can't run → --after stormcentral#107.
   stormcentral#107 closed but stage still targets dev (bootstrap of the build-VM stormcentral pending) → filed
   stormcentral#521 (P0); #373 --after it; master asked.
+  stormcentral#521 closed 13:13Z but stage still targets dev (fix not running yet); asked on #521 + stormcentral-21 to
+  keep it open until a stage runs on a VM.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #321: public pulls only at the forge
 
