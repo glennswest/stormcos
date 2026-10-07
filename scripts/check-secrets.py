@@ -86,6 +86,9 @@ ASSIGNMENT = re.compile(
     ["']?([^\s"',;)}\]]{8,})["']?
     """)
 
+# A path to a credential, or an issue reference: never the credential itself.
+NOT_A_VALUE = re.compile(rb"^(?:/[\w./-]+|\$\{\w+:-/[\w./-]+\}?|[\w.-]+#\d+)$")
+
 # Values that are plainly not a credential.
 PLACEHOLDER = re.compile(
     rb"""(?ix)
@@ -185,6 +188,12 @@ def scan(path: str, data: bytes):
         if m:
             val = m.group(2)
             if PLACEHOLDER.match(val):
+                continue
+            # Where a credential is kept, not the credential (#206): an
+            # absolute path, or a shell default that is one
+            # (`${BOOT_OK_TOKEN:-/run/stormblock/engine/api_token}`), and an
+            # issue reference (`token: rustkube-node#145`).
+            if NOT_A_VALUE.match(val):
                 continue
             # base64/hex of real length and real randomness, or a long
             # printable run that is not a sentence.

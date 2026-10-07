@@ -30,7 +30,7 @@ login
 [ ! -e "$CFG" ] || fail "wrote a config from a malformed token"
 
 # A token: context `node`, owner-only.
-TOKEN=eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln-_A1
+TOKEN=eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln-_A1   # allow-secret: a fake JWT fixture ({"sub":"x"}, signature "sig"), not a credential
 printf '%s\n' "$TOKEN" > "$T/cert/node-admin.token"
 login
 [ -f "$CFG" ] || fail "no config with a token present"
