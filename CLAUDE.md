@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #200 (P1): console auth — waiting on the owner
+
+- stormconsole#102 done (v0.31.0 auth_token_file); token minted; mount there. One registry line left. Asked: closing
+  :9094 blinds sessions' node-log reads (logs plugin, the #372 diagnosis path): (A) close now + stormcentral credential
+  after (rec.) / (B) logs read open meanwhile / (C) hold.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #372 (P0): 11.89 VM probe
 
 - Cause from the Dell's syslog: sbregistry media import of fedora:44 reads a missing blob (No such file … blobs/sha256/
