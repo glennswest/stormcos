@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **feat:** the apiserver image mints stormcluster's :9102 serving pair and its node-to-node client pair (O stormcluster:nodes) into tier-0 (#279)
 - **docs:** removed references to the CoreOS trademark (owner); the Ignition interface name `opt/com.coreos/config` stays where Ignition requires it
 - **feat:** the stormcert server runs with --tier0 /data/stormcert, so it signs with the node CA (one CA per node, stormcert#49); the stage check verifies its serving certificate against tier-0's ca.crt (#289)
 - **feat:** stormraid's RaidSet/RaidPool/RaidSpare CRDs and its controller identity ship in the apiserver image (94-stormraid-crds.yaml, 94-stormraid.yaml, stormraid.token minted); storage-rbac.sh allows a named controller role that writes only its own kinds and never deletes (#293)

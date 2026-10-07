@@ -819,6 +819,24 @@ PY
         grep -q "$want" <<< "$san" || fail "kubelet-serving.crt has no $want: $san"
     done
     echo "   kubelet-serving: $(tr -d '\n' <<< "$san" | sed 's/.*Alternative Name: *//')"
+    # stormcluster's :9102 pairs (#279): a server pair naming the node, and a
+    # client pair in the group stormcluster:nodes, both from the node CA.
+    for f in stormcluster-serving stormcluster-client; do
+        [ -s "$T/$f.crt" ] && [ -s "$T/$f.key" ] || fail "no $f pair (#279)"
+        openssl verify -CAfile "$T/ca.crt" "$T/$f.crt" > /dev/null || fail "$f.crt does not verify against the node CA (#279)"
+    done
+    openssl x509 -in "$T/stormcluster-serving.crt" -noout -purpose | grep -q '^SSL server : Yes' \
+        || fail "stormcluster-serving.crt is not a server certificate (#279)"
+    _ssan=$(openssl x509 -in "$T/stormcluster-serving.crt" -noout -ext subjectAltName)
+    for want in DNS:stage-node DNS:localhost "IP Address:192.0.2.10" "IP Address:127.0.0.1"; do
+        grep -q "$want" <<< "$_ssan" || fail "stormcluster-serving.crt has no $want: $_ssan"
+    done
+    _csub=$(openssl x509 -in "$T/stormcluster-client.crt" -noout -subject -nameopt RFC2253)
+    grep -q 'CN=stormcluster:stage-node' <<< "$_csub" && grep -q 'O=stormcluster:nodes' <<< "$_csub" \
+        || fail "stormcluster-client.crt subject is not CN stormcluster:<node>, O stormcluster:nodes: $_csub"
+    openssl x509 -in "$T/stormcluster-client.crt" -noout -purpose | grep -q '^SSL client : Yes' \
+        || fail "stormcluster-client.crt is not a client certificate (#279)"
+    echo "   stormcluster: serving pair ($(tr -d '\n' <<< "$_ssan" | sed 's/.*Alternative Name: *//')), client $_csub"
     # stormcert's serving certificate names the --tls-name address (#148): the staged server against the
     # scratch tier-0 the one-shots minted above, on loopback, for a moment.
     if true; then

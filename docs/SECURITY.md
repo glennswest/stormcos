@@ -85,9 +85,15 @@ Changes since the 11.50 table below:
 
 ## In the image spec since, not yet measured on a node
 
-- **9102, stormcluster:** TLS only since stormcluster#5. Apart from
-  `/healthz`, a reader needs a client certificate from the node CA, and writing
-  the record needs the group `stormcluster:nodes` or the token. The console
+- **9102, stormcluster:** TLS only since stormcluster#5; plain HTTP on the
+  same port answers `/healthz` alone. Its serving pair (`stormcluster-serving`,
+  the node's name and address) and its client pair (`stormcluster-client`, CN
+  `stormcluster:<node>`, O `stormcluster:nodes`, for pushing its record to
+  other nodes) are minted by the apiserver golden (#279). Apart from
+  `/healthz`, a reader needs a client certificate from the node CA or the
+  token, and writing the record needs the group `stormcluster:nodes` or the
+  token. Until stormcert#37, nodes on different CAs (after one adopts the
+  cluster CA) do not verify each other. The console
   reads it with its own pair, `stormconsole-client` (CN `stormconsole`, no
   group, minted by the apiserver golden, #294), at `https://127.0.0.1:9102`
   (stormconsole#89). stormcluster also announces on the stormcast multicast

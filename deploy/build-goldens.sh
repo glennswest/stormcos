@@ -5482,6 +5482,40 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-init"]
 
+# stormcluster's own pairs for :9102 (#279, stormcluster#5): TLS only there,
+# plain HTTP answers /healthz alone. The serving pair names the node's name and
+# address; the client pair (O stormcluster:nodes) is what it presents when it
+# pushes its record to another node's stormcluster. Both at the paths
+# stormcluster reads by default, and it picks the serving pair up when it
+# appears, so the order against stormcluster's own start does not matter.
+[[process]]
+name = "stormcert-serving-stormcluster"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "stormcluster-serving",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
+[[process]]
+name = "stormcert-client-stormcluster"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "stormcluster-client", "--cn", "stormcluster:${NODE_NAME}",
+  "--org", "stormcluster:nodes",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
 # The kubelet's serving certificate (#81). Without it the kubelet serves
 # :10250 with a self-signed pair it makes at start (rcgen), which nothing can
 # verify, so the apiserver and every scraper either skip verification or fail.

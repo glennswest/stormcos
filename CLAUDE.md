@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #279: stormcluster :9102 pairs
+
+- Two one-shots in the apiserver golden: stormcert-serving-stormcluster (node name/addr + localhost/127.0.0.1),
+  stormcert-client-stormcluster (CN stormcluster:${NODE_NAME}, O stormcluster:nodes), at stormcluster's default paths;
+  stage check (verify, purpose, SANs, subject); SECURITY.md 9102. Doing: stage on a build VM; golden waits on
+  stormcentral#362 like #289.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #289: stormcert server signs with the node CA
 
 - `--tier0 /data/stormcert` on the server (stormcert#49, 3653db3); stage check: config, --help, served cert chains to
