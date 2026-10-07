@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #271 (P2): forge peer for sbregistry — waiting on the owner
+
+- sbregistry replication built (#27/#53, sites pull, fallback). The forge URL + robot credential are per site and the
+  forge moves (#187), so not baked. Asked: (A) install-config forge.url + pullSecret, else the boot server (rec.) /
+  (B) forge.<baseDomain> / (C) bake forge.g16.lo. Then stormpump writes /state/config/registry/replication.json
+  (beside stormpump#98), registry unit env, install check.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #272 (P2): formfactor row
 
 - stormcluster#18 reads `formfactor` (+ optional `network`). Doing: FORMFACTOR=server|laptop in build-goldens, rows
