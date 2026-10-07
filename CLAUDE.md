@@ -581,6 +581,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   Storage role: stormcluster#15/#25 closed, node side = stormcluster#21 (theirs).
   **10-06:** 87d1290 + a143d94; harness PASS (head stormd → env_default; #334 was my pipefail bug, closed). #282 --after
   stormd#43, then `component stage fastetcd rustkube-node` and close.
+  **Done 10-07:** stormd#43 closed (golden-stormd-3e9d395470bf, 36a95f0); stage PASS (411 s, both env_default);
+  golden-fastetcd/rustkube-node-c2f201fd4cb5 @adf4fcb (#335/#366); `shipped`.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #250 (P1): storage security
 
