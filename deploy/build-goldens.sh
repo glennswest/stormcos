@@ -2810,8 +2810,9 @@ spec    stormconsole
   share     uts
   mount     scondata /var/lib/stormconsole
   mount     sconlogs /var/log/stormd
-  # The node CA and its stormconsole-etcd pair, for the datastore page over
-  # fastetcd's mutual TLS (#146, stormconsole#47).
+  # The node CA and the console's pairs: stormconsole-etcd for the datastore
+  # page over fastetcd's mutual TLS (#146, stormconsole#47), stormconsole-client
+  # for stormcluster's TLS-only :9102 (#294).
   mount     stormcertdata /data/stormcert ro
   # The engine's token (#104), for the stormblock plugin's reads.
   mount     sbrun /run/stormblock ro
@@ -5284,6 +5285,23 @@ command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
   "client", "--name", "stormconsole-etcd", "--cn", "stormconsole-etcd",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
+# The console's pair for stormcluster's :9102 (#294, stormcluster#5,
+# stormconsole#89). stormcluster lets any certificate from the node CA read
+# its feed; writing the record needs the group stormcluster:nodes, so this
+# pair has no organisation. Its own pair, not stormconsole-etcd's: one
+# credential per server it is for.
+[[process]]
+name = "stormcert-client-stormconsole"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "stormconsole-client", "--cn", "stormconsole",
   "--out-dir", "/data/stormcert",
 ]
 on_failure = "ignore"

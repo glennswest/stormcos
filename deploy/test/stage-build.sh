@@ -554,6 +554,18 @@ PY
     for m in stormcert-serving-fastetcd stormcert-client-apiserver-etcd stormcert-client-stormconsole-etcd stormcert-client-stormcluster-etcd; do
         grep -q "name = \"$m\"" <<< "$acfg" || fail "rustkube-apiserver: no $m mint (#146)"
     done
+    # The console's pair for stormcluster's :9102 (#294): minted, and with no
+    # organisation, so it can read the feed and never write the record.
+    python3 - "$acfg" << 'PY' || fail "rustkube-apiserver: no stormconsole-client mint, or it carries an organisation (#294)"
+import sys, tomllib
+procs = {p["name"]: p for p in tomllib.loads(sys.argv[1]).get("process", [])}
+p = procs["stormcert-client-stormconsole"]
+a = p["args"]
+assert a[a.index("--name") + 1] == "stormconsole-client" and a[a.index("--cn") + 1] == "stormconsole", a
+assert not any(x.startswith("--org") for x in a), a
+assert "stormcert-init" in p["depends_on"], p
+PY
+    echo "   stormconsole-client: minted, CN stormconsole, no organisation"
     grep -q '"--etcd-servers", "https://127.0.0.1:2379"' <<< "$acfg" && grep -q '"--etcd-cert", "/data/stormcert/apiserver-etcd-client.crt"' <<< "$acfg" \
         || fail "rustkube-apiserver: does not dial fastetcd over mutual TLS (#146)"
     # stormcluster's CRDs and identity (#278): the objects sc reads, and the

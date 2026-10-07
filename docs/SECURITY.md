@@ -78,12 +78,13 @@ Changes since the 11.50 table below:
 
 ## In the image spec since, not yet measured on a node
 
-- **9102, stormcluster** (stormcos 78fd012, 2026-10-01, every profile): plain
-  HTTP on the node's address, and the golden's config sets no `token_file`, so
-  its writes (form, join, drain, split) are accepted anonymously
-  (stormcluster#5). It also announces on the stormcast multicast group,
-  `239.255.42.1:5514/udp`. Its stormd is on `0.0.0.0:9202`. It reaches a
-  release once compose reads a current image spec (stormcentral#86).
+- **9102, stormcluster:** TLS only since stormcluster#5. Apart from
+  `/healthz`, a reader needs a client certificate from the node CA, and writing
+  the record needs the group `stormcluster:nodes` or the token. The console
+  reads it with its own pair, `stormconsole-client` (CN `stormconsole`, no
+  group, minted by the apiserver golden, #294), at `https://127.0.0.1:9102`
+  (stormconsole#89). stormcluster also announces on the stormcast multicast
+  group, `239.255.42.1:5514/udp`, and its stormd is on `0.0.0.0:9202`.
 - **stormrdp** (sno, #69): RDP on `0.0.0.0:3389`, the RD gateway on
   `0.0.0.0:8443` (TLS), admin on loopback `9101`, and its stormd on
   `0.0.0.0:9201` (stormd#32), as every service's stormd.

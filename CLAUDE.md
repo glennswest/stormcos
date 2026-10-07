@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #294 (P2): console client pair for stormcluster :9102
+
+- stormconsole#89 done (v0.29.0, [stormcluster] ca/cert/key, https default with a CA). Doing: mint stormconsole-client
+  (CN stormconsole, no org: reads only) in the apiserver golden + stage check; registry `component edit stormconsole`
+  config [stormcluster] https + node CA + pair; stage apiserver; console golden; live = console card on an install.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #241 (P2): shared engine token — waiting on the owner
 
 - Engine: per-node api_token; Kubernetes bearer (TokenReview+SAR) only for destructive verbs (stormblock#274);
