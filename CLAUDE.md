@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #166: stormdrive /sys writable
+
+- hostsys /sys rw in the stormdrive unit (as stormblock's), comment lists the four writes; stage check. Doing:
+  ONLY=stormpump stage, golden, `shipped`, note on stormdrive (its README says the golden cannot).
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #198: flowsdn comments
 
 - build-goldens comments corrected (flowsdn.io, no Hubble, socket REST subset; CNI copied by the DaemonSet's

@@ -2740,9 +2740,19 @@ cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 # hold none of it. Same reasoning as the stormblock container above, and the
 # same two lines — this is the other container whose job is the hardware.
 #
-# /sys read-only. stormdrive reads health and writes none of it; a locate LED
-# is the one exception and can be revisited when it is implemented, deliberately
-# rather than by having left the whole of sysfs writable from the start.
+# /sys read-write (#166). stormdrive writes sysfs in four places, and each
+# failed with EROFS while it was mounted read-only:
+#   - a bay's locate LED: /sys/class/enclosure/*/slot*/locate, and NVMe bays'
+#     /sys/bus/pci/slots/<n>/attention or NPEM brightness (locate, and "safe to
+#     pull" after a drain);
+#   - the rescan after a sector-size reformat (520 -> 4096, the NetApp shelf):
+#     /sys/block/<sd>/device/rescan and delete, /sys/class/scsi_host/hostN/scan;
+#   - the rescan after a firmware update.
+# Those are reached through links into /sys/devices, which is most of what is
+# writable in sysfs, so a narrower set of binds would grant nearly the same and
+# break on the next path. Writable as for the stormblock container: these are the
+# two whose job is the hardware. Who may ask stormdrive to do any of it is
+# storage-admin (stormdrive#45, stormcos#250).
 volume  sdrv      /pallets/stormdrive
 volume  sdrvdata  /data/stormdrive
 volume  sdrvlogs  /logs/stormdrive
@@ -2756,7 +2766,7 @@ spec    stormdrive
   mount     sdrvdata /var/lib/stormdrive
   mount     sdrvlogs /var/log/stormd
   mount     hostdev2 /dev
-  mount     hostsys  /sys ro
+  mount     hostsys  /sys
   # The engine's token (#104): stormdrive enrols drives and pushes health
   # to the engine. Same bind as the registry's.
   mount     sbrun /run/stormblock ro

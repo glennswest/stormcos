@@ -279,6 +279,10 @@ PY
         || fail "stormpump: no mlx4_core -> mlx4_en softdep (#280)"
     golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'mlx4_en' \
         || fail "stormpump: mlx4_en not in modules-load.d (#211)"
+    # stormdrive writes sysfs: locate LEDs, rescans after a format or firmware
+    # update (#166). The host's /sys is mounted writable in its unit.
+    awk '/^spec    stormdrive/{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \
+        | grep -qx '  mount     hostsys  /sys' || fail "stormdrive: the host's /sys is not mounted writable (#166)"
     golden_cat stormpump ./etc/stormpump/boot.d/40-services | grep -q '^start   stormdrive' \
         || fail "stormpump: services not started — *_BUILT read as 'built this run'"
     grep -qP '^binary\tstormpump\t' "$STAGE/manifest.tsv" || fail "no stormpump binary row"
