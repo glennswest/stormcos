@@ -114,6 +114,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Decisions closed (stormcos-options#2–#5, #138); stormoptions v0.1.0. docs/OPTIONS.md written; filed stormpump#101 +
   stormcos-options#9 (install-config options). Left: #346 (after #259), stormcentral#81, options#8/#1, #140. Close
   #128 as the contract (done + documented), work tracked there.
+  **Closed 10-07** (dc61e70).
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #219 (P2): StormBootUpdate path — waiting on the owner
 
