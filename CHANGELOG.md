@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** CLUSTER.md: the ServiceAccount signing key is cluster material, carried by the promote (stormcluster#38), rotated with an overlap (rustkube#223) (#176)
 - **docs:** CLUSTER.md: the join token is built, as a stormcert Enrollment minted by stormcluster (host-bound, single-use, CA-pinned), not `stormcos token create` (#25)
 - **docs:** stale cross-references fixed in BOOT, CLUSTER, STORAGE, FORGE, RUNTIME, goldens, kernel/README, README and the work plan; the stormcluster golden config drops a `[node]` table nothing read (#214)
 - **docs:** #271: where a node learns its forge (install-config, DNS, or baked) asked of the owner

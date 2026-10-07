@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #176 (P2): SA key is cluster material
+
+- Nothing distributes sa-token (adopt carries node cert/anchors only; PromoteRequest only etcd). Filed stormcluster#38
+  (P2: promote carries the keypair, write before role=master, refuse otherwise) and rustkube#223 (P3: repeatable
+  --service-account-key-file for rotation). CLUSTER.md note. #176 --after both; stormcos then adds the second
+  verifying key path for rotation if needed.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #25: PKI restart hook + enrolment
 
 - Enrolment built (stormcluster enroll → stormcert Enrollment: endpoint/caPin/expiresAt/boundHost/singleUse; stormcert
