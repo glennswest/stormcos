@@ -676,7 +676,7 @@ PY
         "$OUT/rustkube-apiserver/usr/bin/stormcert" --tier cluster --data-dir "$T" \
             --listen 127.0.0.1:19098 --tls-name 192.0.2.10 > "$WORK/stormcert-srv.log" 2>&1 & _scp=$!
         for _i in $(seq 100); do [ -s "$T/tls/server.crt" ] && break; sleep 0.2; done
-        kill "$_scp" 2>/dev/null; wait "$_scp" 2>/dev/null
+        kill "$_scp" 2>/dev/null; wait "$_scp" 2>/dev/null || true   # 143, the TERM above: not a failure
         openssl x509 -in "$T/tls/server.crt" -noout -ext subjectAltName 2>/dev/null | grep -q "IP Address:192.0.2.10" \
             || fail "stormcert: its serving certificate does not name the --tls-name address (#148): $(tail -3 "$WORK/stormcert-srv.log")"
         echo "   stormcert: serving certificate names 192.0.2.10"
