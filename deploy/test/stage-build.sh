@@ -730,7 +730,12 @@ PY
     before=$(cd "$T" && sha256sum ./*.crt | sort)
     "$B/usr/bin/stormcert-agent" --tier0 "$T" renew --once > "$WORK/renew.log" 2>&1 \
         || { tail -20 "$WORK/renew.log"; fail "stormcert-agent renew --once failed on the minted tier-0 (#119)"; }
-    [ "$(cd "$T" && sha256sum ./*.crt | sort)" = "$before" ] || fail "renew --once re-issued pairs that were not due (#119)"
+    after=$(cd "$T" && sha256sum ./*.crt | sort)
+    if [ "$after" != "$before" ]; then
+        diff <(echo "$before") <(echo "$after") | sed 's/^/     /'
+        tail -20 "$WORK/renew.log" | sed 's/^/     renew: /'
+        fail "renew --once re-issued pairs that were not due (#119)"
+    fi
     echo "   stormcert-renew: last process, renew --once exit 0, $(wc -l <<< "$before") pairs kept"
     # The RDP gateway's token (#69): minted for kube-system/stormrdp, 0600.
     [ -s "$T/stormrdp.token" ] || fail "no stormrdp.token (#69)"
