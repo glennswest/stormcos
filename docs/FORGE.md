@@ -17,18 +17,36 @@ RAID1-equivalent, which answers the fsync numbers measured on the md RAID5).
 Every golden is rebuilt into it from source. forge.g8.lo stays up, untouched,
 until the new one has built and booted a release.
 
-**One image, the role chosen at install.** No separate image and no stormpump
-profile: `PROFILE=bastion` (docs/BASTION.md) is a different staging, which
-the owner does not want here.
+**One image, and forge is a day-2 fact of a running node, not an install
+choice** (owner, 2026-10-03 and 2026-10-05: "a sno node should have it by
+default"). Every node installs and boots as an SNO, and **every SNO is a
+forge**: its engine serves the NVMe/TCP target and answers boot claims unless
+its own persisted state says off (stormblock#287). There is no install-config
+route (storminstall#7 closed) and no separate image or stormpump profile
+(`PROFILE=bastion`, docs/BASTION.md, is #269's question).
+
+- **The switch** is the engine's `PUT`/`DELETE /api/v1/forge` (admin token),
+  kept in `<data_dir>/forge.json` across restarts and updates (stormblock#272).
+- **Who flips it** is the node's own stormcluster, day 2 (stormcluster#16):
+  - an SNO, including one released back from a cluster, is on;
+  - a member of a cluster is off;
+  - a two-node cluster may be a redundant forge (`Cluster.spec.forge: true`),
+    and a third member is refused.
+  - A forge stays outside a cluster otherwise.
+- **The token it needs:** stormcluster turns forge off with the engine's admin
+  token, which its unit does not mount yet (#283). Until then an SNO is
+  already on, and only a joining node keeps serving when it should not.
 
 | piece | where | state |
 |---|---|---|
-| The engine serves NVMe/TCP and boot claims | stormblock#206 | done (`[nvmeof]` in `adopt-ublk --config`) |
-| …turned on for this node only, kept across updates | stormblock#272 | open: the engine keeps the forge settings in its own state, set by API (or a file in its data volume), so no unit or mount changes |
-| The ISO installer marks a host as the forge | storminstall#7 | open: `install-config.yaml`, per host, optional |
-| First boot applies the install-config | #82 | open |
-| Boot helpers served to machines (minismbd) | its image member | waits on stormblock#262: three more mounts do not fit on the kernel command line (#236) |
-| The master registry and the BMC controller | sbregistry, stormipmi | on every node already; nothing forge-specific yet |
+| The engine serves NVMe/TCP and boot claims | stormblock#206 | done |
+| …switched per node, kept in the engine, no unit or mount changes | stormblock#272 | done |
+| …on by default on every SNO | stormblock#287 | done |
+| Off on cluster members, on for an SNO and a forge pair | stormcluster#16 | done; needs the engine admin token in stormcluster's unit (#283) |
+| Boot helpers served to machines (minismbd) | #364 | waits on the mount list leaving the kernel command line (#259) |
+| The master registry and the BMC controller | sbregistry, stormipmi | sbregistry on every node; stormipmi only under `PROFILE=bastion` (#269) |
+| Cleanup, so a node-sized forge does not fill | stormblock-registry#70 | open (#273 waits on it) |
+| Builds and composes into a stormcos forge, boots from it | stormcentral#416 | open (prototype on server8, #273) |
 | Data survives an update (N → N+1, every golden still served) | stormcentral#225 | open |
 | The VM, the rebuild, the release on it, the cutover | the master, stormcentral | after the rows above |
 

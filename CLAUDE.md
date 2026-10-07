@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #260: FORGE.md day 2
+
+- FORGE.md next-forge section rewritten (every SNO a forge, stormcluster#16 switches it, #283 token); #187 re-queued
+  --after stormcentral#416, stormblock-registry#70, stormcentral#225 (not storminstall#7/#82); #90 told [nvmeof] is engine state.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #251 (P2): two storage tiers, design
 
 - docs/STORAGE-TIERS.md: tier on the slab (stormdrive) → stormstorage pool across nodes → StorageClass (stormblock-csi via

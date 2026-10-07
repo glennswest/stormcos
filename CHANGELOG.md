@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** FORGE.md: forge is a day-2 fact of every SNO (stormblock#287, stormcluster#16), not an install choice; the install-config rows are gone and the table is current (#260)
 - **docs:** docs/STORAGE-TIERS.md: two storage tiers on two storage nodes (#251): slab tier → stormstorage pool → StorageClass, formatting by policy (stormdrive#50), what is left and who owns it
 - **fix:** stage-build's stormcert check waits up to 60 s for a certificate that parses and names the address, not a non-empty file (#294 run)
 - **feat:** apiserver golden mints the console's `stormconsole-client` pair (CN stormconsole, no group) for stormcluster's TLS-only :9102; the console unit's tier-0 mount carries it; stage check (#294)
