@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #128 (P2): optional servers contract
+
+- Decisions closed (stormcos-options#2–#5, #138); stormoptions v0.1.0. docs/OPTIONS.md written; filed stormpump#101 +
+  stormcos-options#9 (install-config options). Left: #346 (after #259), stormcentral#81, options#8/#1, #140. Close
+  #128 as the contract (done + documented), work tracked there.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #219 (P2): StormBootUpdate path — waiting on the owner
 
 - stormbootx judges the trial (pass on attach) and since stormbootx#90 the claim carries update/update_serial; the

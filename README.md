@@ -127,6 +127,7 @@ follow stormcentral's test standard (the stormcos system suites are
 |---|---|
 | [BOOT.md](docs/BOOT.md), [BOOT-TIMING.md](docs/BOOT-TIMING.md) | the boot chain as built, and its timing |
 | [TESTBED.md](docs/TESTBED.md) | test machines: how a session gets one, the flowsdn pair, who owns what |
+| [OPTIONS.md](docs/OPTIONS.md) | optional servers: stormoptions, the contract each optional service follows, what is left |
 | [goldens.md](docs/goldens.md), [ADDING-A-COMPONENT.md](docs/ADDING-A-COMPONENT.md) | building, composing, adding |
 | [GLOSSARY.md](docs/GLOSSARY.md) | what users see (image, container, volume) and what it is underneath (golden, CoW clone) |
 | [STORAGE.md](docs/STORAGE.md), [storage-story.md](docs/storage-story.md), [SCALE.md](docs/SCALE.md), [STORAGE-TIERS.md](docs/STORAGE-TIERS.md) | storage, PB/EB scale, and the two storage tiers |

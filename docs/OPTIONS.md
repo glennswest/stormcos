@@ -1,0 +1,69 @@
+# Optional servers (#128)
+
+**Owner, 2026-09-27:** stormcos needs optional servers: services a cluster
+runs only when asked, each managed by its own operator, which creates
+instances, gives each its drive, and manages the fleet. **Only the options
+operator is installed by default**; every other optional operator, and so every
+optional service, comes in through it. Its decisions were taken on
+2026-10-06 ("agree with all recommendations, execute"; stormcos-options#2–#5,
+#138).
+
+| service | what | operator | its resource |
+|---|---|---|---|
+| nextnfs | NFSv4 server | nextnfs-operator | `NFSServer` (`nextnfs.storm.io/v1alpha1`) |
+| rocketsmbd | SMB server | rocketsmbd-operator | `SMBServer` (`rocketsmbd.storm.io/v1alpha1`) |
+| irondirectory | AD-compatible identity provider | irondirectory-operator | `Directory` (`irondirectory.storm.io/v1alpha1`) |
+
+## stormoptions: the one default
+
+`stormoptions` (repo stormcos-options, golden `golden-stormoptions-…`) runs as
+a **stormd service from boot.d on the control plane**, with a `[kube]` table
+for its apiserver identity. Its API is `:9106` (`/healthz`, `/metrics`,
+`/api/v1/options`).
+
+- **One cluster-scoped `Option`** (`options.storm.io/v1alpha1`) per optional
+  service, seeded from a built-in catalog, **disabled**. Seeding never flips
+  `enabled`.
+- **Enable** (`spec.enabled: true`, by `kubectl`/`sc` today, later the console
+  and install-config's `options:`): creates the option's namespace, applies its
+  CRDs and RBAC (an allow-listed set of kinds, in a fixed order), and starts its
+  operator as a **Deployment** from the operator's golden.
+- **Disable** scales the operator to 0 and keeps the namespace, CRDs, resources
+  and PVCs. **Purge** removes them, and takes a person and the option's own name.
+- **Unavailable** when the release does not carry the operator's golden.
+- **Upgrade** is the release: a new release brings new goldens, and stormoptions
+  rolls the options one at a time (#138), or on `options.storm.io/restart`.
+
+## The contract every optional service follows
+
+1. **Goldens, not installs.** A release *carries* the service's and its
+   operator's goldens and starts neither. Nothing is in boot.d for them.
+2. **One namespaced resource per instance**, in the operator's API group: what
+   to serve, **the drive** (a PVC by size and class, or an existing claim), the
+   address (a Service with a LoadBalancer IP, #215, or a host port), the version
+   and resources.
+3. **The operator reconciles each into standard objects:** a pod from the
+   service golden, its PVC/PV (kept when the resource goes, unless
+   `reclaim: Delete`), a Secret, a Service, and `status` (phase, address, golden,
+   conditions, last error).
+4. **Fleet:** list and status across namespaces; upgrade one instance at a time,
+   each healthy before the next; restart; resize the drive; disable without
+   losing data.
+5. **Health and metrics:** each instance's own health endpoint feeds `status`
+   and the console, and `/metrics` is served.
+6. **Auth:** an instance that calls the storage engine presents the node's
+   engine token (#104). SMB and NFS against irondirectory come later.
+7. **Console:** a page per service kind (stormconsole).
+8. **Tests** per the test standard: short (create, ready, delete), medium (a real
+   client mounts, writes, reads; an upgrade keeps the data), long (overnight churn).
+
+## What is left
+
+| piece | where | state |
+|---|---|---|
+| stormoptions in the image (unit, start line, `/state` ro, `[kube]` identity) | #346 | waits on the mount list leaving the kernel command line (#259) |
+| A release carries an optional golden without starting it | stormcentral#81 | open |
+| install-config `options:` → enabled at first boot | stormpump#101 (write `/state/config/options`), stormcos-options#9 (read it) | open |
+| The catalog's nextnfs and irondirectory entries | stormcos-options#8 | open (irondirectory-operator#9) |
+| Acceptance on a test machine (short/medium/long) | stormcos-options#1 | open |
+| nextnfs and its operator as components | #140 | open |

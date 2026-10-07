@@ -18,7 +18,7 @@ so the file never forms a cluster. **Owner, 2026-10-02:** it is written by
 | `apiToken` as an admin bearer | rustkube (apiserver) | `--token-auth-file /state/config/token-auth.csv`; `sc` and the console log in with it | rustkube#188 (open) |
 | `pullSecret` for upstream pulls | stormblock-registry | reads the docker config.json | stormblock-registry#67 (open); the registry unit gets the file once it reads it |
 | `sshKey` as the VM default | stormimds | | stormimds#14 (open) |
-| `options` → `Option` resources enabled once | stormcos-options | #128 | open |
+| `options` → `Option` resources enabled once | stormpump writes `/state/config/options`, stormoptions seeds from it (docs/OPTIONS.md) | stormpump#101, stormcos-options#9 | open |
 | Forge role, network type | storminstall#7, #187; #245 | read from the same file | open |
 | `networking.loadBalancerPool` → LoadBalancer addresses | storminstall (field), stormpump (writes `/state/config/lb-pool.yaml`), stormcos (CRDs, link, L2 policy) | #215 | stormcos side done; storminstall/stormpump/stormcentral issues on #215 |
 
