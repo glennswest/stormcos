@@ -205,6 +205,27 @@ case " $ONLY " in *" stormpump "*)
         || fail "stormpump: the apiserver does not see /pallets, so no network manifests apply (#261)"
     golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     nodestate /state ro$' \
         || fail "stormpump: the apiserver does not mount /state read-only (#256)"
+    # The mount list in the root volume (#259): per edition, what /init would
+    # mount from the file (required entries, and optional ones the edition
+    # has) is exactly what compose puts on that edition's command line today.
+    MOUNTS="$(golden_cat stormpump ./etc/stormblock/mounts)" python3 - "$(cd "$(dirname "$0")/../.." && pwd)" << 'PY' || fail "stormpump: /etc/stormblock/mounts does not match the command line compose writes (#259)"
+import importlib.util, os, re, sys, tomllib
+root = sys.argv[1]
+s = importlib.util.spec_from_file_location("cr", f"{root}/deploy/compose-release.py")
+cr = importlib.util.module_from_spec(s); s.loader.exec_module(cr)
+spec = tomllib.load(open(f"{root}/deploy/image.toml", "rb"))
+raw = re.search(r'text = "(console[^"]*)"', open(f"{root}/deploy/image.toml").read()).group(1)
+entries = [l for l in os.environ["MOUNTS"].splitlines() if l and not l.startswith("#")]
+goldens = [g for s in ("slab", "data_slab") for g in spec.get(s, {}).get("golden", [])]
+for ed in ("cilium", "flowsdn"):
+    have = {g["name"] for g in goldens if g.get("edition", ed) == ed}
+    want = re.search(r"rd\.stormblock\.mount=(\S+)", cr.cmdline_for(raw, spec, ed)).group(1).split(",")
+    if not any(p.startswith("release:") for p in want):
+        want.append("release:/etc/stormcos/release")
+    got = [e.lstrip("?") for e in entries if not e.startswith("?") or e[1:].split(":")[0] in have]
+    assert got == want, (ed, sorted(set(got) ^ set(want)))
+    print(f"   {ed}: /etc/stormblock/mounts gives the command line's {len(want)} mounts")
+PY
     # fastetcd's backups on a volume of their own, mounted inside /data after
     # it, and the directory named in the same unit (#132).
     kube=$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)

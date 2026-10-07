@@ -109,6 +109,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #259 (P1): mount list off the cmdline
+
+- stormblock#262 (file) and #288 (optional ?vol, ef4c376, stormblock main 10-06) done; no initramfs blob has ef4c376 yet
+  (11.88: 9cbe6ca). Phase 1 (now): stormpump golden writes /etc/stormblock/mounts from image.toml's cmdline list
+  (edition volumes ?-optional, release: added); stage check = compose's per-edition line. Unused while the cmdline has
+  its list. Phase 2: drop the list from image.toml once compose refuses pairing with an initramfs < ef4c376 (stormcentral
+  issue) and an initramfs >= ef4c376 exists (`component initramfs`). #208's wip branch then rebases on this.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #239 (P1): first boot regression
 
 - pvetest1 fixed by 11.82 (flow-over fixes). server3 last installed 11.79 (426 s); its SOL has no kernel lines (#220).
