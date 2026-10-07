@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #65: platform deck
+
+- Passes ran 09-30/10-02 (issues filed). Left: docs/presentation.md — written, in the user-words guard; README ports
+  rows fixed; filed #371 (stormd TLS on). Verify: user-words + marp render on dev, close.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #316: storage taint tolerations
 
 - DaemonSets (cilium agent, flowsdn agent, masquerade) tolerate all already. CoreDNS fixed; cilium-operator +

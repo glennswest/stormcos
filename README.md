@@ -72,21 +72,21 @@ ports and health paths of the service components are stormcentral's registry
 | rustkube-apiserver | 6443 | TLS from the node CA; sno still admits anonymous admin (#76 step 2) |
 | kube-controller-manager / kube-scheduler | 10257 / 10259 | `/healthz`, `/metrics`, plain HTTP (rustkube#90) |
 | kubelet | 10250 | serving cert from the node CA (#81) |
-| stormd (per control-plane container) | 9081–9085 | its process API: plaintext and anonymous today (stormd#32) |
-| stormd (per service container) | the service's port + 100, on 0.0.0.0 (9192, 9193, 9194, 9195, 9196, 9197, 9199, 9201, 9202; stormlb 180, stormimds 8269) | the same API, the same gap (stormd#32) |
-| stormcert (cluster tier) | 9098 | in the apiserver's image; plaintext (stormcert#9) |
+| stormd (per control-plane container) | 9081–9085 | its process API: plaintext and anonymous on nodes today; stormd has TLS and client certificates since stormd#32, turned on by #371 |
+| stormd (per service container) | the service's port + 100, on 0.0.0.0 (9192, 9193, 9194, 9195, 9196, 9197, 9199, 9201, 9202; stormlb 180, stormimds 8269) | the same API, the same gap (#371) |
+| stormcert (cluster tier) | 9098 | in the apiserver's image; TLS, its certificate naming the node's address (stormcert#9, #148) |
 | stormdrive | 9092 | `/api/v1/health` |
 | stormstorage | 9093 | `/api/v1/health` |
-| stormconsole | 9094 | it serves `/healthz`; the registry's probe `/admin/healthz` falls through to the web UI with 200, so it always passes (#102) |
+| stormconsole | 9094 | liveness on `/healthz` (#102); reads stormcluster over TLS with its own pair (#294) |
 | stormvm | 127.0.0.1:9095 | `/healthz`; loopback only (the console and the kubelet call it on the node) |
 | cadvisor | 9096 | `/healthz` |
-| stormipmi | 9097 | optional; one node per cluster (stormipmi#3) |
+| stormipmi | 9097 | optional; on more than one node, one leads by a Lease (stormipmi#3) |
 | vmimages | 9099 | `/healthz` |
 | stormrdp | 3389 (RDP), 8443, 9101 admin | |
 | stormimds | 169.254.169.254:80; admin 127.0.0.1:8169 | instance metadata; health `/admin/health` on the admin port |
 | stormlb | 80 | the ingress router |
 | hubble-relay | 4245 | `EDITION=cilium`; gRPC, hostNetwork, plaintext (docs/SECURITY.md) |
-| stormcluster | 9102; stormcast 239.255.42.1:5514/udp | the day-2 cluster operator, on every profile (#47, #210); `/healthz`; plaintext, and its image's config sets no `token_file`, so writes are unauthenticated (stormcluster#5). In the image spec since 10-01; it reaches a release once compose reads a current spec (stormcentral#86) |
+| stormcluster | 9102; stormcast 239.255.42.1:5514/udp | the day-2 cluster operator, on every profile (#47, #210); TLS only apart from `/healthz`: reads need a node-CA client certificate, writes the group `stormcluster:nodes` or its token (stormcluster#5) |
 
 The security state of each listener is [docs/SECURITY.md](docs/SECURITY.md).
 
@@ -127,6 +127,7 @@ follow stormcentral's test standard (the stormcos system suites are
 |---|---|
 | [BOOT.md](docs/BOOT.md), [BOOT-TIMING.md](docs/BOOT-TIMING.md) | the boot chain as built, and its timing |
 | [TESTBED.md](docs/TESTBED.md) | test machines: how a session gets one, the flowsdn pair, who owns what |
+| [presentation.md](docs/presentation.md) | the platform in slides (Marp): boot, node, storage, control plane, security, day 2, build and release |
 | [OPTIONS.md](docs/OPTIONS.md) | optional servers: stormoptions, the contract each optional service follows, what is left |
 | [goldens.md](docs/goldens.md), [ADDING-A-COMPONENT.md](docs/ADDING-A-COMPONENT.md) | building, composing, adding |
 | [GLOSSARY.md](docs/GLOSSARY.md) | what users see (image, container, volume) and what it is underneath (golden, CoW clone) |

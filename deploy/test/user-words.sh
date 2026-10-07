@@ -13,7 +13,7 @@ cd "$(dirname "$0")/../.."
 python3 - << 'PY'
 import re, sys
 CHECKED = ["docs/CLUSTER.md", "docs/storage-story.md", "docs/INSTALL-CONFIG.md",
-           "docs/NETWORK-TYPE.md"]
+           "docs/NETWORK-TYPE.md", "docs/presentation.md"]
 WORDS = re.compile(r"\bgoldens?\b|\bCoW\b|copy-on-write", re.I)
 def prose(text):
     text = re.sub(r"```.*?```", "", text, flags=re.S)        # code blocks
