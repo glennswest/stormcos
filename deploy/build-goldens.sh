@@ -3046,6 +3046,8 @@ spec    stormimds
   share     uts
   mount     stordata /var/lib/stormimds
   mount     storlogs /var/log/stormd
+  # Its kubelet token (#330) and the CA, from tier-0, read-only.
+  mount     stormcertdata /data/stormcert ro
   logs      combined
   argv      /stormd
 UNIT
@@ -5286,6 +5288,21 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# stormimds's token (#330, 93-stormimds.yaml): the kubelet's
+# GET /vmInstance/{address}, which answers guests' metadata. The kubelet
+# authenticates it by TokenReview and does not authorise (rustkube-node#180).
+[[process]]
+name = "stormcert-sa-stormimds"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormimds",
+  "--out", "/data/stormcert/stormimds.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # The console's own bearer (#200): the node's admin credential for :9094, one
 # per node, minted here rather than written into the console's golden, which
 # every node shares and forge publishes. The console reads it from tier-0
@@ -6773,7 +6790,14 @@ if [ -n "${STORMIMDS_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
 # this node is told things and no guest may reach it.
 [server]
 metadata_bind = "169.254.169.254:80"
-admin_bind = "127.0.0.1:8169"' /admin/health
+admin_bind = "127.0.0.1:8169"
+# Guests are answered from the kubelet'"'"'s GET /vmInstance/{address} (#330,
+# stormimds#12): this is stormimds'"'"'s own token (kube-system/stormimds, minted
+# into tier-0 by the apiserver golden), which the kubelet accepts through
+# TokenReview. Re-read on every request.
+[kubelet]
+token_file = "/data/stormcert/stormimds.token"
+' /admin/health
 else
     echo "== stormimds — SKIPPED: no source at $STORMIMDS_SRC =="
     drop_stale_golden stormimds

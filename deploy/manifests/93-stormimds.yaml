@@ -1,0 +1,15 @@
+# stormimds's identity to the node's kubelet (#330, stormimds#12).
+#
+# Guests' metadata is answered from the kubelet's GET /vmInstance/{address}.
+# stormimds presents this ServiceAccount's token, minted on the node by the
+# apiserver golden into /data/stormcert/stormimds.token (0600), which its unit
+# mounts read-only; the kubelet accepts it by TokenReview. No role: the kubelet
+# does not authorise yet, so the token opens every kubelet route until
+# rustkube-node#180 adds authorisation and this file grants only /vmInstance.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormimds
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile

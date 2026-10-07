@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #330: stormimds kubelet credential
+
+- SA kube-system/stormimds (93-stormimds.yaml), mint stormimds.token, unit tier-0 ro, registry [kubelet] token_file.
+  Kubelet authorises nothing → rustkube-node#180 (P2). Unverified: builds wait on stormcentral#107.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #327: Cilium listeners — blocked
 
 - Copy must include stormcos-cilium#18 (L2) → blocked; builds → stormcentral#107. Design gaps posted: per-node certs vs

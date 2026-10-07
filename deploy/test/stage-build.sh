@@ -292,7 +292,7 @@ PY
         || fail "00-stormblock: no read-only bind of the registry's data at /srv/registry (#373)"
     golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  env       SBREGISTRY_ENGINE_BLOB_DIR=/srv/registry/sbregistry/registry/blobs' \
         || fail "10-registry: no SBREGISTRY_ENGINE_BLOB_DIR for the engine (#373)"
-    for u in stormdrive stormstorage; do
+    for u in stormdrive stormstorage stormimds; do
         awk -v u="$u" '$0=="spec    "u{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \
             | grep -qx '  mount     stormcertdata /data/stormcert ro' || fail "$u: no read-only tier-0 for its token (#296)"
     done
@@ -737,7 +737,7 @@ PY
     [ "$(stat -c %a "$T/stormrdp.token")" = 600 ] || fail "stormrdp.token is not 0600"
     # The storage services' identities (#296): each token minted, 0600, and the
     # manifest that binds them (storage-admin; the engine's token reviewer).
-    for n in stormblock stormdrive stormstorage; do
+    for n in stormblock stormdrive stormstorage stormimds; do
         [ -s "$T/$n.token" ] && [ "$(stat -c %a "$T/$n.token")" = 600 ] || fail "no 0600 $n.token (#296)"
     done
     [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/88-storage-identities.yaml" ] \

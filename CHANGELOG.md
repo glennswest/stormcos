@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **feat:** stormimds answers guests from the kubelet with its own ServiceAccount token (93-stormimds.yaml, minted into tier-0, its unit mounts tier-0 read-only, `[kubelet] token_file`); kubelet authorisation filed as rustkube-node#180 (#330)
 - **feat:** vmimages :9099 TLS: the apiserver golden mints its serving pair from the node CA; 89-vmimages-console.yaml lets the console's node-CA client identity (CN stormconsole) use cloudimages, so no shared token is needed (#320)
 - **fix:** the engine binds the node registry's data read-only at /srv/registry and the registry sets `SBREGISTRY_ENGINE_BLOB_DIR`, so media the registry holds imports again (11.89's VM failure); the stormblock image gains its /etc/stormcert and /srv/registry mount points (#373, #372, #296)
 - **docs:** FORGE.md: only the forge pulls public images (sbregistry v0.30 pull-through off by default); the forge's allowlist is stormcentral#516; builds use pinned imports by digest (#321)
