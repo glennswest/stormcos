@@ -114,6 +114,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - stormconsole#89 done (v0.29.0, [stormcluster] ca/cert/key, https default with a CA). Doing: mint stormconsole-client
   (CN stormconsole, no org: reads only) in the apiserver golden + stage check; registry `component edit stormconsole`
   config [stormcluster] https + node CA + pair; stage apiserver; console golden; live = console card on an install.
+  **Done 10-07:** stage PASS at ac1940d (also fixed the #148 check's race); golden-rustkube-apiserver-ef8bee58969a (#306),
+  golden-stormconsole-ed8d7a15fa65 at v0.29.0 (#324; head broken = stormconsole#106); `shipped`.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #241 (P2): shared engine token — waiting on the owner
 
