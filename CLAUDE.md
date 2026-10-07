@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #320: vmimages TLS
+
+- Mint stormcert-serving-vmimages; console authenticates with its existing stormconsole-client pair (vmimages accepts
+  node-CA client certs + SAR) → 89-vmimages-console.yaml (User stormconsole, storm.io cloudimages*), no shared token.
+  Stage check written. Not verifiable: dev retired, sc-build/stage wait on stormcentral#107. Console side stormconsole#55.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #373 (P0): engine reads the registry's blobs
 
 - 00-stormblock: volume sbreg /data/registry, mount at /srv/registry ro; 10-registry: SBREGISTRY_ENGINE_BLOB_DIR=

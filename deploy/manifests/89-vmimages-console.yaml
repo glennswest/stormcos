@@ -1,0 +1,33 @@
+# Who may use vmimages' API on :9099 (#320, vmcloud-image-operator#16).
+#
+# vmimages authenticates every call but its health: a Kubernetes bearer
+# (TokenReview) or a node-CA client certificate (its CN is the user), and then
+# asks a SubjectAccessReview on storm.io cloudimages and cloudimageplacements.
+# The console (stormconsole#55) presents its own node-CA client pair,
+# `stormconsole-client` (CN stormconsole, no group; minted by the apiserver
+# golden for #294), so it needs no shared token: this grants that user the two
+# kinds its vmimages pages read and change. People get the same through their
+# own roles; the console acting as the signed-in user is stormconsole#82.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:vmimages-console
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["storm.io"]
+    resources: ["cloudimages", "cloudimageplacements"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:vmimages-console
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:vmimages-console
+subjects:
+  - { apiGroup: rbac.authorization.k8s.io, kind: User, name: stormconsole }

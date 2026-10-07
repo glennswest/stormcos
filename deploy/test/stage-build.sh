@@ -752,6 +752,16 @@ b = next(d for d in docs if d["kind"] == "ClusterRoleBinding" and d["roleRef"]["
 assert {"kind": "ServiceAccount", "name": "stormstorage", "namespace": "kube-system"} in b["subjects"], b
 PY
     echo "   storage identities: stormblock, stormdrive, stormstorage tokens minted; 88-storage-identities.yaml"
+    # vmimages' serving pair (#320): from the node CA, a server certificate for
+    # the node's name and address and loopback.
+    openssl verify -CAfile "$T/ca.crt" "$T/vmimages.crt" > /dev/null || fail "vmimages.crt does not verify against the node CA (#320)"
+    openssl x509 -in "$T/vmimages.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "vmimages.crt is not a server certificate (#320)"
+    vsan=$(openssl x509 -in "$T/vmimages.crt" -noout -ext subjectAltName)
+    for want in DNS:stage-node DNS:localhost "IP Address:192.0.2.10" "IP Address:127.0.0.1"; do
+        grep -q "$want" <<< "$vsan" || fail "vmimages.crt has no $want (#320)"
+    done
+    [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/89-vmimages-console.yaml" ] || fail "no 89-vmimages-console.yaml (#320)"
+    echo "   vmimages: serving pair from the node CA; the console's user may use cloudimages"
     # The console's own bearer (#200): minted per node, 0600, never in a golden.
     [ -s "$T/console-admin.token" ] || fail "no console-admin.token (#200)"
     [ "$(stat -c %a "$T/console-admin.token")" = 600 ] || fail "console-admin.token is not 0600"

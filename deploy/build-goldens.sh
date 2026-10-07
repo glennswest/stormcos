@@ -5459,6 +5459,24 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-init"]
 
+# vmimages' serving pair for :9099 (#320, vmcloud-image-operator#16): TLS from
+# the node CA, at the paths vmimages reads by default (api.certFile/keyFile),
+# for the node's name and address and loopback. Re-read when it changes.
+[[process]]
+name = "stormcert-serving-vmimages"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "vmimages",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
 # The certificate plane, running.
 #
 # Everything above this is a one-shot: `stormcert-agent` mints what the
