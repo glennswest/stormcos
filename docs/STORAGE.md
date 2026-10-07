@@ -256,6 +256,36 @@ measurement, and use XFS only if the numbers force it. Measured on 2026-09-27
 with `sc-build 'tools/fs-scale/run.py'` on dev.g8.lo (16 cores, 62 GiB, shared,
 with a 32 GiB address-space cap per run).
 
+**Latest: mkfs.ext4.rs v4.1.0, 2026-10-07** (`sc-build 'SIZES="16T 64T" tools/fs-scale/run.py'`
+and `SIZES="256T 1P" SKIP_THEIRS=1`, stormcos 36c5536). It has the streaming
+format (#10) and an inode count that no longer wraps (#9). The RSS includes the
+test device holding what was written.
+
+| size | inode ratio | mkfs s | mkfs RSS | fsck s | fsck RSS | result |
+|---|---|---|---|---|---|---|
+| 16 TiB | default | 3.7 | 0.24 GiB | 8.1 | 0.28 GiB | clean, 268 M inodes |
+| 16 TiB | 1 MiB | 2.5 | 0.24 GiB | 7.6 | 0.28 GiB | clean, 17 M inodes |
+| 64 TiB | default | 15.7 | 0.99 GiB | 32.1 | 1.15 GiB | clean, 1.07 G inodes |
+| 64 TiB | 1 MiB | 10.2 | 0.99 GiB | 30.0 | 1.15 GiB | clean, 67 M inodes |
+| 256 TiB | default | 98.9 | 1.15 GiB | 128.4 | 2.02 GiB | **clean**, 4.26 G inodes (v3.0.0 wrapped here) |
+| 256 TiB | 1 MiB | 41.9 | 1.15 GiB | 122.7 | 2.02 GiB | clean, 268 M inodes |
+| 1 PiB | default | 213.2 | 4.57 GiB | — | — | formats (4.16 G inodes, 8.4 M groups); fsck cannot allocate its 32 GiB block map (mkfs.ext4.rs#11) |
+| 1 PiB | 1 MiB | 168.3 | 4.57 GiB | — | — | formats; same fsck limit |
+
+For comparison at 16 TiB on sparse files: mke2fs 6.0 s, e2fsck 4.4 s; mkfs.xfs
+0.15 s, xfs_repair 0.19 s.
+
+**What this settles (#91):** ext4 is fit at every size a claim takes, up to
+256 TiB proven end to end. 1 PiB formats, and its check is our checker's
+limit (one bit per block, mkfs.ext4.rs#11), not ext4's. Nothing here forces
+XFS. A single file past 16 TiB, and anything that manages its own layout, is
+a raw block claim (`volumeMode: Block`, every class to 1 PiB; rustkube-node#67).
+Inside the engine, filesystems past 64 TiB wait for stormblock to carry v4
+(stormblock#300). Clone, write, snapshot and fsck at 64 TiB in the engine are
+in docs/SCALE.md (#92). bigalloc is mkfs.ext4.rs#12.
+
+The first measurements, with v3.0.0, follow.
+
 **mkfs.ext4.rs v3.0.0** (the formatter stormcos ships) on a sparse in-memory
 device: 4 KiB blocks, lazy itable init, zeroed medium. Then `fsck::check`,
 forced. The RSS includes the device's stored blocks.
