@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **fix:** kube-system/stormstorage may get/list/watch PVs and PVCs (`stormcos:stormstorage`, 88-storage-identities.yaml): since #296 stormstorage reads them with its own token, and storage-admin covers only storage.storm.io; its unit mounts tier-0 read-only (#290)
 - **feat:** the engine's destructive callers get storage-admin identities: 88-storage-identities.yaml (token-reviewer role and SA for the engine; stormdrive, stormstorage, stormcluster bound to storage-admin), their tokens minted into tier-0, the engine reviews Kubernetes bearers against the node apiserver, stormdrive/stormstorage mount tier-0 read-only, and their registry configs name their tokens; `STORMBLOCK_ADMIN_GATE=audit` stays until a release carries all of it (#296)
 - **fix:** stormdrive's unit mounts the host's /sys writable, so locate LEDs and the rescans after a sector-size reformat or a firmware update work (they failed with EROFS) (#166)
 - **docs:** build-goldens.sh comments say what flowsdn is (flowsdn.io objects, no Hubble, a socket-only REST subset) and how its CNI plugin reaches /opt/cni/bin (the DaemonSet's install-cni init) (#198)

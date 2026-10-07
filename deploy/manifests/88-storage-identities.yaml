@@ -83,3 +83,30 @@ subjects:
   - { kind: ServiceAccount, name: stormdrive, namespace: kube-system }
   - { kind: ServiceAccount, name: stormstorage, namespace: kube-system }
   - { kind: ServiceAccount, name: stormcluster, namespace: kube-system }
+---
+# stormstorage reads each node volume's PV and PVC (stormstorage#28, #290),
+# with the same token. storage-admin is storage.storm.io only, so the reads
+# get their own role: get/list/watch, nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:stormstorage
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["persistentvolumes", "persistentvolumeclaims"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:stormstorage
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:stormstorage
+subjects:
+  - { kind: ServiceAccount, name: stormstorage, namespace: kube-system }

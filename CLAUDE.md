@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #290: stormstorage tier-0 + PV/PVC read
+
+- Mount done in #296 (67d36ce). Gap: its SA token only had storage-admin → PV/PVC reads would 403; added
+  stormcos:stormstorage (get/list/watch PV, PVC) + stage check. Doing: stage apiserver, golden, `shipped`.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #296 (P2): destructive callers get storage-admin identities
 
 - Callers moved (stormcluster#27, stormstorage#47, stormdrive#46). The engine's admin token never leaves its container

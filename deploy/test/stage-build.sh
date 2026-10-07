@@ -730,6 +730,15 @@ PY
     done
     [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/88-storage-identities.yaml" ] \
         || fail "rustkube-apiserver: no 88-storage-identities.yaml (#296)"
+    # stormstorage's token reads PVs and PVCs (stormstorage#28, #290).
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/88-storage-identities.yaml" << 'PY' || fail "88-storage-identities.yaml: kube-system/stormstorage cannot read PVs and PVCs (#290)"
+import sys, yaml
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
+role = next(d for d in docs if d["kind"] == "ClusterRole" and d["metadata"]["name"] == "stormcos:stormstorage")
+assert {"persistentvolumes", "persistentvolumeclaims"} <= set(role["rules"][0]["resources"]) and set(role["rules"][0]["verbs"]) == {"get", "list", "watch"}, role
+b = next(d for d in docs if d["kind"] == "ClusterRoleBinding" and d["roleRef"]["name"] == "stormcos:stormstorage")
+assert {"kind": "ServiceAccount", "name": "stormstorage", "namespace": "kube-system"} in b["subjects"], b
+PY
     echo "   storage identities: stormblock, stormdrive, stormstorage tokens minted; 88-storage-identities.yaml"
     # The console's own bearer (#200): minted per node, 0600, never in a golden.
     [ -s "$T/console-admin.token" ] || fail "no console-admin.token (#200)"
