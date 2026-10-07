@@ -768,6 +768,13 @@ PY
     openssl verify -CAfile "$T/ca.crt" "$T/ironprom-client.crt" > /dev/null && openssl x509 -in "$T/ironprom-client.crt" -noout -purpose | grep -q '^SSL client : Yes' \
         || fail "no node-CA client pair for ironprom (#352)"
     echo "   stormdrive: serving pair (127.0.0.1 SAN); ironprom: client pair"
+    # The router's wildcard pair (#363).
+    openssl verify -CAfile "$T/ca.crt" "$T/router.crt" > /dev/null || fail "router.crt does not verify against the node CA (#363)"
+    rsan=$(openssl x509 -in "$T/router.crt" -noout -ext subjectAltName)
+    for want in 'DNS:\*\.storm1\.g8\.lo' DNS:stage-node "IP Address:192.0.2.10"; do
+        grep -q "$want" <<< "$rsan" || fail "router.crt has no $want: $rsan (#363)"
+    done
+    echo "   router: *.storm1.g8.lo from the node CA"
     echo "   vmimages: serving pair from the node CA; the console's user may use cloudimages"
     # The console's own bearer (#200): minted per node, 0600, never in a golden.
     [ -s "$T/console-admin.token" ] || fail "no console-admin.token (#200)"

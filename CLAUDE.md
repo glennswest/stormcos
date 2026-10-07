@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #363: router certificate
+
+- Mint stormcert-serving-router (*.storm1.g8.lo + node name/addr), stormlb tier-0 mount from #352; [router.tls] = stormlb#21.
+  Per-site zone filed #379 (P3). Verify with SC_BUILD_VM=1 stage; golden waits on the bootstrap (#373).
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #352: stormdrive TLS — paused for P0 #373 (nothing changed yet)
 
 - Plan when resumed: (1) mint stormcert-serving-stormdrive next to vmimages'; (2) tier-0 mount already there (#296);

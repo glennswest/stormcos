@@ -5515,6 +5515,26 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-init"]
 
+# The router's certificate (#363, stormlb#14): *.storm1.<zone>, the wildcard
+# the routes in 85-routes.yaml use, plus the node's name and address. stormlb
+# picks it by SNI once [router.tls] is on (stormlb#21) and re-reads it when it
+# changes. The zone is the one the shipped routes hard-code (g8.lo); making it
+# the site's own, for the routes and this name together, is #379.
+[[process]]
+name = "stormcert-serving-router"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "router",
+  "--dns", "*.storm1.g8.lo,${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-init"]
+
 # The node scraper's client pair (#352, #64): ironprom reads stormdrive's
 # :9092 with it (deploy/metrics/ironprom-node.yml). stormdrive serves reads to
 # any node-CA client certificate; no group, so it is no one's admin.
