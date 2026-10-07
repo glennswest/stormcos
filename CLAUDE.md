@@ -115,6 +115,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (open boot paths), RUNTIME (ABI numbering, machine domains built, adopt-ublk), CLUSTER (ntp switch, multicast from
   stormpump, beacon built), STORAGE (stormcentral composes), FORGE (pallets passthrough, pre-v17), README/CLAUDE #188,
   stormcluster [node] table dropped, #105/§1 plan notes. Verify: user-words + ONLY=stormpump stage (bash -n) — then close.
+  **Closed 10-07:** 90e8eac; user-words + pallet-label PASS.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #271 (P2): forge peer for sbregistry — waiting on the owner
 
