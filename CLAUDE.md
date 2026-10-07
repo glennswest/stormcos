@@ -113,6 +113,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Nodes unchanged (off is the owner's wish); builds import pins by digest. Forge env = stormcentral#516 (P3). FORGE.md.
   Verify pins are digests; close.
+  **Closed 10-07** (9fceb11; 4/4 pins are digests).
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #200 (P1): console auth — waiting on the owner
 
