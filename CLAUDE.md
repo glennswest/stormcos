@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #248 (P2): VLAN mode — after #249
+
+- Its owner points (shared by pods/VMs, per-pod override) = #249 Q2/Q3 (needs-owner). --after #249; file
+  network-operator/stormpump/rustkube-node/stormvm issues once answered.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #276 (P2): optional module images — waiting on the owner
 
 - 11.82+ carry core modules only (eeb6fc0434f2). flow_over_ms recorded once since (pvetest2 11.82 1526 s), never
