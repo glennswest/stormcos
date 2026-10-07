@@ -38,20 +38,38 @@ Machines API lists hosts, but every release is empty and `forge.error` says
 `deploy/test/stage-build.sh` with `PROFILE=bastion ONLY=stormpump` checks all
 of the above in the staged stormpump.
 
-## Forge: what the node's engine does not do yet
+## Forge: every SNO is one (day 2)
 
-forge.g16.lo runs stormblock as the full daemon (`stormblock --config
-stormblock.toml`): an NVMe-oF/TCP target on :4420, the iSCSI target,
-discovery, and boot claims answered with an NVMe-TCP tuple. A node runs
-`stormblock adopt-ublk`, which serves the management API and the per-export
-portals (`/serve/v1`) and **no shared :3260/:4420 target and no discovery**
-(stormblock README). A claim's reply carries no attach tuple when no NVMe-oF
-target is running. So a bastion can hold boothost synonyms today, but it
-cannot yet boot another machine. See stormblock#206.
+Forge mode lives in every node's own engine now. `adopt-ublk` serves the
+shared NVMe/TCP target and answers boot claims with an attach tuple
+(stormblock#206). The switch is per node and kept in the engine, not in the
+image (stormblock#272): `PUT /api/v1/forge` turns it on live, `DELETE` turns it
+off, and `<data_dir>/forge.json` brings the same state back on the next start.
+Both calls need the admin token.
+
+It is **on by default on every SNO** (stormblock#287). The owner, on
+stormcluster#16: "forge is off on all except sno nodes", and a forge stays
+outside a cluster, except that a two-node cluster may be a redundant forge.
+Each node's own stormcluster keeps its engine in line with that rule
+(stormcluster#16, `Cluster.spec.forge` for the pair). It needs the engine
+token mounted into stormcluster first (#283). Nothing in the image marks a node
+as "the forge", and no profile is needed for it.
+
+So booting machines from a bastion needs no bastion profile: any SNO does it.
+
+## A bastion profile, or a day-2 role? (#269)
+
+`PROFILE=bastion` is still a separately staged stormpump: the start set above
+and the kubelet's taint are fixed when the image is built. No release carries
+it (stormcentral stages `sno` only, stormcentral#112). Under the day-2 model
+the same image serves every node, and stormpump chooses start lines by
+`[cluster] role` and changes them live (stormpump#88). Whether a bastion
+becomes such a role, or whether every SNO runs the server-management set, is
+the owner's decision on #269. `PROFILE=bastion` and its stage check stay until
+that decision is made.
 
 ## Gaps
 
-- **Forge mode on a node's engine:** stormblock#206.
 - **Anonymous admin:** the bastion's apiserver runs `--dev-anonymous-admin`,
   like `sno`, because stormipmi and the console have no identity of their own
   yet (#76 step 2). On a machine that holds every BMC's credentials this is the

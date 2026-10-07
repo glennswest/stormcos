@@ -109,6 +109,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #269 (P2): bastion = day-2 role? waiting on the owner
+
+- Facts: stormblock#206/#272/#287 done (forge on every SNO), stormcluster#16 (off on members, pair allowed),
+  stormpump#88 (roles= start lines, live). No `bastion` role exists; stormipmi starts only under PROFILE=bastion; no
+  negated roles=. BASTION.md forge section rewritten, #206 gap dropped. Asked: (A) every SNO starts stormipmi, drop
+  PROFILE=bastion (rec.) / (B) `bastion` role (manifest Role, stormpump role + negation, stormcluster op + taint) /
+  (C) keep the profile as a stage test only.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #249 (P2): multi-NIC — waiting on the owner
 
 - Design umbrella (rustkube-node CNI per attachment, stormvm NIC per attachment, network-operator objects), shape
