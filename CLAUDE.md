@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #220 (P1): consoles
+
+- Both, as discussed on #220: option 1 now (console=ttyS1,115200 before ttyS0 in both specs, 2034 B cilium), option 2 =
+  stormuefi v0.9.0 SPCR (stormuefi#23 closed), shipping with the ESP golden (stormcentral#215). Live: a blade install's
+  SOL shows kernel lines (stormnic-mlx4#12 HW-check 15).
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #215 (P1): LoadBalancer pool
 
 - Owner: A (install-config networking.loadBalancerPool). stormcos: 56 Cilium LB CRDs (v1.20.2, applier skips kinds not yet

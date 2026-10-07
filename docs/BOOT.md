@@ -257,6 +257,20 @@ line. While the line still has its list, the line wins, so the file is unused.
 The line drops its list once no release can pair it with an initramfs older
 than stormblock ef4c376. That pairing would mount nothing, which is #236 again.
 
+## Which serial port the kernel writes to (#220)
+
+The BMC's serial-over-LAN is **COM2 (ttyS1)** on the X9 blades and **COM1
+(ttyS0)** on the R230's iDRAC and on pve VMs. The release's command line names
+both, `console=tty0 console=ttyS1,115200 console=ttyS0,115200n8`. The kernel
+writes its messages to every `console=` named, so a blade's SOL shows the kernel
+and initramfs too, and the **last** one is `/dev/console`. That stays ttyS0, as
+before, so the initramfs's and stormpump's own output still go to COM1 only.
+
+stormuefi ≥ 0.9.0 reads ACPI SPCR, which names the port the firmware redirects,
+and appends its `console=` last, so `/dev/console` follows the BMC on every
+model (stormuefi#23). It ships when the ESP is built from that tag
+(stormcentral#215).
+
 ## The clock
 
 The X9 blades have no RTC battery, so after a power cut the hardware clock is
