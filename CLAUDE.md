@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #208: stormupdate on every node
+
+- Waits on #259 phase 2 (→ stormcentral#496): its 3 mounts don't fit the cmdline (2013 + ~76 > 2047), and the file is
+  ignored while the line has a list. Then rebase wip/208-stormupdate: mounts in the file; unit also mounts
+  /run/stormblock-admin ro (engine admin token for stage/activate/rollback). Queued --after #259.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #259 (P1): mount list off the cmdline
 
 - stormblock#262 (file) and #288 (optional ?vol, ef4c376, stormblock main 10-06) done; no initramfs blob has ef4c376 yet
