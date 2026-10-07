@@ -613,7 +613,7 @@ p = procs["stormcert-client-stormconsole"]
 a = p["args"]
 assert a[a.index("--name") + 1] == "stormconsole-client" and a[a.index("--cn") + 1] == "stormconsole", a
 assert not any(x.startswith("--org") for x in a), a
-assert "stormcert-init" in p["depends_on"], p
+assert not p.get("depends_on"), p   # beside stormcert-init since #270
 PY
     echo "   stormconsole-client: minted, CN stormconsole, no organisation"
     grep -q '"--etcd-servers", "https://127.0.0.1:2379"' <<< "$acfg" && grep -q '"--etcd-cert", "/data/stormcert/apiserver-etcd-client.crt"' <<< "$acfg" \
