@@ -122,6 +122,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - SA kube-system/stormimds (93-stormimds.yaml), mint stormimds.token, unit tier-0 ro, registry [kubelet] token_file.
   Kubelet authorises nothing → rustkube-node#180 (P2). Unverified: builds wait on stormcentral#107.
+  **10-07:** stage check PASS on a build VM; goldens → stormcentral#521.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #327: Cilium listeners — blocked
 
