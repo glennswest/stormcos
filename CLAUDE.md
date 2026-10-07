@@ -115,6 +115,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   mkfs.ext4.rs#12 (P3, unimplemented). Doing: tools/fs-scale on mkfs.ext4.rs v4.1.0 (after #9/#10), SIZES 16T 64T
   256T 1P; STORAGE.md table; close with what is left named (1 PiB fsck = mkfs.ext4.rs#11; engine on v4 =
   stormblock#300/#289; node mount = #328).
+  **Closed 10-07:** v4.1.0 clean to 256 TiB at the default ratio, 1 PiB formats (fsck = mkfs.ext4.rs#11). 9ffb6e6.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-06 — #208: stormupdate on every node
 
