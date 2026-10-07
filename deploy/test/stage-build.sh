@@ -631,7 +631,11 @@ PY
         || fail "rustkube-apiserver: stormcert has no --tls-name \${NODE_IP} (#148)"
     "$OUT/rustkube-apiserver/usr/bin/stormcert" --help 2>&1 | grep -q -- '--tls-name' \
         || fail "rustkube-apiserver: this stormcert has no --tls-name (#148)"
-    echo "   stormcert: --tls-name \${NODE_IP}"
+    golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '^  "--tier0", "/data/stormcert",$' \
+        || fail "rustkube-apiserver: the stormcert server has no --tier0 /data/stormcert (#289)"
+    "$OUT/rustkube-apiserver/usr/bin/stormcert" --help 2>&1 | grep -q -- '--tier0' \
+        || fail "rustkube-apiserver: this stormcert has no --tier0 (stormcert#49, #289)"
+    echo "   stormcert: --tls-name \${NODE_IP}, --tier0 /data/stormcert"
     # Capacity-aware scheduling for stormblock claims (#151).
     APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: the stormblock CSIDriver does not set storageCapacity (Reconcile) (#151)"
 import os, yaml
@@ -818,7 +822,7 @@ PY
     # stormcert's serving certificate names the --tls-name address (#148): the staged server against the
     # scratch tier-0 the one-shots minted above, on loopback, for a moment.
     if true; then
-        "$OUT/rustkube-apiserver/usr/bin/stormcert" --tier cluster --data-dir "$T" \
+        "$OUT/rustkube-apiserver/usr/bin/stormcert" --tier cluster --data-dir "$T" --tier0 "$T" \
             --listen 127.0.0.1:19098 --tls-name 192.0.2.10 > "$WORK/stormcert-srv.log" 2>&1 & _scp=$!
         # Wait for a certificate that parses and names the address, not just a
         # file that exists: a non-empty server.crt can still be mid-write, and a
@@ -832,7 +836,10 @@ PY
         kill "$_scp" 2>/dev/null; wait "$_scp" 2>/dev/null || true   # 143, the TERM above: not a failure
         [ "$_san" = yes ] \
             || fail "stormcert: its serving certificate does not name the --tls-name address (#148): $(tail -3 "$WORK/stormcert-srv.log")"
-        echo "   stormcert: serving certificate names 192.0.2.10"
+        # Signed by the node CA (#289): the served certificate verifies against tier-0's ca.crt.
+        openssl verify -CAfile "$T/ca.crt" "$T/tls/server.crt" > /dev/null 2>&1 \
+            || fail "stormcert: its serving certificate does not chain to tier-0's ca.crt (#289): $(openssl verify -CAfile "$T/ca.crt" "$T/tls/server.crt" 2>&1 | tail -2)"
+        echo "   stormcert: serving certificate names 192.0.2.10 and chains to tier-0's ca.crt"
     fi
 esac
 # Each consumer presents the pair a mint writes (#76).

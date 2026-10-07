@@ -5601,8 +5601,12 @@ depends_on = ["stormcert-init"]
 [[process]]
 name = "stormcert"
 command = "/usr/bin/stormcert"
-# `--data-dir`, not `--tier0`: the agent and the server name the same
-# directory with different flags, and the server rejects the agent's spelling.
+# `--tier0` too (#289, stormcert#49): the server's bootstrap signer is then
+# the agent's node CA (`node-ca.{crt,key}.pem` in tier-0, read on every load,
+# never minted or copied), so its API and admin certificates and everything it
+# signs chain to /data/stormcert/ca.crt, the CA every consumer on the node
+# already trusts. One CA per node. On a node that has joined a cluster
+# (`enrollment.json`) it refuses to start and refuses to sign.
 #
 # HTTPS since stormcert#9, with a serving certificate from its own CA that
 # covers localhost, loopback and the host name. `--tls-name ${NODE_IP}` adds
@@ -5613,6 +5617,7 @@ command = "/usr/bin/stormcert"
 args = [
   "--tier", "cluster",
   "--data-dir", "/data/stormcert",
+  "--tier0", "/data/stormcert",
   "--listen", "0.0.0.0:9098",
   "--tls-name", "${NODE_IP}",
 ]
