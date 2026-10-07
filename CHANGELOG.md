@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **fix:** stage-build's stormcert check waits up to 60 s for a certificate that parses and names the address, not a non-empty file (#294 run)
 - **feat:** apiserver golden mints the console's `stormconsole-client` pair (CN stormconsole, no group) for stormcluster's TLS-only :9102; the console unit's tier-0 mount carries it; stage check (#294)
 - **docs:** #241: cross-node engine credential (Kubernetes identity vs a shared cluster token) asked of the owner
 - **docs:** BASTION.md: forge mode is done and on by default on every SNO (stormblock#206/#272/#287, stormcluster#16); the #206 gap is gone, and whether a bastion becomes a day-2 role is asked of the owner (#269)
