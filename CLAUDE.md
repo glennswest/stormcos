@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #372 (P0): 11.89 VM probe
+
+- Cause from the Dell's syslog: sbregistry media import of fedora:44 reads a missing blob (No such file … blobs/sha256/
+  28680fe5…); vmimages has no image, VM Waiting. Registry 11.88 cc6828b → 11.89 8218992. Filed stormblock-registry#95 (P0,
+  approved); #372 --after it; master told (rollback option: registry 564c9e7e9a5f). #337 closed (Dell healthy on 11.89).
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #65: platform deck
 
 - Passes ran 09-30/10-02 (issues filed). Left: docs/presentation.md — written, in the user-words guard; README ports
