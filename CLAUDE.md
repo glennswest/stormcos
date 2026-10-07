@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #241 (P2): shared engine token — waiting on the owner
+
+- Engine: per-node api_token; Kubernetes bearer (TokenReview+SAR) only for destructive verbs (stormblock#274);
+  stormblock clustering assumes a shared management.api_token, stormcluster mints none. Asked: (A) bearer for ordinary
+  verbs too + ClusterRole, no shared secret (rec.) / (B) shared token via stormcluster + tier-0 / (C) both.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #269 (P2): bastion = day-2 role? waiting on the owner
 
 - Facts: stormblock#206/#272/#287 done (forge on every SNO), stormcluster#16 (off on members, pair allowed),

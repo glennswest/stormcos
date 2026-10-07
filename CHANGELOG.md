@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** #241: cross-node engine credential (Kubernetes identity vs a shared cluster token) asked of the owner
 - **docs:** BASTION.md: forge mode is done and on by default on every SNO (stormblock#206/#272/#287, stormcluster#16); the #206 gap is gone, and whether a bastion becomes a day-2 role is asked of the owner (#269)
 - **docs:** CLUSTER.md: the snapshot-controller row says "image", not "golden" (user-words guard)
 - **docs:** #249 multi-NIC: the attachment shape (Multus NADs, VLANs shared by pods and VMs, per-pod override) asked of the owner
