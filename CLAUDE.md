@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #102: console liveness /healthz
+
+- build-goldens.sh and registry (component edit) → /healthz. Doing: console golden, check its stormd liveness URL; close
+  #102, comment stormcentral#226.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #127 (P2): production node gates refreshed
 
 - Done: power cuts (stormblock#171), auth claims (#104), local boot (stormbootx#3/#11, stormuefi#4, stormblock#123).

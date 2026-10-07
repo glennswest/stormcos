@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **fix:** stormconsole's liveness probe is `/healthz`, the path the console serves, in build-goldens.sh and in stormcentral's registry (`component edit stormconsole --set health=/healthz`); `/admin/healthz` fell through to the web UI (#102, stormcentral#226)
 - **fix:** an unstaged golden build names orphaned ublk devices (no process holds `/dev/ublkc<N>`) and refuses to start, instead of hanging on its first `sync` (`deploy/ublk-orphans.sh`, test `deploy/test/ublk-orphans.sh`, docs/goldens.md) (#125)
 - **docs:** docs/OPTIONS.md: optional servers as decided (stormoptions the one default, Option, the per-service contract) and what is left; install-config `options:` path filed (stormpump#101, stormcos-options#9) (#128)
 - **docs:** #219: stormbootx self-update result via the claim (stormbootx#90, stormblock#177) or a node reader, asked of the owner

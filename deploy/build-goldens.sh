@@ -6483,7 +6483,7 @@ data_dir    = "/var/lib/stormconsole"
 # reads this file once at startup and sends it as a bearer. It does not read
 # STORMBLOCK_TOKEN_FILE, so the env in its unit is not enough on its own.
 [stormblock]
-token_file = "/run/stormblock/engine/api_token"' /admin/healthz
+token_file = "/run/stormblock/engine/api_token"' /healthz
 else
     # Say which precondition failed. "no source" when the source is
     # present and stormd is not sent you looking in the wrong place.
