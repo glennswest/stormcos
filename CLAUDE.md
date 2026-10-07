@@ -113,6 +113,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - build-goldens.sh and registry (component edit) → /healthz. Doing: console golden, check its stormd liveness URL; close
   #102, comment stormcentral#226.
+  **Closed 10-07:** golden-stormconsole-0b5fb230dea3 config digest = template with /healthz.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #127 (P2): production node gates refreshed
 
