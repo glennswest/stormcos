@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #169 (P2): ship profile dist
+
+- cargo_profile/profile_flag in build-goldens (stormcentral's rule), musl_bin + stormpump/irondirectory/flowsdn paths
+  follow it; every `cargo build --release` replaced. Stage check: stormblock golden == target/…/dist/stormblock.
+  Doing: `ONLY=stormblock` harness, then `component stage stormblock` (golden + initramfs), `shipped`.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #176 (P2): SA key is cluster material
 
 - Nothing distributes sa-token (adopt carries node cert/anchors only; PromoteRequest only etcd). Filed stormcluster#38

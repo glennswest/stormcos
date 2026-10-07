@@ -328,6 +328,20 @@ PY
     python3 deploy/test/check-boot-starts.py "$OUT/stormpump/etc/stormpump/boot.d" "$spec" \
         || fail "stormpump ($PROFILE): a start line names a golden $spec does not carry"
 esac
+case " $ONLY " in *" stormblock "*)
+    # The golden ships the crate's ship profile (#169): stormblock defines
+    # [profile.dist] (stormblock#209), so its binary is the dist build,
+    # byte for byte, not the thin-LTO release one.
+    sbsrc="$WORK/src/stormblock"
+    grep -q '^\[profile\.dist\]' "$sbsrc/Cargo.toml" || fail "stormblock: no [profile.dist] at this commit (#169's premise)"
+    dist="$CARGO_TARGET_DIR/x86_64-unknown-linux-musl/dist/stormblock"
+    [ -x "$dist" ] || fail "stormblock: no dist build at $dist (#169)"
+    [ "$(golden_cat stormblock ./usr/bin/stormblock | sha256sum | cut -c1-64)" = "$(sha256sum < "$dist" | cut -c1-64)" ] \
+        || fail "stormblock: the golden's binary is not the dist build (#169)"
+    [ ! -e "$CARGO_TARGET_DIR/x86_64-unknown-linux-musl/release/stormblock" ] \
+        || echo "   (a release-profile stormblock also exists in the target dir; the golden does not carry it)"
+    echo "   stormblock: the golden carries target/…/dist/stormblock ($(stat -c %s "$dist") bytes)"
+;; esac
 case " $ONLY " in *" modules "*)
     # The kernel's modules (#199): depmod's tables, and the drivers the fleet
     # needs by name, e.g. the ConnectX-3's mlx4_en (#211).
