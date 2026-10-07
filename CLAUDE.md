@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #36 (P3): PVC blanks on the node's drive
+
+- Done in code elsewhere: the image keeps 5 small blanks as the no-drive fallback (owner's note on #36); the kubelet
+  mints every larger class (4Gi–1Pi) on the node's engine, role data = local data slab (rustkube-node#45, #151
+  capacity). stormcos: STORAGE.md paragraph. Verify = rustkube-node medium (mints 4Gi..1Ti) passing on a node; it has
+  never passed (test-machine errors; builds off = stormcentral#544). #36 --after it.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #177 (P3): GPU drivers — deferred by the owner
 
 - Owner 10-07: "We dont need them now." Nothing built; stays open at P3 with its four questions; queue item withdrawn.

@@ -195,7 +195,21 @@ install) and the **data slab last**, which **grows in place** into the rest of
 the disk (`Slab::grow`, `grow_data_half`; its table keeps 4× room). On the
 R230's 2 TB drive that is system 0–116.4 GiB and data 116.4–1863 GiB, verified
 with a hard power cut in 11.34. PVCs are clones of the `pvc-ext4j-*` blanks in
-the data slab (the built-in `stormblock` class). The two sections below are the
+the data slab (the built-in `stormblock` class).
+
+**Where the blanks come from (#36).** The image ships five small blanks
+(`pvc-ext4j-1m` … `pvc-ext4j-1024m`, `deploy/image.toml`), so that a node with
+no usable drive of its own still has a ladder on its network clone. Every larger
+class (4 GiB up to 1 PiB, rustkube-node's `SIZE_CLASSES`) is never in the image:
+the kubelet mints that blank on the node's own engine the first time a claim
+needs it (`POST /api/v1/fstemplates`, `role: data`), so it lands in the local
+data slab and the ladder follows the drive rather than the image. A class is
+offered only where the node's published capacity holds it (#151). The first
+claim of a large class waits for its format (minutes at 1 TiB, stormblock#141);
+later claims clone it. sbregistry's `SBREGISTRY_PVC_SIZES` is only the image's
+five, which it reports on; it does not decide the ladder.
+
+The two sections below are the
 2026-08 layout (an ESP with systemd-boot, erofs root, `/var` and
 `/var/lib/containers` volumes), kept for the reasoning about the three sizes.
 

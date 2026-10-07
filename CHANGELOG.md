@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **docs:** STORAGE.md says where PVC blanks come from: five in the image as the no-drive fallback, every larger class minted by the kubelet in the node's own data slab on first use (#36)
 - **docs:** #177 (GPU drivers) deferred by the owner: nothing built, stays open at P3
 
 ### 2026-10-07
