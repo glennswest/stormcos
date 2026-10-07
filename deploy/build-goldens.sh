@@ -2809,8 +2809,10 @@ spec    stormstorage
   share     uts
   mount     sstordata /var/lib/stormstorage
   mount     sstorlogs /var/log/stormd
-  # Its storage-admin token for the engine's array verbs, and the CA (#296),
-  # from tier-0, read-only.
+  # Its own token (kube-system/stormstorage) and the CA, from tier-0,
+  # read-only: storage-admin for the engine's array verbs (#296), and
+  # get/list/watch on PVs and PVCs for each node volume (#290,
+  # stormstorage#28; 88-storage-identities.yaml).
   mount     stormcertdata /data/stormcert ro
   # The engine's token (#104), for /v1/nodes/capacity and placement.
   mount     sbrun /run/stormblock ro
