@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-07
+- **fix:** an unstaged golden build names orphaned ublk devices (no process holds `/dev/ublkc<N>`) and refuses to start, instead of hanging on its first `sync` (`deploy/ublk-orphans.sh`, test `deploy/test/ublk-orphans.sh`, docs/goldens.md) (#125)
 - **docs:** docs/OPTIONS.md: optional servers as decided (stormoptions the one default, Option, the per-service contract) and what is left; install-config `options:` path filed (stormpump#101, stormcos-options#9) (#128)
 - **docs:** #219: stormbootx self-update result via the claim (stormbootx#90, stormblock#177) or a node reader, asked of the owner
 - **fix:** every cargo build in build-goldens.sh is `--locked` (stormcert in the apiserver golden, stormcoredns, stormpump, the registry, rustkube, rustkube-node, service goldens); `deploy/test/locked-builds.sh` keeps it so; the stage harness fetches stormcoredns (#181)

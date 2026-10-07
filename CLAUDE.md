@@ -109,6 +109,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #125 (P2): orphaned ublk before sync
+
+- Stage builds use `sync -f` (immune); the unstaged path's global sync is guarded by deploy/ublk-orphans.sh (no holder
+  of /dev/ublkc<N> = orphan; root only, else skipped). Test with fake /sys + /proc. Verify on dev, close.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #128 (P2): optional servers contract
 
 - Decisions closed (stormcos-options#2–#5, #138); stormoptions v0.1.0. docs/OPTIONS.md written; filed stormpump#101 +

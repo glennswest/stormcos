@@ -89,6 +89,12 @@ if [ -n "$ONLY" ] && [ -z "$STAGE_DIR" ]; then
     echo "ONLY needs STAGE_DIR: a partial build into forge would truncate the" >&2
     echo "golden map every release is composed from" >&2; exit 1
 fi
+# An unstaged build calls a system-wide `sync`, which waits for ever on a ublk
+# device whose daemon died (#125: four hours on 2026-09-24). Name them first.
+# A staged build only syncs its own filesystem (`sync -f`), so it is immune.
+if [ -z "$STAGE_DIR" ] && ! "$(dirname "$0")/ublk-orphans.sh" >&2; then
+    echo "refusing to start: orphaned ublk devices above would hang the first sync (#125)" >&2; exit 1
+fi
 STAGE_OUT="${STAGE_OUT:-}"
 # Given by the platform from the stormd golden: then stormd is an input, not
 # something this run builds.

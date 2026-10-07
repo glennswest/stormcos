@@ -293,6 +293,16 @@ SSH_PUBKEY_FILE=<keys> KERNEL=keep EDITION=cilium PROFILE=sno \
   plane goldens; `fedora` needs `STAGE_IN` (its base and CLI goldens), which
   only the platform has.
 
+## Orphaned ublk devices (#125)
+
+An unstaged build calls a system-wide `sync`. If a ublk device's daemon has
+died (a failed engine test, stormblock#135), that `sync` waits on it for ever:
+on 2026-09-24 a golden build sat behind one for four hours. So an unstaged
+build first runs `deploy/ublk-orphans.sh`, which names every device whose
+`/dev/ublkc<N>` no process holds open (`ublk del -n <N>` clears one), and
+refuses to start while any is left. A staged build flushes only its own
+filesystem (`sync -f`), so it does not need the check.
+
 ## The engine's token
 
 From stormblock v17 (stormblock#107) an engine answers 401 to its management
