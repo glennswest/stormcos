@@ -115,6 +115,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   served), 57 link -> /state/config/lb-pool.yaml (cilium-gated), 58 L2 policy on stormbr0, enable-l2-announcements.
   Doing: stage check, apiserver golden; file storminstall (field), stormpump (write lb-pool.yaml), stormcentral (test
   machines get a pool); #215 --after them; live = a LoadBalancer Service gets an address and answers ARP.
+  **10-07:** stage PASS; golden-rustkube-apiserver-2937b32bfb36 (#306); filed storminstall#15, stormpump#100, stormcentral#498
+  (P1, proposed); #215 --after all three.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #170 (P1): snapshot CRDs
 
