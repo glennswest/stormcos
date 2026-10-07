@@ -50,6 +50,9 @@ F="$W/fake"
 mkdir -p "$F/stormcert" "$F/stormblock/engine"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
     -subj /CN=stand-in -keyout "$F/stormcert/ca.key" -out "$F/stormcert/ca.crt" 2> /dev/null
+# The scraper's node-CA client pair for stormdrive's :9092 (#352).
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
+    -subj /CN=ironprom -keyout "$F/stormcert/ironprom-client.key" -out "$F/stormcert/ironprom-client.crt" 2> /dev/null
 echo stand-in > "$F/stormcert/node-admin.token"
 echo stand-in > "$F/stormblock/engine/api_token"
 sed -e "s#/data/stormcert/#$F/stormcert/#g" -e "s#/run/stormblock/#$F/stormblock/#g" "$CONF" > "$W/local.yml"
@@ -78,7 +81,7 @@ t = json.load(open(sys.argv[1]))["data"]["activeTargets"]
 # (ironprom itself is not on the node yet, so its own job is not among them.)
 must = {"cadvisor", "controller-manager", "scheduler",
         "cilium-agent", "cilium-operator", "hubble"}
-guarded = {"stormblock", "kubelet", "kubelet-cadvisor", "apiserver"}
+guarded = {"stormblock", "kubelet", "kubelet-cadvisor", "apiserver", "stormdrive"}
 off_node = {"coredns"}
 bad = 0
 for x in sorted(t, key=lambda x: (x["labels"]["job"], x["scrapeUrl"])):
