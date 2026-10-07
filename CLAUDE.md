@@ -113,6 +113,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Passes ran 09-30/10-02 (issues filed). Left: docs/presentation.md — written, in the user-words guard; README ports
   rows fixed; filed #371 (stormd TLS on). Verify: user-words + marp render on dev, close.
+  **Closed 10-07** (db17a79; 11 slides rendered on dev).
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #316: storage taint tolerations
 
