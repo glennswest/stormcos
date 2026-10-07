@@ -1,0 +1,45 @@
+# The stormraid controller's identity (#293, stormraid#8).
+#
+# `stormraid daemon --kube` on every node makes that node's RAID sets match
+# their RaidSet/RaidPool/RaidSpare objects (94-stormraid-crds.yaml). It runs as
+# kube-system/stormraid, whose token the apiserver golden mints into tier-0,
+# /data/stormcert/stormraid.token (0600). Its role is stormraid's own
+# deploy/rbac.yaml (v0.16.0, verbatim but for the addon label): read the
+# objects, keep their status and finalizer, and create one only to adopt a set
+# found on its drives. Changing storage is a person's write, authorised by
+# 47-storage-rbac.yaml's `storage-admin`; the daemon's HTTP API only reads
+# under --kube.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormraid
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormraid-controller
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["storage.storm.io"]
+    resources: ["raidsets", "raidpools", "raidspares"]
+    verbs: ["get", "list", "watch", "create", "patch", "update"]
+  - apiGroups: ["storage.storm.io"]
+    resources: ["raidsets/status", "raidpools/status", "raidspares/status"]
+    verbs: ["get", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormraid-controller
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormraid-controller
+subjects:
+  - { kind: ServiceAccount, name: stormraid, namespace: kube-system }

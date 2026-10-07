@@ -6,7 +6,9 @@
 # storage-admin may do anything in storage.storm.io and nothing else;
 # storage-viewer may only read it; neither aggregates into the built-in
 # admin/edit/view roles, and no other manifest grants storage.storm.io
-# writes to anyone.
+# writes to anyone, except the controllers named in CONTROLLERS: a node
+# service's role over exactly the kinds it controls, with no delete and no
+# wildcard (stormraid's RaidSet controller, #293).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 python3 - << 'PY'
@@ -41,17 +43,32 @@ for n in ("storage-admin", "storage-viewer"):
     agg = [k for k in labels if "aggregate-to" in k]
     (bad if agg else ok)(f"{n}: {'aggregates via ' + str(agg) if agg else 'no aggregation into admin/edit/view'}")
 
+# Controllers: the role -> the resources it may write (and no others). Its
+# writes are status, finalizers and adopting what it finds on its drives; a
+# person's change still needs storage-admin.
+CONTROLLERS = {
+    "stormraid-controller": {"raidsets", "raidpools", "raidspares",
+                             "raidsets/status", "raidpools/status", "raidspares/status"},
+}
+for name, allowed in CONTROLLERS.items():
+    for rule in rules(name):
+        verbs, res = set(rule.get("verbs", [])), set(rule.get("resources", []))
+        if rule.get("apiGroups") != ["storage.storm.io"] or "*" in verbs or "*" in res \
+                or verbs & {"delete", "deletecollection"} or not res <= allowed:
+            bad(f"controller {name} reaches past its own kinds: {rule}")
+    ok(f"controller {name}: writes only {sorted(allowed)}, never deletes")
+
 # No other role writes storage.storm.io (a wildcard group counts).
 WRITE = {"*", "create", "update", "patch", "delete", "deletecollection"}
 for name, r in roles.items():
-    if name == "storage-admin":
+    if name == "storage-admin" or name in CONTROLLERS:
         continue
     for rule in r.get("rules", []):
         groups = set(rule.get("apiGroups", []))
         if groups & {"storage.storm.io", "*"} and WRITE & set(rule.get("verbs", [])):
             bad(f"ClusterRole {name} can write storage.storm.io: {rule}")
 if not fails:
-    ok("no other ClusterRole in the release can write storage.storm.io")
+    ok("no other ClusterRole in the release can write storage.storm.io (controllers above excepted)")
 sys.exit(1 if fails else 0)
 PY
 echo "PASS: storage-rbac"

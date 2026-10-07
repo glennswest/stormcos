@@ -759,6 +759,18 @@ b = next(d for d in docs if d["kind"] == "ClusterRoleBinding" and d["roleRef"]["
 assert {"kind": "ServiceAccount", "name": "stormstorage", "namespace": "kube-system"} in b["subjects"], b
 PY
     echo "   storage identities: stormblock, stormdrive, stormstorage tokens minted; 88-storage-identities.yaml"
+    # The RaidSet controller (#293): its token, CRDs and role.
+    [ -s "$T/stormraid.token" ] && [ "$(stat -c %a "$T/stormraid.token")" = 600 ] || fail "no 0600 stormraid.token (#293)"
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" << 'PY' || fail "stormraid CRDs or controller role missing (#293)"
+import sys, yaml
+d = sys.argv[1]
+crds = {x["metadata"]["name"] for x in yaml.safe_load_all(open(f"{d}/94-stormraid-crds.yaml")) if x}
+assert crds == {"raidsets.storage.storm.io", "raidpools.storage.storm.io", "raidspares.storage.storm.io"}, crds
+docs = [x for x in yaml.safe_load_all(open(f"{d}/94-stormraid.yaml")) if x]
+b = next(x for x in docs if x["kind"] == "ClusterRoleBinding" and x["roleRef"]["name"] == "stormraid-controller")
+assert {"kind": "ServiceAccount", "name": "stormraid", "namespace": "kube-system"} in b["subjects"], b
+PY
+    echo "   stormraid: token minted; 3 CRDs and the controller role in manifests.d"
     # kube-dns forwards CoreDNS's metrics port (#152).
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/80-coredns.yaml" << 'PY' || fail "80-coredns.yaml: kube-dns has no 9153 metrics port (#152)"
 import sys, yaml

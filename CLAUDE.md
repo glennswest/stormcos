@@ -109,6 +109,16 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #293: stormraid controller on every node
+
+- Owner: all nodes, `stormraid daemon --kube`. Now: 94-stormraid-crds.yaml (stormraid v0.16.0 crds.yaml verbatim + addon
+  label), 94-stormraid.yaml (SA, stormraid-controller role verbatim, binding), stormcert-sa-stormraid mint, stage
+  check, storage-rbac.sh allows named controllers (own kinds, no delete). Daemon half: needs an image member
+  (stormraid:/p/stormraid, ~23 B; cilium cmdline has 13 spare) → after #259. Then: unit with host /dev /sys,
+  tier-0 ro, --kube --node ${NODE_NAME} --kube-apiserver https://127.0.0.1:6443 --kube-ca /etc/stormcert/ca.crt
+  --kube-token-file /etc/stormcert/stormraid.token; nodes have no udev, so no /dev/disk/by-id (the controller
+  resolves wwn via sysfs; --scan glob must not be by-id). Verify: stage apiserver on a build VM (stormcentral#544).
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #36 (P3): PVC blanks on the node's drive
 
 - Done in code elsewhere: the image keeps 5 small blanks as the no-drive fallback (owner's note on #36); the kubelet

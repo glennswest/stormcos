@@ -40,8 +40,15 @@ stormblock and the console:
 - **Audit:** every destructive act records who, what and which drive, set or
   slab.
 
+- **Controllers** write only their own kinds, never delete: stormraid's
+  RaidSet controller runs as `kube-system/stormraid` with stormraid's
+  `stormraid-controller` role (`94-stormraid.yaml`, #293): status, finalizers,
+  and adopting a set it finds on its drives. Creating, growing, replacing or
+  deleting a set is a person's write, so `storage-admin`.
+
 `deploy/test/storage-rbac.sh` checks the two roles, that neither aggregates,
-and that no other role in the release can write `storage.storm.io`.
+that each controller role reaches only its own kinds and never deletes, and
+that no other role in the release can write `storage.storm.io`.
 
 **Not yet true on a node:**
 - An `sno` image still makes anonymous requests cluster-admin (#76 step 2),

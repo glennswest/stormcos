@@ -5315,6 +5315,21 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# stormraid's token (#293, 94-stormraid.yaml): the RaidSet controller
+# (`stormraid daemon --kube`) reads and keeps status on storage.storm.io's
+# RaidSet/RaidPool/RaidSpare as kube-system/stormraid.
+[[process]]
+name = "stormcert-sa-stormraid"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormraid",
+  "--out", "/data/stormcert/stormraid.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # The console's own bearer (#200): the node's admin credential for :9094, one
 # per node, minted here rather than written into the console's golden, which
 # every node shares and forge publishes. The console reads it from tier-0
