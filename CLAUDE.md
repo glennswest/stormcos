@@ -115,7 +115,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   mint, stage check; registry config [kube] token_file (component edit). Unit + image members (sectionsystems, -data,
   -logs; 3 mounts) wait on #259 (cilium cmdline 13 B spare). The unit is the issue's sketch (host profile, share uts
   pid, sbrun ro, /dev, /sys ro, release ro, tier-0 ro). Engine: its DELETE of its own ro export may be gated once
-  #368 enforces (check then). Doing: stage, goldens (apiserver set + sectionsystems), then --after #259.
+  #368 enforces (check then). **10-07:** stage PASS (285 s); set golden-rustkube-*-e6f9cea5e6ce @04cc3e1 (#306/#332/#333),
+  golden-sectionsystems-307ff267fa59 (#226); #227 --after #259.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #384 (P1): control-plane metrics behind a token
 
