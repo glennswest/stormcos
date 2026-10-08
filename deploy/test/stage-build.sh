@@ -391,7 +391,9 @@ case " $ONLY " in *" modules "*)
     # (tigon: the tg3 ports on the Dell; bnx2x: Broadcom 10G).
     fwt="$OUT/modules/lib/firmware/.fedora-packages.tsv"
     [ -s "$fwt" ] || fail "modules: no lib/firmware/.fedora-packages.tsv: firmware not from fetched packages (#465)"
-    grep -v '^#' "$fwt" | awk -F'\t' '$2 == "" || $2 ~ /none/' | grep -q . && fail "modules: an unsigned firmware package (#465)"
+    grep -v '^#' "$fwt" | awk -F'\t' '$3 == "" || $3 ~ /none/' | grep -q . && fail "modules: an unsigned package in .fedora-packages.tsv (#465)"
+    grep -v '^#' "$fwt" | awk -F'\t' '$6 !~ /^[0-9a-f]{64}$/' | grep -q . && fail "modules: a package without its .rpm sha256 (#447)"
+    [ "$(grep -c '^kernel'"$(printf '\t')"'kernel-' "$fwt")" -ge 3 ] || fail "modules: the kernel's own RPMs are not in .fedora-packages.tsv (#447)"
     [ -d "$OUT/modules/lib/firmware/tigon" ] || [ -d "$OUT/modules/lib/firmware/bnx2x" ] \
         || fail "modules: no NIC firmware (tigon/bnx2x) in the core golden (#465)"
     # Not the fleet's hardware, so in the optional images, not the core (#465).
@@ -399,7 +401,7 @@ case " $ONLY " in *" modules "*)
         [ -e "$OUT/modules/lib/firmware/$d" ] && [ ! -L "$OUT/modules/lib/firmware/$d" ] \
             && fail "modules: firmware/$d is in the core, not the misc image (#465)"
     done
-    echo "   modules: firmware $(du -sh "$OUT/modules/lib/firmware" | cut -f1) from $(grep -vc '^#' "$fwt") signed fedora packages"
+    echo "   modules: firmware $(du -sh "$OUT/modules/lib/firmware" | cut -f1) from $(grep -c '^firmware' "$fwt") signed fedora packages, kernel $(grep '^kernel' "$fwt" | cut -f2 | grep '^kernel-core' )"
     # The split (#254): the core has no GPU, wireless, sound or media drivers,
     # keeps what a server's console needs, and loads on its own: every
     # dependency of a core module is in the core. The optional sets are links.

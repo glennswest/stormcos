@@ -4397,10 +4397,16 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
         echo "   ERROR: firmware RPMs failed signature verification against $_kkey (#465)" >&2; exit 1; }
     for r in "$FWDL"/*.rpm; do ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ); done
     mkdir -p "$KSTAGE/usr/lib/firmware"
+    # Every signed package this kernel set is made of, the kernel's own and the
+    # firmware (#465, #447): with the .rpm's own sha256, so the golden stays
+    # traceable after Fedora's mirrors drop the packages (Koji keeps them).
     {
-        printf '# fedora %s: the firmware packages this kernel set takes (stormcos#465)\n# NEVRA\tsignature\tsha256-header\tbuild-time\n' "$_kfc"
-        for r in "$FWDL"/*.rpm; do
-            rpm -qp --qf '%{NEVRA}\t%{RSAHEADER:pgpsig}\t%{SHA256HEADER}\t%{BUILDTIME:date}\n' "$r" 2>/dev/null
+        printf '# fedora %s: every package this kernel set is made of (stormcos#465, #447)\n# role\tNEVRA\tsignature\tsha256-header\tbuild-time\tsha256-rpm\n' "$_kfc"
+        for r in "$DL"/*.rpm "$FWDL"/*.rpm; do
+            case "$r" in "$DL"/*) role=kernel ;; *) role=firmware ;; esac
+            printf '%s\t%s\t%s\n' "$role" \
+                "$(rpm -qp --qf '%{NEVRA}\t%{RSAHEADER:pgpsig}\t%{SHA256HEADER}\t%{BUILDTIME:date}' "$r" 2>/dev/null)" \
+                "$(sha256sum "$r" | cut -d' ' -f1)"
         done
     } > "$KSTAGE/usr/lib/firmware/.fedora-packages.tsv"
     echo "   firmware: $(ls "$FWDL" | wc -l) signed fedora $_kfc packages, $(du -sh "$KSTAGE/usr/lib/firmware" | cut -f1)"
