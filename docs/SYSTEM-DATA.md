@@ -8,12 +8,35 @@ hundreds of mounts.
 Status: **being built.** Each part is its own P0 issue; this page is the shape
 they build against.
 
-## The volume(s)
+## Classes: system, partner, customer
+
+Owner, 2026-10-08: what is ours and what is the customer's must stay apart,
+because a demote takes the customer's away and keeps ours. The design's terms
+are **system** (ours), **partner** (stormblock pallet kind `vendor`) and
+**customer** (pallet kind `user`). Each class is **its own partition**, holding
+its own app data and app config, not a mark on files in one tree, so a demote
+or reset clears whole classes rather than filtering file by file
+(stormblock#356):
+
+| event | system | partner, customer |
+|---|---|---|
+| install | kept | kept |
+| demote / reset | kept: the node stays debuggable and its hardware record follows it | cleared |
+| factory wipe | an explicit, separate step | cleared |
+
+What a customer wants launched (`config/apps/`, their App definitions, #448)
+lives in the customer class, so a reinstalled node brings its customer's apps
+back on its own. App data and launch config are Kubernetes objects (CRDs), with
+stormconsole as their UI.
+
+## The system class: `system-data`
 
 One kept volume, `system-data`, in the data half (more volumes when a part
 grows large), made and mounted by stormblock before services start
-(stormblock#355). The services that write a part get it mounted into their
-units (stormcos, once #355 settles the path).
+(stormblock#355; mount point `/system-data`, to be confirmed there). The
+services that write a part get it mounted into their units (stormcos, once
+#355 settles the path). Its paths carry no class prefix: the partition is the
+class.
 
 | path | what | written by |
 |---|---|---|
@@ -35,7 +58,11 @@ refuses an initramfs that cannot read the file (stormcentral#496).
 
 ## Reading it
 
-A history view on the node (CLI and node API, `history/{installs,boots,drives,
-assets}`), so a check like "did the command line fit" is a file read; and
+A history view on the node: `stormpump --boots` on the node, and the node API's
+`history/{installs,boots,drives,assets}` served read-only by stormconsole, so a
+check like "did the command line fit" is a file read. stormpump writes the
+boots as `history/boots/<boot_id>/stormpump.jsonl` (JSON lines: boot header,
+phases with ms, service starts and exits) and `logs/kernel/<boot_id>.log` (every
+kmsg record; the last 32 boots kept). And
 stormcentral pulls it into its asset and performance history for regression
 across installs (stormcentral#566).
