@@ -394,6 +394,11 @@ case " $ONLY " in *" modules "*)
     grep -v '^#' "$fwt" | awk -F'\t' '$2 == "" || $2 ~ /none/' | grep -q . && fail "modules: an unsigned firmware package (#465)"
     [ -d "$OUT/modules/lib/firmware/tigon" ] || [ -d "$OUT/modules/lib/firmware/bnx2x" ] \
         || fail "modules: no NIC firmware (tigon/bnx2x) in the core golden (#465)"
+    # Not the fleet's hardware, so in the optional images, not the core (#465).
+    for d in qcom mellanox; do
+        [ -e "$OUT/modules/lib/firmware/$d" ] && [ ! -L "$OUT/modules/lib/firmware/$d" ] \
+            && fail "modules: firmware/$d is in the core, not the misc image (#465)"
+    done
     echo "   modules: firmware $(du -sh "$OUT/modules/lib/firmware" | cut -f1) from $(grep -vc '^#' "$fwt") signed fedora packages"
     # The split (#254): the core has no GPU, wireless, sound or media drivers,
     # keeps what a server's console needs, and loads on its own: every

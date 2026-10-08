@@ -4656,11 +4656,20 @@ fi
 # composition-time choice this comment used to wish for (stormpump#20).
 # Since #254 every set is built, always: which ones a machine carries is the
 # release's choice (a server release carries `modules` only), not the build's.
-FW_GPU="nvidia amdgpu radeon i915 xe amdnpu"
+# Since the firmware comes from Fedora's packages rather than a host's disk
+# (#465), the whole of linux-firmware arrives, and the core took 445 MB of it.
+# Not the fleet's either, so out to the optional images: qcom (181 MB: SoC,
+# modem, Adreno, audio), mellanox (103 MB: Spectrum *switch* ASICs; ConnectX
+# NICs carry their firmware on the card) and the parts of intel/ that are not a
+# NIC (wireless, Bluetooth, audio, sensor hub, cameras, NPU). intel/ice (the
+# E810's DDP package) stays in the core. An entry may be a subdirectory
+# (`intel/iwlwifi`): the core keeps the rest of its parent.
+FW_GPU="nvidia amdgpu radeon i915 xe amdnpu intel/ivpu intel/vpu"
 FW_MISC="mediatek ath9k_htc ath10k ath11k ath12k ath6k ar3k brcm cypress rtw88
          rtw89 rtlwifi iwlwifi cirrus qca ti-connectivity mrvl libertas mwl8k
          rsi wfx av7110 cpia2 as102 ene-ubox go7007 s2250 s5p-mfc vpu mt76
-         rockchip amlogic sun8i-a83t meson tegra"
+         rockchip amlogic sun8i-a83t meson tegra qcom mellanox
+         intel/iwlwifi intel/ibt intel/avs intel/catpt intel/ish intel/ipu intel/vsc"
 [ -n "${FW_PROFILE:-}" ] && echo "   FW_PROFILE is no longer used (#254): every set is built, the release picks"
 
 # Sized from what goes in: a read-only golden that is mostly free space is slab
@@ -4770,6 +4779,15 @@ if [ -n "$FWSRC" ]; then
         done
         [ -n "$skip" ] && continue
         cp -a "$entry" "$MNT/lib/firmware/"
+        # Listed subdirectories of this one (intel/iwlwifi) go to their
+        # optional image; the core keeps a link to where it mounts.
+        for d in $FW_GPU $FW_MISC; do
+            case "$d" in "$base"/*) ;; *) continue ;; esac
+            [ -e "$MNT/lib/firmware/$d" ] || continue
+            rm -rf "${MNT:?}/lib/firmware/$d"
+            case " $FW_GPU " in *" $d "*) opt="$OPT_GPU" ;; *) opt="$OPT_WIRELESS" ;; esac
+            ln -s "$opt/firmware/$d" "$MNT/lib/firmware/$d"
+        done
     done
 fi
 # The initramfs build reads lib/modules/<kver>/modules.dep from this golden to
@@ -4803,7 +4821,9 @@ opt_golden() {
     mkdir -p "$MNT/modules" "$MNT/firmware"
     [ -d "$MODCORE/extra/$set" ] && cp -a "$MODCORE/extra/$set/." "$MNT/modules/"
     for d in $fw; do
-        [ -e "$FWSRC/$d" ] && cp -a "$FWSRC/$d" "$MNT/firmware/"
+        # A subdirectory entry (intel/iwlwifi) keeps its parent's path, so the
+        # core's link to $OPT/firmware/<entry> resolves.
+        [ -e "$FWSRC/$d" ] && mkdir -p "$MNT/firmware/$(dirname "$d")" && cp -a "$FWSRC/$d" "$MNT/firmware/$(dirname "$d")/"
     done
     echo "   $name: $(find "$MNT/modules" -name '*.ko*' | wc -l) modules, $(du -sh "$MNT" | cut -f1) with firmware"
     seal "$MNT"
