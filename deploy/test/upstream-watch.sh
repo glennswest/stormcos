@@ -18,9 +18,9 @@ set -uo pipefail
 cd "$(dirname "$0")/../.."
 behind=0
 say() { printf '%-18s %-28s %s\n' "$1" "$2" "$3"; }
-gh_latest() {   # owner/repo -> newest vX.Y.Z tag (no pre-releases), by git, not the API (rate-limited)
+gh_latest() {   # owner/repo -> newest vX.Y or vX.Y.Z tag (no pre-releases), by git, not the API (rate-limited)
     timeout 60 git ls-remote --tags --refs "https://github.com/$1" 2>/dev/null \
-        | grep -oE 'refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' | sed 's|refs/tags/||' | sort -V | tail -1
+        | grep -oE 'refs/tags/v[0-9]+\.[0-9]+(\.[0-9]+)?$' | sed 's|refs/tags/||' | sort -V | tail -1
 }
 unknown=0
 # cloud-hypervisor
