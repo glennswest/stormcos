@@ -114,4 +114,7 @@ else
 fi
 
 echo
+echo "Then add its upstream record to the line (#447): upstream=<project>@<tag>"
+echo "commit=<the tag's commit> built-by=<who built the image> notes=<release notes>."
+echo "deploy/test/image-pins.sh refuses a pin without it."
 echo "Commit it, then rebuild:  git add $PINS && git commit"

@@ -34,8 +34,16 @@
 # `deploy/update-golden.sh` selects linux/amd64 itself with skopeo for exactly
 # this reason; it does not ask sbregistry which manifest a tag means.
 #
+# **Where each image came from** (#447, stormcentral#570; owner 2026-10-08):
+# the columns after the tag are the image's upstream record, as key=value:
+#   upstream=<project>@<tag>  commit=<the tag's commit>  built-by=<who built
+#   the image, from that source>  notes=<release notes>
+# so the trace runs image digest -> upstream release -> its commit. The build
+# reads only the first three columns; a pin without its upstream record is
+# refused by deploy/test/image-pins.sh.
+#
 # name              repository                     digest
-cilium              cilium/cilium                  sha256:9d308e3f7f05972b0b0604c40d2b0f08fa2f6a55084fef1e1aaadb469e430639 quay.io/cilium/cilium:v1.20.2
-cilium-operator     cilium/operator-generic        sha256:5bb0f9d871dd7b80461f8e3056896daa51e7d9b70ffe51c3e2126b4c35c02b5e quay.io/cilium/operator-generic:v1.20.2
-busybox             library/busybox                sha256:a34ce92094b7b100a98fbd21411a92825f6827b1bc5f6918c253516c90556998 docker.io/library/busybox:musl
-hubble-relay        cilium/hubble-relay            sha256:48d39e14cb2326c49d1903faed0508feb92ca0ceef9f3a1f1b779ca4c1e51c5d quay.io/cilium/hubble-relay:v1.20.2
+cilium              cilium/cilium                  sha256:9d308e3f7f05972b0b0604c40d2b0f08fa2f6a55084fef1e1aaadb469e430639 quay.io/cilium/cilium:v1.20.2 upstream=cilium@v1.20.2 commit=e0dc92bd6dac33d7ba3b5eace82a0448bbb13aac built-by=cilium-release-ci notes=https://github.com/cilium/cilium/releases/tag/v1.20.2
+cilium-operator     cilium/operator-generic        sha256:5bb0f9d871dd7b80461f8e3056896daa51e7d9b70ffe51c3e2126b4c35c02b5e quay.io/cilium/operator-generic:v1.20.2 upstream=cilium@v1.20.2 commit=e0dc92bd6dac33d7ba3b5eace82a0448bbb13aac built-by=cilium-release-ci notes=https://github.com/cilium/cilium/releases/tag/v1.20.2
+busybox             library/busybox                sha256:a34ce92094b7b100a98fbd21411a92825f6827b1bc5f6918c253516c90556998 docker.io/library/busybox:musl upstream=busybox@1_38_0 commit=fc71374dfccd46448c62947269a35f1420d7ee28 built-by=docker-library/busybox(musl,alpine-3.23.5,2026-05-13) notes=https://busybox.net/news.html
+hubble-relay        cilium/hubble-relay            sha256:48d39e14cb2326c49d1903faed0508feb92ca0ceef9f3a1f1b779ca4c1e51c5d quay.io/cilium/hubble-relay:v1.20.2 upstream=cilium@v1.20.2 commit=e0dc92bd6dac33d7ba3b5eace82a0448bbb13aac built-by=cilium-release-ci notes=https://github.com/cilium/cilium/releases/tag/v1.20.2
