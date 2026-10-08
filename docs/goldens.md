@@ -162,6 +162,17 @@ pallets and slabs, deriving the kernel cmdline mount list from what it actually
 composed. Edition filtering is applied on **every** pass over the spec — a
 missed one shipped a cilium release that claimed a flowsdn golden.
 
+**Firmware comes from Fedora's packages, not a host** (#465). A kernel fetch
+also takes every package built from the `linux-firmware` source package for
+that kernel's release, checks each against the release's key, and extracts it
+beside the kernel. The modules image lists them in
+`lib/firmware/.fedora-packages.tsv` (NEVRA, signature, header sha256). A staged
+build never reads the build host's `/usr/lib/firmware`: build VMs have none,
+and a host's disk traces to nothing. The core keeps the fleet's firmware (NIC,
+storage) at about 63 MB; GPU firmware goes to `gpu`, and wireless, audio,
+media, Qualcomm SoC and Mellanox switch-ASIC firmware to `misc` (`FW_GPU`,
+`FW_MISC`, which may name a subdirectory such as `intel/iwlwifi`).
+
 **The kernel does not move unless asked** (#56). Before writing anything,
 compose reads the kernel this build packs (`build/manifest.tsv`, `kernel
 <uname -r>`) and the kernel of the newest earlier published release (its
@@ -218,7 +229,7 @@ step that failed:
 | `NO_FETCH=1` | do not fetch a kernel or image |
 | `PROFILE` | what boot.d starts: `sno` (default: the control plane and every service but stormipmi), `bastion` (docs/BASTION.md), `storage` (the appliance, `image-storage.toml`, #77), `node` (no control plane or kubelet). Every image carries every golden |
 | `STORMCONSOLE_START=0` | the console is carried but not started |
-| `FW_PROFILE` | `server` (default) ships no GPU/wifi/media firmware; `all` ships it all |
+| `FW_PROFILE` | no longer used (#254): every firmware set is built, and the release picks which it carries |
 | `STAGE_DIR`, `ONLY`, `STAGE_OUT` | a staged build, below |
 | `STAGE_IN` | stage mode: golden inputs the platform mounted (stormd, fedora-base, CLI goldens) |
 | `STORMD_STATIC` | a stormd binary to use instead of compiling one (stage mode: from `STAGE_IN`) |

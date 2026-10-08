@@ -113,7 +113,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Fetch linux-firmware + its resolved requires + iwlwifi-*-firmware for the kernel's release, rpmkeys with its key,
   extract into the kernel tree, .fedora-packages.tsv; FWSRC = $MODROOT/usr/lib/firmware, staged never the host's.
-  Stage check: tsv, signed, tigon/bnx2x. Verify: KERNEL=7.2.9-200.fc44 ONLY="modules gpu misc"; then stage the kernel set.
+  Stage check: tsv, signed, tigon/bnx2x. **Closed 10-08:** PASS at 391df54 on 7.2.9-200.fc44 (32 pkgs; core fw 63M after moving
+  qcom/mellanox/intel non-NIC to misc/gpu). Kernel restage = stormcentral/master's bump (7.2.8 off the mirrors).
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #461 (P2): kernel crash records
 
