@@ -109,6 +109,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #458 (P0): API health at the OS level
+
+- Filed + queued: stormd#49 (P0, probes/states/history/opt-in restart), stormpump#127 (P0, node services + summary, after
+  stormd#49), stormcentral#596 (P1, registry + runs), stormconsole#123 (P1, node view). docs/API-HEALTH.md: the shape and
+  each service's draft probe/budget. stormcos then writes the declarations into the goldens/units. #458 --after stormd#49,
+  stormpump#127.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #456 (P0): app-system-data
 
 - Owner: config + install/boot/drive history + assets + kernel logs in a kept data-half volume; no config on the cmdline.

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-08
+- **docs:** docs/API-HEALTH.md: API health at the OS level (probes, states, kept history, opt-in restart) and each service's draft probe and budget; children stormd#49, stormpump#127, stormcentral#596, stormconsole#123 (#458)
 - **docs:** SYSTEM-DATA.md follows the owner's classes (system, partner, customer as separate partitions; demote clears all but system) and stormpump's boot layout; the history reader is stormconsole#121 (#456)
 - **docs:** docs/SYSTEM-DATA.md: app-system-data, the node's kept record of itself (config, install/boot/drive history, assets, kernel logs), and no config on the kernel command line (#456)
 - **feat:** deploy/test/upstream-watch.sh: each upstream member's pin against upstream's newest release (cloud-hypervisor, cilium, busybox, Fedora's qemu); qemu, cloud-hypervisor and cni-bin registered as components (#447)
