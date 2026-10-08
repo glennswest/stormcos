@@ -116,9 +116,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   notes) | our commit; plus the release it passed in. qemu from Fedora RPMs matching the kernel's Fedora release.
 - Done: cloud-hypervisor (v53.0 static asset, sha 448af3d4, member script, stage check); cni-bin is a blank, staged as
   golden-cni-bin-8bfcbd796885. qemu/chv moved out of the stormd block.
-- Next: qemu (Fedora RPMs: dnf download + rpmkeys + NVR/Koji record; kernel set), busybox (Fedora busybox RPM? or
-  upstream), cilium three (upstream images by digest + tag/commit: stormcos-cilium#23). The image members (busybox,
-  cilium*) are registry-converted, not staged: their provenance record goes with the pin (deploy/pins).
+- **10-08:** qemu traced (83 signed F44 packages, share/qemu-rpms.tsv), goldens qemu/cloud-hypervisor-32de37841d23 (#454,
+  #455); image pins carry upstream=/commit=/built-by=/notes= (image-pins.sh). Asked stormcentral#570: gate reading image
+  records + registry kinds. #447 --after it; then component add + upstream watch per member.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #187: the new forge — blockers re-listed
 
