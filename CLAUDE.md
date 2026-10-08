@@ -112,7 +112,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #182: ip=dhcp and a static boot NIC
 
 - stormblock#229 done (initramfs applies a declared static [network] before DHCP, golden-stormblock-dadd0d33666d).
-  stormcos: BOOT.md "A static boot-NIC address", image specs' ip=dhcp comment. Close.
+  stormcos: BOOT.md "A static boot-NIC address", image specs' ip=dhcp comment. **Closed 10-08** (143642a; guards PASS on a VM).
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #362: API VIP on the masters
 
