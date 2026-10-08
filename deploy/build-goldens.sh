@@ -4377,16 +4377,17 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     for r in "$DL"/*.rpm; do ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ); done
     # The firmware, from the same release's signed packages (#465), never from
     # the build host: a build VM has no /usr/lib/firmware at all, and a host's
-    # disk traces to nothing (#447). linux-firmware, everything it requires (the
-    # per-vendor splits: amd-gpu-firmware, intel-gpu-firmware, …), and the iwlwifi
-    # packages. Verified against the kernel's own release key, extracted into
+    # disk traces to nothing (#447). Every package of the linux-firmware source
+    # package (linux-firmware itself and its per-vendor splits: amd-gpu-firmware,
+    # intel-gpu-firmware, iwlwifi-*-firmware, …). Verified against the kernel's own release key, extracted into
     # the same tree, and listed in usr/lib/firmware/.fedora-packages.tsv.
     FWDL="$BUILD/firmware-rpms.new"; rm -rf "$FWDL"; mkdir -p "$FWDL"
     # shellcheck disable=SC2086
-    FWPKGS=$( { echo linux-firmware
-                dnf $REL $KDNF repoquery --quiet --requires --resolve --qf '%{name}\n' linux-firmware 2>/dev/null
-                dnf $REL $KDNF repoquery --quiet --qf '%{name}\n' 'iwlwifi-*-firmware' 2>/dev/null
-              } | grep -E 'firmware' | sort -u | tr '\n' ' ')
+    # Every package built from the linux-firmware source package: the
+    # per-vendor splits are weak dependencies (Recommends) of linux-firmware in
+    # Fedora 44, so `--requires --resolve` found 4 of them and no GPU firmware.
+    FWPKGS=$(dnf $REL $KDNF repoquery --quiet --latest-limit=1 --qf '%{name} %{sourcerpm}\n' '*firmware*' 2>/dev/null \
+              | awk '$2 ~ /^linux-firmware-[0-9]/ { print $1 }' | sort -u | tr '\n' ' ')
     [ -n "${FWPKGS// /}" ] || { echo "   ERROR: no firmware packages found in the release's repos (#465)" >&2; exit 1; }
     # shellcheck disable=SC2086
     ( cd "$FWDL" && dnf $REL $KDNF download $FWPKGS >"$BUILD/fwdnf.out" 2>&1 ) || {
