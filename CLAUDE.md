@@ -109,6 +109,16 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #447 (P0): every member built from source
+
+- Owner 10-08: every byte traces to a commit; compose gate warns, then refuses. Seven members: qemu, cloud-hypervisor,
+  cni-bin, busybox (100 releases each), cilium, cilium-operator, hubble-relay (52). Each a proper component (registry
+  entry, pinned tag+commit, upstream watch); qemu moves with the kernel (built against its headers, versioned with it).
+- Shape: deploy/upstream-pins.txt (name repo tag commit) + upstream_src (clone at tag, refuse a moved tag) in
+  build-goldens.sh; one recipe per member; provenance `<name>@<commit> (<tag>)`; stage check per member.
+- Order: cloud-hypervisor (Rust, done first: v53.0 9ed824d) -> cni-bin (Go) -> busybox (or stormbox #336) -> qemu
+  (kernel set) -> cilium three. Registry entries (`component add`) and the upstream watch once each recipe passes.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #187: the new forge — blockers re-listed
 
 - Storage settled (owner 10-07, stormraid#18): pve's 4 × 10 TB SAS passed through, stormraid p=1 under stormblock (#238

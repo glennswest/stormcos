@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-08
+- **feat:** cloud-hypervisor is built from source at a pinned tag (v53.0, commit checked) instead of the release download; deploy/upstream-pins.txt and upstream_src() for every upstream member (#447)
 - **docs:** FORGE.md: the new forge gets pve's 4 SAS drives directly with stormraid under stormblock (owner, #238), and lists what #187 waits on
 - **chore:** #69 stormrdp: the image with its tier-0 config (golden-stormrdp-45ef3e54f175) is the one to ship; 11.95's is older
 - **docs:** BOOT.md says how a node's declared static boot-NIC address overrides the release's ip=dhcp in the initramfs (stormblock#229, #182)

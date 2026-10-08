@@ -1,0 +1,10 @@
+# Upstream sources built into release members (#447, stormcentral#570).
+#
+# Every byte in a release traces to a commit (owner, 2026-10-08). A member that
+# is upstream software is built here from source at a pinned tag, and the build
+# refuses a tag whose commit is not the one pinned below: a moved tag is a
+# different source, not the same version. A new upstream release is an issue
+# and a reviewed change to this file, never a silent pull.
+#
+#   name               repository                                            tag      commit
+cloud-hypervisor     https://github.com/cloud-hypervisor/cloud-hypervisor  v53.0    9ed824d6d08df3e96f7d5f50795d9449ac99f431

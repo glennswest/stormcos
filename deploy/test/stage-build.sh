@@ -467,6 +467,19 @@ case " $ONLY " in *" flowsdn "*)
         || fail "flowsdn: no manifests/flowsdn.yaml with the agent DaemonSet and egress: stack (#264)"
     echo "   flowsdn: manifests/flowsdn.yaml, $(grep -c '^kind:' "$fm") objects"
 esac
+# Built from source at its pinned tag (#447): static, the pinned version, and
+# its provenance names the pinned commit.
+case " $ONLY " in *" cloud-hypervisor "*)
+    read -r _ _tag _commit <<< "$(awk '!/^#/ && $1 == "cloud-hypervisor" { print $2, $3, $4 }' deploy/upstream-pins.txt)"
+    b="$OUT/cloud-hypervisor/cloud-hypervisor"
+    [ -x "$b" ] || fail "cloud-hypervisor: no binary in the golden"
+    file "$b" | grep -q 'statically linked\|static-pie linked' || fail "cloud-hypervisor: not static: $(file "$b")"
+    v=$("$b" --version 2>&1 | head -1)
+    grep -q "${_tag#v}" <<< "$v" || fail "cloud-hypervisor: --version says '$v', pinned $_tag"
+    grep -q "cloud-hypervisor@$_commit" <<< "$(awk -F'\t' '$1=="golden" && $2=="cloud-hypervisor" {print $5}' "$STAGE/manifest.tsv")" \
+        || fail "cloud-hypervisor: provenance does not name the pinned commit $_commit"
+    echo "   cloud-hypervisor: from source at $_tag ($_commit), static, '$v'"
+esac
 case " $ONLY " in *" registry-data "*)
     # The node registry's blob store has room for real images (#122): a 4 GiB
     # blank, as kubelet-data, not the 64 MiB that refused every push.
