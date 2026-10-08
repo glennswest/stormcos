@@ -4820,17 +4820,9 @@ fi   # wanted modules, gpu or misc
 # 2026-09-28). Its data golden (1G, below) is headroom on top of the
 # datastore's own bounded growth (fastetcd#14), not the fix for it.
 
-# Every golden built inside this block is named here (deploy/test/only-guards.sh,
-# #216): one that is not is skipped when ONLY names it alone.
-if ! wanted_any qemu cloud-hypervisor fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; then
-    :   # ONLY names none of these
-elif [ "$PROFILE" = storage ]; then
-    echo "== control plane — not in a storage appliance =="
-elif [ ! -x "$STORMD_STATIC" ]; then
-    echo "== control plane — SKIPPED: no stormd at $STORMD_STATIC =="
-    echo "   build it: cd $STORMD_SRC && cargo build $(profile_flag "$STORMD_SRC") --target x86_64-unknown-linux-musl"
-else
-
+# qemu and cloud-hypervisor need no stormd (they run in the node's own mount
+# view, not under a supervisor), so they are built before the control-plane
+# block and are not held by it (#447, as #216 did for fips-base).
 # qemu, for a VM that needs what a microVM has not got.
 #
 # The measurement is the reason this is here rather than assumed impossible:
@@ -5057,6 +5049,18 @@ else
     drop_stale_golden cloud-hypervisor
 fi
 fi   # wanted cloud-hypervisor
+
+# Every golden built inside this block is named here (deploy/test/only-guards.sh,
+# #216): one that is not is skipped when ONLY names it alone.
+if ! wanted_any fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; then
+    :   # ONLY names none of these
+elif [ "$PROFILE" = storage ]; then
+    echo "== control plane — not in a storage appliance =="
+elif [ ! -x "$STORMD_STATIC" ]; then
+    echo "== control plane — SKIPPED: no stormd at $STORMD_STATIC =="
+    echo "   build it: cd $STORMD_SRC && cargo build $(profile_flag "$STORMD_SRC") --target x86_64-unknown-linux-musl"
+else
+
 
 if wanted fastetcd; then
 echo "== fastetcd — the datastore =="

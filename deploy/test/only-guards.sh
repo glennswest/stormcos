@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 python3 - << 'PY'
 import re, sys
 s = open("deploy/build-goldens.sh").read().split("\n")
-start = next(i for i, l in enumerate(s) if l.startswith("if ! wanted_any qemu cloud-hypervisor"))
+start = next(i for i, l in enumerate(s) if l.startswith("if ! wanted_any fastetcd rustkube-apiserver"))
 end = next(i for i in range(start, len(s)) if s[i].startswith("fi   # stormd present"))
 listed = set(s[start].split("wanted_any")[1].split(";")[0].split())
 inside = set()
