@@ -113,7 +113,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - stormcos: kernel-requirements (PSTORE, EFI_VARS_PSTORE, KEXEC_FILE, CRASH_DUMP, PROC_VMCORE), efi_pstore in
   modules-load.d + stage check, SYSTEM-DATA.md crash row. Collection on next boot + opt-in kdump = stormpump (filing).
-  crashkernel= for opt-in vmcore needs cmdline room (#259). Verify: ONLY="modules gpu misc stormpump" KERNEL=7.2.8-200.fc44.
+  crashkernel= for opt-in vmcore needs cmdline room (#259). **Closed 10-08:** "all 11 required options present" on
+  7.2.9-200.fc44 (7.2.8 off the mirrors), ONLY=stormpump PASS. stormpump#128 for the rest. Found #465 (P1): kernel
+  goldens on build VMs ship no firmware (host /usr/lib/firmware absent).
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #459 (P0): blank templates to 16 TiB in the image
 
