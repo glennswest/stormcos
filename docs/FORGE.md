@@ -12,10 +12,20 @@ else is claimed.
 become the site's forge. It is a bastion: one node (sno), or two, acting as
 the master registry and the BMC/IPMI controller. It is optional, and it stays
 a whole stormcos node, running containers and VMs like any other. The first
-one is a stormcos VM on pve, with its data on the new SAS RAID (stormraid,
-RAID1-equivalent, which answers the fsync numbers measured on the md RAID5).
-Every golden is rebuilt into it from source. forge.g8.lo stays up, untouched,
-until the new one has built and booted a release.
+one is a stormcos VM on pve **with pve's 4 × 10 TB SAS drives passed through
+to it directly**, and stormraid under its stormblock (owner, 2026-10-07 on
+stormraid#18, settling #238: not `sas-lvm-thin`, whose md RAID5 does ~7
+fsync/s, and not md RAID10). One format-2 stormraid set, parity 1, internal
+journal (stormraid#42, #43), final before the forge holds data, because that
+data must never need recreating. Releasing the drives from `sas-lvm-thin` is a
+pve host step (the master's). It starts empty: every golden is rebuilt into it
+from source, and forge.g8.lo stays up, untouched, until the new one has four
+releases that passed.
+
+**What it waits on** (#187): stormcentral#416 (build, compose and boot into a
+stormcos forge), stormraid#45 (scan drives without udev) and stormraid#42 (the
+set), stormcos#293 (stormraid on the node, after #259's command-line room),
+and stormcentral#225 (a release swap keeps the node's data).
 
 **One image, and forge is a day-2 fact of a running node, not an install
 choice** (owner, 2026-10-03 and 2026-10-05: "a sno node should have it by

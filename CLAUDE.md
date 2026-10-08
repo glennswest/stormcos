@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #187: the new forge — blockers re-listed
+
+- Storage settled (owner 10-07, stormraid#18): pve's 4 × 10 TB SAS passed through, stormraid p=1 under stormblock (#238
+  closed). FORGE.md updated; title fixed. #187 --after stormcentral#416, stormraid#45, stormraid#42, #293, stormcentral#225.
+  VM, pve drive release, rebuild, cutover = master/stormcentral.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #69: stormrdp shipped; #36 rerun failed blind
 
 - #69: blockers closed (stormcentral#86, #114). golden-stormrdp-45ef3e54f175 has the tier-0 config (sha 08e2f2fb = registry);
