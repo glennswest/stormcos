@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-08
+- **docs:** test/performance crawl since 10-07 22:15Z recorded in the work plan (nothing new filed; Dell diskless numbers on stormblock#344)
 - **feat:** each kernel golden lists every signed package it is made of, the kernel's RPMs and the firmware, with each .rpm's sha256, so it stays traceable after Fedora's mirrors drop them (#447, #465)
 - **fix:** with the full Fedora firmware set, qcom, mellanox (switch ASICs) and Intel's wireless/Bluetooth/audio/camera/NPU firmware move from the core modules image to the optional misc/gpu images; the split takes subdirectories such as intel/iwlwifi (#465)
 - **fix:** kernel goldens take their firmware from the kernel release's signed Fedora firmware packages, listed in lib/firmware/.fedora-packages.tsv, never from the build host (build VMs have none; #465, #447)

@@ -109,6 +109,15 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — test/performance crawl since 10-07 22:15Z
+
+- New samples: pvetest1 11.95 (faster than 11.93 everywhere: apiserver 170→48 s); Dell 11.95/11.96/11.97, all diskless from forge
+  (11.96 +20% apiserver over 11.95 = owner's disk erase between them) → numbers on stormblock#344, not filed. Dell 11.98 (20:56Z) and
+  pvetest1's 10-07 night installs: engine lock stall (volume manager HELD, GET volumes 10–737 s, liveness restarts) = stormblock#364.
+  Test runs: flowsdn node-service-dns/-programmed = flowsdn#292; registry medium flakes fixed by its session (dba4837, c63cae1);
+  stormblock E0597 = #357 (closed); "registry did not list it" = stormcentral#512; dev build 255 = stormcentral#526; rkn medium no log
+  = stormcentral#438. CI: none since 10-07 20:59Z (nana#146). Nothing new filed.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #465 (P1): kernel goldens' firmware from signed packages
 
 - Fetch linux-firmware + its resolved requires + iwlwifi-*-firmware for the kernel's release, rpmkeys with its key,
