@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-08
+- **docs:** docs/SYSTEM-DATA.md: app-system-data, the node's kept record of itself (config, install/boot/drive history, assets, kernel logs), and no config on the kernel command line (#456)
 - **feat:** deploy/test/upstream-watch.sh: each upstream member's pin against upstream's newest release (cloud-hypervisor, cilium, busybox, Fedora's qemu); qemu, cloud-hypervisor and cni-bin registered as components (#447)
 - **feat:** every pinned image names its upstream: deploy/pinned-images.txt gains upstream=<project>@<tag>, commit=, built-by= and notes= (busybox 1.38.0, cilium/operator/hubble-relay v1.20.2); deploy/test/image-pins.sh refuses a pin without it (#447)
 - **feat:** qemu is traced to signed Fedora packages: deploy/members/qemu-provenance.sh writes share/qemu-rpms.tsv into the golden and refuses a file no package owns (#447)

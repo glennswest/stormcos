@@ -109,6 +109,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #456 (P0): app-system-data
+
+- Owner: config + install/boot/drive history + assets + kernel logs in a kept data-half volume; no config on the cmdline.
+  Children (P0, filed by master): stormblock#355 (create/mount system-data, install/boot records), stormpump#122 (boot
+  timeline, kernel log), stormdrive#64 (drive history, assets); stormcos#259 (mounts off the cmdline, after
+  stormcentral#496, in progress). docs/SYSTEM-DATA.md written. stormcos then: mount system-data into the writers'
+  units once #355 names the path. #456 --after them.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #447 (P0): every member built from source
 
 - Owner 10-08 (corrected): NOT from source. Each member: own registry entry + own script (deploy/members/<name>.sh) +
