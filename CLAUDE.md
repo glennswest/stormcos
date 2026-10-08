@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #461 (P2): kernel crash records
+
+- stormcos: kernel-requirements (PSTORE, EFI_VARS_PSTORE, KEXEC_FILE, CRASH_DUMP, PROC_VMCORE), efi_pstore in
+  modules-load.d + stage check, SYSTEM-DATA.md crash row. Collection on next boot + opt-in kdump = stormpump (filing).
+  crashkernel= for opt-in vmcore needs cmdline room (#259). Verify: ONLY="modules gpu misc stormpump" KERNEL=7.2.8-200.fc44.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #459 (P0): blank templates to 16 TiB in the image
 
 - Blocked: stormblock's image build reserves each golden's full size in slots (volume/disk.rs ~965); ladder ≈ 21.3 TiB.

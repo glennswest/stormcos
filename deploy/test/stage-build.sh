@@ -279,6 +279,8 @@ PY
         || fail "stormpump: no mlx4_core -> mlx4_en softdep (#280)"
     golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'mlx4_en' \
         || fail "stormpump: mlx4_en not in modules-load.d (#211)"
+    golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'efi_pstore' \
+        || fail "stormpump: efi_pstore not in modules-load.d (#461)"
     # The engine reviews Kubernetes bearers with its own token from tier-0, and
     # stormdrive and stormstorage read theirs from it (#296).
     sbu=$(golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock)

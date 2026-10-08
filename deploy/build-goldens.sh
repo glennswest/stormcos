@@ -1943,6 +1943,13 @@ mlx4_en
 # how the redirect is done — a declared feature with no module behind it fails
 # on the first policy that uses it, not at boot.
 xt_TPROXY
+
+# pstore's UEFI backend (#461): a kernel panic writes its last dmesg into UEFI
+# variables, the next boot reads it from /sys/fs/pstore, and stormpump keeps it
+# in system-data's crash records. No reserved memory, so it works on every UEFI
+# machine and in OVMF. Fedora builds it as a module; a modalias never asks for
+# it, so it is named here.
+efi_pstore
 xt_socket
 
 # Masquerading — not services.

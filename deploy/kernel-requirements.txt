@@ -16,3 +16,14 @@ CONFIG_INET_DIAG           y|m  flowsdn socket termination
 CONFIG_INET_TCP_DIAG       y|m  flowsdn socket termination (TCP)
 CONFIG_INET_UDP_DIAG       y|m  flowsdn socket termination (UDP)
 CONFIG_INET_DIAG_DESTROY   y    flowsdn socket termination (SOCK_DESTROY)
+
+# Kernel crash records (#461): a panic's last dmesg survives the reboot in
+# pstore, through the UEFI variable backend (no reserved memory, works on every
+# UEFI machine and OVMF), and stormpump collects it on the next boot into
+# system-data. A full vmcore (opt-in) needs kexec_file and the crash-dump
+# kernel side.
+CONFIG_PSTORE              y    pstore: the panic's dmesg kept across the reboot
+CONFIG_EFI_VARS_PSTORE     y|m  pstore's UEFI variable backend (efi_pstore)
+CONFIG_KEXEC_FILE          y    kdump: loading the crash kernel (opt-in vmcore)
+CONFIG_CRASH_DUMP          y    kdump: the crash kernel's side
+CONFIG_PROC_VMCORE         y    kdump: /proc/vmcore in the crash kernel

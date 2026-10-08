@@ -46,6 +46,7 @@ class.
 | `history/drives/` | SMART and health snapshots per drive (by WWN or serial), each counter over time | stormdrive (stormdrive#64) |
 | `assets/` | the hardware inventory each boot: CPU, memory, NICs, controllers, shelves, bays, BMC, and what changed | stormdrive (stormdrive#64) |
 | `logs/kernel/` | each boot's kernel log (kmsg), the last N boots | stormpump (stormpump#122) |
+| `logs/kernel/crash/<boot-id>/` | a kernel panic's record: its last dmesg from pstore (UEFI variables, by default), the kernel n-v-r, release and boot id; a vmcore only when engineering opts a machine in (kdump). Collected on the next boot, recorded in `history/boots/`, aged out like the rest of our debug data (stormcluster#43) | stormpump (#461) |
 
 ## The kernel command line
 
