@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-08
+- **docs:** BOOT.md says how a node's declared static boot-NIC address overrides the release's ip=dhcp in the initramfs (stormblock#229, #182)
+
 ### 2026-10-07
 - **docs:** test/performance crawl since 10-05: filed stormblock#339, #398, rustkube-node#190/#191, nana#146; comments on #372, stormcentral#397/#459, rustkube-node#95
 - **docs:** #362 (API VIP): stormlb already has its capabilities and tier-0 mount; the VIP SAN waits on stormcert#71, stormcluster#21 and stormd#43

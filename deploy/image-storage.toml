@@ -56,6 +56,8 @@ members = [
   # exports the boot volume as /dev/ublkb0 and switch_roots into it — so root is
   # a CoW clone of a golden, not a filesystem that shipped mounted.
   #
+  # ip=dhcp is the default for every node: a node's declared static boot-NIC
+  # address overrides it in the initramfs (stormblock#229, #182; docs/BOOT.md).
   # ip=dhcp because nothing after switch_root configures an interface: PID 1
   # starts containers, and a container on host networking inherits whatever
   # the host has. Without it every service comes up healthy and unreachable.

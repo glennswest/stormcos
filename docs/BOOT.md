@@ -443,6 +443,23 @@ DHCP can carry a pointer: microdns already has `next_server`, `boot_file_efi`,
 
 DHCP keeps the job it is good at: giving the machine an IP.
 
+### A static boot-NIC address
+
+The release's command line says `ip=dhcp`, for every node: it is one string
+for every machine that boots the release, so it cannot carry one node's
+address, and a command line with no `ip=` would leave a local boot with
+loopback only (#182). A node's own declaration wins in the initramfs instead
+(stormblock#229, golden-stormblock-dadd0d33666d on): before the network,
+`/init` reads the node's `stormcos-state` from its local drive
+(`/config/stormcos.toml`, else install-config's `/config/install-node.toml`,
+chosen as stormpump chooses them). A `static` `[network]` on a named port that
+is present and has carrier puts its addresses, gateway, MTU and DNS on
+`stormbr0` with that port enslaved, and sends no DHCP; stormpump then leaves
+the address alone (stormpump#33). A `dhcp` declaration on a named port tries
+that port first. Anything it cannot apply falls back to DHCP and says why on
+the console. `rd.stormblock.declared-net=off` turns the override off for one
+boot.
+
 ### What is still missing
 
 NVMe already carries the identity — every connect presents a **host NQN**, and
