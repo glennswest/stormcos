@@ -481,6 +481,17 @@ case " $ONLY " in *" cloud-hypervisor "*)
     grep -q "cloud-hypervisor@$_commit ($_tag, .*sha256 $_sha" <<< "$_p" || fail "cloud-hypervisor: provenance '$_p' does not name tag, commit and sha256"
     echo "   cloud-hypervisor: $_tag ($_commit), asset sha256 $_sha, '$v'"
 esac
+# qemu is Fedora's build, traced (#447): a package list in the golden, every
+# package signed, and provenance naming the release and the qemu package.
+case " $ONLY " in *" qemu "*)
+    tsv="$OUT/qemu/share/qemu-rpms.tsv"
+    [ -s "$tsv" ] || fail "qemu: no share/qemu-rpms.tsv (#447)"
+    n=$(grep -vc '^#' "$tsv")
+    grep -v '^#' "$tsv" | awk -F'\t' '$2 == "" || $2 == "(none)"' | grep -q . && fail "qemu: an unsigned package in qemu-rpms.tsv"
+    _p=$(awk -F'\t' '$1=="golden" && $2=="qemu" {print $5}' "$STAGE/manifest.tsv")
+    grep -qE '^fedora [0-9]+ qemu-system-x86-core-' <<< "$_p" || fail "qemu: provenance '$_p' does not name the Fedora release and package"
+    echo "   qemu: $_p; $n packages, all signed"
+esac
 case " $ONLY " in *" registry-data "*)
     # The node registry's blob store has room for real images (#122): a 4 GiB
     # blank, as kubelet-data, not the 64 MiB that refused every push.
