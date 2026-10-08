@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-08
+- **fix:** kernel goldens take their firmware from the kernel release's signed Fedora firmware packages, listed in lib/firmware/.fedora-packages.tsv, never from the build host (build VMs have none; #465, #447)
 - **feat:** kernel crash records (#461): the kernel must have pstore (UEFI backend) and kdump (kexec_file, crash dump, /proc/vmcore); efi_pstore loads at boot, so a panic's dmesg survives the reboot
 - **docs:** #459 (blank templates to 16 TiB in the image) waits on stormblock#362: the image build reserves a blank's full size in slots
 - **docs:** docs/API-HEALTH.md: API health at the OS level (probes, states, kept history, opt-in restart) and each service's draft probe and budget; children stormd#49, stormpump#127, stormcentral#596, stormconsole#123 (#458)

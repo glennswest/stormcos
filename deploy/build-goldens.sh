@@ -4375,6 +4375,35 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     rpmkeys --dbpath "$BUILD/kkeys" -K "$DL"/*.rpm | grep -v "digests signatures OK" | grep . && {
         echo "   ERROR: kernel RPMs failed signature verification against $_kkey" >&2; rm -rf "$KSTAGE" "$DL"; exit 1; }
     for r in "$DL"/*.rpm; do ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ); done
+    # The firmware, from the same release's signed packages (#465), never from
+    # the build host: a build VM has no /usr/lib/firmware at all, and a host's
+    # disk traces to nothing (#447). linux-firmware, everything it requires (the
+    # per-vendor splits: amd-gpu-firmware, intel-gpu-firmware, …), and the iwlwifi
+    # packages. Verified against the kernel's own release key, extracted into
+    # the same tree, and listed in usr/lib/firmware/.fedora-packages.tsv.
+    FWDL="$BUILD/firmware-rpms.new"; rm -rf "$FWDL"; mkdir -p "$FWDL"
+    # shellcheck disable=SC2086
+    FWPKGS=$( { echo linux-firmware
+                dnf $REL $KDNF repoquery --quiet --requires --resolve --qf '%{name}\n' linux-firmware 2>/dev/null
+                dnf $REL $KDNF repoquery --quiet --qf '%{name}\n' 'iwlwifi-*-firmware' 2>/dev/null
+              } | grep -E 'firmware' | sort -u | tr '\n' ' ')
+    [ -n "${FWPKGS// /}" ] || { echo "   ERROR: no firmware packages found in the release's repos (#465)" >&2; exit 1; }
+    # shellcheck disable=SC2086
+    ( cd "$FWDL" && dnf $REL $KDNF download $FWPKGS >"$BUILD/fwdnf.out" 2>&1 ) || {
+        tail -15 "$BUILD/fwdnf.out" | sed 's/^/     dnf: /' >&2
+        echo "   ERROR: cannot download the firmware packages: $FWPKGS (#465)" >&2; exit 1; }
+    rpmkeys --dbpath "$BUILD/kkeys" -K "$FWDL"/*.rpm | grep -v "digests signatures OK" | grep . && {
+        echo "   ERROR: firmware RPMs failed signature verification against $_kkey (#465)" >&2; exit 1; }
+    for r in "$FWDL"/*.rpm; do ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ); done
+    mkdir -p "$KSTAGE/usr/lib/firmware"
+    {
+        printf '# fedora %s: the firmware packages this kernel set takes (stormcos#465)\n# NEVRA\tsignature\tsha256-header\tbuild-time\n' "$_kfc"
+        for r in "$FWDL"/*.rpm; do
+            rpm -qp --qf '%{NEVRA}\t%{RSAHEADER:pgpsig}\t%{SHA256HEADER}\t%{BUILDTIME:date}\n' "$r" 2>/dev/null
+        done
+    } > "$KSTAGE/usr/lib/firmware/.fedora-packages.tsv"
+    echo "   firmware: $(ls "$FWDL" | wc -l) signed fedora $_kfc packages, $(du -sh "$KSTAGE/usr/lib/firmware" | cut -f1)"
+    rm -rf "$FWDL"
     # Exactly one tree was asked for; if more than one is here the fetch did
     # not do what it was told, and guessing which to use is how this went
     # wrong before.
@@ -4590,7 +4619,18 @@ if [ ! -d "$MODSRC/kernel" ]; then
     echo "   MISSING: $MODSRC — no modules for kernel $KVER"
     exit 1
 fi
-FWSRC="$(ls -d /usr/lib/firmware /lib/firmware 2>/dev/null | head -1 || true)"
+# The fetched kernel's own firmware tree (#465): Fedora's signed firmware
+# packages for its release, extracted beside it. Only a build on the host's
+# running kernel (KERNEL=running) reads the host's firmware; a staged build
+# never does, because a build VM has none and a host's disk traces to nothing.
+if [ -n "${MODROOT:-}" ] && [ -d "$MODROOT/usr/lib/firmware" ]; then
+    FWSRC="$MODROOT/usr/lib/firmware"
+elif [ -n "$STAGE_DIR" ]; then
+    echo "   ERROR: no fetched firmware at ${MODROOT:-<no kernel tree>}/usr/lib/firmware; a staged kernel golden never takes the host's (#465)" >&2
+    exit 1
+else
+    FWSRC="$(ls -d /usr/lib/firmware /lib/firmware 2>/dev/null | head -1 || true)"
+fi
 
 # Firmware is shipped for the hardware the fleet has, not for the hardware
 # Linux knows about.

@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #465 (P1): kernel goldens' firmware from signed packages
+
+- Fetch linux-firmware + its resolved requires + iwlwifi-*-firmware for the kernel's release, rpmkeys with its key,
+  extract into the kernel tree, .fedora-packages.tsv; FWSRC = $MODROOT/usr/lib/firmware, staged never the host's.
+  Stage check: tsv, signed, tigon/bnx2x. Verify: KERNEL=7.2.9-200.fc44 ONLY="modules gpu misc"; then stage the kernel set.
+
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #461 (P2): kernel crash records
 
 - stormcos: kernel-requirements (PSTORE, EFI_VARS_PSTORE, KEXEC_FILE, CRASH_DUMP, PROC_VMCORE), efi_pstore in

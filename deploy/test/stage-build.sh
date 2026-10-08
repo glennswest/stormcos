@@ -386,6 +386,15 @@ case " $ONLY " in *" modules "*)
         [ -s "$OUT/modules/lib/modules/$kv/$f" ] || fail "modules: no lib/modules/$kv/$f (#246): the initramfs cannot close its driver set"
     done
     grep -qE '/mlx4_en\.ko(\.xz|\.zst)?$' <<< "$ml" || fail "modules: no mlx4_en (#211)"
+    # Firmware from Fedora's signed packages, never the build host's (#465):
+    # the package list, every entry signed, and NIC firmware in the core
+    # (tigon: the tg3 ports on the Dell; bnx2x: Broadcom 10G).
+    fwt="$OUT/modules/lib/firmware/.fedora-packages.tsv"
+    [ -s "$fwt" ] || fail "modules: no lib/firmware/.fedora-packages.tsv: firmware not from fetched packages (#465)"
+    grep -v '^#' "$fwt" | awk -F'\t' '$2 == "" || $2 ~ /none/' | grep -q . && fail "modules: an unsigned firmware package (#465)"
+    [ -d "$OUT/modules/lib/firmware/tigon" ] || [ -d "$OUT/modules/lib/firmware/bnx2x" ] \
+        || fail "modules: no NIC firmware (tigon/bnx2x) in the core golden (#465)"
+    echo "   modules: firmware $(du -sh "$OUT/modules/lib/firmware" | cut -f1) from $(grep -vc '^#' "$fwt") signed fedora packages"
     # The split (#254): the core has no GPU, wireless, sound or media drivers,
     # keeps what a server's console needs, and loads on its own: every
     # dependency of a core module is in the core. The optional sets are links.
