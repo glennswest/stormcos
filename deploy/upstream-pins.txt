@@ -1,10 +1,13 @@
-# Upstream sources built into release members (#447, stormcentral#570).
+# Where every upstream member of a release comes from (#447, stormcentral#570).
 #
-# Every byte in a release traces to a commit (owner, 2026-10-08). A member that
-# is upstream software is built here from source at a pinned tag, and the build
-# refuses a tag whose commit is not the one pinned below: a moved tag is a
-# different source, not the same version. A new upstream release is an issue
-# and a reviewed change to this file, never a silent pull.
+# Owner, 2026-10-08: a member need not be built from source, but the supply
+# chain must know where every binary came from: a Fedora package, an upstream
+# release, or our own commit, plus our build script's commit and the release it
+# passed in. This file is the upstream-release half: the tag, the commit the
+# tag names, the release asset and its sha256. A member's script
+# (deploy/members/<name>.sh) refuses an asset whose sha256 is not the one
+# pinned here. A new upstream release is an issue and a reviewed change to this
+# line, never a silent pull.
 #
-#   name               repository                                            tag      commit
-cloud-hypervisor     https://github.com/cloud-hypervisor/cloud-hypervisor  v53.0    9ed824d6d08df3e96f7d5f50795d9449ac99f431
+# name  tag  commit  asset-url  sha256  release-notes
+cloud-hypervisor  v53.0  9ed824d6d08df3e96f7d5f50795d9449ac99f431  https://github.com/cloud-hypervisor/cloud-hypervisor/releases/download/v53.0/cloud-hypervisor-static  448af3d4e59b22c2987f7df94c213ad40fb53a10d437e42b5ee6c4fce7c29ecc  https://github.com/cloud-hypervisor/cloud-hypervisor/releases/tag/v53.0

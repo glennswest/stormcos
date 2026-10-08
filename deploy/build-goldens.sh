@@ -324,31 +324,6 @@ cargo_profile() { if grep -q '^\[profile\.dist\]' "$1/Cargo.toml" 2>/dev/null; t
 profile_flag() { if [ "$(cargo_profile "$1")" = dist ]; then echo "--profile dist"; else echo "--release"; fi; }
 musl_bin() { echo "$(target_dir "$1")/$MUSL_TRIPLE/$(cargo_profile "$1")/$2"; }
 
-# An upstream source at its pinned tag (#447, deploy/upstream-pins.txt): cloned
-# shallow at the tag, and refused unless the tag resolves to the pinned commit.
-# Prints the checkout's path. Sources are cached by commit, so a rebuild of the
-# same pin fetches nothing.
-UPSTREAM_PINS="${UPSTREAM_PINS:-$(dirname "$0")/upstream-pins.txt}"
-upstream_pin() {   # name -> "repo tag commit"
-    awk -v n="$1" '!/^#/ && $1 == n { print $2, $3, $4 }' "$UPSTREAM_PINS"
-}
-upstream_src() {
-    local name=$1 repo tag commit dir got
-    read -r repo tag commit <<< "$(upstream_pin "$name")"
-    [ -n "$commit" ] || { echo "   $name: not pinned in $UPSTREAM_PINS" >&2; return 1; }
-    dir="${UPSTREAM_CACHE:-${TMPDIR:-/tmp}/upstream}/$name-$commit"
-    if [ ! -d "$dir/.git" ]; then
-        rm -rf "$dir"
-        git clone -q --depth 1 --branch "$tag" "$repo" "$dir" >&2 || { echo "   $name: cannot fetch $repo $tag" >&2; return 1; }
-    fi
-    got=$(git -C "$dir" rev-parse HEAD)
-    if [ "$got" != "$commit" ]; then
-        echo "   $name: $repo tag $tag is $got, pinned $commit — refusing a moved tag" >&2
-        return 1
-    fi
-    echo "$dir"
-}
-
 # The build manifest: what every artefact actually is, at every level.
 #
 # Written because a build reporting a commit says what the *source* was, not
@@ -5022,32 +4997,31 @@ fi
 # silently downgraded — a VM asking for a screen is refused on the node that
 # has no screen rather than started without one.
 #
-# Built here from source (#447, stormcentral#570): the upstream tag pinned in
-# deploy/upstream-pins.txt, its commit checked, `cargo build --locked` for
-# musl, so the binary traces to a commit like every other member. It used to be
-# the `cloud-hypervisor-static` release download, which traced to nothing.
-# Upstream's static build is this same musl target with the default features.
+# Upstream's static release binary, as pinned (#447, stormcentral#570; owner
+# 2026-10-08: not rebuilt from source, but traced): deploy/members/
+# cloud-hypervisor.sh fetches the pinned asset, refuses any other sha256, and
+# writes the provenance (tag, the tag's commit, asset, sha256, release notes).
 if wanted cloud-hypervisor; then
-read -r _ CHV_VERSION CHV_COMMIT <<< "$(upstream_pin cloud-hypervisor)"
-echo "== cloud-hypervisor $CHV_VERSION ($CHV_COMMIT) — the VMM, from source =="
-if CHV_SRC=$(upstream_src cloud-hypervisor) \
-   && ( cd "$CHV_SRC" && cargo build --release --quiet --locked --target "$MUSL_TRIPLE" --bin cloud-hypervisor ); then
-CHV_BIN="$(target_dir "$CHV_SRC")/$MUSL_TRIPLE/release/cloud-hypervisor"
-GOLDEN_KEY="chv $CHV_COMMIT $(sha256sum "$CHV_BIN" | cut -d' ' -f1)@$(recipe_at $LINENO)"
+echo "== cloud-hypervisor — the VMM, upstream's release as pinned =="
+CHV_OUT=$(mktemp -d)
+if "$(dirname "$0")/members/cloud-hypervisor.sh" "$CHV_OUT" "$ASSET_CACHE"; then
+CHV_PROV=$(cat "$CHV_OUT/.provenance")
+GOLDEN_KEY="chv $(sha256sum "$CHV_OUT/cloud-hypervisor" | cut -d' ' -f1)@$(recipe_at $LINENO)"
 if ! golden_unchanged cloud-hypervisor "$GOLDEN_KEY"; then
     CHV_MNT=$(mkfs_golden cloud-hypervisor 32M ro)
-    cp "$CHV_BIN" "$CHV_MNT/cloud-hypervisor"
+    cp "$CHV_OUT/cloud-hypervisor" "$CHV_MNT/cloud-hypervisor"
     chmod 755 "$CHV_MNT/cloud-hypervisor"
-    record_asset binary cloud-hypervisor "$CHV_MNT/cloud-hypervisor" "cloud-hypervisor@$CHV_VERSION ($CHV_COMMIT)"
+    record_asset binary cloud-hypervisor "$CHV_MNT/cloud-hypervisor" "$CHV_PROV"
     seal "$CHV_MNT"
-    golden_source cloud-hypervisor "cloud-hypervisor@$CHV_COMMIT ($CHV_VERSION)"
+    golden_source cloud-hypervisor "$CHV_PROV"
 stamp_golden cloud-hypervisor "$GOLDEN_KEY"
 report cloud-hypervisor
 fi
 else
-    echo "   MISSING: cloud-hypervisor $CHV_VERSION did not build from source — VMs will not start"
+    echo "   MISSING: cloud-hypervisor as pinned — VMs will not start"
     drop_stale_golden cloud-hypervisor
 fi
+rm -rf "$CHV_OUT"
 fi   # wanted cloud-hypervisor
 
 # Every golden built inside this block is named here (deploy/test/only-guards.sh,

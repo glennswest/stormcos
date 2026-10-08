@@ -467,18 +467,19 @@ case " $ONLY " in *" flowsdn "*)
         || fail "flowsdn: no manifests/flowsdn.yaml with the agent DaemonSet and egress: stack (#264)"
     echo "   flowsdn: manifests/flowsdn.yaml, $(grep -c '^kind:' "$fm") objects"
 esac
-# Built from source at its pinned tag (#447): static, the pinned version, and
-# its provenance names the pinned commit.
+# Upstream's release binary as pinned (#447): static, the pinned version, the
+# pinned sha256, and provenance naming tag, commit and sha256.
 case " $ONLY " in *" cloud-hypervisor "*)
-    read -r _ _tag _commit <<< "$(awk '!/^#/ && $1 == "cloud-hypervisor" { print $2, $3, $4 }' deploy/upstream-pins.txt)"
+    read -r _tag _commit _url _sha _ <<< "$(awk '!/^#/ && $1 == "cloud-hypervisor" { print $2, $3, $4, $5, $6 }' deploy/upstream-pins.txt)"
     b="$OUT/cloud-hypervisor/cloud-hypervisor"
     [ -x "$b" ] || fail "cloud-hypervisor: no binary in the golden"
+    [ "$(sha256sum "$b" | cut -d' ' -f1)" = "$_sha" ] || fail "cloud-hypervisor: binary is not the pinned asset $_sha"
     file "$b" | grep -q 'statically linked\|static-pie linked' || fail "cloud-hypervisor: not static: $(file "$b")"
     v=$("$b" --version 2>&1 | head -1)
     grep -q "${_tag#v}" <<< "$v" || fail "cloud-hypervisor: --version says '$v', pinned $_tag"
-    grep -q "cloud-hypervisor@$_commit" <<< "$(awk -F'\t' '$1=="golden" && $2=="cloud-hypervisor" {print $5}' "$STAGE/manifest.tsv")" \
-        || fail "cloud-hypervisor: provenance does not name the pinned commit $_commit"
-    echo "   cloud-hypervisor: from source at $_tag ($_commit), static, '$v'"
+    _p=$(awk -F'\t' '$1=="golden" && $2=="cloud-hypervisor" {print $5}' "$STAGE/manifest.tsv")
+    grep -q "cloud-hypervisor@$_commit ($_tag, .*sha256 $_sha" <<< "$_p" || fail "cloud-hypervisor: provenance '$_p' does not name tag, commit and sha256"
+    echo "   cloud-hypervisor: $_tag ($_commit), asset sha256 $_sha, '$v'"
 esac
 case " $ONLY " in *" registry-data "*)
     # The node registry's blob store has room for real images (#122): a 4 GiB

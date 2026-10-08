@@ -111,13 +111,14 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #447 (P0): every member built from source
 
-- Owner 10-08: every byte traces to a commit; compose gate warns, then refuses. Seven members: qemu, cloud-hypervisor,
-  cni-bin, busybox (100 releases each), cilium, cilium-operator, hubble-relay (52). Each a proper component (registry
-  entry, pinned tag+commit, upstream watch); qemu moves with the kernel (built against its headers, versioned with it).
-- Shape: deploy/upstream-pins.txt (name repo tag commit) + upstream_src (clone at tag, refuse a moved tag) in
-  build-goldens.sh; one recipe per member; provenance `<name>@<commit> (<tag>)`; stage check per member.
-- Order: cloud-hypervisor (Rust, done first: v53.0 9ed824d) -> cni-bin (Go) -> busybox (or stormbox #336) -> qemu
-  (kernel set) -> cilium three. Registry entries (`component add`) and the upstream watch once each recipe passes.
+- Owner 10-08 (corrected): NOT from source. Each member: own registry entry + own script (deploy/members/<name>.sh) +
+  a recorded source: Fedora package (NVR, Koji id, sig key, sha256) | upstream release (tag, commit, asset URL, sha256,
+  notes) | our commit; plus the release it passed in. qemu from Fedora RPMs matching the kernel's Fedora release.
+- Done: cloud-hypervisor (v53.0 static asset, sha 448af3d4, member script, stage check); cni-bin is a blank, staged as
+  golden-cni-bin-8bfcbd796885. qemu/chv moved out of the stormd block.
+- Next: qemu (Fedora RPMs: dnf download + rpmkeys + NVR/Koji record; kernel set), busybox (Fedora busybox RPM? or
+  upstream), cilium three (upstream images by digest + tag/commit: stormcos-cilium#23). The image members (busybox,
+  cilium*) are registry-converted, not staged: their provenance record goes with the pin (deploy/pins).
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #187: the new forge — blockers re-listed
 
