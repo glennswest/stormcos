@@ -109,6 +109,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #69: stormrdp shipped; #36 rerun failed blind
+
+- #69: blockers closed (stormcentral#86, #114). golden-stormrdp-45ef3e54f175 has the tier-0 config (sha 08e2f2fb = registry);
+  11.95 carries 078d7797707e (old /var/lib/stormrdp paths: cluster login fails). Up on pvetest1 (:3389/:8443, stormd ok).
+  `shipped` against 45ef3e54f175 (#340); master told.
+- #36: rustkube-node medium on pvetest1 (17983aa5e3): claims 1Mi–4Gi made/bound/reclaimed, test exit 1 after 27 min, Job
+  retried; runner kept no log -> stormcentral#438 raised to P1. #36 --after #438, #537.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #182: ip=dhcp and a static boot NIC
 
 - stormblock#229 done (initramfs applies a declared static [network] before DHCP, golden-stormblock-dadd0d33666d).

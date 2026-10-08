@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-08
+- **chore:** #69 stormrdp: the image with its tier-0 config (golden-stormrdp-45ef3e54f175) is the one to ship; 11.95's is older
 - **docs:** BOOT.md says how a node's declared static boot-NIC address overrides the release's ip=dhcp in the initramfs (stormblock#229, #182)
 
 ### 2026-10-07
