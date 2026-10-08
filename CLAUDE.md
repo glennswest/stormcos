@@ -109,6 +109,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #459 (P0): blank templates to 16 TiB in the image
+
+- Blocked: stormblock's image build reserves each golden's full size in slots (volume/disk.rs ~965); ladder ≈ 21.3 TiB.
+  Filed stormblock#362 (P0, thin placement of blanks). Then: build-goldens ladder 1M..16T, image.toml data_slab entries,
+  SBREGISTRY_PVC_SIZES, slab-fits.sh by allocated size, stage check (formatter must be in-core/lazy), STORAGE.md. --after #362.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #458 (P0): API health at the OS level
 
 - Filed + queued: stormd#49 (P0, probes/states/history/opt-in restart), stormpump#127 (P0, node services + summary, after

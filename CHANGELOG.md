@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-08
+- **docs:** #459 (blank templates to 16 TiB in the image) waits on stormblock#362: the image build reserves a blank's full size in slots
 - **docs:** docs/API-HEALTH.md: API health at the OS level (probes, states, kept history, opt-in restart) and each service's draft probe and budget; children stormd#49, stormpump#127, stormcentral#596, stormconsole#123 (#458)
 - **docs:** SYSTEM-DATA.md follows the owner's classes (system, partner, customer as separate partitions; demote clears all but system) and stormpump's boot layout; the history reader is stormconsole#121 (#456)
 - **docs:** docs/SYSTEM-DATA.md: app-system-data, the node's kept record of itself (config, install/boot/drive history, assets, kernel logs), and no config on the kernel command line (#456)
