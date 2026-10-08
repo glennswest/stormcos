@@ -497,6 +497,9 @@ case " $ONLY " in *" cloud-hypervisor "*)
     grep -q "${_tag#v}" <<< "$v" || fail "cloud-hypervisor: --version says '$v', pinned $_tag"
     _p=$(awk -F'\t' '$1=="golden" && $2=="cloud-hypervisor" {print $5}' "$STAGE/manifest.tsv")
     grep -q "cloud-hypervisor@$_commit ($_tag, .*sha256 $_sha" <<< "$_p" || fail "cloud-hypervisor: provenance '$_p' does not name tag, commit and sha256"
+    # The row stormcentral's supply-chain gate reads (#447).
+    grep -P "^source\tcloud-hypervisor\tupstream\t" "$STAGE/manifest.tsv" | grep -q "project=cloud-hypervisor;tag=$_tag;commit=$_commit;url=.*;sha256=$_sha" \
+        || fail "cloud-hypervisor: no complete upstream source row for the gate (#447)"
     echo "   cloud-hypervisor: $_tag ($_commit), asset sha256 $_sha, '$v'"
 esac
 # qemu is Fedora's build, traced (#447): a package list in the golden, every
@@ -508,6 +511,13 @@ case " $ONLY " in *" qemu "*)
     grep -v '^#' "$tsv" | awk -F'\t' '$2 == "" || $2 == "(none)"' | grep -q . && fail "qemu: an unsigned package in qemu-rpms.tsv"
     _p=$(awk -F'\t' '$1=="golden" && $2=="qemu" {print $5}' "$STAGE/manifest.tsv")
     grep -qE '^fedora [0-9]+ qemu-system-x86-core-' <<< "$_p" || fail "qemu: provenance '$_p' does not name the Fedora release and package"
+    # One fedora source row per package for the gate (#447): release, nvr, key,
+    # koji and the .rpm's sha256, all present.
+    rows=$(grep -cP "^source\tqemu\tfedora\t" "$STAGE/manifest.tsv")
+    [ "$rows" = "$n" ] || fail "qemu: $rows fedora source rows for $n packages (#447)"
+    grep -P "^source\tqemu\tfedora\t" "$STAGE/manifest.tsv" | cut -f4 \
+        | grep -vE '^release=[0-9]+;nvr=[^;]+;key=[0-9a-f]+;koji=[^;]+;sha256=[0-9a-f]{64}$' | grep -q . \
+        && fail "qemu: a fedora source row is incomplete (#447)"
     echo "   qemu: $_p; $n packages, all signed"
 esac
 case " $ONLY " in *" registry-data "*)

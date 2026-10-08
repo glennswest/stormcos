@@ -396,6 +396,15 @@ record_pin() {
     printf 'gitdep\t%s/%s\t%s\t0\t%s@%s\n' "$1" "$2" "$3" "$2" "$3" >> "$MANIFEST"
 }
 
+# A declared source of a golden's content (#447, stormcentral#570): one row
+#   source <TAB> <golden> <TAB> fedora|upstream|ours <TAB> k=v;k=v
+# that stormcentral's supply-chain gate reads. fedora needs release, nvr, key,
+# sha256 and koji (or bodhi); upstream needs project, tag, commit, url, sha256;
+# ours needs repo and commit.
+golden_origin() {
+    printf 'source\t%s\t%s\t%s\n' "$1" "$2" "$3" >> "$MANIFEST"
+}
+
 record_asset() {
     local kind="$1" name="$2" path="$3" prov="${4:-}"
     [ -f "$path" ] || return 0
@@ -5050,8 +5059,12 @@ if ! golden_unchanged qemu "$GOLDEN_KEY"; then
     QEMU_PROV=$("$(dirname "$0")/members/qemu-provenance.sh" "$QEMU_MNT" "$QEMU_BIN") || {
         echo "   MISSING: qemu has files with no package trace (#447)"; umount "$QEMU_MNT" 2>/dev/null; drop_stale_golden qemu; exit 1; }
     echo "   qemu: $QEMU_PROV"
+    cp "$QEMU_MNT/share/qemu-origins.tsv" "$BUILD/qemu-origins.tsv" 2>/dev/null || true
     seal "$QEMU_MNT"
     golden_source qemu "$QEMU_PROV"
+    # One fedora source row per package (#447): qemu-provenance.sh wrote them.
+    [ -s "$BUILD/qemu-origins.tsv" ] || { echo "   ERROR: qemu: no origins (#447)" >&2; exit 1; }
+    while IFS= read -r _o; do golden_origin qemu fedora "$_o"; done < "$BUILD/qemu-origins.tsv"
 stamp_golden qemu "$GOLDEN_KEY" "$QEMU_PROV"
 report qemu
 fi
@@ -5093,6 +5106,8 @@ if ! golden_unchanged cloud-hypervisor "$GOLDEN_KEY"; then
     record_asset binary cloud-hypervisor "$CHV_MNT/cloud-hypervisor" "$CHV_PROV"
     seal "$CHV_MNT"
     golden_source cloud-hypervisor "$CHV_PROV"
+    read -r _ _chvtag _chvcommit _chvurl _chvsha _ <<< "$(awk '!/^#/ && $1 == "cloud-hypervisor"' "$(dirname "$0")/upstream-pins.txt")"
+    golden_origin cloud-hypervisor upstream "project=cloud-hypervisor;tag=$_chvtag;commit=$_chvcommit;url=$_chvurl;sha256=$_chvsha"
 stamp_golden cloud-hypervisor "$GOLDEN_KEY" "$CHV_PROV"
 report cloud-hypervisor
 fi

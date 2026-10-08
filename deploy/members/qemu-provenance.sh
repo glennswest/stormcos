@@ -11,6 +11,8 @@
 # modules' libraries, the loader, the modules, the firmware and ROMs), maps
 # each to its owning package, and writes <golden-dir>/share/qemu-rpms.tsv:
 #   NEVRA  signature  sha256-header  build-time  files
+# It also writes <golden-dir>/share/qemu-origins.tsv, one
+# release=;nvr=;key=;koji=;sha256= line per package for stormcentral's gate.
 # It refuses (exit 1) if any file belongs to no package or any package is
 # unsigned: a file with no package is a byte with no trace. On success it
 # prints one provenance line:
@@ -70,5 +72,28 @@ if [ ${#unsigned[@]} -gt 0 ]; then
     echo "qemu: unsigned package(s): ${unsigned[*]}" >&2
     exit 1
 fi
+# One origin per package for stormcentral's supply-chain gate (#447):
+#   release=;nvr=;key=;koji=;sha256=
+# key: the signing key id; koji: the Koji build, named by its source RPM;
+# sha256: the .rpm file's own, from the repos' copy of exactly this NEVRA, which
+# must carry the installed package's header digest (else it is not the same
+# package and nothing is recorded).
+dl="${TMPDIR:-/tmp}/qemu-rpms.$$"; mkdir -p "$dl/c" "$dl/l" "$dl/p" "$dl/r"
+dnfo="--setopt=cachedir=$dl/c --setopt=logdir=$dl/l --setopt=persistdir=$dl/p --setopt=countme=0"
+# shellcheck disable=SC2086
+( cd "$dl/r" && dnf -q $dnfo download $(printf '%s\n' "${!pkgfiles[@]}") > "$dl/dnf.out" 2>&1 ) || {
+    echo "qemu: cannot download the installed packages to record their sha256:" >&2; tail -5 "$dl/dnf.out" >&2; exit 1; }
+: > "$g/share/qemu-origins.tsv"
+for p in $(printf '%s\n' "${!pkgfiles[@]}" | sort); do
+    f=$(ls "$dl/r/$p.rpm" 2>/dev/null || ls "$dl/r/${p#*:}.rpm" 2>/dev/null || true)
+    [ -z "$f" ] && f=$(ls "$dl"/r/*.rpm | while read -r r; do [ "$(rpm -qp --qf '%{NEVRA}' "$r" 2>/dev/null)" = "$p" ] && echo "$r"; done | head -1)
+    [ -n "$f" ] || { echo "qemu: $p: not downloaded" >&2; exit 1; }
+    [ "$(rpm -qp --qf '%{SHA256HEADER}' "$f")" = "$(rpm -q --qf '%{SHA256HEADER}' "$p")" ] \
+        || { echo "qemu: $p: the repos' copy is not the installed package" >&2; exit 1; }
+    key=$(rpm -q --qf '%{RSAHEADER:pgpsig}' "$p" | grep -o 'Key ID [0-9a-f]*' | awk '{print $3}')
+    printf 'release=%s;nvr=%s;key=%s;koji=%s;sha256=%s\n' "$rel" "$p" "${key:-?}" \
+        "$(rpm -q --qf '%{SOURCERPM}' "$p" | sed 's/\.src\.rpm$//')" "$(sha256sum "$f" | cut -d' ' -f1)" >> "$g/share/qemu-origins.tsv"
+done
+rm -rf "$dl"
 core=$(rpm -qf --qf '%{NEVRA}\n' "$bin" | head -1)
 echo "fedora $rel $core (+$(( ${#pkgfiles[@]} - 1 )) signed packages, share/qemu-rpms.tsv)"
