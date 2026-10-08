@@ -4820,7 +4820,7 @@ QEMU_BIN="${QEMU_BIN:-/usr/bin/qemu-system-x86_64}"
 if ! wanted qemu; then
     :
 elif [ -x "$QEMU_BIN" ]; then
-GOLDEN_KEY="qemu $(sha256sum "$QEMU_BIN" | cut -d' ' -f1) mods $(cat /usr/lib64/qemu/*.so /usr/share/seavgabios/*.bin 2>/dev/null | sha256sum | cut -c1-16) fedora $FEDORA_RELEASE@$(recipe_at $LINENO)"
+GOLDEN_KEY="qemu $(sha256sum "$QEMU_BIN" | cut -d' ' -f1) mods $(cat /usr/lib64/qemu/*.so /usr/share/seavgabios/*.bin 2>/dev/null | sha256sum | cut -c1-16) fedora $(. /etc/os-release && echo "$VERSION_ID")@$(recipe_at $LINENO)"
 if ! golden_unchanged qemu "$GOLDEN_KEY"; then
     QEMU_MNT=$(mkfs_golden qemu 112M ro)
     mkdir -p "$QEMU_MNT/usr/bin" "$QEMU_MNT/lib64" "$QEMU_MNT/share/qemu" "$QEMU_MNT/share/edk2"
@@ -4978,7 +4978,7 @@ if ! golden_unchanged qemu "$GOLDEN_KEY"; then
     echo "   qemu: $QEMU_PROV"
     seal "$QEMU_MNT"
     golden_source qemu "$QEMU_PROV"
-stamp_golden qemu "$GOLDEN_KEY"
+stamp_golden qemu "$GOLDEN_KEY" "$QEMU_PROV"
 report qemu
 fi
 else
@@ -5019,7 +5019,7 @@ if ! golden_unchanged cloud-hypervisor "$GOLDEN_KEY"; then
     record_asset binary cloud-hypervisor "$CHV_MNT/cloud-hypervisor" "$CHV_PROV"
     seal "$CHV_MNT"
     golden_source cloud-hypervisor "$CHV_PROV"
-stamp_golden cloud-hypervisor "$GOLDEN_KEY"
+stamp_golden cloud-hypervisor "$GOLDEN_KEY" "$CHV_PROV"
 report cloud-hypervisor
 fi
 else
