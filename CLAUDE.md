@@ -118,7 +118,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   golden-cni-bin-8bfcbd796885. qemu/chv moved out of the stormd block.
 - **10-08:** qemu traced (83 signed F44 packages, share/qemu-rpms.tsv), goldens qemu/cloud-hypervisor-32de37841d23 (#454,
   #455); image pins carry upstream=/commit=/built-by=/notes= (image-pins.sh). Asked stormcentral#570: gate reading image
-  records + registry kinds. #447 --after it; then component add + upstream watch per member.
+  records + registry kinds. #570 closed unanswered -> stormcentral#579 (P0). Registered qemu, cloud-hypervisor, cni-bin
+  (special, repo stormcos); upstream-watch.sh added. #447 --after #579 (image members' gate + kind).
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #187: the new forge — blockers re-listed
 
