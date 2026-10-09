@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #276 (P2): optional kernel images — owner chose (A), only when asked
+
+- stormcos-manifest [kernel] optional (gpu|misc, golden(), mount()) + test, example config, docs (7238040; VM build/test/clippy
+  PASS). Filed stormblock#383 (pull from forge), stormpump#145 (mount, after #383), stormcluster#47 (offer + ask). #276 --after
+  them; laptop image waits for a laptop edition; flow-over compare waits on stormcentral#363.
+
 ### 2026-10-09 — #241 (P2): no shared engine token — owner chose (A)
 
 - Filed stormblock#382 (SA bearer for ordinary verbs; destructive reviewed with a verb only storage-admin holds),
