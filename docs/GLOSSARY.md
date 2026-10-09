@@ -36,7 +36,7 @@ Engineering documents in this repo (`goldens.md`, `ADDING-A-COMPONENT.md`,
 `RUNTIME.md`, `ARCHITECTURE.md`, `BOOT.md`, `FORGE.md`, …) describe the
 mechanism and use the right-hand words. `deploy/test/user-words.sh` keeps the
 left-hand words in the user-facing ones (the README's overview, `CLUSTER.md`,
-`storage-story.md`, `INSTALL-CONFIG.md`, `NETWORK-TYPE.md`).
+`storage-story.md`, `INSTALL-CONFIG.md`, `NETWORK-TYPE.md`, `presentation.md`).
 
 Elsewhere: stormcentral#370 (its UI, CLI and release notes), stormconsole#70
 (done) and #79, stormblock-registry#65 (registry metadata parity with

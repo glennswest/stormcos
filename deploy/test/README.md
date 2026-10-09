@@ -54,14 +54,14 @@ mounted filesystem on the node.
 | file | what it proves |
 |---|---|
 | `check-sc-login.sh` | the fedora login's `/etc/profile.d/sc.sh` (#60), extracted from `build-goldens.sh`: no config without a token, a malformed token refused, context `node` written 0600 when the token exists, and an existing config never rewritten. Runs anywhere: `sc-build deploy/test/check-sc-login.sh` |
-| `stage-build.sh` | staged goldens build as stormbuild; every engine consumer's unit mounts the token (#58, #104) |
+| `stage-build.sh` | goldens build the way stormcentral stages them (it plays the platform's `@@NEED` mounts in its own user namespace, no root), then each staged golden is checked: units, mounts, start lines, certificate mints, manifests, build-manifest rows. `ONLY=`, `PROFILE=sno\|storage\|bastion`, `EDITION=cilium\|flowsdn`, `KERNEL=` choose what (#58, #184) |
 | `service-configs.sh` | stormconsole's and stormstorage's configs name the engine token in the table each one reads (#94) |
-| `check-metrics.sh` | every metrics endpoint a node should serve answers with Prometheus samples; gaps name their issue (#64, docs/METRICS.md) |
+| `check-metrics.sh` | every metrics endpoint a node should serve answers with Prometheus samples; gaps name their issue (#64, docs/METRICS.md). A report on a node: run it with `SC_BUILD_NO_ISSUE=1` (#281) |
 | `ironprom-node.sh` | ironprom accepts the node's scrape config, and (with `NODE`) the jobs that serve today are up through it (#64) |
 | `boot-ok.sh` | `deploy/node/boot-ok.sh` marks the booted pallet successful after the health gate, against a stand-in engine; six cases (#130) |
 | `timesync.sh` | `deploy/node/timesync.sh` against a stub busybox: the build-date floor, the DHCP-then-fixed servers, the RTC written back on each ntpd hook (#213) |
-| `user-words.sh` | the user-facing docs (README overview, CLUSTER, storage-story, INSTALL-CONFIG, NETWORK-TYPE) say image/container, never golden/CoW outside code spans (#253) |
-| `storage-rbac.sh` | the `storage-admin` / `storage-viewer` ClusterRoles: admin owns `storage.storm.io`, viewer reads it, neither aggregates, no other role in the release writes it (#250) |
+| `user-words.sh` | the user-facing docs (README overview, CLUSTER, storage-story, INSTALL-CONFIG, NETWORK-TYPE, presentation) say image/container, never golden/CoW outside code spans (#253) |
+| `storage-rbac.sh` | the `storage-admin` / `storage-viewer` ClusterRoles: admin owns `storage.storm.io`, viewer reads it, neither aggregates, no other role in the release writes it except a named node controller over its own kinds, with no delete (#250, #293) |
 | `slab-fits.sh` | every data golden image.toml (and image-storage.toml) puts in `[data_slab]` fits its size: the slab reserves a blank's full size in slots (#122) |
 | `cmdline-fits.sh` | the kernel command line, as compose writes it for each edition, fits in 2047 bytes; each data/logs mount is one a manifest registers; the stormpump root links pallets/data/logs to p/d/l (#236) |
 | `engine-token.sh` | every release script sends the engine's bearer token, against a stand-in engine that requires it (#89) |
@@ -70,6 +70,12 @@ mounted filesystem on the node.
 | `pallet-label.sh` | a kernel pallet is labelled with the kernel it packs, and a disagreeing spec label is refused (#57) |
 | `build-farm.sh` | `deploy/build-farm/buildvm.sh`'s objects, offline (#144) |
 | `check-security.sh` | from off the node (`NODE=`): every listener is TLS and nothing but health answers anonymously; exits 1 on a gap (#81, docs/SECURITY.md) |
+| `storage-tolerations.sh` | every Deployment, DaemonSet and StatefulSet in `deploy/manifests/` tolerates the storage taint `node-role.kubernetes.io/storage:NoSchedule`; known exceptions name their issue (#316) |
+| `locked-builds.sh` | every `cargo build` in `build-goldens.sh` is `--locked` (#181) |
+| `only-guards.sh` | every golden built inside `build-goldens.sh`'s control-plane block is named in its `wanted_any` guard, so `ONLY=<that golden>` alone stages it (#216) |
+| `ublk-orphans.sh` | `deploy/ublk-orphans.sh` against a fake `/sys` and `/proc`: a ublk device no process holds is named with its `ublk del` command; a served one is not (#125) |
+| `image-pins.sh` | every line of `deploy/pinned-images.txt` is a digest with its upstream record: `upstream=`, `commit=`, `built-by=`, `notes=` (#447) |
+| `upstream-watch.sh` | a report: is a traced member (cloud-hypervisor, the cilium images, busybox, qemu) behind its upstream's newest release; exit 1 names each one (#447). Run with `SC_BUILD_NO_ISSUE=1` |
 | `check-boot-starts.py` | every `start` line in stormpump's boot.d names goldens the profile's image spec mounts; run by `stage-build.sh` on the staged stormpump (`PROFILE=storage` for the appliance) (#77) |
 
 ## A reinstall keeps the node's identity (#44)

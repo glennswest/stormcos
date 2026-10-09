@@ -7,8 +7,8 @@ registry, run as a **container** with its own writable layer, and started by
 CRI-O, no package manager on the host, and no installer: a drive that boots a
 release has nothing left to install.
 
-> **Status, 2026-10-02.** Releases are built, composed and published by
-> [stormcentral](https://github.com/glennswest/stormcentral) (11.5x). The test
+> **Status, 2026-10-09.** Releases are built, composed and published by
+> [stormcentral](https://github.com/glennswest/stormcentral) (newest published 11.88, composed to 12.03). The test
 > machines are the Dell R230 `C2NR0Q2` (boots from its own disk since 11.33;
 > data survives a hard power cut), the pve VMs `pvetest1`/`pvetest2` (booting
 > since the FAT16 ESP, #188) and the blades (docs/TESTBED.md). No release has been installed over a running node as an
@@ -41,18 +41,18 @@ boot intent (install / local), and how a machine is keyed are in
 | part | holds |
 |---|---|
 | `[esp]` (64 MiB FAT16, #188) | `BOOTX64.EFI` = stormuefi |
-| pallet `kernel1` (`kind = boot`) | kernel, initramfs, cmdline; labelled with its kernel's version (#57) |
-| pallet `system1` | the images: stormpump, stormblock, registry, fedora, every service, and each service's empty `-logs` volume |
+| pallet `kernel1` (`kind = boot`) | kernel, initramfs, cmdline, and the kernel's core modules and firmware (`modules`); labelled with its kernel's version (#57). A server release carries no `gpu` or `misc` module image (#254) |
+| pallet `system1` | the images: stormpump, stormblock, registry, fedora, busybox, the pod network (cilium, cilium-operator and hubble-relay, or flowsdn, by edition), coredns, `cni-bin`, `pod-logs` (`/var/log/pods`, #231), every service, cloud-hypervisor and qemu, stormpanel, and each service's empty `-logs` volume |
 | pallet `kube1` | the control plane and node agent: fastetcd, rustkube-apiserver/-controller-manager/-scheduler, rustkube-node, and their `-logs` volumes |
 | pallet `data1` | the empty volumes that seed the data slab: every service's `-data`, the state volumes, and the PVC size classes |
 | `[slab]` (system, `rest`) | the containers everything runs in; replaced by an install |
-| `[data_slab]` | state that survives an install: `-data` volumes, tier-0 (`/data/stormcert`), `/state`, fastetcd's data and its backups (`fastetcd-backup`, a volume of its own: a corrupt store restores from it), the kubelet's `/var/lib/kubelet` (`kubelet-data`), PVC size classes |
+| `[data_slab]` (16 GiB, #122) | state that survives an install: `-data` volumes, tier-0 (`/data/stormcert`), `/state`, fastetcd's data and its backups (`fastetcd-backup`, a volume of its own: a corrupt store restores from it), the kubelet's `/var/lib/kubelet` (`kubelet-data`), PVC size classes |
 
 **Every node built from `image.toml` carries every image**; a node's role is
 which of them its boot.d starts. `PROFILE=sno` (the default) starts the control
 plane and every service except stormipmi; `bastion` the fleet manager
 (docs/BASTION.md); `storage` the appliance. stormimds, stormdrive and
-stormcluster start on every profile. The storage appliance's spec,
+stormcluster start on every profile, and stormpanel (the node status panel) on tty8. The control plane's start lines are written on every profile with `roles=sno,master`: stormpump runs them when the node's `[cluster] role` in `/state/config/stormcos.toml` holds (none recorded = sno), and starts or stops them live when stormcluster changes it (#38, #282). The storage appliance's spec,
 `deploy/image-storage.toml`, is a subset (no `kube1`, no service images), while
 its boot.d still starts the control plane and those services (#77). Editions pick the pod network: `EDITION=cilium` (default)
 or `flowsdn`. Choosing it per node instead, at install, is designed in
@@ -68,7 +68,7 @@ ports and health paths of the service components are stormcentral's registry
 |---|---|---|
 | stormblock (engine) | 9090 | management API; bearer token required (stormblock v17), token at `/run/stormblock/engine/api_token` |
 | sbregistry | 5100 | the node's registry: every image, for the kubelet |
-| fastetcd | 2379, 2380 | client, peer |
+| fastetcd | 2379, 2380, 2381 | client (TLS, client certificate required, #146), peer, `/metrics` only (#242) |
 | rustkube-apiserver | 6443 | TLS from the node CA; sno still admits anonymous admin (#76 step 2) |
 | kube-controller-manager / kube-scheduler | 10257 / 10259 | `/healthz` (open), `/metrics` (a bearer the apiserver authorises), HTTPS from node-CA pairs (rustkube#90, #384) |
 | kubelet | 10250 | serving cert from the node CA (#81) |
@@ -82,9 +82,9 @@ ports and health paths of the service components are stormcentral's registry
 | cadvisor | 9096 | `/healthz` |
 | stormipmi | 9097 | optional; on more than one node, one leads by a Lease (stormipmi#3) |
 | vmimages | 9099 | `/healthz` |
-| stormrdp | 3389 (RDP), 8443, 9101 admin | |
+| stormrdp | 3389 (RDP), 8443 (HTTPS: cluster logins, RD Gateway, browser client), 127.0.0.1:9101 admin | |
 | stormimds | 169.254.169.254:80; admin 127.0.0.1:8169 | instance metadata; health `/admin/health` on the admin port |
-| stormlb | 80 | the ingress router |
+| stormlb | 80 | the ingress router; its `*.storm1` certificate is minted (#363), served once stormlb's `[router.tls]` is on (stormlb#21) |
 | hubble-relay | 4245 | `EDITION=cilium`; gRPC, hostNetwork, plaintext (docs/SECURITY.md) |
 | stormcluster | 9102; stormcast 239.255.42.1:5514/udp | the day-2 cluster operator, on every profile (#47, #210); TLS only apart from `/healthz`: reads need a node-CA client certificate, writes the group `stormcluster:nodes` or its token (stormcluster#5) |
 
@@ -94,8 +94,10 @@ The security state of each listener is [docs/SECURITY.md](docs/SECURITY.md).
 
 **PVCs are the built-in `stormblock` StorageClass, the cluster default**: the
 kubelet makes the volume from a pre-formatted empty image on the node's own
-engine and attaches it over ublk, and a PV is bound and reclaimed by it. There is no CSI driver on a node,
-by design (`stormblock-csi` is optional, class `stormblock-csi`, not default).
+engine and attaches it over ublk, and a PV is bound and reclaimed by it. There is no CSI plugin on a node,
+by design: the `stormblock.storm.io` CSIDriver object only names the built-in driver, and the scheduler
+places a claim only where the node's published capacity holds it (#151). `stormblock-csi` is for external
+and pool classes (docs/STORAGE-TIERS.md); the image ships no class for it.
 See [docs/STORAGE.md](docs/STORAGE.md) and [docs/CLUSTER.md](docs/CLUSTER.md).
 
 ## How it is built and released
@@ -112,8 +114,14 @@ afterwards:
 - **special goldens** (stormpump, fedora, the control plane, the kernel
   goldens, blanks): `deploy/build-goldens.sh` in **stage mode**, driven by
   `stormcentral component stage <golden>`;
+- **members we do not build** are traced, not rebuilt (#447): qemu is Fedora's
+  signed packages (`deploy/members/qemu-provenance.sh` records each one),
+  cloud-hypervisor is upstream's static release at the tag and sha256 in
+  `deploy/upstream-pins.txt` (`deploy/members/cloud-hypervisor.sh`), and the
+  pinned container images name their upstream in `deploy/pinned-images.txt`;
 - **a release:** `stormcentral release compose` (the newest release plus picks)
-  and `release publish`, then a test machine installs it.
+  and `release publish`, then a test machine installs it (stormcentral's, the
+  master's).
 
 [docs/goldens.md](docs/goldens.md) is the one authority for this.
 [docs/ADDING-A-COMPONENT.md](docs/ADDING-A-COMPONENT.md) says how a component
@@ -134,6 +142,8 @@ follow stormcentral's test standard (the stormcos system suites are
 | [STORAGE.md](docs/STORAGE.md), [storage-story.md](docs/storage-story.md), [SCALE.md](docs/SCALE.md), [STORAGE-TIERS.md](docs/STORAGE-TIERS.md) | storage, PB/EB scale, and the two storage tiers |
 | [CLUSTER.md](docs/CLUSTER.md), [RUNTIME.md](docs/RUNTIME.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md) | joining (design), the runtime design, the pre-pivot architecture (history) |
 | [SECURITY.md](docs/SECURITY.md), [SECRETS.md](docs/SECRETS.md), [METRICS.md](docs/METRICS.md) | listeners, secrets, metrics |
+| [INSTALL-CONFIG.md](docs/INSTALL-CONFIG.md), [NETWORK-TYPE.md](docs/NETWORK-TYPE.md) | first-boot input to a node; the network type per node (design) |
+| [SYSTEM-DATA.md](docs/SYSTEM-DATA.md), [API-HEALTH.md](docs/API-HEALTH.md) | the node's kept record of itself (#456); API health at the OS level (#458), design |
 | [FORGE.md](docs/FORGE.md), [BASTION.md](docs/BASTION.md), [BUILD-FARM.md](docs/BUILD-FARM.md) | forge, the bastion profile, the build farm |
 | [history](docs/history/2026-08-readme.md) | the 2026-08 image and plan |
 

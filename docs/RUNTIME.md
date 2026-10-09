@@ -10,6 +10,8 @@ goldens and every consumer takes a CoW clone. stormpump's spawn path for the
 machine domains (microVM booted, microVM forked, VM: 3, 4, 5) is built
 (stormpump `docs/VM.md`), and the engine is handed over to the running system
 by `00-stormblock` running `stormblock adopt-ublk` (hazard 2 below).
+The kubelet (rustkube-node) drives stormpump over its ring
+(`--runtime stormpump`), not a CRI socket (decision 6 below).
 **Not built:** a separate stormboot. The other open decisions at the end are
 not made.
 
@@ -128,6 +130,12 @@ source → RPM → container image → stormblock golden → pallet → image
 - **Pallets** group goldens into what an application needs.
 - **Stacking** composes pallets into a bootable image.
 
+*Since (owner, 2026-10-08, #447): a member we do not build is not rebuilt
+from source but traced to a recorded source: Fedora's signed packages (qemu,
+`deploy/members/qemu-provenance.sh`), an upstream release by tag and sha256
+(cloud-hypervisor, `deploy/upstream-pins.txt`), or our own commit. See
+[goldens.md](goldens.md).*
+
 The point of the chain is that the expensive, blocking work happens here, at
 build time, so that `stormpump start` has nothing left to do but clone and exec.
 
@@ -216,7 +224,10 @@ Retiring rspacefs is not a stormcos-local change:
    pre-extracted goldens are how it is met for storage. Worth deciding under
    that framing rather than as an independent driver-support item.
 5. **Whether LXC earns a code path** (above).
-6. **Where the CRI boundary lands** — kubelet conformance is a kept contract,
+6. *Answered since: no CRI on the node. rustkube-node runs with `--runtime
+   stormpump` and talks to stormpump's ring through `/run/stormpump.sock`
+   (`deploy/build-goldens.sh`, the node agent). The note follows as written.*
+   **Where the CRI boundary lands** — kubelet conformance is a kept contract,
    so something must speak CRI. Whether that is a thin adapter in front of
    stormpump, or stormpump speaking CRI natively for domain 2 only, is
    undecided — but stormpump's other four domains have no reason to be

@@ -31,8 +31,10 @@ copied, for each thing that runs it.
   forge) is decided on the running node, day 2, not at install.
 - A node **boots from the network** the first time, then **flows over** onto
   its own disk and boots from that. Data survives a hard power cut.
-- Every component is written in Rust, built from source, and pinned by commit
-  in a release. Nothing is pulled from the internet at runtime.
+- Every component of ours is written in Rust, built from its pinned commit.
+  What is not ours (qemu, cloud-hypervisor, Cilium) is traced to its recorded
+  source: a signed Fedora package or an upstream release (#447). Nothing is
+  pulled from the internet at runtime.
 
 ---
 
@@ -57,6 +59,7 @@ docs/BOOT.md
 
 | unit | what |
 |---|---|
+| `00-timesync` | the clock from NTP early, written back to the RTC |
 | `00-stormblock` | the storage engine (`adopt-ublk`), :9090 |
 | `10-registry` | sbregistry, :5100: every image the kubelet runs |
 | `15-stormcert` | tier-0: the node CA, keys and every certificate and token |
@@ -64,6 +67,7 @@ docs/BOOT.md
 | `30-kube` | fastetcd, apiserver, controller-manager, scheduler (by role), kubelet |
 | `40-services` | stormdrive, stormstorage, stormconsole, cadvisor, stormlb, vmimages, stormvm, stormimds, stormrdp, stormcluster |
 | `50-stormpanel` | the node's status on tty8 |
+| `90-boot-ok` | marks the booted pallet good once the node is healthy |
 
 Each service runs under **stormd**, its in-container init: restarts, liveness
 probes, logs, and a process API on its port + 100.
@@ -80,8 +84,9 @@ probes, logs, and a process API on its port + 100.
 - **stormdrive** finds and watches drives (SMART, wear, enclosures, LEDs, the
   NetApp 520 → 4096 reformat). **stormraid** is the RAID layer.
 - **stormstorage** places volumes across nodes in **pools** chosen by tier
-  (docs/STORAGE-TIERS.md). **stormblock-csi** and the kubelet's built-in
-  driver serve PVCs.
+  (docs/STORAGE-TIERS.md). PVCs are the kubelet's built-in `stormblock` class,
+  made on the node's own engine; **stormblock-csi** serves external and pool
+  classes.
 - **Who may change storage:** `storage-admin` only (docs/SECURITY.md).
 
 ---
@@ -96,7 +101,8 @@ probes, logs, and a process API on its port + 100.
 - **The pod network is a flavor of the release:** `cilium` (the default) or
   `flowsdn` (our own). Each ships its own manifests (docs/NETWORK-TYPE.md).
 - **stormlb** is the ingress router (:80); Cilium's L2 answers for LoadBalancer
-  addresses from install-config's pool. **stormcoredns** is DNS.
+  addresses from install-config's pool once the node writes it (#215,
+  stormpump#100). **stormcoredns** is DNS.
 
 ---
 
@@ -151,7 +157,8 @@ probes, logs, and a process API on its port + 100.
 - **The 72-hour soak** has never run (#50).
 - **The first production node** waits on those gates (#127).
 - **The mount list leaves the kernel command line** (#259), which unblocks the
-  updater (#208), stormoptions (#346) and minismbd (#364).
+  updater (#208), stormoptions (#346), minismbd (#364), sectionsystems (#227)
+  and the stormraid daemon (#293).
 - **Owner decisions open:** multi-NIC and VLANs (#249, #248), bastion (#269),
   the cross-node engine credential (#241), the forge peer (#271).
 

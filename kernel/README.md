@@ -5,6 +5,16 @@
 > (`modules`, `gpu`, `misc`), staged from `KERNEL=<n-v-r>` (e.g.
 > `7.2.8-200.fc44`) by `deploy/build-goldens.sh`; see docs/goldens.md and
 > docs/BOOT.md. The Rocky pin below is kept as the record of that evaluation.
+>
+> What the build checks today: the fetched kernel's own config against
+> `deploy/kernel-requirements.txt` (ublk and io_uring, flowsdn's socket
+> termination, pstore and kdump; `deploy/check-kernel-config.sh`, #266, #461),
+> refused before its `modules` image is made. Its firmware is Fedora's signed
+> linux-firmware packages for the kernel's release, extracted beside it and
+> listed in `usr/lib/firmware/.fedora-packages.tsv`; a staged build never takes
+> the build host's firmware (#465). `modules` is the core set; `gpu` and `misc`
+> (wireless, bluetooth, sound and media) are optional images mounted at `/usr/lib/kernel-gpu`
+> and `/usr/lib/kernel-wireless`, which a server release does not carry (#254).
 
 stormcos ships a RHEL-kABI-compatible kernel from a rebuild project — the
 stable-kABI contract is what lets vendor kmod RPMs built for RHEL (NVIDIA
