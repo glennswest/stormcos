@@ -2281,7 +2281,8 @@ spec    stormblock
   # step with rd.stormblock.mount= by hand, and a list short by one abandons
   # those devices mounted with no server behind them — including this
   # container's own root, which is then unrecoverable. The node's volumes are
-  # named in exactly one place: the kernel command line.
+  # named in exactly one place: /etc/stormblock/mounts, from image.toml's
+  # [mounts] (#259).
   # The API on the node's address, not loopback. A storage engine nothing off
   # the node can reach cannot be asked what is wrong with it, which is the
   # moment someone most wants to ask — and the node's own shell is not a
@@ -2332,6 +2333,11 @@ spec    stormblock
   # The registry tells the engine where that is (SBREGISTRY_ENGINE_BLOB_DIR in
   # 10-registry). Its own name for the volume: 10-registry is parsed later.
   mount     sbreg /srv/registry ro
+  # API health (#458, stormpump#127): a real read under the volume manager's
+  # lock, the one held through a six-minute build on 10-08 (stormblock#358).
+  # PID 1 probes it (http only), says each change once and keeps it in
+  # system-data. Never restarted: that takes every volume with it.
+  api       volumes http://127.0.0.1:9090/api/v1/volumes?limit=1 200 10 token=/run/stormblock/engine/api_token
   argv      /usr/bin/stormblock adopt-ublk --api 0.0.0.0:9090 --data-dir /run/stormblock/engine
 start   stormblock
 UNIT
@@ -2381,6 +2387,11 @@ spec    registry
   # never a missing template. It was two components with different opinions
   # about what the ladder is, and only one of them was saying so.
   env       SBREGISTRY_PVC_SIZES=1M,16M,64M,256M,1G
+  # API health (#458, stormpump#127): a catalog read, through the registry's
+  # state rather than /readyz. PID 1 probes it (http: :5100 is still plain,
+  # #355), with the engine's token, which the registry takes as admin once
+  # auth is on. Nothing is done about a stall but say it and keep it.
+  api       catalog http://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token
   argv      /usr/bin/registry
 start   registry
 UNIT
@@ -5215,6 +5226,19 @@ type = "tcp"
 port = 2379
 initial_delay_secs = 5
 failure_threshold = 3
+
+# API health (#458, stormd#49): liveness asks whether the port answers; this
+# asks whether the store does. /readyz runs etcd's checks (leader, alarms, a
+# read; fastetcd#69) over the client port's mutual TLS, presenting the
+# apiserver's etcd client pair. Slow and stalled are logged and kept, never
+# acted on: restarting the datastore takes the cluster's store with it.
+[[process.api]]
+name = "readyz"
+url = "https://127.0.0.1:2379/readyz"
+p99_ms = 50
+timeout_secs = 5
+client_cert_file = "/etc/stormcert/apiserver-etcd-client.crt"
+client_key_file = "/etc/stormcert/apiserver-etcd-client.key"
 CONF
 # The data dir from env, so a node that joins or is promoted starts on a fresh
 # one that stormcluster writes into env.d/fastetcd (#282, stormcluster#21).
@@ -5839,6 +5863,14 @@ on_failure = "restart"
 on_exit = "restart"
 depends_on = ["stormcert-init"]
 
+# API health (#458): /readyz answers only if its store does.
+[[process.api]]
+name = "readyz"
+url = "https://127.0.0.1:9098/readyz"
+p99_ms = 200
+timeout_secs = 10
+restart_after_stalled_secs = 600
+
 [[process]]
 name = "apiserver"
 command = "/usr/bin/kube-apiserver"
@@ -5910,6 +5942,18 @@ type = "http"
 url = "https://127.0.0.1:6443/healthz"
 initial_delay_secs = 10
 failure_threshold = 3
+
+# API health (#458): /healthz answers while a read behind the store hangs.
+# This is a real read, through authentication, authorization and fastetcd,
+# as the node's admin (its token is in tier-0, which this container writes).
+# Restarted after 10 minutes stalled, through stormd's restart policy.
+[[process.api]]
+name = "namespace-default"
+url = "https://127.0.0.1:6443/api/v1/namespaces/default"
+p99_ms = 200
+timeout_secs = 10
+token_file = "/data/stormcert/node-admin.token"
+restart_after_stalled_secs = 600
 
 # Renewal (#119, stormcert#14): every pair the one-shots above issued is in
 # /data/stormcert/issued.json, and `renew` re-runs those records hourly,
@@ -6188,6 +6232,14 @@ type = "http"
 url = "https://127.0.0.1:$health/healthz"
 initial_delay_secs = 10
 failure_threshold = 3
+
+# API health (#458): /healthz is the only API it serves (with /metrics).
+[[process.api]]
+name = "healthz"
+url = "https://127.0.0.1:$health/healthz"
+p99_ms = 100
+timeout_secs = 5
+restart_after_stalled_secs = 600
 CONF
         golden_stormd "rustkube-$comp" 64M "$stage" "rustkube@$(src_commit rustkube)"
     done
@@ -6743,6 +6795,18 @@ on_exit = "restart"
 # Waits for the apiserver: a kubelet that starts first spends its opening
 # minute failing to register, and the log of that buries the real first error.
 ready_probe = { type = "http", url = "https://127.0.0.1:6443/healthz", interval_secs = 2 }
+
+# API health (#458): the pods it runs, a real read of its own state. The
+# kubelet authenticates the bearer and authorises it through the apiserver
+# (TokenReview, SubjectAccessReview), so an apiserver stall shows here too;
+# the apiserver's own probe says which. node-admin's token, from tier-0.
+[[process.api]]
+name = "pods"
+url = "https://127.0.0.1:10250/pods"
+p99_ms = 300
+timeout_secs = 10
+token_file = "/data/stormcert/node-admin.token"
+restart_after_stalled_secs = 600
 
 # kube-proxy is not run: Cilium replaces it.
 #

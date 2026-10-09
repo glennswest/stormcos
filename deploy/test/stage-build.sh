@@ -297,6 +297,17 @@ PY
         || fail "00-stormblock: no read-only bind of the registry's data at /srv/registry (#373)"
     golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  env       SBREGISTRY_ENGINE_BLOB_DIR=/srv/registry/sbregistry/registry/blobs' \
         || fail "10-registry: no SBREGISTRY_ENGINE_BLOB_DIR for the engine (#373)"
+    # API health (#458, stormpump#127): the engine and the registry declare a
+    # real read each, and this stormpump parses the boot manifest with them (an
+    # `api` line refuses the unit on a stormpump that predates #127).
+    golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock | grep -qx '  api       volumes http://127.0.0.1:9090/api/v1/volumes?limit=1 200 10 token=/run/stormblock/engine/api_token' \
+        || fail "00-stormblock: no API health probe on the engine's volumes (#458)"
+    golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  api       catalog http://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token' \
+        || fail "10-registry: no API health probe on the registry's catalog (#458)"
+    roles=$("$OUT/stormpump/sbin/init" --roles --boot "$OUT/stormpump/etc/stormpump/boot.d" \
+        --node-manifest "$OUT/stormpump/nonexistent" --env-dir "$OUT/stormpump/nonexistent" 2>&1) \
+        || { echo "$roles" | tail -5; fail "stormpump: the boot manifest does not parse with its api lines (#458)"; }
+    echo "   API health: engine volumes + registry catalog probed by PID 1; boot manifest parses"
     for u in stormdrive stormstorage stormimds stormlb; do
         awk -v u="$u" '$0=="spec    "u{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \
             | grep -qx '  mount     stormcertdata /data/stormcert ro' || fail "$u: no read-only tier-0 for its token (#296)"
@@ -1080,6 +1091,37 @@ probes = [p["liveness"] for p in tomllib.loads(os.environ["CFG"])["process"] if 
 assert probes, "no liveness probe"
 assert all(p.get("failure_threshold", 1) >= 3 for p in probes), probes
 print(f"   {sys.argv[1]}: {len(probes)} liveness probe(s), failure_threshold >= 3")
+PY
+    esac
+done
+# API health (#458, stormd#49): each control-plane process declares a real
+# read, with a budget and a timeout, as stormd validates them; the store and
+# the engine are never restarted on a stall, the others after 10 minutes.
+for g in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
+    case " $ONLY " in *" $g "*)
+        CFG="$(golden_cat "$g" ./etc/stormd/config.toml)" python3 - "$g" << 'PY' || fail "$g: API health declarations missing or invalid (#458)"
+import os, sys, tomllib
+want = {
+    "fastetcd": {("fastetcd", "readyz")},
+    "rustkube-apiserver": {("apiserver", "namespace-default"), ("stormcert", "readyz")},
+    "rustkube-controller-manager": {("controller-manager", "healthz")},
+    "rustkube-scheduler": {("scheduler", "healthz")},
+    "rustkube-node": {("kubelet", "pods")},
+}[sys.argv[1]]
+got = set()
+for p in tomllib.loads(os.environ["CFG"])["process"]:
+    names = [a["name"] for a in p.get("api", [])]
+    assert len(names) == len(set(names)), (p["name"], names)
+    for a in p.get("api", []):
+        assert a["url"].startswith(("http://", "https://")), a
+        assert a.get("timeout_secs", 5) >= 1 and a.get("p99_ms", 1) >= 1, a
+        assert ("client_cert_file" in a) == ("client_key_file" in a), a
+        if p["name"] in ("fastetcd",):
+            assert "restart_after_stalled_secs" not in a, ("never restart the store", a)
+        got.add((p["name"], a["name"]))
+missing = want - got
+assert not missing, f"missing {missing}, have {got}"
+print(f"   {sys.argv[1]}: API health {sorted(got)}")
 PY
     esac
 done

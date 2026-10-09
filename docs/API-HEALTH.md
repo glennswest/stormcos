@@ -5,8 +5,11 @@ level." On 10-08 the Dell's storage engine held its volume mutex through a
 6+ minute template build. Every call behind it stalled, three test builds
 failed, and nothing at the OS level noticed (stormblock#358).
 
-Status: **being built.** This page is the shape and the probe each service
-declares; the mechanism is in the issues named below.
+Status: **the mechanism is built** (stormd#49, stormpump#127), and stormcos's
+own images declare their probes (below, "In the images"). The containers'
+states reaching PID 1's node summary waits on stormd#52 (the state file) and
+then a bind of `/run/stormpump/health.d` into each stormd container; the
+service goldens' declarations are stormcentral's registry (stormcentral#596).
 
 ## The mechanism
 
@@ -27,6 +30,24 @@ declares; the mechanism is in the issues named below.
   carries each component's declarations, and its test runs report
   "infrastructure: <service> API stalled since …" instead of a test failure
   (stormcentral#596).
+
+## In the images (#458)
+
+What stormcos's own images declare today (`deploy/build-goldens.sh`, checked
+by `deploy/test/stage-build.sh`):
+
+| image | who probes | API | request | p99 | timeout | restart after stalled |
+|---|---|---|---|---|---|---|
+| stormpump `00-stormblock` | PID 1 | `volumes` | `GET http://127.0.0.1:9090/api/v1/volumes?limit=1`, engine token | 200 ms | 10 s | never |
+| stormpump `10-registry` | PID 1 | `catalog` | `GET http://127.0.0.1:5100/v2/_catalog?n=1`, engine token | 200 ms | 10 s | never (PID 1 does not restart) |
+| fastetcd | stormd | `readyz` | `GET https://127.0.0.1:2379/readyz`, the apiserver's etcd client pair | 50 ms | 5 s | never |
+| rustkube-apiserver | stormd | `namespace-default` | `GET https://127.0.0.1:6443/api/v1/namespaces/default`, node-admin token | 200 ms | 10 s | 600 s |
+| rustkube-apiserver (stormcert) | stormd | `readyz` | `GET https://127.0.0.1:9098/readyz` (its store) | 200 ms | 10 s | 600 s |
+| rustkube-controller-manager, -scheduler | stormd | `healthz` | `GET https://127.0.0.1:10257` / `10259` `/healthz` | 100 ms | 5 s | 600 s |
+| rustkube-node (kubelet) | stormd | `pods` | `GET https://127.0.0.1:10250/pods`, node-admin token | 300 ms | 10 s | 600 s |
+
+The kubelet authorises the probe's bearer through the apiserver, so an
+apiserver stall shows on both; the apiserver's own entry says which.
 
 ## What each service declares (draft, stormcos#458)
 

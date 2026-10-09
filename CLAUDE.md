@@ -111,6 +111,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #458 (P0): API health declarations in the images
+
+- stormd#49 + stormpump#127 done. stormcos: PID 1 `api` lines in 00-stormblock (volumes) and 10-registry (catalog);
+  [[process.api]] in fastetcd (readyz, mTLS), apiserver (namespace-default, node-admin token), stormcert (readyz),
+  cm/scheduler (healthz), kubelet (pods); store/engine never restarted, others 600 s. Stage checks; API-HEALTH.md.
+  Doing: stage ONLY="stormpump fastetcd rustkube-*" on a VM, goldens. Left: health.d bind once stormd#52 (state_file);
+  containers' history needs system-data in them (#456); service goldens = stormcentral#596; console = stormconsole#123.
+
 ### 2026-10-09 — #76 (P1): control plane off anonymous, step 2
 
 - Step 1 in since 81f5a10 (cm/scheduler/kubelet client pairs, --client-ca-file). Callers still anonymous (registry export
