@@ -85,9 +85,14 @@ dnfo="--setopt=cachedir=$dl/c --setopt=logdir=$dl/l --setopt=persistdir=$dl/p --
 ( cd "$dl/r" && dnf -q $dnfo download $(printf '%s\n' "${!pkgfiles[@]}") > "$dl/dnf.out" 2>&1 ) || {
     echo "qemu: cannot download the installed packages to record their sha256:" >&2; tail -5 "$dl/dnf.out" >&2; exit 1; }
 : > "$g/share/qemu-origins.tsv"
+# Downloaded file by its own NEVRA (a file name carries no epoch, a NEVRA does).
+declare -A rpmfile
+for r in "$dl"/r/*.rpm; do
+    [ -e "$r" ] || continue
+    rpmfile[$(rpm -qp --qf '%{NEVRA}' "$r" 2>/dev/null)]="$r"
+done
 for p in $(printf '%s\n' "${!pkgfiles[@]}" | sort); do
-    f=$(ls "$dl/r/$p.rpm" 2>/dev/null || ls "$dl/r/${p#*:}.rpm" 2>/dev/null || true)
-    [ -z "$f" ] && f=$(ls "$dl"/r/*.rpm | while read -r r; do [ "$(rpm -qp --qf '%{NEVRA}' "$r" 2>/dev/null)" = "$p" ] && echo "$r"; done | head -1)
+    f="${rpmfile[$p]:-}"
     [ -n "$f" ] || { echo "qemu: $p: not downloaded" >&2; exit 1; }
     [ "$(rpm -qp --qf '%{SHA256HEADER}' "$f")" = "$(rpm -q --qf '%{SHA256HEADER}' "$p")" ] \
         || { echo "qemu: $p: the repos' copy is not the installed package" >&2; exit 1; }
