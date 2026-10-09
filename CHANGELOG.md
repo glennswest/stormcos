@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-09
+- **feat:** the NetworkAttachmentDefinition CRD (k8s.cni.cncf.io/v1, Network Plumbing WG v1.7.7, verbatim) ships in the apiserver golden (#249, owner: the Multus/OpenShift standard as is); stage check; CLUSTER.md CRD table
 - **docs:** NETWORK-TYPE.md: step 3/4 pieces filed (stormpump#143 NETWORK_TYPE via env.d, rustkube#265 repeatable --manifest-dir, stormcentral#656 one release per arch), queued behind flowsdn#291/#292 (#245)
 - **fix:** the `stormblock` StorageClass no longer carries `kind`/`fsType` parameters (now `storm.io/claim-kind`/`storm.io/fs-type` annotations): since rustkube-node#71 the kubelet refuses unknown parameters, and every new claim failed on 12.05+ (#488); stage check
 - **feat:** stormlb's metrics (`:9104`, stormlb#12) are scraped by the node's ironprom and probed by check-metrics.sh (#367, #64); README ports, METRICS.md; ironprom-node.sh no longer requires the Cilium operator/Hubble jobs up (mutual TLS since #482, #327)

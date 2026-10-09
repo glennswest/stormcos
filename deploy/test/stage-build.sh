@@ -806,6 +806,16 @@ for f in ("91-volumesnapshot-crds.yaml", "92-kubevirt-snapshot-crds.yaml"):
 assert got == want, (got, want)
 print(f"   snapshot CRDs baked: {len(got)}, /status where expected")
 PY
+    # Extra network attachments (#249): the Network Plumbing WG's
+    # NetworkAttachmentDefinition CRD, k8s.cni.cncf.io/v1, namespaced.
+    APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: no NetworkAttachmentDefinition CRD (#249)"
+import os, yaml
+d = next(x for x in yaml.safe_load_all(open(os.path.join(os.environ["APISRV"], "etc/kubernetes/manifests.d/97-network-attachment-crd.yaml"))) if x)
+assert d["metadata"]["name"] == "network-attachment-definitions.k8s.cni.cncf.io", d["metadata"]["name"]
+assert d["spec"]["scope"] == "Namespaced" and d["spec"]["names"]["kind"] == "NetworkAttachmentDefinition"
+assert [v["name"] for v in d["spec"]["versions"] if v["served"] and v["storage"]] == ["v1"]
+print("   NetworkAttachmentDefinition CRD baked (k8s.cni.cncf.io/v1, namespaced)")
+PY
     # Live migration (#288, rustkube#184): the VirtualMachineInstanceMigration
     # CRD beside the VM and VMI kinds, kubevirt.io/v1, namespaced, with /status.
     APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: no VirtualMachineInstanceMigration CRD with /status (#288)"

@@ -1,0 +1,42 @@
+# Extra network attachments for pods and VMs (#249, owner 2026-10-09): the
+# NetworkAttachmentDefinition CRD of the Kubernetes Network Plumbing WG
+# (k8snetworkplumbingwg/network-attachment-definition-client v1.7.7,
+# artifacts/networks-crd.yaml, commit 46fcc4112dcb), verbatim. It is the
+# Multus/OpenShift standard as is: a pod asks with the
+# `k8s.v1.cni.cncf.io/networks` annotation and gets
+# `k8s.v1.cni.cncf.io/network-status` back; a VM names one in KubeVirt's
+# `networks: - multus: {networkName: …}`. Nothing else ships this CRD.
+#
+# Who acts on it: rustkube-node (one CNI ADD/DEL per attachment), stormvm (a
+# NIC per Multus network), network-operator (its VLAN CR renders NADs per
+# namespace, #248). Until they land the objects can be made and read, and do
+# nothing.
+#
+# sha256 of the upstream file: 2c83987cbc34c16e7b49921237c39151008e9239304ef2dc7163b92931ef1880
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: network-attachment-definitions.k8s.cni.cncf.io
+spec:
+  group: k8s.cni.cncf.io
+  scope: Namespaced
+  names:
+    plural: network-attachment-definitions
+    singular: network-attachment-definition
+    kind: NetworkAttachmentDefinition
+    shortNames:
+    - net-attach-def
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                config:
+                  type: string
