@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #245 (P2): network type per node
+
+- Owner: flowsdn working first (flowsdn#291/#292 open), then the switch. Filed + queued after them: stormpump#143 (networkType →
+  [network] type + NETWORK_TYPE in env.d), rustkube#265 (repeatable --manifest-dir), stormcentral#656 (one release, type as test
+  mode); stormcluster#33 exists. NETWORK-TYPE.md updated. stormcos after: edition filter off, apiserver argv per type.
+
 ### 2026-10-09 — #228 (P2): desktop tabs on the VGA console
 
 - Owner's layout: tty5 COSMIC, tty6 ReactOS (VMs full-screen). Filed stormrfb#25 (stormrfb-vt viewer: vnc.sock → KMS, evdev,

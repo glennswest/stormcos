@@ -61,9 +61,13 @@ deployed through Kubernetes objects the apiserver applies at startup from
   `manifests.d` through `/pallets/<type>`.
 - **Selection:** today it is which network image the node mounts. Once every
   release carries both, the apiserver applies the chosen type's set.
-- **What that needs:** stormd learns `${NETWORK_TYPE}` from the node manifest,
-  as it already fills in `${NODE_IP}` (stormd `nodevars.rs`), and rustkube's
-  `--manifest-dir` takes two directories, or applies one named subdirectory.
+- **What that needs:** stormpump writes `NETWORK_TYPE=<type>` into
+  `/state/config/env.d/rustkube-apiserver` (and `rustkube-node`) from
+  install-config's `networking.networkType`, beside `[network] type` in the node
+  manifest (stormpump#143). stormd already reads env.d over its `env_default`
+  (#282), so it needs no change. The apiserver then runs `--manifest-dir
+  /etc/kubernetes/manifests.d --manifest-dir /etc/kubernetes/network/${NETWORK_TYPE}`,
+  which needs rustkube's `--manifest-dir` to be repeatable (rustkube#265).
 
 Node-level pieces (bpffs, `/run/cilium`, `/opt/cni/bin`) are already shared by
 both types. Nothing in stormpump's boot.d differs by network today.
@@ -112,12 +116,14 @@ Do it, in this order:
 2. **The mount list off the command line** (#259 phase 2, after
    stormcentral#496). All network mounts on one line do not fit.
 3. **The selection:**
-   - stormd's `${NETWORK_TYPE}`;
-   - rustkube applying the chosen `manifests.d/network/<type>/`;
-   - #82 writing `[network] type` from `networking.networkType`;
-   - stormcluster refusing mixed types.
+   - stormpump#143: `[network] type` and `NETWORK_TYPE` in env.d from `networking.networkType`;
+   - rustkube#265: `--manifest-dir` repeatable, so the apiserver applies the chosen type's directory;
+   - stormcluster#33: reading the type, and refusing mixed types.
 4. **Collapse the flavors.** stormcos drops the `edition` filter on network
    members and mounts, and stormcentral composes one release per arch ×
-   edition with network-type test modes.
+   edition with network-type test modes (stormcentral#656).
+
+Steps 3 and 4 are filed and queued behind flowsdn's acceptance (flowsdn#291,
+flowsdn#292), as the owner set the order (2026-10-03).
 
 Until step 4, keep building the flavors as today.
