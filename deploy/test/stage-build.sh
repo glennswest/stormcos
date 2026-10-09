@@ -248,9 +248,11 @@ PY
         [ -d "$OUT/stormpump$mp" ] && [ ! -L "$OUT/stormpump$mp" ] || fail "stormpump: no mount point $mp in the golden (#470)"
         nmp=$((nmp + 1))
     done < <(golden_cat stormpump ./etc/stormblock/mounts | grep -v '^#' | sed 's/^?//; s/^[^:]*://')
-    [ "$(readlink "$OUT/stormpump/etc/resolv.conf")" = /run/resolv.conf ] || fail "stormpump: /etc/resolv.conf is not a link to /run/resolv.conf (#470)"
-    [ "$(readlink "$OUT/stormpump/etc/hostname")" = /run/hostname ] || fail "stormpump: /etc/hostname is not a link to /run/hostname (#470)"
-    echo "   read-only root: cmdline ro, $nmp mount points made, resolv.conf + hostname -> /run"
+    # resolv.conf/hostname links wait for stormblock#380 (see build-goldens.sh):
+    # until then neither may be a link, or an older /init leaves no resolver.
+    [ ! -L "$OUT/stormpump/etc/resolv.conf" ] && [ ! -L "$OUT/stormpump/etc/hostname" ] \
+        || fail "stormpump: /etc/resolv.conf or /etc/hostname is a link before stormblock#380 (#470)"
+    echo "   read-only root: cmdline ro, $nmp mount points made (links to /run wait for stormblock#380)"
     # Paired with an initramfs from before stormblock#380, /init still copies
     # its resolver to /sysroot/etc/resolv.conf: the link's absolute target is
     # then the initramfs's own /run, which becomes the root's. That holds only

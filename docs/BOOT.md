@@ -489,7 +489,9 @@ boot learns about the machine goes to `/run` instead:
 
 - every mount point `/init` mounts over (`/etc/stormblock/mounts`) is made in
   the golden, so its `mkdir -p` finds it there;
-- `/etc/resolv.conf` and `/etc/hostname` are links to `/run/resolv.conf` and
+- (with stormblock#380's initramfs; held back until then, because today's
+  `/init` copies the resolver with a busybox `cp` that will not write through
+  a dangling link) `/etc/resolv.conf` and `/etc/hostname` become links to `/run/resolv.conf` and
   `/run/hostname`, which `/init` writes (DHCP) and PID 1 fills from
   `/proc/net/pnp` when nothing did. Absolute links resolve to the same file in
   the initramfs (whose `/run` becomes the root's) and after `switch_root`.

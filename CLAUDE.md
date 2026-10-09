@@ -131,7 +131,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   stormcos: cmdline rw→ro, golden makes every [mounts] mount point, /etc/resolv.conf→/run/resolv.conf,
   /etc/hostname→/run/hostname; stage check (+ busybox cp-through-link probe for pairing). Filed stormblock#380 (honour ro,
   write /run), stormcos_qa#60 (root check: ublkb*, ro). Doing: stage stormpump, golden; #470 --after #380/#60; live = install.
-  **Paused 10-09 for P0 #486:** stage check running (tmp/stage470.log); then the stormpump golden.
+  **Paused 10-09 for P0 #486.** Stage PASS but busybox cp does not write through the dangling link → links held back
+  (commented out + check they are absent) until stormblock#380; then links + a pairing note (initramfs >= #380) + golden.
 
 ### 2026-10-09 — #200 (P1): console :9094 closed — owner chose (A), both halves together
 
