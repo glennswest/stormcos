@@ -492,6 +492,7 @@ case " $ONLY " in *" cloud-hypervisor "*)
     b="$OUT/cloud-hypervisor/cloud-hypervisor"
     [ -x "$b" ] || fail "cloud-hypervisor: no binary in the golden"
     [ "$(sha256sum "$b" | cut -d' ' -f1)" = "$_sha" ] || fail "cloud-hypervisor: binary is not the pinned asset $_sha"
+    grep -q "cloud-hypervisor@$_commit ($_tag" "$OUT/cloud-hypervisor/PROVENANCE" 2>/dev/null || fail "cloud-hypervisor: no PROVENANCE in the golden (#447)"
     file "$b" | grep -q 'statically linked\|static-pie linked' || fail "cloud-hypervisor: not static: $(file "$b")"
     v=$("$b" --version 2>&1 | head -1)
     grep -q "${_tag#v}" <<< "$v" || fail "cloud-hypervisor: --version says '$v', pinned $_tag"

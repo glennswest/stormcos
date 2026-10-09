@@ -5104,6 +5104,9 @@ if ! golden_unchanged cloud-hypervisor "$GOLDEN_KEY"; then
     CHV_MNT=$(mkfs_golden cloud-hypervisor 32M ro)
     cp "$CHV_OUT/cloud-hypervisor" "$CHV_MNT/cloud-hypervisor"
     chmod 755 "$CHV_MNT/cloud-hypervisor"
+    # Where it came from, inside the golden too (as qemu's share/qemu-rpms.tsv): tag,
+    # commit, asset and sha256 travel with the bytes (#447).
+    cp "$CHV_OUT/.provenance" "$CHV_MNT/PROVENANCE"
     record_asset binary cloud-hypervisor "$CHV_MNT/cloud-hypervisor" "$CHV_PROV"
     seal "$CHV_MNT"
     golden_source cloud-hypervisor "$CHV_PROV"
