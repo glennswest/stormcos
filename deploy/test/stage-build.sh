@@ -880,7 +880,7 @@ names = {p["name"] for p in first}
 assert "stormcert-init" in names and "stormcert-sa" in names, names
 for p in first:
     if p["name"] != "stormcert-init":
-        assert p["args"][2] in ("client", "serving", "keypair"), (p["name"], p["args"][2])
+        assert p["args"][2] in ("client", "serving", "peer", "keypair"), (p["name"], p["args"][2])
 assert set(procs["apiserver"]["depends_on"]) >= {"stormcert-init", "stormcert-sa"}, procs["apiserver"].get("depends_on")
 for p in c["process"]:
     if p["command"] == "/usr/bin/stormcert-agent" and ("sa-token" in p["args"] or "node-admin-token" in p["args"]) and p["name"] != "stormcert-sa":
