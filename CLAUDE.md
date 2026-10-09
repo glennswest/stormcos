@@ -117,6 +117,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   hubble-metrics, cilium-operator-metrics, hubble-relay client + stage check; ironprom jobs mTLS. Filed stormcert#89 (k8s-secret
   writer + renew hook), stormpump#147 (nft.d with $NODE_NETWORK). After them: one-shots writing the 4 Secrets (SA + Role),
   75-hubble-relay client TLS, nft.d/10-node-ports.nft, stage checks.
+  **10-09:** stage PASS; golden-rustkube-apiserver-cc4de83055d1 (#421); #327 --after stormcert#89, stormpump#147.
 
 ### 2026-10-09 — #271 (P2): forge peer for node registries — owner chose (A)
 
