@@ -115,8 +115,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Dell 12.06: (1) cilium-operator: mount fine (engine mounted_at /p/operator-generic), rustkube-node maps pallet→volume from
   rd.stormblock.mount= on /proc/cmdline → rustkube-node#231 (P0). (2) claims: rustkube-node 4dee10f (#71) refuses the class's
-  kind/fsType → stormcos 023d79a drops them (+ stage check, running), rustkube-node#232 (P0, immutable classes). Doing: apiserver
-  golden, then #488 --after rustkube-node#231/#232; master told.
+  kind/fsType → stormcos 023d79a drops them (+ stage check, running), rustkube-node#232 (P0, immutable classes). **10-09:** stage PASS;
+  golden-rustkube-apiserver-121abf323c5a (#421). #488 --after rustkube-node#231/#232; master told.
 
 ### 2026-10-09 — #44: reinstall keeps node identity
 
