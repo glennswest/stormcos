@@ -21,7 +21,7 @@ NODE="${NODE:?set NODE to the address of the node}"
 
 # level | url | auth (open, kubelet, engine) | owner of the gap
 ENDPOINTS="
-drives (stormdrive)            | https://$NODE:9092/metrics               | storage | stormdrive#18
+drives (stormdrive)            | https://$NODE:9092/metrics               | storage | https since #352 (12.06 still serves plain: stormdrive#19)
 volumes, slabs, IO (stormblock)| http://$NODE:9090/metrics                | engine  | stormblock#197
 workloads per container        | http://$NODE:9096/metrics                | cadvisor| cadvisor#3
 node (kubelet)                 | https://$NODE:10250/metrics              | kubelet | rustkube-node#36
@@ -30,7 +30,7 @@ apiserver                      | https://$NODE:6443/metrics               | kube
 controller-manager             | https://$NODE:10257/metrics              | kube    | rustkube#90
 scheduler                      | https://$NODE:10259/metrics              | kube    | rustkube#90
 datastore (fastetcd)           | http://$NODE:2381/metrics                | open    | stormcos#242
-VMs (stormvm)                  | http://$NODE:9095/metrics                | open    | stormvm#48
+VMs (stormvm)                  | http://$NODE:9095/metrics                | open    | loopback only (stormvm --addr): the node scraper reads it, stormcentral#90
 network: cilium agent          | http://$NODE:9962/metrics                | open    | loopback only since #482
 network: cilium operator       | https://$NODE:9963/metrics               | open    | mTLS since #482; Secrets + client pair = #327
 network: hubble                | https://$NODE:9965/metrics               | open    | mTLS since #482; Secrets + client pair = #327
