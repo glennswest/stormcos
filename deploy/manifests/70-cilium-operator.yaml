@@ -32,7 +32,7 @@ spec:
       name: cilium-operator
   strategy:
     rollingUpdate:
-      maxSurge: 25%
+      maxSurge: 0
       maxUnavailable: 100%
     type: RollingUpdate
   template:

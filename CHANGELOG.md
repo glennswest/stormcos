@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-09
+- **fix:** cilium-operator rolls in place on one node (`maxSurge: 0`), copied verbatim from stormcos-cilium@8a0dfd9 (#29): the 12.07 rollout after #482's template change could not schedule its surge pod beside the old one (required anti-affinity) (#488); stage check
 - **feat:** a per-node stormd serving pair (`stormd.{crt,key}`, node name/address/loopback) minted by the apiserver golden (#371); stage check. TLS on the stormd APIs waits for their readers: stormconsole#130 (fleet over TLS), stormd#59 (client CA list), stormcentral#670 (service goldens' stormd + its own reads)
 - **feat:** the read-only root's links are back (#470): `/etc/resolv.conf` → `/run/resolv.conf`, `/etc/hostname` → `/run/hostname`, now that stormblock#380 (9765d1e) writes them there and mounts the root `ro`; the stormpump golden and that initramfs ship together (both directions); stage check; BOOT.md
 - **feat:** fastetcd's peer port :2380 is mutual TLS (#350, fastetcd#23): https peer URLs and `--peer-cert-file/--peer-key-file/--peer-trusted-ca-file/--peer-client-cert-auth`, the pair minted by `stormcert-agent peer` (stormcert#70: node CA, or the adopted cluster certificate after a join); stage checks (argv; live :2380 refuses plaintext and certificate-less TLS, accepts a peer pair; the minted pair's EKUs and SANs); SECURITY.md. stormcluster's `[etcd] peer_scheme = "https"` ships with it

@@ -774,7 +774,11 @@ assert any("coordination.k8s.io" in r.get("apiGroups", []) and "leases" in r.get
            and {"create", "get", "update"} <= set(r.get("verbs", [])) for r in role["rules"]), "no leases rule"
 op = next(x for x in yaml.safe_load_all(open(f"{d}/70-cilium-operator.yaml")) if x and x["kind"] == "Deployment")
 assert any(t.get("key") == "node-role.kubernetes.io/storage" for t in op["spec"]["template"]["spec"].get("tolerations", [])), "operator"
-print("   cilium render: mask /23, agent leases rule, operator tolerates storage")
+# A required hostname anti-affinity rolls on one node only with no surge
+# (stormcos-cilium#29, #488): the old pod goes first.
+ru = op["spec"]["strategy"]["rollingUpdate"]
+assert str(ru["maxSurge"]) == "0", ru
+print("   cilium render: mask /23, agent leases rule, operator tolerates storage, rolls with maxSurge 0")
 PY
     # The default StorageClass carries only parameters the kubelet's
     # provisioner takes (rustkube-node#71: redundancy, spread, tier, and
