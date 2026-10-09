@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #350 (P2): fastetcd peer TLS
+
+- stormcert-agent peer (stormcert#70) → stormcert-peer-etcd mint; fastetcd https peer URLs + 4 --peer-* flags; stage checks
+  (argv, live :2380, pair EKUs/SANs); SECURITY.md. Doing: VM stage fastetcd+apiserver, goldens, THEN registry stormcluster
+  [etcd] peer_scheme = "https" + stormcluster golden (same release), tell master; close.
+
 ### 2026-10-09 — #327 (P2): Cilium listeners
 
 - Step 5 done (#482). Firewall decided (stormcos-cilium#22: stormcos nft table). Done now: mints hubble-server (wildcard),

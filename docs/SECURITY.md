@@ -138,9 +138,9 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 |---|---|---|---|---|---|
 | 22 | sshd (fedora login container) | ssh | nothing (key only) | people, stormcentral | — |
 | 6443 | apiserver | yes, node CA (`CN=<node>.cluster.local`) | `/metrics`, and on `sno` everything (anonymous is cluster-admin) | control plane, kubelet, services, sc | #76, rustkube#90 |
-| 2379 | fastetcd client | **mutual TLS** from #146 (node CA; not on 11.50) | nothing without a client pair from the node CA | the apiserver (`apiserver-etcd-client`), the console (`stormconsole-etcd`), stormcluster (`stormcluster-etcd`, its client: stormcluster#26) | — (peer :2380 still plaintext) |
+| 2379 | fastetcd client | **mutual TLS** from #146 (node CA; not on 11.50) | nothing without a client pair from the node CA | the apiserver (`apiserver-etcd-client`), the console (`stormconsole-etcd`), stormcluster (`stormcluster-etcd`, its client: stormcluster#26) | — |
 | 2381 | fastetcd metrics (#242; not on 11.50) | **no** | `/metrics` only, read-only (WAL fsync, checkpoint, group-commit times); no client API | stormcentral's probes, the node's scraper | fastetcd serves metrics without TLS; same class as 10257/10259 |
-| 2380 | fastetcd peer | **no** (`--listen-peer-urls http://`) | raft, on the node's address | other members | #350 (fastetcd#23 fixed in v1.4.1) |
+| 2380 | fastetcd peer | **mutual TLS** since #350 (`stormcert-agent peer`: serverAuth + clientAuth, node CA, or the adopted cluster certificate and anchors after a join) | raft, on the node's address | other members (stormcluster joins with `peer_scheme = "https"`) | — |
 | 9090 | storage engine | **no** | nothing (401, bearer required) | registry, kubelet, stormstorage, console, stormdrive, stormvm | stormblock#107 (token, done); TLS: #374 (stormblock#203 done) |
 | 10250 | kubelet | yes, **self-signed** (`rcgen`), not the node CA | nothing (401) | apiserver, metrics | fixed (#81): the apiserver image mints `kubelet-serving` from the node CA and the kubelet serves it (`--tls-cert-file`). A first boot where the kubelet starts before the mint can still get the self-signed fallback until its next restart |
 | 10257, 10259 | controller-manager, scheduler metrics and health | **yes**: node-CA serving pairs, `--tls-cert-file` (#384) | `/healthz`, `/readyz`, `/livez` open; `/metrics` only for a bearer the apiserver's TokenReview accepts and SubjectAccessReview allows (`get /metrics`) | ironprom with `kube-system/ironprom` (`system:monitoring`, 95-ironprom.yaml); stormd's liveness probe on loopback `https://…/healthz` (#78) | closed (rustkube#90, #384) |
@@ -167,7 +167,7 @@ The ironprom scraper (#64, `:9091`) is not on the node yet.
 - **The datastore,** on a release older than #146: fastetcd on `:2379`,
   plaintext and unauthenticated, every Secret and ServiceAccount token
   readable and writable. Since #146 the client port needs a node-CA client
-  pair; the peer port `:2380` is still plaintext (#350).
+  pair; the peer port `:2380` is mutual TLS too since #350.
 - **Every process:** each stormd API stops, starts and restarts its processes,
   the apiserver's included, and serves their logs (#371).
 - **Cluster-admin:** on `sno` (every release today, as stormcentral stages

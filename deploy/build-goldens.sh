@@ -5188,24 +5188,34 @@ args = [
   # Every address, not 127.0.0.1: the default binds loopback, and an apiserver
   # on another node then cannot reach it. A single-node cluster still works.
   "--listen-client-urls", "https://0.0.0.0:2379",
-  "--listen-peer-urls", "http://0.0.0.0:2380",
+  "--listen-peer-urls", "https://0.0.0.0:2380",
   # What a peer is told to dial. A wildcard is what to *listen* on and says
   # nothing about how to be reached; advertising one would hand every member a
   # address that means "itself".
   "--advertise-client-urls", "https://${NODE_IP}:2379",
-  "--initial-advertise-peer-urls", "http://${NODE_IP}:2380",
+  "--initial-advertise-peer-urls", "https://${NODE_IP}:2380",
   # Mutual TLS on the client port (#146): the whole datastore, every Secret
   # included, was plaintext and anonymous on the node's address. A serving
   # pair from the node CA, and only clients holding a pair from the same CA
   # (the apiserver, the console, stormcluster) are answered. Tier-0 is mounted
   # read-only at /etc/stormcert. The pairs are minted by the apiserver golden;
-  # until they exist fastetcd exits and stormd restarts it. The peer port
-  # stays plaintext for now: one member per node today (peer TLS is a
-  # follow-up, fastetcd >= 1.4.1 supports it).
+  # until they exist fastetcd exits and stormd restarts it.
   "--cert-file", "/etc/stormcert/fastetcd.crt",
   "--key-file", "/etc/stormcert/fastetcd.key",
   "--trusted-ca-file", "/etc/stormcert/ca.crt",
   "--client-cert-auth",
+  # Mutual TLS between members on the peer port too (#350, fastetcd#23): raft
+  # between masters was plaintext and unauthenticated. One pair, serverAuth
+  # and clientAuth, from `stormcert-agent peer` (stormcert#70): issued by the
+  # node CA before a join, and on a joined node the adopted cluster
+  # certificate with ca.crt set to the cluster's anchors, so members on
+  # different nodes trust each other. fastetcd refuses a plaintext peer URL
+  # while this is on, so stormcluster's [etcd] peer_scheme is "https" in the
+  # same release.
+  "--peer-cert-file", "/etc/stormcert/etcd-peer.crt",
+  "--peer-key-file", "/etc/stormcert/etcd-peer.key",
+  "--peer-trusted-ca-file", "/etc/stormcert/ca.crt",
+  "--peer-client-cert-auth",
   # Prometheus /metrics on every address, not just loopback: WAL fsync,
   # checkpoint and group-commit times are read off the node by stormcentral's
   # probes, which may not ssh in (#242). The listener serves /metrics and
@@ -5877,6 +5887,25 @@ command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
   "client", "--name", "hubble-relay-client", "--cn", "hubble-relay",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+
+# fastetcd's peer pair (#350, stormcert#70): serverAuth + clientAuth with the
+# node's names, for raft between members. Before a join it is issued from the
+# node CA; on a joined node it is the adopted cluster certificate and ca.crt
+# the cluster's anchors. Recorded, so renew keeps it.
+[[process]]
+name = "stormcert-peer-etcd"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "peer",
+  "--name", "etcd-peer",
+  "--cn", "${NODE_NAME}",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
   "--out-dir", "/data/stormcert",
 ]
 on_failure = "ignore"

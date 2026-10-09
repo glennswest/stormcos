@@ -603,6 +603,10 @@ import os, tomllib
 for a in tomllib.loads(os.environ["CFG"])["process"][0]["args"]: print(a)')
     printf '%s\n' "${fe_args[@]}" | grep -qx 0.0.0.0:2381 || fail "fastetcd: no --listen-metrics-url 0.0.0.0:2381 (#242)"
     printf '%s\n' "${fe_args[@]}" | grep -qx -- --client-cert-auth || fail "fastetcd: no --client-cert-auth (#146)"
+    # Peer mutual TLS (#350): https peer URLs and the four peer flags.
+    for want in https://0.0.0.0:2380 'https://${NODE_IP}:2380' --peer-client-cert-auth /etc/stormcert/etcd-peer.crt /etc/stormcert/etcd-peer.key; do
+        printf '%s\n' "${fe_args[@]}" | grep -qxF -- "$want" || fail "fastetcd: no $want (#350)"
+    done
     # Mutual TLS on :2379 (#146), against a throwaway CA standing in for the
     # node's: the golden's argv with /etc/stormcert pointed at it.
     pki="$WORK/fe-pki"; mkdir -p "$pki"
@@ -613,7 +617,10 @@ for a in tomllib.loads(os.environ["CFG"])["process"][0]["args"]: print(a)')
       openssl x509 -req -in fe.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out fastetcd.crt -days 1 -extfile fe.ext 2>/dev/null
       openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout client.key -out cl.csr -subj /CN=stage-client 2>/dev/null
       printf 'extendedKeyUsage=clientAuth\n' > cl.ext
-      openssl x509 -req -in cl.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out client.crt -days 1 -extfile cl.ext 2>/dev/null )
+      openssl x509 -req -in cl.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out client.crt -days 1 -extfile cl.ext 2>/dev/null
+      openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout etcd-peer.key -out pe.csr -subj /CN=stage-node 2>/dev/null
+      printf 'subjectAltName=IP:192.0.2.10,IP:127.0.0.1,DNS:stage-node,DNS:localhost\nextendedKeyUsage=serverAuth,clientAuth\n' > pe.ext
+      openssl x509 -req -in pe.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out etcd-peer.crt -days 1 -extfile pe.ext 2>/dev/null )
     ans=$(unshare -n -- bash -c '
         bin=$1 log=$2 dir=$3 pki=$4; shift 4
         mkdir -p "$dir"
@@ -630,9 +637,13 @@ for a in tomllib.loads(os.environ["CFG"])["process"][0]["args"]: print(a)')
         plain=$(curl -s -o /dev/null -m 5 -w "%{http_code}" -X POST -d "{}" http://192.0.2.10:2379/v3/kv/range)
         nocert=$(curl -s -o /dev/null -m 5 -w "%{http_code}" --cacert "$pki/ca.crt" -X POST -d "{}" https://192.0.2.10:2379/v3/kv/range)
         cert=$(curl -s -o /dev/null -m 5 -w "%{http_code}" --cacert "$pki/ca.crt" --cert "$pki/client.crt" --key "$pki/client.key" -X POST -d "{\"key\":\"Zm9v\"}" https://192.0.2.10:2379/v3/kv/range)
-        echo "$(wc -l <<< "$m") $l $api $plain $nocert $cert"
+        # :2380 (#350): no plaintext, no TLS handshake without a peer pair, one with it.
+        pplain=$(curl -s -o /dev/null -m 5 -w "%{http_code}" http://192.0.2.10:2380/)
+        pnocert=$(curl -s -o /dev/null -m 5 -w "%{http_code}" --cacert "$pki/ca.crt" https://192.0.2.10:2380/)
+        pcert=$(curl -s -o /dev/null -m 5 -w "%{http_code}" --cacert "$pki/ca.crt" --cert "$pki/etcd-peer.crt" --key "$pki/etcd-peer.key" https://192.0.2.10:2380/)
+        echo "$(wc -l <<< "$m") $l $api $plain $nocert $cert $pplain $pnocert $pcert"
         kill $pid 2>/dev/null; wait $pid 2>/dev/null' _ "$OUT/fastetcd/usr/bin/fastetcd" "$WORK/fastetcd.log" "$WORK/fastetcd-data" "$pki" "${fe_args[@]}" || true)
-    read -r off lo api plain nocert cert <<< "$ans"
+    read -r off lo api plain nocert cert pplain pnocert pcert <<< "$ans"
     [ "${off:-0}" -gt 1 ] || fail "fastetcd: no /metrics on the node address :2381 (#242): $(tail -5 "$WORK/fastetcd.log")"
     [ "${lo:-0}" -gt 1 ] || fail "fastetcd: no /metrics on 127.0.0.1:2381 (ironprom-node.yml reads it)"
     [ "$api" = 404 ] || fail "fastetcd: :2381 answered the client API ($api), not only metrics"
@@ -641,6 +652,10 @@ for a in tomllib.loads(os.environ["CFG"])["process"][0]["args"]: print(a)')
     [ "$cert" = 200 ] || fail "fastetcd: :2379 refused a client pair from its CA ($cert) (#146): $(tail -5 "$WORK/fastetcd.log")"
     echo "   fastetcd: :2381/metrics $off lines on the node address, $lo on loopback; /v3/kv/range → $api"
     echo "   fastetcd: :2379 plaintext → ${plain:-none}, TLS without a client pair → ${nocert:-none}, with one → $cert (#146)"
+    case "$pplain" in 2??|3??|4??|5??) fail "fastetcd: :2380 answered plaintext HTTP ($pplain) (#350)" ;; esac
+    case "$pnocert" in 2??|3??|4??|5??) fail "fastetcd: :2380 completed a TLS handshake with no peer certificate ($pnocert) (#350)" ;; esac
+    [ "${pcert:-000}" != 000 ] || fail "fastetcd: :2380 refused a peer pair from its CA (#350): $(tail -5 "$WORK/fastetcd.log")"
+    echo "   fastetcd: :2380 plaintext → $pplain, TLS without a peer pair → $pnocert, with one → $pcert (#350)"
 esac
 case " $ONLY " in *" rustkube-apiserver "*)
     # Each flavor applies only its own pod network (#261): the links in
@@ -1022,6 +1037,13 @@ PY
     echo "   router: *.storm1.g8.lo from the node CA"
     # Cilium's listeners (#327): Hubble's server with the name Hubble clients
     # verify, the two metrics listeners for loopback scrapes, relay's client.
+    # fastetcd's peer pair (#350): both EKUs and the node's names, from the node CA.
+    openssl verify -CAfile "$T/ca.crt" "$T/etcd-peer.crt" > /dev/null || fail "etcd-peer.crt does not verify against the node CA (#350)"
+    peku=$(openssl x509 -in "$T/etcd-peer.crt" -noout -ext extendedKeyUsage)
+    grep -q 'TLS Web Server' <<< "$peku" && grep -q 'TLS Web Client' <<< "$peku" || fail "etcd-peer.crt lacks serverAuth or clientAuth (#350): $peku"
+    psan=$(openssl x509 -in "$T/etcd-peer.crt" -noout -ext subjectAltName)
+    for want in DNS:stage-node "IP Address:192.0.2.10"; do grep -q "$want" <<< "$psan" || fail "etcd-peer.crt has no $want (#350)"; done
+    echo "   etcd-peer: serverAuth + clientAuth, node name and address, from the node CA"
     for c in hubble-server hubble-metrics cilium-operator-metrics hubble-relay-client; do
         openssl verify -CAfile "$T/ca.crt" "$T/$c.crt" > /dev/null || fail "$c.crt does not verify against the node CA (#327)"
         [ "$(stat -c %a "$T/$c.key")" = 600 ] || fail "$c.key is not 0600 (#327)"
