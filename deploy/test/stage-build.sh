@@ -910,12 +910,12 @@ assert p["args"] == ["--tier0", "/data/stormcert", "renew"], p["args"]
 assert p["on_failure"] == "restart" and p["on_exit"] == "restart", p
 assert sorted(p["depends_on"]) == ["stormcert-init", "stormcert-sa"], p["depends_on"]
 PY
-    # router.crt (a wildcard) is re-issued on every pass until stormcert#69;
-    # every other pair must be kept.
-    before=$(cd "$T" && sha256sum ./*.crt | grep -v ' ./router.crt$' | sort)
+    # The wildcard pairs (router.crt, hubble-server.crt) are re-issued on every
+    # pass until stormcert#69; every other pair must be kept.
+    before=$(cd "$T" && sha256sum ./*.crt | grep -vE ' ./(router|hubble-server)\.crt$' | sort)
     "$B/usr/bin/stormcert-agent" --tier0 "$T" renew --once > "$WORK/renew.log" 2>&1 \
         || { tail -20 "$WORK/renew.log"; fail "stormcert-agent renew --once failed on the minted tier-0 (#119)"; }
-    after=$(cd "$T" && sha256sum ./*.crt | grep -v ' ./router.crt$' | sort)
+    after=$(cd "$T" && sha256sum ./*.crt | grep -vE ' ./(router|hubble-server)\.crt$' | sort)
     if [ "$after" != "$before" ]; then
         diff <(echo "$before") <(echo "$after") | sed 's/^/     /'
         tail -20 "$WORK/renew.log" | sed 's/^/     renew: /'
@@ -1020,6 +1020,19 @@ PY
         grep -q "$want" <<< "$rsan" || fail "router.crt has no $want: $rsan (#363)"
     done
     echo "   router: *.storm1.g8.lo from the node CA"
+    # Cilium's listeners (#327): Hubble's server with the name Hubble clients
+    # verify, the two metrics listeners for loopback scrapes, relay's client.
+    for c in hubble-server hubble-metrics cilium-operator-metrics hubble-relay-client; do
+        openssl verify -CAfile "$T/ca.crt" "$T/$c.crt" > /dev/null || fail "$c.crt does not verify against the node CA (#327)"
+        [ "$(stat -c %a "$T/$c.key")" = 600 ] || fail "$c.key is not 0600 (#327)"
+    done
+    hsan=$(openssl x509 -in "$T/hubble-server.crt" -noout -ext subjectAltName)
+    for want in 'DNS:\*\.default\.hubble-grpc\.cilium\.io' DNS:stage-node 'IP Address:127.0.0.1'; do
+        grep -q "$want" <<< "$hsan" || fail "hubble-server.crt has no $want: $hsan (#327)"
+    done
+    openssl x509 -in "$T/hubble-relay-client.crt" -noout -ext extendedKeyUsage | grep -q 'TLS Web Client' \
+        || fail "hubble-relay-client.crt is not a client certificate (#327)"
+    echo "   cilium: hubble-server (*.default.hubble-grpc.cilium.io), hubble/operator metrics, relay client from the node CA"
     echo "   vmimages: serving pair from the node CA; the console's user may use cloudimages"
     # The console's own bearer (#200): minted per node, 0600, never in a golden.
     [ -s "$T/console-admin.token" ] || fail "no console-admin.token (#200)"

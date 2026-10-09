@@ -105,15 +105,26 @@ scrape_configs:
       - targets: ["127.0.0.1:9095"]
 
   # The network: Cilium's agent, operator and Hubble, and stormlb. Since #482 the operator (:9963) and
-  # Hubble (:9965) serve mutual TLS from node-CA Secrets; until #327 writes
-  # them and gives this scraper a client pair, those two jobs read nothing.
+  # Hubble (:9965) serve mutual TLS from node-CA Secrets (#327); the scraper
+  # presents its own node-CA client pair. Until the Secrets exist
+  # (stormcert#89) the listeners wait and these two jobs read nothing.
   - job_name: cilium-agent
     static_configs:
       - targets: ["127.0.0.1:9962"]
   - job_name: cilium-operator
+    scheme: https
+    tls_config:
+      ca_file: /data/stormcert/ca.crt
+      cert_file: /data/stormcert/ironprom-client.crt
+      key_file: /data/stormcert/ironprom-client.key
     static_configs:
       - targets: ["127.0.0.1:9963"]
   - job_name: hubble
+    scheme: https
+    tls_config:
+      ca_file: /data/stormcert/ca.crt
+      cert_file: /data/stormcert/ironprom-client.crt
+      key_file: /data/stormcert/ironprom-client.key
     static_configs:
       - targets: ["127.0.0.1:9965"]
   # The L7 router and the VIPs (stormlb#12, #367): plain, read-only, on the

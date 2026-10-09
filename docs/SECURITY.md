@@ -153,8 +153,8 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 | 9099 | vmimages | **no** on 11.50; TLS since #320 (above) | its API | the kubelet, people | #320, stormconsole#55 |
 | 80 | stormlb router | **no** | routed hosts | anyone (ingress) | #363, stormlb#21 |
 | 9962 | Cilium agent metrics | loopback only since #482 (stormcos-cilium#10) | `/metrics` | the node's scraper | — |
-| 9963, 9965 | Cilium operator, Hubble metrics | **mutual TLS** since #482, from node-CA Secrets nothing writes yet: the listeners wait for them | `/metrics` | scrapers (need a client pair) | #327 |
-| 4240 | Cilium health | **no** | health | Cilium | #327 (stormcos-cilium#22) |
+| 9963, 9965 | Cilium operator, Hubble metrics | **mutual TLS** since #482; pairs minted in tier-0 (#327), the Secrets wait on stormcert#89, so the listeners wait | `/metrics` | ironprom with its node-CA client pair | #327 |
+| 4240 | Cilium health | **no** (no TLS in 1.20.2); limited to the node network by a stormcos nftables table (owner, stormcos-cilium#22) once stormpump#147 applies it | health | Cilium | #327 |
 | 4244 | Hubble peer | **mutual TLS** since #482; waits for `hubble-server-certs`, so hubble-relay (plain to peers) has no peers until then | Hubble API | hubble-relay | #327 |
 | 5100 | registry | — | not listening (#135) | nodes, test runner | #355 (stormblock-registry#55) |
 | 9093, 9097 | stormstorage, stormipmi | — | not listening (#139) | — | stormstorage#6 when back |

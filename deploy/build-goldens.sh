@@ -5821,6 +5821,67 @@ on_exit = "stop"
 # No depends_on: the agent creates tier-0 under its own lock if init has not
 # yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
+# Hubble's server on :4244 (mutual TLS since #482, stormcos-cilium#10). Hubble clients verify the wildcard name (`default` is the cluster name).
+# The pair reaches Cilium as a kube-system Secret (#327: stormcert#89 writes it).
+[[process]]
+name = "stormcert-serving-hubble-server"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "hubble-server",
+  "--dns", "*.default.hubble-grpc.cilium.io,${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+
+# Hubble's metrics on :9965 (mutual TLS since #482); the node scraper reads it over loopback.
+# The pair reaches Cilium as a kube-system Secret (#327: stormcert#89 writes it).
+[[process]]
+name = "stormcert-serving-hubble-metrics"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "hubble-metrics",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+
+# cilium-operator's metrics on :9963 (mutual TLS since #482); read over loopback.
+# The pair reaches Cilium as a kube-system Secret (#327: stormcert#89 writes it).
+[[process]]
+name = "stormcert-serving-cilium-operator-metrics"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "cilium-operator-metrics",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+
+# hubble-relay's client pair (#327): it dials every agent's :4244, which
+# refuses a client without a node-CA certificate since #482.
+[[process]]
+name = "stormcert-client-hubble-relay"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "hubble-relay-client", "--cn", "hubble-relay",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+
 # The node scraper's client pair (#352, #64): ironprom reads stormdrive's
 # :9092 with it (deploy/metrics/ironprom-node.yml). stormdrive serves reads to
 # any node-CA client certificate; no group, so it is no one's admin.

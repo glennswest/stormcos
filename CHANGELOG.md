@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-09
+- **feat:** Cilium listener pairs minted in tier-0 by the apiserver golden (#327): `hubble-server` (`*.default.hubble-grpc.cilium.io`, node name/address, loopback), `hubble-metrics`, `cilium-operator-metrics`, and hubble-relay's client pair; stage check (verify, 0600, SANs, client EKU; renew check skips the wildcards until stormcert#69); ironprom's operator/Hubble jobs use mTLS with its node-CA pair. Secrets = stormcert#89, node-only :4240/:9964 = stormpump#147
 - **feat:** stormcos-manifest `[kernel] optional = ["gpu" | "misc"]`: the optional module images a node takes (#276, owner: only when asked, with an offer); validated (known images, no repeats), tested; example config; ARCHITECTURE.md
 - **feat:** no shared engine token (#241, owner: Kubernetes identity): `storage-user` ClusterRole (get/list/watch/create/update on storage.storm.io), kube-system/vmimages ServiceAccount with its own least-privilege apiserver role, bound to storage-user, and its token minted into tier-0 (vmimages.token); storage-rbac.sh and the stage check cover them. Engine side stormblock#382, operator vmcloud-image-operator#47, test Jobs stormcentral#133
 - **BREAKING:** the bastion profile is retired (#269, owner 10-09): every SNO starts stormipmi (`roles=sno`), as every SNO is a forge; `PROFILE=bastion` is refused with the reason; its taint/label and start set are gone; stage check; BASTION.md rewritten, README/goldens/BOOT/FORGE/METRICS/STORAGE-TIERS, check-metrics probes :9197 on every SNO
