@@ -115,7 +115,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Every level serves (stormdrive#18, stormvm#48 closed); ironprom still not on the node: stormcentral#90 (register it,
   P1, proposed) then stormcos members + unit; check run as an install check = stormcentral#87. Done now: #367 (stormlb
-  :9104 job + check row + README/METRICS). #64 --after stormcentral#90, #87.
+  :9104 job + check row + README/METRICS). #64 --after stormcentral#90, #87, cadvisor#3, stormconsole#41.
+  **10-09:** Dell 12.06 measured (ironprom + check-metrics): 6 missing, each named on #64; #367 closed. Found stormconsole#128
+  (P1: logs.redb ENOSPC on the 64M data volume, poisoned → filtered log reads fail).
 
 ### 2026-10-09 — #273 (P1): prototype forge on server8
 
