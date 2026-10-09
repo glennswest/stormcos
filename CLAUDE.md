@@ -169,6 +169,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   /state/config/console/admin.token), stormcentral#291 (test installs carry an apiToken it keeps; logs read through it).
   Then stormcos: console unit binds /state/config/console ro, registry auth_token_file = [minted, install], goldens,
   install check 401 anon / 200 each token, SECURITY.md. #200 --after the three.
+  **Re-scoped 10-09 (master, CSR enrolment):** no install-config token. stormconsole#127 = accept forge-CA client certs mapped
+  to roles; stormpump#142 closed; stormcentral#291 reads logs with its enrolled cert; forge CA at boot = stormblock#381. #200
+  --after stormconsole#127, stormblock#381, stormcentral#291.
 
 ### 2026-10-09 — #458 (P0): API health declarations in the images
 
