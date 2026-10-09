@@ -162,6 +162,26 @@ pallets and slabs, deriving the kernel cmdline mount list from what it actually
 composed. Edition filtering is applied on **every** pass over the spec — a
 missed one shipped a cilium release that claimed a flowsdn golden.
 
+**Every member names where it came from** (#447, owner 2026-10-08: not
+necessarily built from source, but traced). A golden that is not our own source
+declares its source in the stage manifest as a row stormcentral's supply-chain
+gate reads, `source <TAB> <golden> <TAB> fedora|upstream|ours <TAB> k=v;…`
+(`golden_origin` in build-goldens.sh):
+- **upstream release:** cloud-hypervisor, `deploy/members/cloud-hypervisor.sh`
+  takes the static asset pinned in `deploy/upstream-pins.txt` (tag, the tag's
+  commit, URL, sha256) and refuses any other bytes; the same line rides in the
+  golden as `PROVENANCE`.
+- **Fedora packages:** qemu, copied from the build VM's Fedora release (the
+  kernel's). `deploy/members/qemu-provenance.sh` maps every file to its signed
+  package, refuses an unowned file, and records one row per package (release,
+  NVR, key, Koji build, the .rpm's sha256, fetched from Koji when the repos have
+  moved on), with the list in the golden as `share/qemu-rpms.tsv`.
+- **Upstream images:** busybox and the cilium images are pinned by digest in
+  `deploy/pinned-images.txt`, whose `upstream= commit= built-by= notes=` columns
+  the gate reads (`deploy/test/image-pins.sh` refuses a pin without them).
+- `deploy/test/upstream-watch.sh` reports any member behind its upstream; a new
+  upstream release is an issue and a reviewed pin change, never a silent pull.
+
 **Firmware comes from Fedora's packages, not a host** (#465). A kernel fetch
 also takes every package built from the `linux-firmware` source package for
 that kernel's release, checks each against the release's key, and extracts it

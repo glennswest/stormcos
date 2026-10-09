@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 2026-10-09
+- **docs:** goldens.md: how every member names its source (upstream release, Fedora packages, pinned images) for the supply-chain gate (#447)
+- **feat:** cloud-hypervisor's provenance rides inside its golden as PROVENANCE; qemu's packages gone from the repos are fetched signed from Koji to record their sha256 (#447)
+
 ### 2026-10-08
 - **feat:** stage goldens declare their sources as the supply-chain gate reads them (`source` rows in the manifest): cloud-hypervisor one upstream row, qemu one Fedora row per package with key, Koji build and the .rpm's sha256 (#447)
 - **docs:** test/performance crawl since 10-07 22:15Z recorded in the work plan (nothing new filed; Dell diskless numbers on stormblock#344)
