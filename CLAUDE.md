@@ -118,6 +118,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (no [kubernetes] token; role list = stormconsole#78), stormcentral's checks (stormcentral#252). Doing: SA + least RBAC
   per #203 for each (97-node-identities.yaml), sa-token mints, stage check, registry token_file per component; file
   stormpanel (token path). `--dev-anonymous-admin` off on sno/bastion only once console + stormcentral checks have theirs.
+  **Paused 10-09 for P0 #458** (nothing changed in code yet; RBAC per consumer being read from their repos into
+  tmp/rbac76.md).
 
 ### 2026-10-09 — open-issue validation pass (234 issues)
 
