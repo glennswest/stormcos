@@ -122,6 +122,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Recorded pvetest2 18:23Z (tmp/identity44-pvetest2.json, 0600; CA 70:40:F9…EE:3C, token valid 24 h). Asked master-a2 for an
   ordinary install over it (not a wipe). Then `deploy/test/identity-survives.sh compare 192.168.31.173 tmp/identity44-pvetest2.json`, close.
+  **10-09 later:** that install filled the 28 GB data half (flow-over "destination slab is full" → ENOSPC → ext4 ro → fastetcd
+  down), stormblock#172. Master's plan: pvetest2 gets 96 GB; fresh 12.03-flowsdn, master tells me → `record` again → keep-data
+  install of 12.07-flowsdn (with #172, rustkube-node#231/#232) → `compare`. The old record is void.
 
 ### 2026-10-09 — #64 (P2): metrics at every level
 
