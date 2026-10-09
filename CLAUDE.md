@@ -115,7 +115,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Shipped: 97-network-attachment-crd.yaml (NPWG v1.7.7 verbatim) + stage check + CLUSTER.md (d-commit). Filed P2: rustkube-node#233
   (CNI per NAD, network-status), stormvm#85 (NIC per multus network), network-operator#32 (VLAN CR → NADs, ns default; #248),
-  flowsdn#371 (network-status). Doing: stage apiserver, golden; #249 --after the four; #248 --after network-operator#32.
+  flowsdn#371 (network-status). **10-09:** stage PASS; golden-rustkube-apiserver-3fe1fa1fc324 (#421); #249 --after rkn#233/stormvm#85/no#32; #248 --after
+  network-operator#32.
 
 ### 2026-10-09 — #245 (P2): network type per node
 
