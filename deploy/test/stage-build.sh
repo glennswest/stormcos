@@ -336,13 +336,14 @@ PY
     # A bastion (#90): control plane, tainted, and the fleet services only.
     if [ "$PROFILE" = bastion ]; then
         kube=$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)
-        grep -q '^start   rustkube-apiserver$' <<< "$kube" || fail "bastion: no control plane"
+        # Since #282 the control plane's start lines carry roles=sno,master.
+        grep -qE '^start +rustkube-apiserver( |$)' <<< "$kube" || fail "bastion: no control plane"
         grep -q 'REGISTER_WITH_TAINTS=storm.io/dedicated=bastion:NoSchedule' <<< "$kube" || fail "bastion: not tainted"
         for want in stormdrive stormconsole stormipmi; do
-            grep -q "^start   $want\$" <<< "$svc" || fail "bastion: $want not started"
+            grep -qE "^start +$want( |\$)" <<< "$svc" || fail "bastion: $want not started"
         done
         for never in stormvm vmimages stormstorage; do
-            ! grep -q "^start   $never\$" <<< "$svc" || fail "bastion: $never started"
+            ! grep -qE "^start +$never( |\$)" <<< "$svc" || fail "bastion: $never started"
         done
         awk '/^spec    stormipmi/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  mount     sbrun /run/stormblock ro$' \
             || fail "bastion: stormipmi cannot read the engine token"
