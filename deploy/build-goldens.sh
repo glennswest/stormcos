@@ -30,8 +30,9 @@ set -euo pipefail
 # What this image is for. The profile decides what is built and what starts —
 # not three copies of a spec file that drift apart.
 #
-#   node      a general stormcos node. Carries the control plane, starts none
-#             of it: promotion is a day-2 action against a running node.
+#   node      a general stormcos node. Carries the control plane; its start
+#             lines (roles=sno,master, #282) follow the node's [cluster] role,
+#             so promotion is a day-2 action against a running node.
 #   sno       a single node that is the whole cluster. Same goldens, started at
 #             boot, so a test rig is a Kubernetes cluster the moment it is up.
 #   storage   a storage appliance. No control plane at all — not carried, not
@@ -4870,9 +4871,9 @@ fi   # wanted modules, gpu or misc
 #   controller-manager 10257 /healthz, /metrics (https)  stormd API 9083
 #   scheduler          10259 /healthz, /metrics (https)  stormd API 9084
 #
-# The last two serve only /healthz and /metrics, over plain HTTP on 0.0.0.0
-# (rustkube's apimachinery::metrics::serve, rustkube#90), and are probed for
-# liveness there (#78).
+# The last two serve only /healthz and /metrics, over HTTPS on 0.0.0.0 with
+# their node-CA serving pairs, /metrics behind a bearer (rustkube#90, #384),
+# and are probed for liveness there (#78).
 # fastetcd is built from source like every other component of ours, at the
 # commit the build fetched: nothing is downloaded from a release (owner,
 # 2026-09-28). Its data golden (1G, below) is headroom on top of the

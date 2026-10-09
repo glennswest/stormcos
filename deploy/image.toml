@@ -236,10 +236,10 @@ members = [
   # a local copy. Runs where the control plane runs.
   { name = "vmimages", role = "service", kind = "raw", file = "build/goldens/vmimages.img" },
   { name = "vmimages-logs", role = "logs", kind = "raw", file = "build/goldens/vmimages-logs.img" },
-  # stormvm — TODO: say what this is.
+  # stormvm — runs VirtualMachineInstances (qemu / cloud-hypervisor) for the kubelet.
   { name = "stormvm", role = "service", kind = "raw", file = "build/goldens/stormvm.img" },
   { name = "stormvm-logs", role = "logs", kind = "raw", file = "build/goldens/stormvm-logs.img" },
-  # stormimds — TODO: say what this is.
+  # stormimds — the instance metadata service VMs and pods read (cloud-init, identity).
   { name = "stormimds", role = "service", kind = "raw", file = "build/goldens/stormimds.img" },
   { name = "stormimds-logs", role = "logs", kind = "raw", file = "build/goldens/stormimds-logs.img" },
   # stormipmi — bare-metal host management (metal3 BareMetalHost, Redfish,
