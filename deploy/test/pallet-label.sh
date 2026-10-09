@@ -45,7 +45,7 @@ case("kernel pallet, no recorded kernel is refused", e and "no kernel version" i
 other = {"name": "system1", "version_label": "stormpump-0.1.0", "members": [{"name": "root", "role": "root"}]}
 case("other pallets keep their spec label", c.pallet_label(other, kver) == "stormpump-0.1.0")
 
-for f in ("deploy/image.toml", "deploy/image-storage.toml"):
+for f in ("deploy/image.toml",):
     s = tomllib.load(open(f, "rb"))
     labels = {p["name"]: c.pallet_label(p, kver) for p in s["pallet"]}
     case(f"{f}: kernel1 is labelled {kver}", labels.get("kernel1") == kver, labels.get("kernel1"))

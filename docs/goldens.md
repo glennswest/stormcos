@@ -152,7 +152,7 @@ the question asked when something is wrong.
 | `<service>-data` for each node service | 64M | data |
 | `pod-logs` (`/var/log/pods`, #231) | 2G | system |
 | `cni-bin` (`/opt/cni/bin`) | 256M | system |
-| `<service>-logs`, and the control plane's `-logs` (not on `PROFILE=storage`) | 64M | system |
+| `<service>-logs`, and the control plane's `-logs` | 64M | system |
 
 ### 3. Manifest, ledger, audit
 
@@ -197,7 +197,7 @@ Two limits compose enforces, each with a test that fails before a compose does:
   `deploy/test/cmdline-fits.sh`.
 - **The data slab holds its goldens.** A slab reserves each golden's full size,
   not what it occupies, so `[data_slab]` needs an explicit size (16G in
-  `image.toml`, 8G in `image-storage.toml`) and the data goldens must add up to
+  `image.toml`) and the data goldens must add up to
   less (about 13.3 GiB today). `deploy/test/slab-fits.sh` adds them up from the
   sizes above (#122).
 
@@ -298,7 +298,7 @@ step that failed:
 | `ALLOW_DIRTY=1` | build from uncommitted work, and say so in the manifest |
 | `ALLOW_BEHIND=1` | build from a tree behind its remote |
 | `NO_FETCH=1` | do not `git fetch` each source before the behind-origin check (the default in stage mode) |
-| `PROFILE` | what boot.d starts: `sno` (default: the control plane and every service but stormipmi), `bastion` (docs/BASTION.md), `storage` (the appliance, `image-storage.toml`, #77), `node` (no control plane or kubelet). Every image carries every golden |
+| `PROFILE` | what boot.d starts: `sno` (default: the control plane and every service but stormipmi), `bastion` (docs/BASTION.md), `node` (no control plane or kubelet). There is no `storage` profile (retired, #77): storage is a day-2 role (stormcluster#25). Every image carries every golden |
 | `STORMCONSOLE_START=0` | the console is carried but not started |
 | `FW_PROFILE` | no longer used (#254): every firmware set is built, and the release picks which it carries |
 | `STAGE_DIR`, `ONLY`, `STAGE_OUT` | a staged build, below |

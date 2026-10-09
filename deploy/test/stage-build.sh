@@ -25,8 +25,8 @@ if [ -z "${STAGE_BUILD_NS:-}" ]; then
 fi
 cd "$(dirname "$0")/../.."
 ONLY="${ONLY:-stormpump rustkube-apiserver rustkube-controller-manager rustkube-scheduler}"
-# sno is what stormcentral stages; PROFILE=storage checks the appliance (#77),
-# PROFILE=bastion the fleet manager (#90).
+# sno is what stormcentral stages; PROFILE=bastion checks the fleet manager
+# (#90). There is no storage profile (#77).
 PROFILE="${PROFILE:-sno}"
 # Outside the checkout: stormcos is a Cargo workspace, and a single-package
 # repo fetched inside it is taken for an unlisted member and refused.
@@ -348,7 +348,7 @@ PY
             || fail "bastion: stormipmi cannot read the engine token"
     fi
     # Every start line names goldens this profile's image mounts (#77).
-    spec=deploy/image.toml; [ "$PROFILE" = storage ] && spec=deploy/image-storage.toml
+    spec=deploy/image.toml
     python3 deploy/test/check-boot-starts.py "$OUT/stormpump/etc/stormpump/boot.d" "$spec" \
         || fail "stormpump ($PROFILE): a start line names a golden $spec does not carry"
 esac

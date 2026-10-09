@@ -6,8 +6,7 @@
 # The slab reserves each blank's full size in slots, not what it occupies, so
 # compose refuses a spec whose data goldens add up to more than [data_slab]
 # size (11.83: "needs 4096 slots and the slab has 748 left of 8189"). This adds
-# them up from the sizes build-goldens.sh gives them, for image.toml and
-# image-storage.toml, and fails before a compose does. A golden whose size it
+# them up from the sizes build-goldens.sh gives them, for image.toml, and fails before a compose does. A golden whose size it
 # can't find fails too, rather than counting as zero.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -23,7 +22,7 @@ sizes = {m.group(1): m.group(2) for m in
 for loop in re.finditer(r'blank_golden\s+"\$who-(data|logs)"\s+([0-9]+[MG])', src):
     sizes.setdefault("*-" + loop.group(1), loop.group(2))
 fails = 0
-for spec in ("deploy/image.toml", "deploy/image-storage.toml"):
+for spec in ("deploy/image.toml",):
     d = tomllib.load(open(spec, "rb")).get("data_slab")
     if not d:
         continue

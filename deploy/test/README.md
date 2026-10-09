@@ -62,7 +62,7 @@ mounted filesystem on the node.
 | `timesync.sh` | `deploy/node/timesync.sh` against a stub busybox: the build-date floor, the DHCP-then-fixed servers, the RTC written back on each ntpd hook (#213) |
 | `user-words.sh` | the user-facing docs (README overview, CLUSTER, storage-story, INSTALL-CONFIG, NETWORK-TYPE, presentation) say image/container, never golden/CoW outside code spans (#253) |
 | `storage-rbac.sh` | the `storage-admin` / `storage-viewer` ClusterRoles: admin owns `storage.storm.io`, viewer reads it, neither aggregates, no other role in the release writes it except a named node controller over its own kinds, with no delete (#250, #293) |
-| `slab-fits.sh` | every data golden image.toml (and image-storage.toml) puts in `[data_slab]` fits its size: the slab reserves a blank's full size in slots (#122) |
+| `slab-fits.sh` | every data golden image.toml puts in `[data_slab]` fits its size: the slab reserves a blank's full size in slots (#122) |
 | `cmdline-fits.sh` | the kernel command line, as compose writes it for each edition, fits in 2047 bytes; each data/logs mount is one a manifest registers; the stormpump root links pallets/data/logs to p/d/l (#236) |
 | `engine-token.sh` | every release script sends the engine's bearer token, against a stand-in engine that requires it (#89) |
 | `esp-fat.sh` | the release ESP's FAT type matches its cluster count (64 MiB → FAT16 at 4K sectors) and a mismatch is refused (#188) |
@@ -76,7 +76,7 @@ mounted filesystem on the node.
 | `ublk-orphans.sh` | `deploy/ublk-orphans.sh` against a fake `/sys` and `/proc`: a ublk device no process holds is named with its `ublk del` command; a served one is not (#125) |
 | `image-pins.sh` | every line of `deploy/pinned-images.txt` is a digest with its upstream record: `upstream=`, `commit=`, `built-by=`, `notes=` (#447) |
 | `upstream-watch.sh` | a report: is a traced member (cloud-hypervisor, the cilium images, busybox, qemu) behind its upstream's newest release; exit 1 names each one (#447). Run with `SC_BUILD_NO_ISSUE=1` |
-| `check-boot-starts.py` | every `start` line in stormpump's boot.d names goldens the profile's image spec mounts; run by `stage-build.sh` on the staged stormpump (`PROFILE=storage` for the appliance) (#77) |
+| `check-boot-starts.py` | every `start` line in stormpump's boot.d names goldens the profile's image spec mounts; run by `stage-build.sh` on the staged stormpump (#77) |
 
 ## A reinstall keeps the node's identity (#44)
 

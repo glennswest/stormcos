@@ -135,6 +135,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   stormblock E0597 = #357 (closed); "registry did not list it" = stormcentral#512; dev build 255 = stormcentral#526; rkn medium no log
   = stormcentral#438. CI: none since 10-07 20:59Z (nana#146). Nothing new filed.
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — #77: storage profile retired
+
+- Storage is a day-2 role on the normal image (stormcluster#25); no release ever used image-storage.toml. Removed
+  PROFILE=storage (refused with the reason), its branches, image-storage.toml, the tests' loops over it, docs. Verify:
+  stage ONLY=stormpump + PROFILE=storage refused + slab-fits/pallet-label/user-words; close.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — #62: one component, one golden
 
 - Owner 10-01: no universal break-out. fedora CLIs done (32fcdb4); no -bin needed. Duplicate binaries goldens of rustkube,

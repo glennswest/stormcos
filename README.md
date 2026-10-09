@@ -51,10 +51,8 @@ boot intent (install / local), and how a machine is keyed are in
 **Every node built from `image.toml` carries every image**; a node's role is
 which of them its boot.d starts. `PROFILE=sno` (the default) starts the control
 plane and every service except stormipmi; `bastion` the fleet manager
-(docs/BASTION.md); `storage` the appliance. stormimds, stormdrive and
-stormcluster start on every profile, and stormpanel (the node status panel) on tty8. The control plane's start lines are written on every profile with `roles=sno,master`: stormpump runs them when the node's `[cluster] role` in `/state/config/stormcos.toml` holds (none recorded = sno), and starts or stops them live when stormcluster changes it (#38, #282). The storage appliance's spec,
-`deploy/image-storage.toml`, is a subset (no `kube1`, no service images), while
-its boot.d still starts the control plane and those services (#77). Editions pick the pod network: `EDITION=cilium` (default)
+(docs/BASTION.md). A storage node is the same image with the day-2 role `storage` (stormcluster#25); the old `storage` profile is retired (#77). stormimds, stormdrive and
+stormcluster start on every profile, and stormpanel (the node status panel) on tty8. The control plane's start lines are written on every profile with `roles=sno,master`: stormpump runs them when the node's `[cluster] role` in `/state/config/stormcos.toml` holds (none recorded = sno), and starts or stops them live when stormcluster changes it (#38, #282). Editions pick the pod network: `EDITION=cilium` (default)
 or `flowsdn`. Choosing it per node instead, at install, is designed in
 [docs/NETWORK-TYPE.md](docs/NETWORK-TYPE.md) (#245), not built.
 

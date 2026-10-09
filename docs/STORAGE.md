@@ -212,7 +212,7 @@ later claims clone it. sbregistry's `SBREGISTRY_PVC_SIZES` is only the image's
 five, which it reports on; it does not decide the ladder.
 
 **What the image's data slab carries.** `[data_slab]` in `deploy/image.toml`
-is 16 GiB (8 GiB in `image-storage.toml`). The slab reserves each blank's full
+is 16 GiB. The slab reserves each blank's full
 size in slots, not what it occupies, so the size must hold them all;
 `deploy/test/slab-fits.sh` adds them up. The blanks, from `build-goldens.sh`:
 

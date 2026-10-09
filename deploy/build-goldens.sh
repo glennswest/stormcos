@@ -35,8 +35,12 @@ set -euo pipefail
 #             so promotion is a day-2 action against a running node.
 #   sno       a single node that is the whole cluster. Same goldens, started at
 #             boot, so a test rig is a Kubernetes cluster the moment it is up.
-#   storage   a storage appliance. No control plane at all — not carried, not
-#             built, not in the image.
+#   bastion   the fleet manager (docs/BASTION.md; whether it stays a profile
+#             is #269).
+#
+# There is no storage profile (retired, #77): a storage node is the normal image
+# with the day-2 role `storage`, set by stormcluster (stormcluster#25), which
+# taints it node-role.kubernetes.io/storage:NoSchedule.
 # **sno is the default.**
 #
 # Every node carries every golden — that is what makes promotion "more `start`
@@ -52,8 +56,11 @@ set -euo pipefail
 # in either direction, on a machine that is already up.
 PROFILE="${PROFILE:-sno}"
 case "$PROFILE" in
-    node|sno|storage|bastion) ;;
-    *) echo "unknown PROFILE '$PROFILE' (node|sno|storage|bastion)"; exit 1 ;;
+    node|sno|bastion) ;;
+    # storage was retired (#77): a storage node is the normal image with the
+    # day-2 role `storage` (stormcluster#25), not a profile.
+    storage) echo "PROFILE=storage is retired (#77): storage is a day-2 role on the normal image (stormcluster#25)"; exit 1 ;;
+    *) echo "unknown PROFILE '$PROFILE' (node|sno|bastion)"; exit 1 ;;
 esac
 
 # Stage mode: build named goldens into a directory, as a build user, from
@@ -2477,12 +2484,9 @@ spec    fedora
   #   /usr/local/bin/console-probe
 start   fedora
 UNIT
-# Written for every profile, storage included. A storage node is a cluster in
-# its own right -- appliances are their own independent cluster, separate from
-# the workload clusters they provision -- so it needs a store, an apiserver and
-# a kubelet exactly like any other node. What a storage node does not run is
-# *user* workloads, and that is a taint at registration, not a control plane
-# left out of the image.
+# Written for every profile. A storage node runs this too: it is the normal
+# image with the day-2 role `storage` (stormcluster#25, #77), and what it does
+# not run is *user* workloads, which is a taint, not a control plane left out.
 cat > "$MNT/etc/stormpump/boot.d/30-kube" << 'UNIT'
 # The control plane: fastetcd and the three rustkube components.
 #
@@ -2739,10 +2743,7 @@ UNIT
 # later stays removed, which is what makes draining one for maintenance
 # possible at all. The label is the readable half -- `oc get nodes -l
 # storm.io/role=storage` is how you find the shelves.
-if [ "$PROFILE" = storage ]; then
-    sed -i 's|  # @@NODE_EXTRA_ENV@@|  env       REGISTER_WITH_TAINTS=storm.io/dedicated=storage:NoSchedule\n  env       NODE_LABELS=storm.io/role=storage|' \
-        "$MNT/etc/stormpump/boot.d/30-kube"
-elif [ "$PROFILE" = bastion ]; then
+if [ "$PROFILE" = bastion ]; then
     # A bastion (#90, docs/BASTION.md) runs its own control plane because the
     # fleet's machines are BareMetalHost objects stormipmi keeps there, and it
     # runs nothing else: no user containers, no user VMs.
@@ -3187,7 +3188,7 @@ fi
 # What starts at boot, and what merely exists.
 #
 # stormdrive starts everywhere: a node's drives are worth watching whether or
-# not the node is running a control plane, and on a storage appliance it is the
+# not the node is running a control plane, and on a storage node it is the
 # point of the machine. stormstorage and the console follow the control plane —
 # one instance decides for a fleet, and a console on every node is three
 # consoles disagreeing.
@@ -5127,8 +5128,6 @@ fi   # wanted cloud-hypervisor
 # #216): one that is not is skipped when ONLY names it alone.
 if ! wanted_any fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; then
     :   # ONLY names none of these
-elif [ "$PROFILE" = storage ]; then
-    echo "== control plane — not in a storage appliance =="
 elif [ ! -x "$STORMD_STATIC" ]; then
     echo "== control plane — SKIPPED: no stormd at $STORMD_STATIC =="
     echo "   build it: cd $STORMD_SRC && cargo build $(profile_flag "$STORMD_SRC") --target x86_64-unknown-linux-musl"
@@ -6403,7 +6402,7 @@ fi
 # can disagree with the one written next to something else — which is exactly
 # what happened: this line read v1.18.1 for days after 1.20.1 was believed
 # shipped.
-if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
+if [ "$EDITION" = flowsdn ] && wanted flowsdn; then
     # flowsdn — the pod network, built rather than pulled.
     #
     # The whole argument for the edition in one comparison: cilium is 944 MB
@@ -6555,7 +6554,7 @@ if [ "$PROFILE" != storage ] && [ "$EDITION" = flowsdn ] && wanted flowsdn; then
     drop_stale_golden cilium-operator
     drop_stale_golden hubble-relay
 fi
-if [ "$PROFILE" != storage ] && [ "$EDITION" = cilium ] \
+if [ "$EDITION" = cilium ] \
    && wanted_any cilium cilium-operator hubble-relay; then
     echo "== cilium — the pod network =="
     golden_from_registry cilium 944M || exit 1
@@ -6596,7 +6595,7 @@ fi
 # built. Nothing in the edition's own output said anything was missing.
 #
 # DNS has nothing to do with which pod network is running.
-if [ "$PROFILE" != storage ] && wanted coredns; then
+if wanted coredns; then
     # Cluster DNS.
     #
     # stormcoredns rather than upstream CoreDNS: same Corefile, same plugin
@@ -6668,7 +6667,7 @@ fi
 # argument.
 if ! wanted rustkube-node; then
     :
-elif [ "$PROFILE" != storage ] && [ -x "$STORMD_STATIC" ] && [ -d "$RUSTKUBE_NODE_SRC" ]; then
+elif [ -x "$STORMD_STATIC" ] && [ -d "$RUSTKUBE_NODE_SRC" ]; then
     echo "== rustkube-node — the kubelet and kube-proxy =="
     ( cd "$RUSTKUBE_NODE_SRC" && cargo build $(profile_flag "$RUSTKUBE_NODE_SRC") --quiet --locked --target x86_64-unknown-linux-musl )
     NB="$(target_dir "$RUSTKUBE_NODE_SRC")/x86_64-unknown-linux-musl/release"
@@ -6758,7 +6757,7 @@ CONF
     else
         echo "   MISSING: kubelet or kube-proxy in $NB"
     fi
-elif [ "$PROFILE" != storage ]; then
+else
     if [ ! -d "$RUSTKUBE_NODE_SRC" ]; then
         echo "== rustkube-node — SKIPPED: no source at $RUSTKUBE_NODE_SRC =="
     else
@@ -7339,7 +7338,7 @@ blank_golden stormblock-state 64M
 # operator with an editor — has somewhere to put it on a volume that survives
 # the image.
 #
-# Ships on every profile: a storage appliance has a hostname too.
+# Ships on every profile.
 wanted stormcos-state && echo "== stormcos state — the node's own declaration =="
 GOLDEN_KEY="blank ext4 64M with /config@$(recipe_at $LINENO)"
 if wanted stormcos-state && ! golden_unchanged stormcos-state "$GOLDEN_KEY"; then
@@ -7351,7 +7350,7 @@ stamp_golden stormcos-state "$GOLDEN_KEY"
 report stormcos-state
 fi
 
-if [ "$PROFILE" != storage ]; then
+if true; then   # every profile (the storage profile was retired, #77)
 # fastetcd keeps a real datastore; the rest keep nothing but their logs.
 #
 # 1 GiB. Sizing is not "how big is the data" — a fastetcd volume has to hold
@@ -7377,7 +7376,7 @@ done
 fi
 
 # The web services keep state as well as logs, and both on every profile — a
-# storage appliance is precisely the machine whose drive history matters.
+# storage node is precisely the machine whose drive history matters.
 #
 # One writer each. A single shared volume would be several containers writing
 # one ext4 filesystem at once, which corrupts it: the rule that governs every

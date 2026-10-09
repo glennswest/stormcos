@@ -17,7 +17,7 @@ components.
 | Path | Contents |
 |---|---|
 | `crates/stormcos-manifest` | Node manifest schema — the single declarative node config (MachineConfig equivalent, issue #9); today `/state/config/stormcos.toml`, with `[cluster]` (role, name, endpoint, CA pin, #268) and `[network]` (type, interfaces, #28) |
-| `deploy/` | today's build: `build-goldens.sh`, the image specs (`image.toml`, `image-storage.toml`), `manifests/`, `members/` (traced members, #447), `compose-release.py`, `test/` |
+| `deploy/` | today's build: `build-goldens.sh`, the image spec (`image.toml`), `manifests/`, `members/` (traced members, #447), `compose-release.py`, `test/` |
 | `scripts/` | `add-component.py` and the release-metadata helpers |
 | `tools/` | `fs-scale`, `pb-scale`: filesystem and engine scale measurements (docs/SCALE.md, docs/STORAGE.md) |
 | `editions/` | Edition definitions (`kubernetes.toml`) |

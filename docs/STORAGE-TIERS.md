@@ -88,9 +88,8 @@ It is filed as stormdrive#50.
 
 ## Drift
 
-`deploy/image-storage.toml` and `PROFILE=storage` describe a storage
-appliance that is its own cluster, with the taint
-`storm.io/dedicated=storage:NoSchedule`. stormcluster#25 settled the
-day-2 shape instead: the normal image, role `storage`, and the taint
-`node-role.kubernetes.io/storage:NoSchedule`. Whether the storage profile
-stays is #77's question. It is the same question as `PROFILE=bastion` (#269).
+The old storage appliance (`deploy/image-storage.toml`, `PROFILE=storage`,
+its own cluster, taint `storm.io/dedicated=storage:NoSchedule`) is retired
+(#77). stormcluster#25 settled the day-2 shape: the normal image, role
+`storage`, and the taint `node-role.kubernetes.io/storage:NoSchedule`.
+`PROFILE=bastion` is #269's question.
