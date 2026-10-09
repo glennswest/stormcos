@@ -5,7 +5,8 @@
 
 A boot.d unit starts a spec; the spec's root and mounts are `volume`s; a
 volume at /pallets/<x>, /data/<x>, /logs/<x> or /state is a golden clone the
-initramfs mounts only when the image's `rd.stormblock.mount=` names that path.
+initramfs mounts only when the image's [mounts] list (written into stormpump
+as /etc/stormblock/mounts, #259) names that path.
 A start line whose volumes the image does not mount boots a node that tries to
 run a container on a directory that is not there.
 
@@ -20,21 +21,23 @@ spec = tomllib.load(open(spec_path, "rb"))
 
 LINKS = {"/p/": "/pallets/", "/d/": "/data/", "/l/": "/logs/"}
 
-# The mount targets the image's command line gives the initramfs.
-mounted = set()
+# The mount targets the initramfs gets: image.toml's [mounts] list (#259), or,
+# for a spec from before it, the command line's rd.stormblock.mount=.
+entries = list(spec.get("mounts", {}).get("list", []))
 for p in spec.get("pallet", []):
     for m in p.get("members", []):
         for tok in m.get("text", "").split():
             if tok.startswith("rd.stormblock.mount="):
-                for e in tok.split("=", 1)[1].split(","):
-                    _, _, path = e.partition(":")
-                    # Short on the command line, long in the manifests: the
-                    # stormpump root links pallets, data and logs to p, d and
-                    # l (#236).
-                    for short, long in LINKS.items():
-                        if path.startswith(short):
-                            path = long + path[len(short):]
-                    mounted.add(path)
+                entries += tok.split("=", 1)[1].split(",")
+mounted = set()
+for e in entries:
+    _, _, path = e.lstrip("?").partition(":")
+    # Short in the list, long in the manifests: the stormpump root links
+    # pallets, data and logs to p, d and l (#236).
+    for short, long in LINKS.items():
+        if path.startswith(short):
+            path = long + path[len(short):]
+    mounted.add(path)
 
 volumes, specs, starts = {}, {}, []
 cur = None

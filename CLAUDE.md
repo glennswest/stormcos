@@ -135,6 +135,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   stormblock E0597 = #357 (closed); "registry did not list it" = stormcentral#512; dev build 255 = stormcentral#526; rkn medium no log
   = stormcentral#438. CI: none since 10-07 20:59Z (nana#146). Nothing new filed.
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — #259 (P0) phase 2: mounts off the cmdline
+
+- stormcentral#496 closed (44d422c: compose refuses an initramfs < ef4c376 without a list; cmdline_for leaves a list-less
+  line alone). image.toml [mounts] list (65), cmdline 2034 -> 169 B; build-goldens writes the file from it, stormpump key
+  includes it; cmdline-fits/check-boot-starts/stage check read it. Verify: stage stormpump + cmdline-fits; golden; tell
+  master (initramfs >= ef4c376, blob-80a02048013b8a4b or later). Unblocks #208/#293/#346/#364/#390/#227.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — #77: storage profile retired
 
 - Storage is a day-2 role on the normal image (stormcluster#25); no release ever used image-storage.toml. Removed

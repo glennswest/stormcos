@@ -46,14 +46,16 @@ members = [
   # starts containers, and a container on host networking inherits whatever
   # the host has. Without it every service comes up healthy and unreachable.
   #
-  # rd.stormblock.mount= exports and mounts the other three clones as well.
-  #
-  # Its paths are short on purpose: `/p/<name>`, `/d/<name>`, `/l/<name>`. The
-  # stormpump root has `pallets -> p`, `data -> d` and `logs -> l`, so every
-  # unit still says /pallets, /data and /logs. x86 takes 2048 bytes of command
-  # line and the EFI stub drops whole words past it: at 2208 bytes 11.68 lost
-  # the entire mount list and no workload started (#236). compose refuses a
+  # The other volumes are exported and mounted by the initramfs from the
+  # [mounts] list at the end of this file, not from this line (#259): written
+  # into the stormpump golden as /etc/stormblock/mounts. x86 takes 2048 bytes of
+  # command line and the EFI stub drops whole words past it: at 2208 bytes 11.68
+  # lost the entire mount list and no workload started (#236). compose refuses a
   # line over 2047; deploy/test/cmdline-fits.sh checks it at every push.
+  #
+  # The mount paths are short (`/p/<name>`, `/d/<name>`, `/l/<name>`; the
+  # stormpump root has `pallets -> p`, `data -> d`, `logs -> l`), a leftover of
+  # the command-line budget that costs nothing.
   #
   # `stormcos-state:/state` is on that list so the node's own declaration —
   # `/state/config/stormcos.toml` — is readable before PID 1 starts anything.
@@ -143,7 +145,7 @@ members = [
   # console=ttyS1 for the X9 blades' SOL (COM2), ttyS0 last for iDRAC and pve, so
   # /dev/console stays where it was; the kernel writes to every console= named
   # (#220). stormuefi >= 0.9 appends the port ACPI SPCR names, last (stormuefi#23).
-  { name = "cmdline", role = "cmdline", kind = "bootconfig", text = "console=tty0 console=ttyS1,115200 console=ttyS0,115200n8 root=/dev/ublkb0 rd.stormblock.slab=/dev/sda rd.stormblock.assimilate=any stormblock.volume=stormpump rd.stormblock.mount=stormblock:/p/stormblock,registry:/p/registry,fedora:/p/fedora,busybox:/p/busybox,cilium:/p/cilium,flowsdn:/p/flowsdn,cilium-operator:/p/operator-generic,hubble-relay:/p/hubble-relay,coredns:/p/coredns,cni-bin:/opt/cni/bin,kubelet-data:/var/lib/kubelet,pod-logs:/var/log/pods,stormcert-data:/d/stormcert,stormcos-state:/state,stormblock-data:/d/stormblock,registry-data:/d/registry,modules:/usr/lib/kernel,fastetcd:/p/fastetcd,rustkube-apiserver:/p/rustkube-apiserver,rustkube-controller-manager:/p/rustkube-controller-manager,rustkube-scheduler:/p/rustkube-scheduler,fastetcd-data:/d/fastetcd,fastetcd-backup:/d/fe-backup,fastetcd-logs:/l/fastetcd,rustkube-apiserver-logs:/l/rustkube-apiserver,rustkube-controller-manager-logs:/l/rustkube-controller-manager,rustkube-scheduler-logs:/l/rustkube-scheduler,rustkube-node:/p/rustkube-node,rustkube-node-logs:/l/rustkube-node,stormdrive:/p/stormdrive,stormdrive-data:/d/stormdrive,stormdrive-logs:/l/stormdrive,cadvisor:/p/cadvisor,cadvisor-data:/d/cadvisor,cadvisor-logs:/l/cadvisor,stormconsole:/p/stormconsole,stormconsole-data:/d/stormconsole,stormconsole-logs:/l/stormconsole,stormstorage:/p/stormstorage,stormstorage-data:/d/stormstorage,stormstorage-logs:/l/stormstorage,stormlb:/p/stormlb,stormlb-data:/d/stormlb,stormlb-logs:/l/stormlb,cloud-hypervisor:/p/cloud-hypervisor,qemu:/p/qemu,vmimages:/p/vmimages,vmimages-data:/d/vmimages,vmimages-logs:/l/vmimages,stormvm:/p/stormvm,stormvm-data:/d/stormvm,stormvm-logs:/l/stormvm,stormimds:/p/stormimds,stormimds-data:/d/stormimds,stormimds-logs:/l/stormimds,stormipmi:/p/stormipmi,stormipmi-data:/d/stormipmi,stormipmi-logs:/l/stormipmi,stormrdp:/p/stormrdp,stormrdp-data:/d/stormrdp,stormrdp-logs:/l/stormrdp,stormcluster:/p/stormcluster,stormcluster-data:/d/stormcluster,stormcluster-logs:/l/stormcluster,stormpanel:/p/stormpanel ip=dhcp rw" },
+  { name = "cmdline", role = "cmdline", kind = "bootconfig", text = "console=tty0 console=ttyS1,115200 console=ttyS0,115200n8 root=/dev/ublkb0 rd.stormblock.slab=/dev/sda rd.stormblock.assimilate=any stormblock.volume=stormpump ip=dhcp rw" },
 ]
 
 [[pallet]]
@@ -765,3 +767,79 @@ tier = "hot"
   [[slab.golden]]
   name = "stormpanel"
   from = "pallet:system1/stormpanel"
+
+# The volumes the initramfs exports and mounts at boot (#259, stormblock#262):
+# no longer on the kernel command line, whose 2047 bytes they had filled
+# (11.68 booted with nothing mounted, #236). build-goldens.sh writes this list
+# into the stormpump golden as /etc/stormblock/mounts, which /init reads from
+# the root volume (stormblock >= ef4c376; stormcentral#496 refuses an older
+# initramfs). A volume only some editions compose becomes an optional `?vol`
+# entry there. Adding a volume here means restaging stormpump.
+[mounts]
+list = [
+  "stormblock:/p/stormblock",
+  "registry:/p/registry",
+  "fedora:/p/fedora",
+  "busybox:/p/busybox",
+  "cilium:/p/cilium",
+  "flowsdn:/p/flowsdn",
+  "cilium-operator:/p/operator-generic",
+  "hubble-relay:/p/hubble-relay",
+  "coredns:/p/coredns",
+  "cni-bin:/opt/cni/bin",
+  "kubelet-data:/var/lib/kubelet",
+  "pod-logs:/var/log/pods",
+  "stormcert-data:/d/stormcert",
+  "stormcos-state:/state",
+  "stormblock-data:/d/stormblock",
+  "registry-data:/d/registry",
+  "modules:/usr/lib/kernel",
+  "fastetcd:/p/fastetcd",
+  "rustkube-apiserver:/p/rustkube-apiserver",
+  "rustkube-controller-manager:/p/rustkube-controller-manager",
+  "rustkube-scheduler:/p/rustkube-scheduler",
+  "fastetcd-data:/d/fastetcd",
+  "fastetcd-backup:/d/fe-backup",
+  "fastetcd-logs:/l/fastetcd",
+  "rustkube-apiserver-logs:/l/rustkube-apiserver",
+  "rustkube-controller-manager-logs:/l/rustkube-controller-manager",
+  "rustkube-scheduler-logs:/l/rustkube-scheduler",
+  "rustkube-node:/p/rustkube-node",
+  "rustkube-node-logs:/l/rustkube-node",
+  "stormdrive:/p/stormdrive",
+  "stormdrive-data:/d/stormdrive",
+  "stormdrive-logs:/l/stormdrive",
+  "cadvisor:/p/cadvisor",
+  "cadvisor-data:/d/cadvisor",
+  "cadvisor-logs:/l/cadvisor",
+  "stormconsole:/p/stormconsole",
+  "stormconsole-data:/d/stormconsole",
+  "stormconsole-logs:/l/stormconsole",
+  "stormstorage:/p/stormstorage",
+  "stormstorage-data:/d/stormstorage",
+  "stormstorage-logs:/l/stormstorage",
+  "stormlb:/p/stormlb",
+  "stormlb-data:/d/stormlb",
+  "stormlb-logs:/l/stormlb",
+  "cloud-hypervisor:/p/cloud-hypervisor",
+  "qemu:/p/qemu",
+  "vmimages:/p/vmimages",
+  "vmimages-data:/d/vmimages",
+  "vmimages-logs:/l/vmimages",
+  "stormvm:/p/stormvm",
+  "stormvm-data:/d/stormvm",
+  "stormvm-logs:/l/stormvm",
+  "stormimds:/p/stormimds",
+  "stormimds-data:/d/stormimds",
+  "stormimds-logs:/l/stormimds",
+  "stormipmi:/p/stormipmi",
+  "stormipmi-data:/d/stormipmi",
+  "stormipmi-logs:/l/stormipmi",
+  "stormrdp:/p/stormrdp",
+  "stormrdp-data:/d/stormrdp",
+  "stormrdp-logs:/l/stormrdp",
+  "stormcluster:/p/stormcluster",
+  "stormcluster-data:/d/stormcluster",
+  "stormcluster-logs:/l/stormcluster",
+  "stormpanel:/p/stormpanel",
+]

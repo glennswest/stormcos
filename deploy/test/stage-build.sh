@@ -216,8 +216,8 @@ case " $ONLY " in *" stormpump "*)
         || fail "stormpump: the apiserver does not mount /state read-only (#256)"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
-    # has) is exactly what compose puts on that edition's command line today.
-    MOUNTS="$(golden_cat stormpump ./etc/stormblock/mounts)" python3 - "$(cd "$(dirname "$0")/../.." && pwd)" << 'PY' || fail "stormpump: /etc/stormblock/mounts does not match the command line compose writes (#259)"
+    # has) is exactly image.toml's [mounts] for that edition (#259 phase 2).
+    MOUNTS="$(golden_cat stormpump ./etc/stormblock/mounts)" python3 - "$(cd "$(dirname "$0")/../.." && pwd)" << 'PY' || fail "stormpump: /etc/stormblock/mounts does not match image.toml [mounts] per edition, or the line carries a list (#259)"
 import importlib.util, os, re, sys, tomllib
 root = sys.argv[1]
 s = importlib.util.spec_from_file_location("cr", f"{root}/deploy/compose-release.py")
@@ -228,12 +228,15 @@ entries = [l for l in os.environ["MOUNTS"].splitlines() if l and not l.startswit
 goldens = [g for s in ("slab", "data_slab") for g in spec.get(s, {}).get("golden", [])]
 for ed in ("cilium", "flowsdn"):
     have = {g["name"] for g in goldens if g.get("edition", ed) == ed}
-    want = re.search(r"rd\.stormblock\.mount=(\S+)", cr.cmdline_for(raw, spec, ed)).group(1).split(",")
+    # Phase 2: the line has no list, so the file is the only one /init reads.
+    assert "rd.stormblock.mount=" not in cr.cmdline_for(raw, spec, ed), (ed, "the line carries a list")
+    known = {g["name"] for g in goldens}
+    want = [p for p in spec["mounts"]["list"] if p.split(":")[0] not in known or p.split(":")[0] in have]
     if not any(p.startswith("release:") for p in want):
         want.append("release:/etc/stormcos/release")
     got = [e.lstrip("?") for e in entries if not e.startswith("?") or e[1:].split(":")[0] in have]
     assert got == want, (ed, sorted(set(got) ^ set(want)))
-    print(f"   {ed}: /etc/stormblock/mounts gives the command line's {len(want)} mounts")
+    print(f"   {ed}: /etc/stormblock/mounts gives {len(want)} mounts, the line none")
 PY
     # fastetcd's backups on a volume of their own, mounted inside /data after
     # it, and the directory named in the same unit (#132).

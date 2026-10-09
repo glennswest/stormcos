@@ -248,17 +248,18 @@ workload (#236). The mount paths are short for that reason (`/p/<name>`,
 `stormuefi.pallet=… stormuefi.disk=…` (106 bytes) to whatever the pallet
 carries.
 
-**The list is leaving the command line (#259).** With no `rd.stormblock.mount=`
-on the line, the initramfs reads `/etc/stormblock/mounts` from the root volume
+**The list is off the command line (#259).** The line carries no
+`rd.stormblock.mount=` (169 bytes in both editions, 1,878 to spare), and the
+initramfs reads `/etc/stormblock/mounts` from the root volume instead
 (stormblock#262): one `<vol>:<path>` per line, and `?vol:path` for a volume the
-release may not have (stormblock#288). The stormpump image carries that file
-now, made by build-goldens.sh from image.toml's list. Volumes only one edition
-has are optional, and the release manifest's volume is listed too. The stage
-check proves it gives each edition exactly the mounts compose writes on its
-line. While the line still has its list, the line wins, so the file is unused.
-The line drops its list once no release can pair it with an initramfs older
-than stormblock ef4c376 (compose's guard is stormcentral#496). That pairing
-would mount nothing, which is #236 again.
+release may not have (stormblock#288). The list is image.toml's `[mounts]`;
+build-goldens.sh writes it into the stormpump image (its key includes the
+list, so a new volume is a new stormpump). Volumes only one edition has are
+optional, and the release manifest's volume is listed too. The stage check
+proves the file gives each edition exactly its mounts. compose refuses a
+release whose initramfs is older than stormblock ef4c376 (stormcentral#496),
+because that pairing would mount nothing, which is #236 again. So there is no
+limit on the number of mounts any more (#456).
 
 ## Which serial port the kernel writes to (#220)
 

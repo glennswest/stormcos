@@ -192,8 +192,10 @@ Two limits compose enforces, each with a test that fails before a compose does:
 - **The command line fits in 2047 bytes** (x86's `COMMAND_LINE_SIZE`; the EFI
   stub drops whole words past it, `rd.stormblock.mount=` first, #236). compose
   refuses a longer line and warns when fewer than the 106 bytes stormuefi 0.8+
-  appends are left. The cilium line is 2034 bytes today, flowsdn's 1971, so a
-  new component's mounts wait on the list leaving the command line (#259).
+  appends are left. The line is 169 bytes in both editions since the mount list
+  moved to image.toml's `[mounts]` and the stormpump image's
+  `/etc/stormblock/mounts` (#259), so a new component's mounts no longer cost
+  command-line bytes.
   `deploy/test/cmdline-fits.sh`.
 - **The data slab holds its goldens.** A slab reserves each golden's full size,
   not what it occupies, so `[data_slab]` needs an explicit size (16G in
