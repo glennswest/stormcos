@@ -220,6 +220,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   write /run), stormcos_qa#60 (root check: ublkb*, ro). Doing: stage stormpump, golden; #470 --after #380/#60; live = install.
   **Paused 10-09 for P0 #486.** Stage PASS but busybox cp does not write through the dangling link → links held back
   (commented out + check they are absent) until stormblock#380; then links + a pairing note (initramfs >= #380) + golden.
+  **10-09:** #380 done (9765d1e); links back (5c4a653), VM PASS; golden-stormpump-57b2ed58c41c + initramfs
+  blob-47da367e11accff3 — ship together; `shipped`; master told.
 
 ### 2026-10-09 — #200 (P1): console :9094 closed — owner chose (A), both halves together
 
