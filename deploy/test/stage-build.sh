@@ -238,6 +238,31 @@ for ed in ("cilium", "flowsdn"):
     assert got == want, (ed, sorted(set(got) ^ set(want)))
     print(f"   {ed}: /etc/stormblock/mounts gives {len(want)} mounts, the line none")
 PY
+    # A read-only root (#470): the line says ro, every mount point /init mounts
+    # over is in the golden already, and the two files the boot writes about
+    # the machine are links into /run.
+    grep -q ' ro"' <(grep 'role = "cmdline"' "$(cd "$(dirname "$0")/../.." && pwd)/deploy/image.toml") \
+        || fail "image.toml: the command line does not mount the root ro (#470)"
+    nmp=0
+    while read -r mp; do
+        [ -d "$OUT/stormpump$mp" ] && [ ! -L "$OUT/stormpump$mp" ] || fail "stormpump: no mount point $mp in the golden (#470)"
+        nmp=$((nmp + 1))
+    done < <(golden_cat stormpump ./etc/stormblock/mounts | grep -v '^#' | sed 's/^?//; s/^[^:]*://')
+    [ "$(readlink "$OUT/stormpump/etc/resolv.conf")" = /run/resolv.conf ] || fail "stormpump: /etc/resolv.conf is not a link to /run/resolv.conf (#470)"
+    [ "$(readlink "$OUT/stormpump/etc/hostname")" = /run/hostname ] || fail "stormpump: /etc/hostname is not a link to /run/hostname (#470)"
+    echo "   read-only root: cmdline ro, $nmp mount points made, resolv.conf + hostname -> /run"
+    # Paired with an initramfs from before stormblock#380, /init still copies
+    # its resolver to /sysroot/etc/resolv.conf: the link's absolute target is
+    # then the initramfs's own /run, which becomes the root's. That holds only
+    # if busybox's cp writes through a dangling link; the initramfs's busybox is
+    # Fedora's, as is this golden's, so ask this one.
+    bbt=$(mktemp -d "${TMPDIR:-$OUT}/bb470.XXXXXX"); mkdir -p "$bbt/run" "$bbt/etc"
+    echo 'nameserver 192.0.2.53' > "$bbt/src"; ln -s "$bbt/run/resolv.conf" "$bbt/etc/resolv.conf"
+    bb=$(command -v busybox || echo "$OUT/stormpump/usr/bin/busybox")
+    "$bb" cp "$bbt/src" "$bbt/etc/resolv.conf" 2>/dev/null && grep -q 192.0.2.53 "$bbt/run/resolv.conf" \
+        && echo "   busybox cp writes through the dangling link: safe with an initramfs before stormblock#380" \
+        || echo "   NOTE: busybox cp does not write through the link: pair this stormpump with stormblock#380's initramfs (#470)"
+    rm -rf "$bbt"
     # fastetcd's backups on a volume of their own, mounted inside /data after
     # it, and the directory named in the same unit (#132).
     kube=$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)

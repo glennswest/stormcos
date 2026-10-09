@@ -2200,6 +2200,23 @@ if not any(p.startswith("release:") for p in pairs):
 PY
 echo "   /etc/stormblock/mounts: $(grep -vc '^#' "$MNT/etc/stormblock/mounts") volumes, $(grep -c '^?' "$MNT/etc/stormblock/mounts") optional"
 
+# The root is mounted read-only (#470, owner 10-09): a clone that is never
+# written equals its sealed golden, which is what lets a running node be
+# verified against its supply chain (#447, #45). So nothing is made on it at
+# boot. Every mount point /init mounts over is here already (it runs `mkdir -p`
+# first, which on a read-only root succeeds only for a directory that exists),
+# and the two files the boot writes about this machine live in /run:
+# /init writes the hostname and the resolver it learned by DHCP, and PID 1
+# writes the resolver from /proc/net/pnp when there is none. Absolute links, so
+# they resolve to the same /run inside the initramfs (whose /run becomes the
+# root's) and after switch_root; a container bound the host's resolv.conf gets
+# the file the link names.
+grep -v '^#' "$MNT/etc/stormblock/mounts" | sed 's/^?//; s/^[^:]*://' | while read -r mp; do
+    mkdir -p "$MNT$mp" || exit 1
+done || exit 1
+ln -sfn /run/resolv.conf "$MNT/etc/resolv.conf"
+ln -sfn /run/hostname "$MNT/etc/hostname"
+
 cat > "$MNT/etc/stormpump/boot.d/00-timesync" << 'UNIT'
 # The clock, as a service rather than a step in the boot.
 #

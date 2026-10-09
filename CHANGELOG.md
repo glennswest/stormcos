@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-09
+- **feat:** the node's root is read-only (#470, owner 10-09): the command line says `ro`; the stormpump golden carries every mount point /init mounts over, and `/etc/resolv.conf` and `/etc/hostname` are links to `/run`; stage check. /init honouring `ro` = stormblock#380, stormcos_qa's root check = stormcos_qa#60; BOOT.md "The root is read-only"
 - **feat:** API health (#458, stormd#49, stormpump#127): the engine (`volumes`) and registry (`catalog`) units carry PID 1 `api` probes; fastetcd (`readyz`, mTLS), the apiserver (`namespace-default`), stormcert (`readyz`), controller-manager and scheduler (`healthz`) and the kubelet (`pods`) declare `[[process.api]]` for stormd, with p99 budgets and timeouts; the store and engine are never restarted on a stall, the others after 10 minutes. Stage checks for both; docs/API-HEALTH.md "In the images".
 - **feat:** the mount list is off the kernel command line (#259 phase 2): image.toml's [mounts] list is written into the stormpump golden as /etc/stormblock/mounts, the line drops from 2034 to 169 bytes, and stormpump's golden key includes the list; needs an initramfs at stormblock >= ef4c376, which compose enforces (stormcentral#496)
 - **BREAKING:** the storage profile is retired (#77): `PROFILE=storage` is refused with the reason and `deploy/image-storage.toml` is gone; a storage node is the normal image with the day-2 role `storage` (stormcluster#25)

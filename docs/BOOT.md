@@ -479,6 +479,26 @@ resolve `boothost/<tag>` for the asking host and the last manual step goes away
 — a machine connects to the discovery subsystem and is told exactly its own
 image, with no claim call in the firmware at all.
 
+## The root is read-only (#470)
+
+The node's root is `/dev/ublkb0`, a clone of the sealed stormpump golden
+(ext4, no journal), and it is never written: the command line says `ro`
+(owner, 2026-10-09). A clone that is never written equals its golden, so a
+running node can be checked against its supply chain (#447, #45). What the
+boot learns about the machine goes to `/run` instead:
+
+- every mount point `/init` mounts over (`/etc/stormblock/mounts`) is made in
+  the golden, so its `mkdir -p` finds it there;
+- `/etc/resolv.conf` and `/etc/hostname` are links to `/run/resolv.conf` and
+  `/run/hostname`, which `/init` writes (DHCP) and PID 1 fills from
+  `/proc/net/pnp` when nothing did. Absolute links resolve to the same file in
+  the initramfs (whose `/run` becomes the root's) and after `switch_root`.
+
+`/init` honouring `ro` (mounting the root read-only, writing those two files to
+`/run`) is stormblock#380; stormcos_qa's `root` check expects "/ on
+`/dev/ublkb*`, read-only" (stormcos_qa#60). Anything else that writes the
+root is found by booting it read-only.
+
 ## Still open
 
 - **Signature verification.** Members are digest-checked against a manifest;
@@ -487,8 +507,8 @@ image, with no claim call in the firmware at all.
   what is missing is an algorithm and key handling.
 - **A mounted initfs** is not planned (stormblock#58, closed not planned
   2026-09-28). The initramfs is still a cpio the kernel unpacks, but it is small,
-  and the root it hands over to is an erofs thin volume served over ublk, not an
-  unpacked tree.
+  and the root it hands over to is a thin volume served over ublk (an ext4 clone
+  of the sealed stormpump golden, mounted read-only, below), not an unpacked tree.
 - **Secure Boot.** `LoadImage` from a buffer goes through the same image
   verification policy as from a file, so a signed kernel is verified by firmware
   and an unsigned one is refused — correct, and it means the kernel member needs
