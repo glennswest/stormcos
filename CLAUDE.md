@@ -139,7 +139,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Storage is a day-2 role on the normal image (stormcluster#25); no release ever used image-storage.toml. Removed
   PROFILE=storage (refused with the reason), its branches, image-storage.toml, the tests' loops over it, docs. Verify:
-  stage ONLY=stormpump + PROFILE=storage refused + slab-fits/pallet-label/user-words; close.
+  stage ONLY=stormpump + PROFILE=storage refused + slab-fits/pallet-label/user-words. **Closed 10-09** (5c4349d, 988adfa:
+  bastion checks stale since #282 fixed).
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — #62: one component, one golden
 
