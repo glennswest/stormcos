@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #486 (P0): node enrolment client with forge
+
+- Owner (stormcentral#416): k8s CSR (storm.io/forge-node) on forge's apiserver, forge approves, rotation, first node is its
+  own forge. Existing: stormcert#78 (forge side), sc#23, rustkube CSRs. Filed P0: stormcert#79 (stormcert-agent forge-enroll,
+  the client), stormblock#381 (forge's CA/URL/bootstrap token in /run/stormblock/forge at boot). docs/ENROLLMENT.md.
+  stormcos after them: the client's unit (system-data identity/ rw, /run/stormblock/forge ro), status → metrics, stage check.
+
 ### 2026-10-09 — #470 (P1): read-only root — owner chose (A), ext4 ro
 
 - /init mounts ext4 rw whatever the line says and writes /sysroot/etc/{hostname,resolv.conf} + mkdir mount points.
