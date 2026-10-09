@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-09
+- **feat:** stormlb's metrics (`:9104`, stormlb#12) are scraped by the node's ironprom and probed by check-metrics.sh (#367, #64); README ports, METRICS.md; ironprom-node.sh no longer requires the Cilium operator/Hubble jobs up (mutual TLS since #482, #327)
 - **fix:** the /etc/resolv.conf and /etc/hostname links to /run (#470) are held back until stormblock#380: the stage check showed today's /init (busybox cp) does not write through a dangling link, so the golden would have booted with no resolver
 - **feat:** Cilium manifests copied verbatim from stormcos-cilium@44f0084's render (#482): a /23 pod range per node (#329), L2 announcements with the agent's leases rule (#215), cilium-operator tolerates the storage taint (#316); with it stormcos-cilium#10's listeners: agent metrics on loopback, operator :9963, Hubble :9965 and :4244 mutual TLS from Secrets #327 still has to write (the listeners wait for them; operator/Hubble scrapes and hubble-relay are dark until then). storage-tolerations.sh drops the operator exception; stage check; SECURITY/METRICS/check-metrics rows
 - **docs:** docs/ENROLLMENT.md: node enrolment with forge (#486) — keypair in kept data, a k8s CSR to forge's apiserver with serial/MACs/TPM EK, forge approves, rotation; pieces filed (stormcert#79 client, stormblock#381 forge trust at boot; stormcert#78, sc#23 existing)

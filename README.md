@@ -82,6 +82,7 @@ ports and health paths of the service components are stormcentral's registry
 | vmimages | 9099 | `/healthz` |
 | stormrdp | 3389 (RDP), 8443 (HTTPS: cluster logins, RD Gateway, browser client), 127.0.0.1:9101 admin | |
 | stormimds | 169.254.169.254:80; admin 127.0.0.1:8169 | instance metadata; health `/admin/health` on the admin port |
+| stormlb metrics | 9104 | `/metrics`, plain and read-only, like cilium `:9962` and cadvisor `:9096` (stormlb#12, #367) |
 | stormlb | 80 | the ingress router; its `*.storm1` certificate is minted (#363), served once stormlb's `[router.tls]` is on (stormlb#21) |
 | hubble-relay | 4245 | `EDITION=cilium`; gRPC, hostNetwork, plaintext (docs/SECURITY.md) |
 | stormcluster | 9102; stormcast 239.255.42.1:5514/udp | the day-2 cluster operator, on every profile (#47, #210); TLS only apart from `/healthz`: reads need a node-CA client certificate, writes the group `stormcluster:nodes` or its token (stormcluster#5) |

@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #64 (P2): metrics at every level
+
+- Every level serves (stormdrive#18, stormvm#48 closed); ironprom still not on the node: stormcentral#90 (register it,
+  P1, proposed) then stormcos members + unit; check run as an install check = stormcentral#87. Done now: #367 (stormlb
+  :9104 job + check row + README/METRICS). #64 --after stormcentral#90, #87.
+
 ### 2026-10-09 — #273 (P1): prototype forge on server8
 
 - stormblock#287 (forge default on) and stormblock-registry#70 closed; stormcentral#416 closed with part 1 only. Filed

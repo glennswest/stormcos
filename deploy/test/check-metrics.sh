@@ -34,7 +34,7 @@ VMs (stormvm)                  | http://$NODE:9095/metrics                | open
 network: cilium agent          | http://$NODE:9962/metrics                | open    | loopback only since #482
 network: cilium operator       | https://$NODE:9963/metrics               | open    | mTLS since #482; Secrets + client pair = #327
 network: hubble                | https://$NODE:9965/metrics               | open    | mTLS since #482; Secrets + client pair = #327
-network: stormlb               | http://$NODE:80/metrics                  | open    | stormlb#12
+network: stormlb               | http://$NODE:9104/metrics                | open    | stormlb#12, #367
 console (stormconsole)         | http://$NODE:9094/metrics                | open    | stormconsole#41
 stormd: stormdrive             | http://$NODE:9192/metrics                | open    | -
 stormd: stormstorage           | http://$NODE:9193/metrics                | open    | -

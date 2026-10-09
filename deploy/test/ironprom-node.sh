@@ -80,7 +80,10 @@ import json, sys
 t = json.load(open(sys.argv[1]))["data"]["activeTargets"]
 # Served today, by check-metrics.sh on 11.50: these must be up through ironprom.
 # (ironprom itself is not on the node yet, so its own job is not among them.)
-must = {"cadvisor", "cilium-agent", "cilium-operator", "hubble"}
+must = {"cadvisor", "cilium-agent"}
+# Mutual TLS since #482 (stormcos-cilium#10), waiting for #327's Secrets and a
+# client pair for this scraper; stormlb since #367, in releases after stormlb#12.
+pending = {"cilium-operator", "hubble", "stormlb"}
 # controller-manager and scheduler joined these with #384 (rustkube#90).
 guarded = {"stormblock", "kubelet", "kubelet-cadvisor", "apiserver", "stormdrive",
            "controller-manager", "scheduler"}
@@ -89,6 +92,7 @@ bad = 0
 for x in sorted(t, key=lambda x: (x["labels"]["job"], x["scrapeUrl"])):
     job, h = x["labels"]["job"], x["health"]
     note = ("guarded, token is on the node" if job in guarded else
+            "pending: mTLS (#327) or a newer golden (#367)" if job in pending else
             "ClusterIP, on the node only" if job in off_node else "")
     mark = "ok  " if h == "up" else ("FAIL" if job in must else "gap ")
     if mark == "FAIL":

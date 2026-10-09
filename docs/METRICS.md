@@ -27,7 +27,7 @@ plane), the check reads it instead.
 | datastore | fastetcd `:2381` (plain HTTP, `/metrics` only) | loopback only on 11.50; every address since #242 | — |
 | VMs | stormvm | **missing** (nothing on `:9095`) on 11.50; stormvm#48 is done, but stormvm listens on loopback only (`--addr 127.0.0.1:9095`), so only the node's scraper reaches it | — |
 | network | cilium `:9962` (loopback since #482), operator `:9963` and hubble `:9965` (mutual TLS since #482) | the agent ok; operator and Hubble wait for their Secrets and the scraper's client pair | #327 |
-| network: L7 router | stormlb `:9104/metrics` (plain, read-only, node address and loopback; `[metrics] listen = "auto:9104"`) | **missing** (404 on `:80`) on 11.50; served since stormlb#12. Not yet in `ironprom-node.yml` or `check-metrics.sh` | #367 |
+| network: L7 router | stormlb `:9104/metrics` (plain, read-only, node address and loopback; `[metrics] listen = "auto:9104"`) | served since stormlb#12 (golden from stormlb@20f49da); scraped and checked since #367 | — |
 | cluster DNS | CoreDNS `:9153` on the pod network | not reachable off the node | — |
 | console | stormconsole `:9094/metrics` | **200 with HTML** | stormconsole#41 |
 | every service's supervisor | stormd, port+100 (`:9192` …, stormlb `:180`, stormimds `:8269`) | ok | — |
