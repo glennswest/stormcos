@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #273 (P1): prototype forge on server8
+
+- stormblock#287 (forge default on) and stormblock-registry#70 closed; stormcentral#416 closed with part 1 only. Filed
+  stormcentral#646 (P1: --forge on builds/compose/boothost, boot a machine from server8, measure) after stormblock#379.
+  stormcos builds nothing; #273 --after stormcentral#646, stormblock#379. Server8 health (11.91 failed) = master's.
+
 ### 2026-10-09 — #482 (P1): copy stormcos-cilium@44f0084's render
 
 - Five files verbatim (mask 23, l2 + leases rule, operator storage toleration; also #10's TLS listeners: Cilium's
