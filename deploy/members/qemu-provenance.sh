@@ -82,8 +82,23 @@ fi
 dl="${TMPDIR:-/tmp}/qemu-rpms.$$"; mkdir -p "$dl/c" "$dl/l" "$dl/p" "$dl/r"
 dnfo="--setopt=cachedir=$dl/c --setopt=logdir=$dl/l --setopt=persistdir=$dl/p --setopt=countme=0"
 # shellcheck disable=SC2086
-( cd "$dl/r" && dnf -q $dnfo download $(printf '%s\n' "${!pkgfiles[@]}") > "$dl/dnf.out" 2>&1 ) || {
-    echo "qemu: cannot download the installed packages to record their sha256:" >&2; tail -5 "$dl/dnf.out" >&2; exit 1; }
+( cd "$dl/r" && dnf -q $dnfo download --skip-unavailable $(printf '%s\n' "${!pkgfiles[@]}") > "$dl/dnf.out" 2>&1 ) || {
+    echo "qemu: dnf download failed:" >&2; tail -5 "$dl/dnf.out" >&2; exit 1; }
+# A package updated since the build VM was made is gone from the repos; Koji
+# keeps every build, signed copies under data/signed/<key>/. Fetched by NVR.
+koji_fetch() {   # NEVRA -> a signed .rpm in $dl/r, or nothing
+    local p=$1 file src sn sv sr arch keyid url
+    file="$(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm' "$p")"
+    src=$(rpm -q --qf '%{SOURCERPM}' "$p" | sed 's/\.src\.rpm$//')
+    sr=${src##*-}; sv=${src%-*}; sv=${sv##*-}; sn=${src%-*-*}
+    arch=$(rpm -q --qf '%{ARCH}' "$p")
+    keyid=$(rpm -q --qf '%{RSAHEADER:pgpsig}' "$p" | grep -oiE 'key id [0-9a-f]+' | awk '{print tolower($3)}' | tail -c 9 || true)
+    for url in "https://kojipkgs.fedoraproject.org/packages/$sn/$sv/$sr/data/signed/$keyid/$arch/$file" \
+               "https://kojipkgs.fedoraproject.org/packages/$sn/$sv/$sr/$arch/$file"; do
+        curl -fsSL -o "$dl/r/$file" "$url" 2>/dev/null && { echo "   qemu: $p from Koji ($url)" >&2; return 0; }
+    done
+    return 1
+}
 : > "$g/share/qemu-origins.tsv"
 # Downloaded file by its own NEVRA (a file name carries no epoch, a NEVRA does).
 declare -A rpmfile
@@ -93,6 +108,9 @@ for r in "$dl"/r/*.rpm; do
 done
 for p in $(printf '%s\n' "${!pkgfiles[@]}" | sort); do
     f="${rpmfile[$p]:-}"
+    if [ -z "$f" ] && koji_fetch "$p"; then
+        f="$dl/r/$(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm' "$p")"
+    fi
     [ -n "$f" ] || { echo "qemu: $p: not downloaded" >&2; exit 1; }
     [ "$(rpm -qp --qf '%{SHA256HEADER}' "$f")" = "$(rpm -q --qf '%{SHA256HEADER}' "$p")" ] \
         || { echo "qemu: $p: the repos' copy is not the installed package" >&2; exit 1; }
