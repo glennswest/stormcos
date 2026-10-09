@@ -420,8 +420,9 @@ members = [
 #
 # 16G (#122): the slab reserves a blank's **full** size in slots, not what it
 # occupies, so the size has to hold every data golden's virtual size. That is
-# about 11.5 GiB today (kubelet-data and registry-data 4 GiB each, fastetcd-data
-# 1 GiB, the PVC classes to 1 GiB, 64 MiB for each service's -data); 8G
+# about 13.3 GiB today (kubelet-data and registry-data 4 GiB each, fastetcd-backup
+# 2 GiB, fastetcd-data 1 GiB, the PVC classes to 1 GiB, 64 MiB for each
+# service's -data; deploy/test/slab-fits.sh adds them up); 8G
 # refused registry-data at compose (11.83: "needs 4096 slots and the slab has
 # 748 left of 8189"). deploy/test/slab-fits.sh adds them up at every push. On
 # an installed node this slab grows to the rest of the disk, so this is only

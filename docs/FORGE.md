@@ -18,14 +18,16 @@ stormraid#18, settling #238: not `sas-lvm-thin`, whose md RAID5 does ~7
 fsync/s, and not md RAID10). One format-2 stormraid set, parity 1, internal
 journal (stormraid#42, #43), final before the forge holds data, because that
 data must never need recreating. Releasing the drives from `sas-lvm-thin` is a
-pve host step (the master's). It starts empty: every golden is rebuilt into it
-from source, and forge.g8.lo stays up, untouched, until the new one has four
-releases that passed.
+pve host step (the master's). It starts empty: every golden is made again
+into it, each member traced to its recorded source (a Fedora package, an
+upstream release or our commit, #447), and forge.g8.lo stays up, untouched,
+until the new one has four releases that passed.
 
 **What it waits on** (#187): stormcentral#416 (build, compose and boot into a
-stormcos forge), stormraid#45 (scan drives without udev) and stormraid#42 (the
-set), stormcos#293 (stormraid on the node, after #259's command-line room),
-and stormcentral#225 (a release swap keeps the node's data).
+stormcos forge), stormcos#293 (stormraid on the node: its CRDs and RBAC ship,
+the daemon waits on #259's command-line room) and stormcentral#225 (a release
+swap keeps the node's data). stormraid#45 (scan drives without udev) and
+stormraid#42 (the set) are done.
 
 **One image, and forge is a day-2 fact of a running node, not an install
 choice** (owner, 2026-10-03 and 2026-10-05: "a sno node should have it by
@@ -43,19 +45,23 @@ route (storminstall#7 closed) and no separate image or stormpump profile
   - a two-node cluster may be a redundant forge (`Cluster.spec.forge: true`),
     and a third member is refused.
   - A forge stays outside a cluster otherwise.
-- **The token it needs:** stormcluster turns forge off with the engine's admin
-  token, which its unit does not mount yet (#283). Until then an SNO is
-  already on, and only a joining node keeps serving when it should not.
+- **The credential it needs:** stormcluster's unit mounts the engine token
+  (`/run/stormblock` read-only, #283) for its reads. Forge on/off is a
+  destructive verb: the engine takes it with its admin token or a
+  `storage-admin` bearer (stormblock#274), and kube-system/stormcluster is
+  bound to `storage-admin` (`88-storage-identities.yaml`, #296). The engine
+  runs that gate in audit mode for now (`STORMBLOCK_ADMIN_GATE=audit`, #296),
+  so the node token still gets through.
 
 | piece | where | state |
 |---|---|---|
 | The engine serves NVMe/TCP and boot claims | stormblock#206 | done |
 | …switched per node, kept in the engine, no unit or mount changes | stormblock#272 | done |
 | …on by default on every SNO | stormblock#287 | done |
-| Off on cluster members, on for an SNO and a forge pair | stormcluster#16 | done; needs the engine admin token in stormcluster's unit (#283) |
-| Boot helpers served to machines (minismbd) | #364 | waits on the mount list leaving the kernel command line (#259) |
+| Off on cluster members, on for an SNO and a forge pair | stormcluster#16 | done; engine token mounted (#283), storage-admin identity (#296) |
+| Boot helpers served to machines (minismbd) | #364 | open; waits on the mount list leaving the kernel command line (#259) |
 | The master registry and the BMC controller | sbregistry, stormipmi | sbregistry on every node; stormipmi only under `PROFILE=bastion` (#269) |
-| Cleanup, so a node-sized forge does not fill | stormblock-registry#70 | open (#273 waits on it) |
+| Cleanup, so a node-sized forge does not fill | stormblock-registry#70 | done |
 | Builds and composes into a stormcos forge, boots from it | stormcentral#416 | open (prototype on server8, #273) |
 | Data survives an update (N → N+1, every golden still served) | stormcentral#225 | open |
 | The VM, the rebuild, the release on it, the cutover | the master, stormcentral | after the rows above |
@@ -340,8 +346,8 @@ What this page's *not done* list says has since changed:
 - **Auth:** forge's engine still answers without a token: it runs a stormblock
   from before closed-by-default (v17), which has no `require_auth` at all;
   the build scripts send one when they have it (#89).
-- **Its replacement** is planned as a stormcos instance on pve with its data on
-  sas-lvm-thin, rebuilt from source (#187).
+- **Its replacement** is planned as a stormcos instance on pve with pve's SAS
+  drives passed through under stormraid (#187, top of this page).
 
 ## What is done (2026-09-02)
 

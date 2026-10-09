@@ -33,9 +33,10 @@ protection in hours, not the days a single spare would take.
 **Two first-class filesystems — ext4 and XFS — in our own code.** stormcos
 formats, checks, reads and writes both without a kernel, a mount or a loop
 device, in pure Rust implementations held byte-for-byte to the reference tools
-(`mkfs.ext4.rs`, `fio.ext4.rs`, `mkfs.xfs.rs`, `fio.xfs.rs`). Small and system
-volumes use ext4; large volumes use XFS; databases and VM disks can take the
-raw block device. Claims run from **1 MiB to 1 PiB**.
+(`mkfs.ext4.rs`, `fio.ext4.rs`, `mkfs.xfs.rs`, `fio.xfs.rs`). Claims are
+ext4, measured clean to 256 TiB; databases and VM disks can take the raw block
+device. Claims run from **1 MiB to 1 PiB**: a filesystem up to 16 TiB, raw
+block at every size.
 
 **Kubernetes-native, without the plumbing.** The built-in driver serves claims
 directly from the node — no CSI sidecars on the data path — and every volume
@@ -64,8 +65,8 @@ own boot image.
   and is paged, and every count is 64-bit — RAM per petabyte is bounded and
   stated.
 - **Failure domains that match the hardware**: drive, shelf (160 drives), rack.
-- **Proven before the hardware arrives**: every level is tested against
-  emulated 256 TB and 1 PB drives, 160 to a machine, in the nightly soak.
+- **Proven before the hardware arrives**: the storage engine is tested
+  against emulated 256 TB and 1 PB drives, 160 to a machine (`tools/pb-scale`).
 
 ## Where each part stands
 
@@ -73,22 +74,22 @@ What ships today and what is being built, so every claim above is backed.
 
 | | status | tracked in |
 |---|---|---|
-| Volumes as instant copies of images; instant claims from pre-formatted empty images | **shipping**, proven to 1 GiB; larger classes building | rustkube-node `storage.rs`, stormblock#141 |
+| Volumes as instant copies of images; instant claims from pre-formatted empty images | **shipping**; classes past 1 GiB are formatted on the node on first use | rustkube-node `storage.rs`, stormblock#141 |
 | Fresh boot clone per boot | **shipping** | stormbootx, stormblock |
-| Per-host sealed boot images, claimable only by that host | building | stormblock#107 |
-| Built-in PVC driver, PV/PVC objects | **shipping**; placement info on PVs building | rustkube-node#59, #60 |
-| Per-volume redundancy, placement across drive/shelf/rack, parallel rebuild | building | stormblock#146, #142 |
-| A volume mirrored onto other servers (RAID1 over NVMe/TCP, live leg move) | **shipping** in stormstorage; as a Kubernetes claim, building | stormstorage#1, #2, rustkube-node#68 |
-| Real drive identity, one failure domain per disk | building | stormblock#140 |
+| Per-host sealed boot images, claimable only by that host | **shipping** | stormblock#107 |
+| Built-in PVC driver, PV/PVC objects, placement info on PVs | **shipping** | rustkube-node#59, #60 |
+| Per-volume redundancy, placement across drive/shelf/rack, parallel rebuild | **shipping** | stormblock#146, #142 |
+| A volume mirrored onto other servers (RAID1 over NVMe/TCP, live leg move) | **shipping** in stormstorage and as a Kubernetes claim; re-legging when a node is lost, building | rustkube-node#68, stormstorage#1, #2 |
+| Real drive identity, one failure domain per disk | **shipping** | stormblock#140 |
 | ext4 in Rust (format, check, read/write) | **shipping** | mkfs.ext4.rs, fio.ext4.rs |
-| XFS in Rust (format, check, read/write) | building | mkfs.xfs.rs#1, fio.xfs.rs#1, stormblock#147 |
-| Claims to 1 PiB, raw block volumes | building | rustkube-node#67 |
-| Scale metadata (extent sizing, on-disk index, 64-bit) | building | stormblock#145 |
-| Drives at 160 per shelf; usage, overcommit per drive | building | stormdrive#15, #12, #13 |
-| Shelf and rack views in the console | building | stormconsole#29, #32 |
+| XFS in Rust (format, check, read/write) | **shipping** in the storage engine; claims are ext4 | mkfs.xfs.rs#1, fio.xfs.rs#1, stormblock#147 |
+| Claims to 1 PiB, raw block volumes | **shipping**; filesystem claims past 16 TiB, building | rustkube-node#67, stormblock#300 |
+| Scale metadata (extent sizing, on-disk index, 64-bit) | **shipping** | stormblock#145, #158 |
+| Drives at 160 per shelf; usage, overcommit per drive | **shipping** | stormdrive#15, #12, #13 |
+| Shelf and rack views in the console | **shipping** | stormconsole#29, #32 |
 | Bastion: boot images and server management from the cluster | building | stormcos#90, stormipmi#12 |
 | TLS and authentication on every API | building | stormcos#81 |
-| Emulated PB drives in the nightly soak | building | stormcos#92 |
+| Emulated PB drives (`tools/pb-scale`, run on demand) | **shipping**; a nightly run, not yet | stormcos#92 |
 
 This page is kept current with those issues: when one closes, its row moves
 to **shipping**.

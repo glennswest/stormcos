@@ -20,6 +20,7 @@ and forge (today `forge.g16.lo`, a hand-built box) becomes a stormcos node.
 | 40-services | stormimds, stormdrive, stormcluster (:9102) | on every node |
 | 40-services | **stormconsole**, **stormlb**, **cadvisor** | the Machines page, reachable by name through the router |
 | 40-services | **stormipmi**, :9097 | every BMC: power, serial console, service tag, the release each machine boots |
+| 00-timesync, 50-stormpanel, 90-boot-ok | the clock, the panel on tty8, marking the boot successful | on every node |
 
 It does **not** start stormstorage, vmimages or stormvm. A bastion runs no
 volumes or VMs for anyone.
@@ -51,8 +52,8 @@ It is **on by default on every SNO** (stormblock#287). The owner, on
 stormcluster#16: "forge is off on all except sno nodes", and a forge stays
 outside a cluster, except that a two-node cluster may be a redundant forge.
 Each node's own stormcluster keeps its engine in line with that rule
-(stormcluster#16, `Cluster.spec.forge` for the pair). It needs the engine
-token mounted into stormcluster first (#283). Nothing in the image marks a node
+(stormcluster#16, `Cluster.spec.forge` for the pair), with the engine token
+from `/run/stormblock` mounted read-only (#283). Nothing in the image marks a node
 as "the forge", and no profile is needed for it.
 
 So booting machines from a bastion needs no bastion profile: any SNO does it.
@@ -76,6 +77,7 @@ that decision is made.
   first gap to close.
 - **stormcentral stages `sno` only,** and its copy of stormipmi's config has no
   `[stormblock]`: stormcentral#112.
-- **minismbd** (virtual media for BMCs) is not a golden yet (stormcentral#98).
+- **minismbd** (virtual media for BMCs) is registered as a component
+  (stormcentral#98) but is not in the image and no profile starts it.
 - **microdns** (the machine network's DHCP/DNS) is optional and not packaged.
 - **An install on a test machine** is the master's, once the above land.

@@ -11,8 +11,8 @@ deliberately. So sizing happens once, to a documented baseline, and stops.
 
 ## A disk that is a list of goldens
 
-**Status: built and proven on forge, 2026-09-02.** The primitive works; nothing
-uses it yet.
+**Status: built and proven on forge, 2026-09-02;** every release since 09-07 is
+such a composition.
 
 The layout above is written twice. Every golden is landed into a pallet
 partition *and* into the slab — 8.7 GB of pallet partitions plus 2.3 GB of slab
@@ -200,14 +200,38 @@ the data slab (the built-in `stormblock` class).
 **Where the blanks come from (#36).** The image ships five small blanks
 (`pvc-ext4j-1m` … `pvc-ext4j-1024m`, `deploy/image.toml`), so that a node with
 no usable drive of its own still has a ladder on its network clone. Every larger
-class (4 GiB up to 1 PiB, rustkube-node's `SIZE_CLASSES`) is never in the image:
-the kubelet mints that blank on the node's own engine the first time a claim
-needs it (`POST /api/v1/fstemplates`, `role: data`), so it lands in the local
-data slab and the ladder follows the drive rather than the image. A class is
+class (4 GiB up to 1 PiB in x4 steps, rustkube-node's `SIZE_CLASSES`) is never
+in the image: the kubelet mints that blank on the node's own engine the first
+time a claim needs it (`POST /api/v1/fstemplates`, `role: data`), so it lands in
+the local data slab and the ladder follows the drive rather than the image.
+Filesystem classes stop at 16 TiB; 64T, 256T and 1P are raw block only
+(`volumeMode: Block`), and a filesystem claim of those waits with the reason. A class is
 offered only where the node's published capacity holds it (#151). The first
 claim of a large class waits for its format (minutes at 1 TiB, stormblock#141);
 later claims clone it. sbregistry's `SBREGISTRY_PVC_SIZES` is only the image's
 five, which it reports on; it does not decide the ladder.
+
+**What the image's data slab carries.** `[data_slab]` in `deploy/image.toml`
+is 16 GiB (8 GiB in `image-storage.toml`). The slab reserves each blank's full
+size in slots, not what it occupies, so the size must hold them all;
+`deploy/test/slab-fits.sh` adds them up. The blanks, from `build-goldens.sh`:
+
+| blank | size | mounted at | slab |
+|---|---|---|---|
+| `kubelet-data` | 4 GiB | `/var/lib/kubelet` | data |
+| `registry-data` | 4 GiB | `/d/registry` (the node registry's blobs, #122) | data |
+| `fastetcd-data` | 1 GiB | `/d/fastetcd` | data |
+| `fastetcd-backup` | 2 GiB | `/d/fe-backup` (fastetcd's backups, #132) | data |
+| `pvc-ext4j-1m` … `-1024m` | 1 MiB – 1 GiB | (claims clone them) | data |
+| `stormblock-data`, `stormcert-data`, each service's `-data` | 64 MiB | `/d/<service>` | data |
+| `stormcos-state` | 64 MiB | `/state` (with `/config`) | data |
+| `stormblock-state` | 64 MiB | not mounted (the engine reads it itself) | data |
+| `pod-logs` | 2 GiB | `/var/log/pods` | system |
+| `cni-bin` | 256 MiB | `/opt/cni/bin` | system |
+| each service's `-logs` | 64 MiB | `/l/<service>` | system |
+
+All are thin: the size costs nothing until written. On an installed node the
+data slab grows to the rest of the disk, so 16 GiB is only the image's share.
 
 The two sections below are the
 2026-08 layout (an ESP with systemd-boot, erofs root, `/var` and
@@ -292,11 +316,15 @@ For comparison at 16 TiB on sparse files: mke2fs 6.0 s, e2fsck 4.4 s; mkfs.xfs
 
 **What this settles (#91):** ext4 is fit at every size a claim takes, up to
 256 TiB proven end to end. 1 PiB formats, and its check is our checker's
-limit (one bit per block, mkfs.ext4.rs#11), not ext4's. Nothing here forces
+limit (one bit per block), not ext4's. mkfs.ext4.rs#11 is fixed on its main
+after v4.1.0 (20e97d2, not tagged yet): its own measurement checks 1 PiB clean
+in 314 s with about 1 GiB added. `tools/fs-scale` pins v4.1.0, so the table
+above still shows the old limit. Nothing here forces
 XFS. A single file past 16 TiB, and anything that manages its own layout, is
 a raw block claim (`volumeMode: Block`, every class to 1 PiB; rustkube-node#67).
-Inside the engine, filesystems past 64 TiB wait for stormblock to carry v4
-(stormblock#300). Clone, write, snapshot and fsck at 64 TiB in the engine are
+Inside the engine, filesystems of 64 TiB and over wait for stormblock to carry
+v4 (stormblock#300): until then the kubelet offers those classes as raw block
+only. Clone, write, snapshot and fsck at 64 TiB in the engine are
 in docs/SCALE.md (#92). bigalloc is mkfs.ext4.rs#12.
 
 The first measurements, with v3.0.0, follow.
@@ -361,11 +389,12 @@ every build.
   are needed regardless.
 
 **Not measured yet:**
-- **mount, fill, delete, snapshot and clone:** these need a node and emulated
-  large drives (#92).
+- **mount, fill and delete on a node:** clone, write, snapshot and fsck in the
+  engine on emulated drives are in docs/SCALE.md (#92); a node mounting them
+  over ublk is not measured.
 - **bigalloc:** mkfs.ext4.rs has no cluster allocation (log_cluster_size is
   the block size), so it cannot be measured with our formatter.
-- **1 PiB fsck:** blocked on mkfs.ext4.rs#11. The format is measured (above).
+- **1 PiB fsck with our tool:** waits for a mkfs.ext4.rs tag carrying #11's fix (above).
 
 ## Status / gaps
 

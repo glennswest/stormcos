@@ -16,20 +16,20 @@ Sizes are `u64` bytes everywhere, and 16 EiB is not the wall. The walls are
 
 | level | state | measured / proven | left | issue |
 |---|---|---|---|---|
-| allocation metadata | **designed; first fix shipped** (stormblock v18.4.0) | `examples/metadata_footprint`: ~41 B per free slot, ~70 B per allocated slot, ~215 B per extent. That is ~10 GB for an empty 256 TB drive at 1 MiB, ~80 GB for a full one, ~313 GB per PB. Allocation is flat at ~27 µs a slot to 90% full (per-chunk free summary) | resident compaction; incremental persistence; paged extent index and 64-bit indexes (u32 slots cap a slab at 4 PiB at 1 MiB) | stormblock#145 (closed), #155, #157, **#156 and #158: owner decisions** (listed in stormblock#192) |
+| allocation metadata | **designed; first fix shipped** (stormblock v18.4.0); metadata format 2 (paged index, 64-bit indexes, extent size per pool) is the default for new slabs (stormblock#158, 44fc8e3) | `examples/metadata_footprint`: ~41 B per free slot, ~70 B per allocated slot, ~215 B per extent. That is ~10 GB for an empty 256 TB drive at 1 MiB, ~80 GB for a full one, ~313 GB per PB. Allocation is flat at ~27 µs a slot to 90% full (per-chunk free summary) | resident compaction | stormblock#145 (closed), #155, #157, #156 and #158 (closed) |
 | redundancy and rebuild | **shipped** (stormblock v18.5.0) | per-volume rebuild after a drive fails: automatic, parallel, most endangered first, throttled node-wide; placement by domain rung (`mirror:2@shelf`, `raid6:8+2@rack`) | a 256 TB rebuild on real or emulated drives | stormblock#146 (closed), stormcos#92 |
 | failure domains, multi-drive | **designed and proven over the API** (stormblock v18.3.1) | `tests/integration_multidrive.rs`: 4 drives in 2 shelves; spread, `mirror:2@shelf`, refusal, drain | at shelf and rack counts, on hardware or emulated | stormblock#140 and #142 (closed) |
-| filesystem | **measured** | mkfs.ext4.rs formats and checks clean to 256 TiB (docs/STORAGE.md); ext4 as a format holds | the default inode count wraps at 256 TiB; format RAM ~8 KiB per group (1 PiB > 32 GiB); mount/fill on a node | stormcos#91, mkfs.ext4.rs#9, #10 |
-| claims | the ladder stops at 1 TiB | — | classes past 1 TiB, `volumeMode: Block` | rustkube-node#67 |
+| filesystem | **measured** | mkfs.ext4.rs v4.1.0 formats and checks clean to 256 TiB, and 1 PiB formats (docs/STORAGE.md); the inode wrap and format RAM are fixed (mkfs.ext4.rs#9, #10), and its fsck no longer needs a bit per block (mkfs.ext4.rs#11, on its main after v4.1.0, untagged) | the engine still carries v3.0.0 (stormblock#300); mount/fill on a node | stormcos#91 (closed) |
+| claims | **the ladder goes to 1 PiB** (rustkube-node#67, closed) | x4 classes; filesystem claims to 16 TiB, raw block (`volumeMode: Block`) at every class, 64T–1P block only | ext4 classes past 16 TiB once the engine carries v4 | stormblock#300 |
 | drives | stormdrive knows shelves and bays | — | 160 per node, 1,600 per rack: discovery, polling, alerting at that count | stormdrive#6, #15 |
-| capacity accounting | **enforced for the built-in class** (stormcos#151): each node publishes `CSIStorageCapacity` (rustkube-node#62), and the CSIDriver's `storageCapacity: true` makes the scheduler honour it | a claim larger than a slab's free space stays Pending | per-drive overcommit ratio; external drivers | stormdrive#13 |
+| capacity accounting | **enforced for the built-in class** (stormcos#151): each node publishes `CSIStorageCapacity` (rustkube-node#62), and the CSIDriver's `storageCapacity: true` makes the scheduler honour it | a claim larger than a slab's free space stays Pending | external drivers | stormdrive#13 (closed: per-drive overcommit setting) |
 | UI | **shipped** (stormconsole v0.20.0) | chassis drawn bay by bay, every node's drives, grouping and search | at 1,600 bays | stormconsole#32 (closed) |
-| testing without hardware | **a shelf and a PB set, on dev** (stormcos#92, 2026-10-06) | `tools/pb-scale`: a real engine with 160 × 256 TiB emulated drives (40 PiB) and 8 × 1 PiB; format, ext4, clone, snapshot, fsck, mirror fail + resync, restart: see below | ext4 past 64T in the engine (stormblock#300); restart speed (stormblock#307); a node-level run and the console at 160 bays | stormblock#208 (closed) |
+| testing without hardware | **a shelf and a PB set, on dev** (stormcos#92, 2026-10-06) | `tools/pb-scale`: a real engine with 160 × 256 TiB emulated drives (40 PiB) and 8 × 1 PiB; format, ext4, clone, snapshot, fsck, mirror fail + resync, restart: see below | ext4 at 64T and past in the engine (stormblock#300); restart speed (stormblock#307); a node-level run and the console at 160 bays | stormblock#208 (closed) |
 
-## The owner's decisions this is waiting on
+## The owner's decisions (made)
 
-- **stormblock#156:** which extent-size classes (1 MiB hot, 64 MiB bulk?) and how tier and size map to them. Larger extents divide every metadata figure above.
-- **stormblock#158:** whether 64-bit slot and extent indexes ship with the paged on-disk index or first. u32 caps a slab at 4 PiB at 1 MiB.
+- **stormblock#156 (closed):** extent size by pool class, 1 MiB hot and 8 MiB bulk. Built with #158; the install lays the 8 MiB bulk slab when the data half is 256 GiB or more.
+- **stormblock#158 (closed):** 64-bit slot and extent indexes ship with the paged on-disk index, as metadata format 2, the default since stormblock 44fc8e3.
 
 ## A shelf on emulated drives (#92, 2026-10-06)
 
@@ -71,10 +71,9 @@ What this says:
     another. mkfs-ext4 4.0.0 (the
     streaming format, mkfs.ext4.rs#10) is released, and the engine moving to
     it is stormblock#300. 1 PiB filesystems wait on the same.
-  - **A flush to a mirror whose drive has just failed** returns EIO instead
-    of degrading the leg in 2 of 4 shelf runs, even with nothing else on the
-    box. The 1 PiB set has never hit it (stormblock#308, P1). The harness
-    reports it as `[known stormblock#308]` until it is fixed.
+  - **A flush to a mirror whose drive has just failed** returned EIO instead
+    of degrading the leg in 2 of 4 shelf runs. Fixed in stormblock 428b11a
+    (stormblock#308, closed); `tools/pb-scale` pins 08b6d72, which predates it.
 - **Not covered here:** a node mounting these over ublk, and the console at
   160 bays. Both need a machine, and the owner chose the simulator first
   (#204). The API list sizes above are what the console reads.

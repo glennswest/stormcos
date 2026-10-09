@@ -24,8 +24,22 @@ This is the design. Each row of "What is left" names the issue that owns it.
    Moving a volume between pools is tier migration (stormstorage#32).
 3. **A StorageClass names the pool.** Volumes for PVCs are created by
    stormblock-csi's controller through stormstorage's `/api/v1` (owner,
-   2026-10-06, stormblock-csi#29/#32). The class's parameter becomes the
-   create's `pool`. stormcos ships the two classes.
+   2026-10-06, stormblock-csi#29/#32). The provisioner is
+   `csi.stormblock.io`; the class's `stormblock.io/pool` parameter becomes
+   the create's `pool` (stormblock-csi#21). `stormblock.io/tier` becomes
+   `tier` and `stormblock.io/spread` becomes `rung`; redundancy stays
+   `stormblock.io/replicaSlaves`. A pool name stormstorage does not know
+   fails the create with `INVALID_ARGUMENT`, an Event on the claim. A `fast`
+   class:
+
+   ```yaml
+   provisioner: csi.stormblock.io
+   parameters:
+     stormblock.io/pool: fast
+   ```
+
+   stormcos does not ship the two classes yet (the last stormcos row in
+   "What is left").
 4. **The storage nodes are cluster members with role `storage`**
    (stormcluster#25): the taint `node-role.kubernetes.io/storage:NoSchedule`,
    only storage pods on them, and their volumes serve other nodes' and other
@@ -63,7 +77,7 @@ It is filed as stormdrive#50.
 | step | owner | issue |
 |---|---|---|
 | DrivePolicy: per-node tier, reformat and enrol by policy | stormdrive | stormdrive#50 (new), with #42 |
-| StorageClass `pool` → stormstorage create | stormblock-csi | stormblock-csi#21 |
+| StorageClass `stormblock.io/pool` → stormstorage create | stormblock-csi | stormblock-csi#21 (done, 21b3bf2) |
 | Tier migration between pools, verified on real engines | stormstorage | stormstorage#32 |
 | A node joins as `storage` (node-side lifecycle) | stormcluster | stormcluster#21 |
 | stormstorage reaches the other node's engine: the cross-node engine credential | stormcos | #241 (owner's decision) |
