@@ -111,6 +111,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #76 (P1): control plane off anonymous, step 2
+
+- Step 1 in since 81f5a10 (cm/scheduler/kubelet client pairs, --client-ca-file). Callers still anonymous (registry export
+  10-09): stormlb, vmimages, stormipmi, stormoptions (no token), stormpanel (node-admin, path hardcoded), stormconsole
+  (no [kubernetes] token; role list = stormconsole#78), stormcentral's checks (stormcentral#252). Doing: SA + least RBAC
+  per #203 for each (97-node-identities.yaml), sa-token mints, stage check, registry token_file per component; file
+  stormpanel (token path). `--dev-anonymous-admin` off on sno/bastion only once console + stormcentral checks have theirs.
+
 ### 2026-10-09 — open-issue validation pass (234 issues)
 
 - Closed 26: build failures #356 #393 #394 #450–#452 #463 #464 #466 #471–#473 (later runs/goldens passed; stormd-input
