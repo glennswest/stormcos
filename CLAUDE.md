@@ -609,6 +609,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - stormbootx judges the trial (pass on attach) and since stormbootx#90 the claim carries update/update_serial; the
   engine keeps no record (stormblock#177). Asked: (A) claim path via stormblock#177 (rec., #219 superseded) /
   (B) node one-shot reads the EFI variable and reports per MAC.
+  **Closed 10-09** as superseded (owner: A): stormblock#177 records claims with update/update_serial; canary = stormcentral#286.
 
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #181 (P2): --locked everywhere
 
