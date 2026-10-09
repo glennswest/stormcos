@@ -61,13 +61,14 @@ that no other role in the release can write `storage.storm.io`.
   - stormcluster: forge on/off, stormcluster#27;
   - stormstorage: arrays, stormstorage#47;
   - stormdrive: slab format and drive close, stormdrive#46.
-  #296 gives them the admin token or a storage-admin identity, and gives the
-  engine its Kubernetes review. The line is then dropped, and the gate enforces.
-- **A blade in maintenance** (baremetalservices#25) can wipe disks with no
-  identity at all.
-- **A DriveOperation** is refused for everyone until the apiserver stamps who
-  created it (rustkube#210). That is safe, but drives cannot yet be formatted
-  through Kubernetes.
+  Each now has its own `kube-system` token from tier-0, bound to
+  `storage-admin` (`88-storage-identities.yaml`, #296), and the engine
+  reviews such bearers against the node's apiserver as `kube-system/stormblock`
+  (`STORMBLOCK_KUBE_API`, `_CA`, `_TOKEN_FILE` in `00-stormblock`). Once a
+  node shows they use them, the line is dropped and the gate enforces (#368).
+- **Drives cannot be formatted through Kubernetes** on a node yet: the
+  release ships no `Drive`/`DriveOperation` CRDs, and stormdrive runs with
+  `controller = false` (#369).
 
 ## Latest run: C2NR0Q2 on 11.51, 2026-09-27
 
@@ -104,6 +105,24 @@ Changes since the 11.50 table below:
   with the node's engine token, and posts an Event on its Node as
   `kube-system/sectionsystems` (get nodes, create events in `default`,
   `96-sectionsystems.yaml`); it never acts on what it finds.
+- **9099, vmimages** (#320): TLS from its node-CA serving pair (`vmimages`,
+  the node's name and address and loopback). Every call but health is
+  authenticated (a bearer by TokenReview, or a node-CA client certificate
+  whose CN is the user) and then authorised by SubjectAccessReview on
+  `storm.io` `cloudimages`/`cloudimageplacements`. The console is to present
+  `stormconsole-client`, granted those kinds by `89-vmimages-console.yaml`
+  (stormconsole#55). Until it does, vmimages' config keeps
+  `allowAnonymous = true`, so plain and credential-less callers are still
+  served.
+- **80, the stormlb router** (#363): the router's certificate
+  (`router`: `*.storm1.g8.lo`, the node's name and address) is minted into
+  tier-0, but the router serves it only once its config turns `[router.tls]`
+  on (stormlb#21); until then `:80` is plain. Routes to an https backend
+  (stormdrive) are verified against the node CA (`backend_ca_file`).
+- **9104, stormlb metrics** (stormlb#12, #367): `/metrics`, plain HTTP,
+  read-only, no token, on the node's address and loopback.
+- **9103, stormlb's VIP API** (stormlb#16): loopback only
+  (`127.0.0.1:9103`); stormcluster drives the cluster API VIP through it.
 - **stormrdp** (sno, #69): RDP on `0.0.0.0:3389`, the RD gateway on
   `0.0.0.0:8443` (TLS), admin on loopback `9101`, and its stormd on
   `0.0.0.0:9201` (stormd#32), as every service's stormd.
@@ -120,21 +139,21 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 | 6443 | apiserver | yes, node CA (`CN=<node>.cluster.local`) | `/metrics`, and on `sno` everything (anonymous is cluster-admin) | control plane, kubelet, services, sc | #76, rustkube#90 |
 | 2379 | fastetcd client | **mutual TLS** from #146 (node CA; not on 11.50) | nothing without a client pair from the node CA | the apiserver (`apiserver-etcd-client`), the console (`stormconsole-etcd`), stormcluster (`stormcluster-etcd`, its client: stormcluster#26) | — (peer :2380 still plaintext) |
 | 2381 | fastetcd metrics (#242; not on 11.50) | **no** | `/metrics` only, read-only (WAL fsync, checkpoint, group-commit times); no client API | stormcentral's probes, the node's scraper | fastetcd serves metrics without TLS; same class as 10257/10259 |
-| 2380 | fastetcd peer | **no** | raft, on the node's address | other members | fastetcd#23 (peer TLS flags discarded) |
-| 9090 | storage engine | **no** | nothing (401, bearer required) | registry, kubelet, stormstorage, console, stormdrive, stormvm | stormblock#107 (token, done); TLS: stormblock#203 |
-| 10250 | kubelet | yes, **self-signed** (`rcgen`), not the node CA | nothing (401) | apiserver, metrics | fixed in source (#81): the apiserver golden mints `kubelet-serving` from the node CA and the kubelet serves it; not yet in a release. A first boot can still race to the fallback (rustkube-node#89, stormd#31) |
+| 2380 | fastetcd peer | **no** (`--listen-peer-urls http://`) | raft, on the node's address | other members | #350 (fastetcd#23 fixed in v1.4.1) |
+| 9090 | storage engine | **no** | nothing (401, bearer required) | registry, kubelet, stormstorage, console, stormdrive, stormvm | stormblock#107 (token, done); TLS: #374 (stormblock#203 done) |
+| 10250 | kubelet | yes, **self-signed** (`rcgen`), not the node CA | nothing (401) | apiserver, metrics | fixed (#81): the apiserver image mints `kubelet-serving` from the node CA and the kubelet serves it (`--tls-cert-file`). A first boot where the kubelet starts before the mint can still get the self-signed fallback until its next restart |
 | 10257, 10259 | controller-manager, scheduler metrics and health | **yes**: node-CA serving pairs, `--tls-cert-file` (#384) | `/healthz`, `/readyz`, `/livez` open; `/metrics` only for a bearer the apiserver's TokenReview accepts and SubjectAccessReview allows (`get /metrics`) | ironprom with `kube-system/ironprom` (`system:monitoring`, 95-ironprom.yaml); stormd's liveness probe on loopback `https://…/healthz` (#78) | closed (rustkube#90, #384) |
 | 9098 | stormcert cluster tier | **yes**: the node CA (`--tier0`, one CA per node: stormcert#49, #289); the certificate names the node's address (#148) | anonymous: `/healthz`, `/readyz`, trust and federation bundles; everything else needs a client certificate from the node CA or an enrolment token; `/metrics` a client certificate | nodes asking for certificates; stormcluster's join enrolments | closed (stormcert#9) |
-| 9081–9085 | stormd of fastetcd, apiserver, controller-manager, scheduler, kubelet | **no** | **`/api/v1/processes`, `/api/v1/logs`**, and the unauthenticated POST start/stop/restart of every process | stormconsole, people | stormd#32 |
-| 9192, 9194–9196, 9199, 180, 8269 | stormd of stormdrive, stormconsole, stormvm, cadvisor, vmimages, stormlb, stormimds | **no** | the same: processes, logs, start/stop/restart | stormconsole, people | stormd#32 |
+| 9081–9085 | stormd of fastetcd, apiserver, controller-manager, scheduler, kubelet | **no** | **`/api/v1/processes`, `/api/v1/logs`**, and the unauthenticated POST start/stop/restart of every process | stormconsole, people | #371 (stormd#32 done: TLS and client certificates, not yet turned on) |
+| 9192, 9194–9196, 9199, 180, 8269 | stormd of stormdrive, stormconsole, stormvm, cadvisor, vmimages, stormlb, stormimds | **no** | the same: processes, logs, start/stop/restart | stormconsole, people | #371 |
 | 9092 | stormdrive | **yes** from stormdrive 0.21 + #352: a node-CA serving pair; plain HTTP answers health only | health; everything else needs a node-CA client certificate, a bearer allowed by storage-viewer/storage-admin, or the node admin token (`allow_anonymous` stays on until the console moves, stormconsole#49) | stormconsole, ironprom (client pair), the router (verifies it), people | stormconsole#49, then drop `allow_anonymous` |
-| 9094 | stormconsole | **no** | the whole console, including its actions (pod delete) | people | TLS: stormconsole#48; login: stormconsole#15 |
-| 9096 | cadvisor | **no** | `/metrics` | scrapers | cadvisor#4, #143 |
-| 9099 | vmimages | **no** | its API | the kubelet, people | vmcloud-image-operator#16 |
-| 80 | stormlb router | **no** | routed hosts | anyone (ingress) | stormlb#14 |
-| 9962, 9963, 9965 | Cilium agent, operator, Hubble metrics | **no** | `/metrics` | scrapers | stormcos-cilium#10 |
-| 4240, 4244 | Cilium health, Hubble peer | **no** | health / Hubble API | Cilium | stormcos-cilium#10 |
-| 5100 | registry | — | not listening (#135) | nodes, test runner | stormblock-registry#55 |
+| 9094 | stormconsole | **no** | the whole console, including its actions (pod delete) | people | TLS: stormconsole#48; login: stormconsole#15; its per-node admin token (`console-admin.token`) is minted, the config line waits on #200 |
+| 9096 | cadvisor | **no** | `/metrics` | scrapers | #143 (cadvisor#4 done) |
+| 9099 | vmimages | **no** on 11.50; TLS since #320 (above) | its API | the kubelet, people | #320, stormconsole#55 |
+| 80 | stormlb router | **no** | routed hosts | anyone (ingress) | #363, stormlb#21 |
+| 9962, 9963, 9965 | Cilium agent, operator, Hubble metrics | **no** | `/metrics` | scrapers | #327 |
+| 4240, 4244 | Cilium health, Hubble peer | **no** | health / Hubble API | Cilium | #327 |
+| 5100 | registry | — | not listening (#135) | nodes, test runner | #355 (stormblock-registry#55) |
 | 9093, 9097 | stormstorage, stormipmi | — | not listening (#139) | — | stormstorage#6 when back |
 
 stormimds (8169) answers only on the link-local address VMs use, by design.
@@ -142,10 +161,12 @@ The ironprom scraper (#64, `:9091`) is not on the node yet.
 
 ## What an attacker on the node's network gets today
 
-- **The datastore:** fastetcd on `:2379`, plaintext and unauthenticated. Every
-  Secret and ServiceAccount token, readable and writable.
+- **The datastore,** on a release older than #146: fastetcd on `:2379`,
+  plaintext and unauthenticated, every Secret and ServiceAccount token
+  readable and writable. Since #146 the client port needs a node-CA client
+  pair; the peer port `:2380` is still plaintext (#350).
 - **Every process:** each stormd API stops, starts and restarts its processes,
-  the apiserver's included, and serves their logs.
+  the apiserver's included, and serves their logs (#371).
 - **Cluster-admin:** on `sno` (every release today, as stormcentral stages
   `PROFILE=sno`), the apiserver treats anonymous requests as cluster-admin (#76).
 - **The console,** with its actions.

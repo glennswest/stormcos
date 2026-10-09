@@ -5491,9 +5491,8 @@ depends_on = ["stormcert-sa"]
 # Idempotent: a pair is kept while it verifies against the CA, names the same
 # subject, matches its key and is short of 80% of its 365 days, and is
 # re-issued otherwise, so a renamed node gets a new system:node: certificate
-# at its next boot. Renewal is at boot only: stormcert has a long-running
-# `stormcert-agent renew` (stormcert#14), and this golden does not run it yet
-# (#119).
+# at its next boot, and renewed while the node runs by `stormcert-renew`
+# below (`stormcert-agent renew`, stormcert#14, #119).
 #
 # `ignore`, and nothing here depends on them: a one-shot that fails under
 # ignore never satisfies a depends_on (stormd), so an apiserver waiting on one
@@ -5797,8 +5796,8 @@ on_exit = "stop"
 #
 # So the server runs: it holds the cluster CA and exposes the API the rest of
 # the platform asks through. It does **not** renew this node's certificates:
-# that is `stormcert-agent renew` (stormcert#14), not run here yet (#119), so
-# until then they are renewed only at boot. The node CA lasts 3650 days. `--tier cluster`
+# that is `stormcert-agent renew` (stormcert#14), the `stormcert-renew`
+# process below (#119). The node CA lasts 3650 days. `--tier cluster`
 # because a node is not the site: the site tier signs intermediates rarely and
 # sits on no critical path, and putting it here would make every node a root.
 #
@@ -6000,8 +5999,8 @@ CONF
                 # actually pick up the new one, and tells you when it can't".
                 # None of that ran, because the binary that does it was never
                 # shipped. Shipping it was not the whole answer: the renewing
-                # is `stormcert-agent renew`, which this golden does not run
-                # yet (#119).
+                # is `stormcert-agent renew`, which this golden runs as
+                # stormcert-renew (#119).
                 #
                 # It is going to matter more, not less: every service added
                 # here needs its own identity, and the count only goes up.

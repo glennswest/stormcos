@@ -67,8 +67,8 @@ nothing is installed, and nothing pulls at boot.
 | `rustkube-apiserver` | the API | control plane only |
 | `rustkube-controller-manager` | controllers | control plane only |
 | `rustkube-scheduler` | scheduling | control plane only |
-| `rustkube-node` | kubelet + kube-proxy + CNI plumbing | every profile but `node` |
-| *(no CSI driver)* | PVCs are the built-in `stormblock` StorageClass (the cluster default, `deploy/manifests/45-storageclass.yaml`): `rustkube-node`'s kubelet clones a sealed blank on the engine next door (minting one for a size class the image does not ship) and attaches it over ublk. A `CSIDriver` object, `stormblock.storm.io` with `attachRequired: false` (`46-csidriver.yaml`), only tells the attach-detach controller to skip VolumeAttachments; there is no CSI driver process. **No CSI driver or sidecars on a node, by design**: they'd be five upstream images pulled into every node, which §What would destroy this rules out | always, as part of `rustkube-node` |
+| `rustkube-node` | kubelet + CNI plumbing (its image also holds a `kube-proxy` binary, which nothing starts: Cilium replaces it, and the flowsdn flavor handles Services itself) | every profile but `node` |
+| *(no CSI driver)* | PVCs are the built-in `stormblock` StorageClass (the cluster default, `deploy/manifests/45-storageclass.yaml`): `rustkube-node`'s kubelet clones a sealed blank on the engine next door (minting one for a size class the image does not ship) and attaches it over ublk. A `CSIDriver` object, `stormblock.storm.io` with `attachRequired: false` (`46-csidriver.yaml`), tells the attach-detach controller to skip VolumeAttachments and, with `storageCapacity: true` (#151), has the scheduler place an unbound claim only where the node publishes room for it; there is no CSI driver process. **No CSI driver or sidecars on a node, by design**: they'd be five upstream images pulled into every node, which §What would destroy this rules out | always, as part of `rustkube-node` |
 | `cadvisor` | container metrics | `sno` and `bastion` |
 | `network-operator` | reconciles Cilium from a `Network` CR | *not in the image* (see What is missing) |
 | `system-operator` | day-1 storage sizing, device claim, node events | *not in the image* (see What is missing) |
@@ -201,7 +201,11 @@ as a stormcert `Enrollment` (#25): stormcluster mints one for the node being
 joined (`POST /api/v1/enrollments` on stormcert's :9098, stormcluster
 `src/clients.rs` `enroll`) with `endpoint`, `caPin`, `expiresAt`,
 `boundHost` and `singleUse: true`, and the token is the object's name (32
-random bytes). stormcert enforces both bindings: the CSR must claim the bound
+random bytes). The CA pin is `sha256:` followed by the hex SHA-256 of the
+CA certificate's DER `SubjectPublicKeyInfo`, its public key, not of the
+certificate (owner, stormcert#16, #475): re-certifying the same key keeps the
+pin, so tokens and stormcluster's cluster id stay valid; only a new key
+changes it. stormcert enforces both bindings: the CSR must claim the bound
 host (CN, `system:node:<host>` or a DNS SAN), and the token is claimed with a
 compare-and-swap before signing, so it works once (stormcert#9, #36, #37). A
 person asks for it through `sc node join` (sc#19), not a `stormcos token`
@@ -316,16 +320,18 @@ The stack needs its own objects, and they belong with the component that
 implements them rather than in a central schema repo:
 
 What exists and what is design are kept apart (checked against each repo's
-CRDs, 2026-09-30, #80):
+CRDs, 2026-09-30, #80, and against `deploy/manifests/*crd*.yaml`, 2026-10-09):
 
 | Kind | Owner | For | Status |
 |---|---|---|---|
 | `VolumeSnapshot`, `VolumeSnapshotContent`, `VolumeSnapshotClass` (`snapshot.storage.k8s.io/v1`) | upstream external-snapshotter v8.6.0 | snapshots of claims | **in the release** (`91-volumesnapshot-crds.yaml`, #170); the snapshot-controller waits on its image being built and shipped (#357), the driver's csi-snapshotter on stormblock-csi#40 |
 | `VirtualMachineSnapshot`, `VirtualMachineRestore` (`snapshot.kubevirt.io/v1beta1`) | the kubelet (rustkube-node) through stormvm | a VM's snapshot and restore | **in the release** (`92-kubevirt-snapshot-crds.yaml`, #170); served by the kubelet, no controller |
 | `VirtualMachine`, `VirtualMachineInstance`, `VirtualMachineInstanceMigration` (`kubevirt.io/v1`) | rustkube (controllers, `migrate` subresources) and the kubelet through stormvm | VMs, and live migration of a running one | **in the release** (`90-virtualmachineinstances-crd.yaml`; the migration kind since #288, rustkube#184); the transfer itself is rustkube-node#40 |
-| `RaidSet`, `RaidPool`, `RaidSpare` (`storage.storm.io/v1alpha1`) | stormraid | RAID sets on a node's drives | **in the release** (`94-stormraid-crds.yaml`, #293); the controller on every node waits on #259 |
+| `Cluster`, `ClusterMember` (`cluster.storm.io/v1alpha1`) | stormcluster | the cluster and each node's place in it: join, promote, demote, drain, split | **in the release** (`81-cluster-storm-io-crd.yaml`, copied from stormcluster, #278) |
+| `CiliumLoadBalancerIPPool` (`cilium.io/v2`), `CiliumL2AnnouncementPolicy` (`cilium.io/v2alpha1`) | Cilium (v1.20.2, verbatim) | LoadBalancer addresses and their ARP answers | **in the release**, cilium flavor only (`56-cilium-lb-crds.yaml`, #215) |
+| `RaidSet`, `RaidPool`, `RaidSpares` (`storage.storm.io/v1alpha1`) | stormraid | RAID sets on a node's drives | **in the release** (`94-stormraid-crds.yaml`, #293); the controller on every node waits on #259 |
 | `Network` (`network.storm.io`) | `network-operator` | CNI style and its parameters | **exists** (CRD in network-operator); network-operator has no image in the release yet |
-| `WanderingVolume`, `VolumePolicy` (`stormblock.io/v1alpha1`) | `stormblock-operator` (stormblock-csi repo) | a volume that follows its workload (wandering RAID1), and the policy for it | **exists** as CRDs; the operator is not in the image, and the RAID1 work waits on stormblock#179 |
+| `WanderingVolume` (`stormblock.io/v1alpha1`) | `stormblock-operator` (stormblock-csi repo) | a volume that follows its workload (wandering RAID1) | **exists** as a CRD; the operator is not in the image. `VolumePolicy` is gone (stormblock-csi#17, #365): bandwidth class and copy count are StorageClass parameters |
 | `StormVolume`, `StormSnapshot` | `stormblock-operator` | volumes and snapshots as objects, beyond a PVC | *design*: no CRD anywhere |
 | `StormTemplate` | `stormblock-operator` | sealed filesystem templates and their standing clones | *design*: no CRD anywhere |
 | `StorageDevice`, `NodeStorage` | `system-operator` | device claim, day-1 sizing | *design*: system-operator defines no CRDs (it works on `Node`s); drives are stormdrive's (`/api/v1/drives`, its kube `Drive`) |
@@ -353,8 +359,10 @@ Repos that exist and are not yet integrated into the image:
 Work that does not exist anywhere yet:
 
 - The steps above on a real node: stormcluster plans and journals them, but
-  the node lifecycle API it calls (#38), the joined node's endpoint
-  (`endpoint.mode`, #47) and stormlb's API VIP (stormlb#16) do not exist yet.
+  the node lifecycle API it calls (#38) and the joined node's endpoint
+  (`endpoint.mode`, #47) do not exist yet. stormlb's VIP API does
+  (stormlb#16, loopback `127.0.0.1:9103` in its config); the cluster API VIP
+  on the masters is #362.
 - The bootstrap-only check that makes refusing a lossy join possible.
 - A registry operator and its CRs.
 - fastetcd learner-then-promote as a single supported operation rather than two

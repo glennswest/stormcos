@@ -99,6 +99,13 @@ A `token_file` in the wrong TOML table is ignored without a word, and the
 service gets 401. `deploy/test/service-configs.sh` parses both configs and
 checks the key is where each service reads it (#94).
 
+The node token covers ordinary engine calls. For its destructive verbs
+(slab format, arrays, forge on/off) stormdrive, stormstorage and stormcluster
+present their own `storage-admin` ServiceAccount tokens from tier-0
+(`[kubernetes] token_file`, and stormcluster's `[forge] admin_token_file`;
+#296), which the engine reviews at the apiserver. The engine's own admin
+token never leaves its container.
+
 **The control plane's client identities** (#76, stormcert#27). The apiserver
 golden mints a client certificate for each component that calls the apiserver,
 signed by the node CA and written 0600 into `/data/stormcert` (tier-0):
@@ -112,8 +119,38 @@ signed by the node CA and written 0600 into `/data/stormcert` (tier-0):
 The apiserver verifies them with `--client-ca-file /data/stormcert/ca.crt`.
 Client certificates are optional at the TLS layer, so token and anonymous
 callers are unaffected. Each pair is re-issued at boot when it no longer
-verifies, names another subject, or has used 80% of its year.
+verifies, names another subject, or has used 80% of its year, and
+`stormcert-renew` (`stormcert-agent renew`, the last process in the apiserver
+image, #119) re-runs every recorded issue (`/data/stormcert/issued.json`)
+hourly on the same rule. The node CA itself lasts ten years and is not renewed.
 
 Anonymous is still cluster-admin on `sno` and `bastion` (`--dev-anonymous-admin`), and it
-stays so until every anonymous caller has an identity: the console
-(stormconsole#33), vmimages, stormipmi, and stormcentral's install checks.
+stays so until every anonymous caller has an identity: vmimages (#382),
+stormipmi (#380), stormlb (#395), and stormcentral's install checks.
+
+**Everything else the apiserver image mints into tier-0** (one-shots in its
+stormd config, all `0600` under `/data/stormcert`; none leaves the node):
+
+| file | what | for |
+|---|---|---|
+| `apiserver.{crt,key}` | serving, from `stormcert-init` (also creates the node CA, `ca.crt`) | `:6443` |
+| `sa-token.{key,pub}` | the ServiceAccount signing keypair | the apiserver; every token below is signed with it |
+| `node-admin.token` | `kube-system/node-admin` (cluster-admin) | `sc` in the ssh login (#60) |
+| `console-admin.token` | `kube-system/stormconsole-admin`, bound to nothing | the console's own `:9094` admin bearer (#200) |
+| `<sa>.token` | `kube-system/<sa>` for stormrdp, stormcluster, stormblock, stormdrive, stormstorage, stormimds, stormraid, ironprom, sectionsystems | each service's own identity at the apiserver (roles in `86-`…`96-*.yaml`) |
+| `fastetcd.{crt,key}` | serving | fastetcd `:2379` (#146) |
+| `apiserver-etcd-client`, `stormconsole-etcd`, `stormcluster-etcd` `.{crt,key}` | client | fastetcd's mutual TLS (#146) |
+| `stormcluster-serving`, `stormcluster-client` (CN `stormcluster:<node>`, O `stormcluster:nodes`) | serving, client | stormcluster `:9102` (#279) |
+| `stormconsole-client` (CN `stormconsole`) | client | the console reading `:9102` (#294) and vmimages (#320) |
+| `kubelet-serving` | serving | kubelet `:10250` (#81) |
+| `kube-controller-manager-serving`, `kube-scheduler-serving` | serving | `:10257`, `:10259` (#384) |
+| `vmimages`, `stormdrive`, `router` | serving | `:9099` (#320), `:9092` (#352), the router (`*.storm1.g8.lo`, #363) |
+| `ironprom-client` (CN `ironprom`) | client | the node scraper reading stormdrive (#352) |
+
+The serving pairs other than the apiserver's name the node's name, address
+and loopback. stormcert's server on `:9098` signs with the same node CA
+(`--tier0`, #289).
+
+**The install-config API token** (#256, #82): stormpump writes it at first
+boot as `/state/config/token-auth.csv` (`system:admin` in `system:masters`),
+and the apiserver reads it with `--token-auth-file`, re-reading it every 5 s.
