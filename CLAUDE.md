@@ -116,7 +116,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Filed stormblock#382 (SA bearer for ordinary verbs; destructive reviewed with a verb only storage-admin holds),
   vmimages-operator#47 (cross-node with its SA bearer); stormcentral#133 told (Job SA + storage-user). stormcos: storage-user
   ClusterRole, 98-vmimages.yaml (SA + least role + lease + storage-user binding), vmimages.token mint, checks, SECURITY.md.
-  Doing: stage apiserver; golden; #241 --after stormblock#382, vco#47. vmimages' registry tokenFile switch = with #76.
+  **10-09:** VM PASS; golden-rustkube-apiserver-3c359f78ded4 (#421); #241 --after stormblock#382, vco#47. Registry tokenFile = #76.
 
 ### 2026-10-09 — #269 (P2): bastion — owner chose (A), every SNO starts stormipmi
 
