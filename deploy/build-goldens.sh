@@ -2549,8 +2549,8 @@ spec    rustkube-apiserver
   mount     apipallets /pallets ro
   # Writable: this is the container that mints. Everyone else reads.
   mount     stormcertdata /data/stormcert
-  # install-config's apiToken as /state/config/token-auth.csv (#256). Visible
-  # now; passed as --token-auth-file once rustkube#188 reads it.
+  # install-config's apiToken as /state/config/token-auth.csv (#256), read by
+  # the apiserver's --token-auth-file.
   mount     nodestate /state ro
   logs      combined
   argv      /stormd

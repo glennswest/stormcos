@@ -3,9 +3,9 @@
 **Status: design accepted, not built.** Owner, 2026-10-03: "fix flowsdn and
 get it working. As a different build for now, and after it working, as a
 network type." So the flowsdn flavor stays a separate build until it is a
-working pod network (#145, flowsdn#291/#296; its BPF object needs the build
-box's toolchain, stormcentral#367), and only then does the switch below get
-built. Two more network asks from the same answer: a VLAN/bridge mode with a
+working pod network, and only then does the switch below get built. Pods have
+a network on it since #261 (11.81-flowsdn on pvetest1); its own acceptance is
+flowsdn#291 (pods) and flowsdn#292 (Services, policy). Two more network asks from the same answer: a VLAN/bridge mode with a
 default VLAN per namespace and a VLAN manager (#248), and multi-NIC pods and
 VMs (#249).
 
@@ -29,16 +29,16 @@ actually differs between the two:
 |---|---|---|
 | `deploy/image.toml` members tagged `edition` | `cilium`, `cilium-operator`, `hubble-relay` | `flowsdn` |
 | kernel command line (`compose-release.py` `cmdline_for`) | mounts the three cilium images | mounts `flowsdn` |
-| `build-goldens.sh` `EDITION=` | pulls and converts the cilium images | builds flowsdn's agent and CNI binaries |
-| the apiserver image's `manifests.d` | Cilium's DaemonSet, operator, relay | until #261, **the same Cilium manifests**; since #261, links pick flowsdn's (agent DaemonSet, CNI install) because only its image is mounted |
+| `build-goldens.sh` `EDITION=` | pulls and converts the cilium images | builds flowsdn's agent (glibc with Fedora's OpenSSL when it has the `kubernetes` feature, #171) and CNI plugin, and carries flowsdn's own manifests (and `nft`, with the Kubernetes agent) |
+| the apiserver image's `manifests.d` | Cilium's DaemonSet, operator, relay, LB pool and L2 policy, linked through `/pallets/cilium` | `60-flowsdn.yaml` (flowsdn's RBAC, config, agent DaemonSet, from its image, #264) and stormcos's masquerade DaemonSet (`network-flowsdn/63-flowsdn-masquerade.yaml`), linked through `/pallets/flowsdn`. No kube-proxy: Services are flowsdn's own (owner, #265; flowsdn#292) |
 | every other image (stormpump, kubelet, control plane, services) | — | identical: 11.78-flowsdn picks exactly the images 11.78 does |
 
 The last two rows matter. Everything except the network images is already
-shared. And **the flowsdn flavor is not yet a working pod network**: nothing
-starts `flowsdn-agent`, its image lacks the BPF object, and its manifests,
-operator and relay are open questions (stormcos#145, flowsdn#296). A runtime
-switch therefore needs a second network that works before it has anything to
-switch to.
+shared, and one apiserver image serves both flavors: each network's manifests
+are linked through its own image's mount, so a link into the network the node
+does not mount resolves to nothing and is skipped. The agent embeds its BPF
+object, and its `install` writes the CNI plugin into the node's `/opt/cni/bin`
+and `00-flowsdn.conflist` beside the node's CNI config. flowsdn has no operator and no relay yet (flowsdn#296).
 
 ## The design
 
@@ -56,9 +56,11 @@ boot by #82's apply. `/state` survives updates, so the choice does too.
 **3. The cluster applies only that type's manifests.** The network is
 deployed through Kubernetes objects the apiserver applies at startup from
 `/etc/kubernetes/manifests.d` in its image. The change:
-- **Layout:** the common manifests stay where they are, and each network's
-  set moves to `manifests.d/network/<type>/`.
-- **Selection:** the apiserver applies the chosen subdirectory.
+- **Layout:** done in a different shape: each network's set is in
+  `/etc/kubernetes/network/<type>/` (or in its own image), linked from
+  `manifests.d` through `/pallets/<type>`.
+- **Selection:** today it is which network image the node mounts. Once every
+  release carries both, the apiserver applies the chosen type's set.
 - **What that needs:** stormd learns `${NETWORK_TYPE}` from the node manifest,
   as it already fills in `${NODE_IP}` (stormd `nodevars.rs`), and rustkube's
   `--manifest-dir` takes two directories, or applies one named subdirectory.
@@ -97,18 +99,18 @@ the device size for the converted images.
   system slab that is about 1%.
 - **Install time:** a flow-over copies about 1.3 GiB more for a node that runs
   flowsdn. That is about 11 s at 1 Gb/s, and noise at 25–100 Gb/s.
-- **Command line:** three cilium mounts and one flowsdn mount together add
-  about 18 bytes to today's cilium line, which leaves about 70 of the 2,047
-  bytes. That is fine until the next component; stormblock#262 (moving the
-  mount list off the command line) removes the limit.
+- **Command line:** the cilium line as compose writes it is 2,034 of the
+  2,047 bytes, and the flowsdn mount adds 19 more, so both no longer fit on
+  it. The mount list in `/etc/stormblock/mounts` (stormblock#262, done; #259)
+  removes the limit once the line drops its list (stormcentral#496).
 
 ## Recommendation
 
 Do it, in this order:
-1. **Make flowsdn a working pod network first** (stormcos#145, flowsdn#296).
-   Until then a switch has nothing to switch to, and the second flavor is
-   only a packaging test.
-2. **stormblock#262.** All network mounts on one command line need the room.
+1. **Make flowsdn a working pod network first.** Pods have one since #261;
+   its acceptance is flowsdn#291 and flowsdn#292.
+2. **The mount list off the command line** (#259 phase 2, after
+   stormcentral#496). All network mounts on one line do not fit.
 3. **The selection:**
    - stormd's `${NETWORK_TYPE}`;
    - rustkube applying the chosen `manifests.d/network/<type>/`;

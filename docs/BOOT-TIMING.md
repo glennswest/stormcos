@@ -42,14 +42,19 @@ reach this machine's disk, the drivers for the NIC it may DHCP on, and the
 firmware for storage adapters that load it at probe — because an HBA that
 cannot initialise cannot reach the disk where all the other firmware lives.
 
-Everything else is a golden in the kernel pallet, mounted over `/lib/modules`
-and `/lib/firmware` the moment the root is up. That was 310 MB of firmware, of
-which 215 MB was GPU, WiFi and phone-SoC blobs on a storage node.
+Everything else is in the `modules` image of the kernel pallet, mounted at
+`/usr/lib/kernel` the moment the root is up (`/lib/modules` is a link to it).
+That was 310 MB of firmware, of which 215 MB was GPU, WiFi and phone-SoC blobs
+on a storage node. The firmware comes from the kernel's Fedora release's signed
+linux-firmware packages, never the build host's (#465).
 
-Firmware is split three ways because a machine is one kind of machine:
-`modules` (every module plus storage/network/microcode firmware, always
-mounted), `gpu` (175 MB, cloned but not mounted), `misc` (WiFi, Bluetooth,
-media). An image for nodes that have no GPU can omit the last two entirely.
+Modules and firmware are split three ways because a machine is one kind of
+machine (#254): `modules` (everything but the two sets below), `gpu` (GPU and
+compute drivers with their firmware) and `misc` (wireless, Bluetooth, sound,
+media). A server release carries `modules` only. `gpu` and `misc` are optional
+images, mounted at `/usr/lib/kernel-gpu` and `/usr/lib/kernel-wireless`, where
+the `modules` image's links already point; a node taking one when it needs it
+is #276.
 
 ### Drivers are chosen by purpose and closed over the *source* tree
 

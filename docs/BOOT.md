@@ -82,7 +82,8 @@ The stormpump golden's `boot-ok` unit (`boot.d/90-boot-ok`, script
 `POST /api/v1/pallets/<GUID>/successful` with the engine's token.
 
 - An older loader puts no GUID on the command line, and doesn't count either:
-  nothing to mark.
+  nothing to mark. (stormuefi ≥ 0.8.1 also leaves the GUID off a line too near
+  2047 bytes, and still counts: the cilium line is 2034, #381.)
 - A 404 means the pallet is on no drive this node's engine holds. That is a
   network boot from a fresh clone, whose tries start again at every claim:
   nothing to mark.
@@ -238,7 +239,7 @@ component.)
 **The command line has to fit in 2047 bytes.** That is x86's
 `COMMAND_LINE_SIZE`, and past it the EFI stub prints `Command line is too
 long: truncated to N bytes` and boots anyway, minus every word that did not
-fit. `rd.stormblock.mount=` is one 1,800-byte word, so it goes whole: 11.68
+fit. `rd.stormblock.mount=` is one word of about 1,850 bytes, so it goes whole: 11.68
 (2208 bytes) mounted no pallet, data, logs or modules volume and started no
 workload (#236). The mount paths are short for that reason (`/p/<name>`,
 `/d/<name>`, `/l/<name>`; the stormpump root links `pallets`, `data` and
@@ -256,7 +257,8 @@ has are optional, and the release manifest's volume is listed too. The stage
 check proves it gives each edition exactly the mounts compose writes on its
 line. While the line still has its list, the line wins, so the file is unused.
 The line drops its list once no release can pair it with an initramfs older
-than stormblock ef4c376. That pairing would mount nothing, which is #236 again.
+than stormblock ef4c376 (compose's guard is stormcentral#496). That pairing
+would mount nothing, which is #236 again.
 
 ## Which serial port the kernel writes to (#220)
 
@@ -312,12 +314,13 @@ an earlier unit to be up, so each waits for what it needs with its own probe:
 | file | units |
 |---|---|
 | `00-stormblock` | the storage engine, :9090 |
-| `00-timesync` | the clock (below) |
+| `00-timesync` | the clock (above) |
 | `10-registry` | sbregistry, :5100 |
 | `15-stormcert` | the tier-0 volume declaration only; stormcert runs in the apiserver golden |
 | `20-fedora` | the ssh login container |
-| `30-kube` | fastetcd, apiserver, controller-manager, scheduler, kubelet (every profile but `node`); `storage` and `bastion` add a taint and a role label |
-| `40-services` | stormimds, stormdrive, stormcluster everywhere; the rest by profile (README, docs/BASTION.md) |
+| `30-kube` | fastetcd, apiserver, controller-manager, scheduler with `roles=sno,master`, and the kubelet, on every profile: stormpump reads `[cluster] role` from `/state/config/stormcos.toml` (absent means sno) and starts only the lines whose `roles=` hold (#38, #282, stormpump#88); `storage` and `bastion` add a taint and a role label |
+| `40-services` | stormimds, stormdrive, stormcluster everywhere; on `sno` also stormstorage, stormconsole, cadvisor, stormlb, vmimages, stormvm, stormrdp; on `bastion` stormconsole, cadvisor, stormlb, stormipmi (docs/BASTION.md) |
+| `50-stormpanel` | the node status panel on tty8 (Alt-F8), a host task from the stormpanel image at `/pallets/stormpanel` (#229) |
 | `90-boot-ok` | marks the booted pallet successful after 5 healthy minutes (#130) |
 
 ## Kernel modules loaded by name
@@ -328,7 +331,9 @@ loads at boot (`deploy/build-goldens.sh`, "Kernel modules to load at boot"):
 `veth` and `vxlan` for pods and Cilium's overlay, `cls_bpf`/`sch_ingress`,
 `bonding`, `8021q`, the netfilter, iptables/NAT and TPROXY modules Cilium and
 its L7 proxy need, the VM modules (`vhost`, `vhost_net`, `vhost_vsock`, `tun`,
-`macvtap`, `bridge`, `vfio_pci`, `vfio_iommu_type1`), and **`mlx4_en`** (#211): a Mellanox ConnectX-3 binds `mlx4_core` from its
+`macvtap`, `bridge`, `vfio_pci`, `vfio_iommu_type1`), `efi_pstore` (#461:
+a kernel panic leaves its last dmesg in UEFI variables for the next boot to
+read from `/sys/fs/pstore`; collecting it is stormpump#128), and **`mlx4_en`** (#211): a Mellanox ConnectX-3 binds `mlx4_core` from its
 modalias, but the Ethernet half has none, so on the X9 blades the card was in
 `lspci` and its port never appeared. A module whose hardware is absent loads
 and binds nothing. `stage-build.sh` checks `mlx4_en` is listed. The initramfs
