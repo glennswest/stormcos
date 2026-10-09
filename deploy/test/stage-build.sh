@@ -770,6 +770,22 @@ op = next(x for x in yaml.safe_load_all(open(f"{d}/70-cilium-operator.yaml")) if
 assert any(t.get("key") == "node-role.kubernetes.io/storage" for t in op["spec"]["template"]["spec"].get("tolerations", [])), "operator"
 print("   cilium render: mask /23, agent leases rule, operator tolerates storage")
 PY
+    # The default StorageClass carries only parameters the kubelet's
+    # provisioner takes (rustkube-node#71: redundancy, spread, tier, and
+    # csi.storage.k8s.io/*); any other key fails every new claim (#488).
+    MD="$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" python3 - << 'PY' || fail "rustkube-apiserver: the stormblock StorageClass has a parameter the kubelet refuses (#488)"
+import glob, os, yaml
+ok = {"redundancy", "spread", "tier"}
+n = 0
+for f in sorted(glob.glob(os.environ["MD"] + "/*.yaml")):
+    for d in yaml.safe_load_all(open(f)):
+        if d and d.get("kind") == "StorageClass" and d.get("provisioner") == "stormblock.storm.io":
+            bad = [k for k in (d.get("parameters") or {}) if k not in ok and not k.startswith("csi.storage.k8s.io/")]
+            assert not bad, (f, bad)
+            n += 1
+            print(f"   StorageClass {d['metadata']['name']}: parameters {sorted(d.get('parameters') or {})} (all taken)")
+assert n, "no stormblock StorageClass baked"
+PY
     # Snapshots (#170): the external-snapshotter CRDs and KubeVirt's VM
     # snapshot/restore CRDs, each with its /status subresource where it has one.
     APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: the snapshot CRDs are not baked as expected (#170)"
