@@ -114,8 +114,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 ### 2026-10-09 — #350 (P2): fastetcd peer TLS
 
 - stormcert-agent peer (stormcert#70) → stormcert-peer-etcd mint; fastetcd https peer URLs + 4 --peer-* flags; stage checks
-  (argv, live :2380, pair EKUs/SANs); SECURITY.md. Doing: VM stage fastetcd+apiserver, goldens, THEN registry stormcluster
-  [etcd] peer_scheme = "https" + stormcluster golden (same release), tell master; close.
+  (argv, live :2380, pair EKUs/SANs); SECURITY.md. **Closed 10-09:** VM PASS; fastetcd/apiserver-f8d8aede1b18, registry
+  stormcluster [etcd] peer_scheme = "https", golden-stormcluster-75fe123c5ef2 — ship together (master told).
 
 ### 2026-10-09 — #327 (P2): Cilium listeners
 
