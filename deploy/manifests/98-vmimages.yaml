@@ -1,0 +1,107 @@
+# vmimages' own identity (#241, #76 step 2): kube-system/vmimages, whose
+# token the apiserver golden mints into tier-0 as vmimages.token. Two uses:
+#
+# - **another node's engine** (#241, owner 2026-10-09): a cross-node placement
+#   presents this bearer, which that engine reviews (stormblock#382) against
+#   `storage-user` (47-storage-rbac.yaml); the local engine still gets the
+#   node token (vmcloud-image-operator#47);
+# - **the apiserver**, in place of anonymous admin (#76): exactly what the
+#   operator's code calls (read from vmcloud-image-operator at its head,
+#   2026-10-09): its CRs and their /status, nodes, VMIs for auto-placement,
+#   events, its Lease, CRD install, and the reviews it makes of its own
+#   callers.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vmimages
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:vmimages
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["storm.io"]
+    resources: ["cloudimages", "cloudimageplacements"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
+  - apiGroups: ["storm.io"]
+    resources: ["cloudimages/status", "cloudimageplacements/status"]
+    verbs: ["patch"]
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["list"]
+  - apiGroups: ["kubevirt.io"]
+    resources: ["virtualmachineinstances"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["tokenreviews"]
+    verbs: ["create"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["subjectaccessreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:vmimages
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:vmimages
+subjects:
+  - { kind: ServiceAccount, name: vmimages, namespace: kube-system }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:vmimages-lease
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["vmimages"]
+    verbs: ["get", "update"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:vmimages-lease
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:vmimages-lease
+subjects:
+  - { kind: ServiceAccount, name: vmimages, namespace: kube-system }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:vmimages-storage-user
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: storage-user
+subjects:
+  - { kind: ServiceAccount, name: vmimages, namespace: kube-system }

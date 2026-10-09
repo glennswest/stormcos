@@ -38,7 +38,13 @@ if v == [{"apiGroups": ["storage.storm.io"], "resources": ["*"], "verbs": ["get"
 else:
     bad(f"storage-viewer rules: {v}")
 
-for n in ("storage-admin", "storage-viewer"):
+u = rules("storage-user")
+if u == [{"apiGroups": ["storage.storm.io"], "resources": ["*"], "verbs": ["get", "list", "watch", "create", "update"]}]:
+    ok("storage-user: read, create, update on storage.storm.io; no delete (#241: destructive verbs are reviewed as one it lacks, stormblock#382)")
+else:
+    bad(f"storage-user rules: {u}")
+
+for n in ("storage-admin", "storage-viewer", "storage-user"):
     labels = (roles.get(n) or {}).get("metadata", {}).get("labels", {}) or {}
     agg = [k for k in labels if "aggregate-to" in k]
     (bad if agg else ok)(f"{n}: {'aggregates via ' + str(agg) if agg else 'no aggregation into admin/edit/view'}")
@@ -61,14 +67,14 @@ for name, allowed in CONTROLLERS.items():
 # No other role writes storage.storm.io (a wildcard group counts).
 WRITE = {"*", "create", "update", "patch", "delete", "deletecollection"}
 for name, r in roles.items():
-    if name == "storage-admin" or name in CONTROLLERS:
+    if name in ("storage-admin", "storage-user") or name in CONTROLLERS:
         continue
     for rule in r.get("rules", []):
         groups = set(rule.get("apiGroups", []))
         if groups & {"storage.storm.io", "*"} and WRITE & set(rule.get("verbs", [])):
             bad(f"ClusterRole {name} can write storage.storm.io: {rule}")
 if not fails:
-    ok("no other ClusterRole in the release can write storage.storm.io (controllers above excepted)")
+    ok("no other ClusterRole in the release can write storage.storm.io (storage-user and controllers above excepted)")
 sys.exit(1 if fails else 0)
 PY
 echo "PASS: storage-rbac"

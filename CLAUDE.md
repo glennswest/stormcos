@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #241 (P2): no shared engine token — owner chose (A)
+
+- Filed stormblock#382 (SA bearer for ordinary verbs; destructive reviewed with a verb only storage-admin holds),
+  vmimages-operator#47 (cross-node with its SA bearer); stormcentral#133 told (Job SA + storage-user). stormcos: storage-user
+  ClusterRole, 98-vmimages.yaml (SA + least role + lease + storage-user binding), vmimages.token mint, checks, SECURITY.md.
+  Doing: stage apiserver; golden; #241 --after stormblock#382, vco#47. vmimages' registry tokenFile switch = with #76.
+
 ### 2026-10-09 — #269 (P2): bastion — owner chose (A), every SNO starts stormipmi
 
 - PROFILE=bastion refused; its 30-kube taint/label and 40-services start set dropped; `start stormipmi roles=sno` in the sno set;

@@ -40,3 +40,19 @@ rules:
   - apiGroups: ["storage.storm.io"]
     resources: ["*"]
     verbs: ["get", "list", "watch"]
+---
+# Ordinary engine verbs for a caller that is not on the node (#241, owner
+# 2026-10-09: Kubernetes identity, no shared engine token): read, create,
+# clone, attach on another node's engine with its own ServiceAccount bearer,
+# reviewed by that engine (stormblock#382). No `delete` and nothing else: the
+# engine reviews every destructive verb with a verb only storage-admin holds.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: storage-user
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["storage.storm.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch", "create", "update"]

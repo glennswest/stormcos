@@ -5456,6 +5456,21 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# vmimages' token (#241, 98-vmimages.yaml): its own identity, for other
+# nodes' engines (storage-user) and, once its registry config names it, the
+# apiserver in place of anonymous admin (#76).
+[[process]]
+name = "stormcert-sa-vmimages"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/vmimages",
+  "--out", "/data/stormcert/vmimages.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # stormraid's token (#293, 94-stormraid.yaml): the RaidSet controller
 # (`stormraid daemon --kube`) reads and keeps status on storage.storm.io's
 # RaidSet/RaidPool/RaidSpare as kube-system/stormraid.
