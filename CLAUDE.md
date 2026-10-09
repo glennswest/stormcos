@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #482 (P1): copy stormcos-cilium@44f0084's render
+
+- Five files verbatim (mask 23, l2 + leases rule, operator storage toleration; also #10's TLS listeners: Cilium's
+  certloader waits for the missing Secrets (v1.20.2 registry.go/FutureWatchedServerConfig), so only operator/Hubble metrics
+  and hubble-relay go dark until #327). Operator exception dropped; stage check; docs. Doing: sc-build stage apiserver,
+  golden, close.
+
 ### 2026-10-09 — #486 (P0): node enrolment client with forge
 
 - Owner (stormcentral#416): k8s CSR (storm.io/forge-node) on forge's apiserver, forge approves, rotation, first node is its

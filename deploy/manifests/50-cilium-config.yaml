@@ -25,15 +25,15 @@ data:
   cilium-endpoint-gc-interval: 5m0s
   nodes-gc-interval: 5m0s
   debug: 'false'
-  debug-verbose: ''
   metrics-sampling-interval: 5m
   enable-policy: default
-  policy-cidr-match-mode: ''
-  prometheus-serve-addr: :9962
-  controller-group-metrics: write-cni-file sync-host-ips sync-lb-maps-with-k8s-services
   proxy-prometheus-port: '9964'
   operator-prometheus-serve-addr: :9963
   enable-metrics: 'true'
+  operator-prometheus-enable-tls: 'true'
+  operator-prometheus-tls-cert-file: /var/lib/cilium/tls/prometheus/server.crt
+  operator-prometheus-tls-key-file: /var/lib/cilium/tls/prometheus/server.key
+  operator-prometheus-tls-client-ca-files: /var/lib/cilium/tls/prometheus/client-ca.crt
   enable-policy-secrets-sync: 'true'
   policy-secrets-only-from-secrets-namespace: 'true'
   policy-secrets-namespace: cilium-secrets
@@ -83,7 +83,6 @@ data:
   kube-proxy-replacement-healthz-bind-address: ''
   enable-no-service-endpoints-routable: 'true'
   bpf-lb-sock: 'false'
-  nodeport-addresses: ''
   direct-routing-device: stormbr0
   enable-health-check-nodeport: 'true'
   enable-dynamic-source-lookup-nodeport: 'false'
@@ -110,16 +109,22 @@ data:
   enable-hubble: 'true'
   hubble-socket-path: /var/run/cilium/hubble.sock
   hubble-metrics-server: :9965
-  hubble-metrics-server-enable-tls: 'false'
+  hubble-metrics-server-enable-tls: 'true'
+  hubble-metrics-server-tls-cert-file: /var/lib/cilium/tls/hubble-metrics/server.crt
+  hubble-metrics-server-tls-key-file: /var/lib/cilium/tls/hubble-metrics/server.key
+  hubble-metrics-server-tls-client-ca-files: /var/lib/cilium/tls/hubble-metrics/client-ca.crt
   enable-hubble-open-metrics: 'false'
   hubble-metrics: drop dns tcp flow
   hubble-network-policy-correlation-enabled: 'true'
   hubble-listen-address: :4244
-  hubble-disable-tls: 'true'
+  hubble-disable-tls: 'false'
+  hubble-tls-cert-file: /var/lib/cilium/tls/hubble/server.crt
+  hubble-tls-key-file: /var/lib/cilium/tls/hubble/server.key
+  hubble-tls-client-ca-files: /var/lib/cilium/tls/hubble/client-ca.crt
   ipam: cluster-pool
   ipam-cilium-node-update-rate: 15s
   cluster-pool-ipv4-cidr: 10.0.0.0/8
-  cluster-pool-ipv4-mask-size: '24'
+  cluster-pool-ipv4-mask-size: '23'
   default-lb-service-ipam: lbipam
   egress-gateway-reconciliation-trigger-interval: 1s
   enable-vtep: 'false'
@@ -127,6 +132,7 @@ data:
   vtep-cidr: ''
   vtep-mask: ''
   vtep-mac: ''
+  enable-l2-announcements: 'true'
   packetization-layer-pmtud-mode: blackhole
   procfs: /host/proc
   bpf-root: /sys/fs/bpf
@@ -183,12 +189,11 @@ data:
   nat-map-stats-entries: '32'
   nat-map-stats-interval: 30s
   enable-lb-ipam: 'true'
-  # Answer ARP for LoadBalancer addresses on the uplink (#215): without it LB-IPAM
-  # assigns addresses nothing outside the node can reach. 58-cilium-l2-announcement.yaml.
-  enable-l2-announcements: 'true'
   enable-non-default-deny-policies: 'true'
   enable-source-ip-verification: 'true'
   enable-dynamic-config: 'true'
   enable-drift-checker: 'true'
   enable-datapath-plugins: 'false'
   datapath-plugins-state-dir: /var/run/cilium/plugins
+  controller-group-metrics: write-cni-file sync-host-ips sync-lb-maps-with-k8s-services
+  prometheus-serve-addr: 127.0.0.1:9962

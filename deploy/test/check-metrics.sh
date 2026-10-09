@@ -31,9 +31,9 @@ controller-manager             | https://$NODE:10257/metrics              | kube
 scheduler                      | https://$NODE:10259/metrics              | kube    | rustkube#90
 datastore (fastetcd)           | http://$NODE:2381/metrics                | open    | stormcos#242
 VMs (stormvm)                  | http://$NODE:9095/metrics                | open    | stormvm#48
-network: cilium agent          | http://$NODE:9962/metrics                | open    | -
-network: cilium operator       | http://$NODE:9963/metrics                | open    | -
-network: hubble                | http://$NODE:9965/metrics                | open    | -
+network: cilium agent          | http://$NODE:9962/metrics                | open    | loopback only since #482
+network: cilium operator       | https://$NODE:9963/metrics               | open    | mTLS since #482; Secrets + client pair = #327
+network: hubble                | https://$NODE:9965/metrics               | open    | mTLS since #482; Secrets + client pair = #327
 network: stormlb               | http://$NODE:80/metrics                  | open    | stormlb#12
 console (stormconsole)         | http://$NODE:9094/metrics                | open    | stormconsole#41
 stormd: stormdrive             | http://$NODE:9192/metrics                | open    | -

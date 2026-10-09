@@ -34,8 +34,6 @@ spec:
   template:
     metadata:
       annotations:
-        prometheus.io/port: '9962'
-        prometheus.io/scrape: 'true'
         kubectl.kubernetes.io/default-container: cilium-agent
       labels:
         k8s-app: cilium
@@ -148,14 +146,6 @@ spec:
           containerPort: 4244
           hostPort: 4244
           protocol: TCP
-        - name: prometheus
-          containerPort: 9962
-          hostPort: 9962
-          protocol: TCP
-        - name: envoy-metrics
-          containerPort: 9964
-          hostPort: 9964
-          protocol: TCP
         - name: hubble-metrics
           containerPort: 9965
           hostPort: 9965
@@ -205,6 +195,12 @@ spec:
           readOnly: true
         - name: xtables-lock
           mountPath: /run/xtables.lock
+        - name: hubble-metrics-tls
+          mountPath: /var/lib/cilium/tls/hubble-metrics
+          readOnly: true
+        - name: hubble-tls
+          mountPath: /var/lib/cilium/tls/hubble
+          readOnly: true
         - name: tmp
           mountPath: /tmp
       initContainers:
@@ -214,7 +210,6 @@ spec:
         command:
         - cilium-dbg
         - build-config
-        - --k8s-api-server-urls=
         env:
         - name: K8S_NODE_NAME
           valueFrom:
@@ -479,3 +474,31 @@ spec:
         hostPath:
           path: /proc/sys/kernel
           type: Directory
+      - name: hubble-tls
+        projected:
+          defaultMode: 256
+          sources:
+          - secret:
+              name: hubble-server-certs
+              optional: true
+              items:
+              - key: tls.crt
+                path: server.crt
+              - key: tls.key
+                path: server.key
+              - key: ca.crt
+                path: client-ca.crt
+      - name: hubble-metrics-tls
+        projected:
+          defaultMode: 256
+          sources:
+          - secret:
+              name: hubble-metrics-server-certs
+              optional: true
+              items:
+              - key: tls.crt
+                path: server.crt
+              - key: tls.key
+                path: server.key
+              - key: ca.crt
+                path: client-ca.crt

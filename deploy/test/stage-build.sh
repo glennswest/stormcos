@@ -751,6 +751,23 @@ PY
     grep -q "^  enable-l2-announcements: 'true'$" "$OUT/rustkube-apiserver/etc/kubernetes/network/cilium/50-cilium-config.yaml" \
         || fail "rustkube-apiserver: Cilium does not announce LoadBalancer addresses (#215)"
     echo "   LoadBalancer: CRDs, pool link and L2 policy, cilium only"
+    # stormcos-cilium@44f0084's render, copied verbatim (#482): a /23 per node
+    # for 250 Pods (#329), the agent may hold the L2 announcement leases
+    # (#215; without the rule nothing claims an address), and the operator
+    # tolerates the storage taint (#316).
+    CIL="$OUT/rustkube-apiserver/etc/kubernetes/network/cilium" python3 - << 'PY' || fail "rustkube-apiserver: the Cilium render lacks the /23 mask, the leases rule or the operator's storage toleration (#482)"
+import os, yaml
+d = os.environ["CIL"]
+cfg = next(x for x in yaml.safe_load_all(open(f"{d}/50-cilium-config.yaml")) if x and x["kind"] == "ConfigMap")
+assert cfg["data"]["cluster-pool-ipv4-mask-size"] == "23", cfg["data"]["cluster-pool-ipv4-mask-size"]
+role = next(x for x in yaml.safe_load_all(open(f"{d}/30-cilium-roles.yaml"))
+            if x and x["kind"] == "ClusterRole" and x["metadata"]["name"] == "cilium")
+assert any("coordination.k8s.io" in r.get("apiGroups", []) and "leases" in r.get("resources", [])
+           and {"create", "get", "update"} <= set(r.get("verbs", [])) for r in role["rules"]), "no leases rule"
+op = next(x for x in yaml.safe_load_all(open(f"{d}/70-cilium-operator.yaml")) if x and x["kind"] == "Deployment")
+assert any(t.get("key") == "node-role.kubernetes.io/storage" for t in op["spec"]["template"]["spec"].get("tolerations", [])), "operator"
+print("   cilium render: mask /23, agent leases rule, operator tolerates storage")
+PY
     # Snapshots (#170): the external-snapshotter CRDs and KubeVirt's VM
     # snapshot/restore CRDs, each with its /status subresource where it has one.
     APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: the snapshot CRDs are not baked as expected (#170)"

@@ -107,6 +107,9 @@ spec:
         - name: cilium-config-path
           mountPath: /tmp/cilium/config-map
           readOnly: true
+        - name: prometheus-tls
+          mountPath: /var/lib/cilium/tls/prometheus
+          readOnly: true
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
@@ -134,9 +137,26 @@ spec:
         operator: Exists
       - key: node.kubernetes.io/not-ready
         operator: Exists
+      - effect: NoSchedule
+        key: node-role.kubernetes.io/storage
+        operator: Exists
       - key: node.cilium.io/agent-not-ready
         operator: Exists
       volumes:
       - name: cilium-config-path
         configMap:
           name: cilium-config
+      - name: prometheus-tls
+        projected:
+          defaultMode: 256
+          sources:
+          - secret:
+              name: cilium-operator-metrics-certs
+              optional: true
+              items:
+              - key: tls.crt
+                path: server.crt
+              - key: tls.key
+                path: server.key
+              - key: ca.crt
+                path: client-ca.crt

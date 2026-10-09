@@ -13,7 +13,6 @@ cd "$(dirname "$0")/../.."
 python3 - << 'PY'
 import glob, sys, yaml
 KNOWN = {  # file -> the issue that fixes it (generated elsewhere)
-    "deploy/manifests/70-cilium-operator.yaml": "stormcos-cilium#21",
     "deploy/manifests/75-hubble-relay.yaml": "stormcos-cilium#21",
 }
 KEY = "node-role.kubernetes.io/storage"

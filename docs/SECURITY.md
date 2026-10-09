@@ -151,8 +151,10 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 | 9096 | cadvisor | **no** | `/metrics` | scrapers | #143 (cadvisor#4 done) |
 | 9099 | vmimages | **no** on 11.50; TLS since #320 (above) | its API | the kubelet, people | #320, stormconsole#55 |
 | 80 | stormlb router | **no** | routed hosts | anyone (ingress) | #363, stormlb#21 |
-| 9962, 9963, 9965 | Cilium agent, operator, Hubble metrics | **no** | `/metrics` | scrapers | #327 |
-| 4240, 4244 | Cilium health, Hubble peer | **no** | health / Hubble API | Cilium | #327 |
+| 9962 | Cilium agent metrics | loopback only since #482 (stormcos-cilium#10) | `/metrics` | the node's scraper | — |
+| 9963, 9965 | Cilium operator, Hubble metrics | **mutual TLS** since #482, from node-CA Secrets nothing writes yet: the listeners wait for them | `/metrics` | scrapers (need a client pair) | #327 |
+| 4240 | Cilium health | **no** | health | Cilium | #327 (stormcos-cilium#22) |
+| 4244 | Hubble peer | **mutual TLS** since #482; waits for `hubble-server-certs`, so hubble-relay (plain to peers) has no peers until then | Hubble API | hubble-relay | #327 |
 | 5100 | registry | — | not listening (#135) | nodes, test runner | #355 (stormblock-registry#55) |
 | 9093, 9097 | stormstorage, stormipmi | — | not listening (#139) | — | stormstorage#6 when back |
 
