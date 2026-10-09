@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #271 (P2): forge peer for node registries — owner chose (A)
+
+- Credential per the CSR rule (node's forge-CA cert, not pullSecret). Filed stormblock-registry#117 (client-cert peers, forge
+  grants nodes), storminstall#19 (forge.url), stormpump#146 (replication.json every boot). stormcos after them + stormpump#98:
+  registry unit binds /state/config/registry + identity ro, SBREGISTRY_REPLICATION_FILE, stage check. #271 queued.
+
 ### 2026-10-09 — #276 (P2): optional kernel images — owner chose (A), only when asked
 
 - stormcos-manifest [kernel] optional (gpu|misc, golden(), mount()) + test, example config, docs (7238040; VM build/test/clippy
