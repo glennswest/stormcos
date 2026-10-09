@@ -111,6 +111,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #44: reinstall keeps node identity
+
+- Recorded pvetest2 18:23Z (tmp/identity44-pvetest2.json, 0600; CA 70:40:F9…EE:3C, token valid 24 h). Asked master-a2 for an
+  ordinary install over it (not a wipe). Then `deploy/test/identity-survives.sh compare 192.168.31.173 tmp/identity44-pvetest2.json`, close.
+
 ### 2026-10-09 — #64 (P2): metrics at every level
 
 - Every level serves (stormdrive#18, stormvm#48 closed); ironprom still not on the node: stormcentral#90 (register it,
