@@ -18,6 +18,7 @@
 # prints one provenance line:
 #   fedora <release> <qemu NEVRA> (+<n> signed packages, share/qemu-rpms.tsv)
 set -euo pipefail
+trap 'echo "qemu-provenance: failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 g=${1:?usage: $0 <golden-dir> [qemu-bin]}
 bin=${2:-/usr/bin/qemu-system-x86_64}
 rel=$(. /etc/os-release && echo "$VERSION_ID")
@@ -90,8 +91,11 @@ for p in $(printf '%s\n' "${!pkgfiles[@]}" | sort); do
     [ -n "$f" ] || { echo "qemu: $p: not downloaded" >&2; exit 1; }
     [ "$(rpm -qp --qf '%{SHA256HEADER}' "$f")" = "$(rpm -q --qf '%{SHA256HEADER}' "$p")" ] \
         || { echo "qemu: $p: the repos' copy is not the installed package" >&2; exit 1; }
-    key=$(rpm -q --qf '%{RSAHEADER:pgpsig}' "$p" | grep -o 'Key ID [0-9a-f]*' | awk '{print $3}')
-    printf 'release=%s;nvr=%s;key=%s;koji=%s;sha256=%s\n' "$rel" "$p" "${key:-?}" \
+    sigtxt=$(rpm -q --qf '%{RSAHEADER:pgpsig} %{SIGPGP:pgpsig} %{OPENPGP:pgpsig}' "$p" 2>/dev/null || true)
+    key=$( { grep -oiE 'key id [0-9a-f]+' <<< "$sigtxt" || true; } | head -1 | awk '{print tolower($3)}')
+    [ -n "$key" ] || key=$( { grep -oiE '[0-9a-f]{16,40}' <<< "$sigtxt" || true; } | head -1 | tr 'A-F' 'a-f')
+    [ -n "$key" ] || { echo "qemu: $p: no signing key in '$sigtxt'" >&2; exit 1; }
+    printf 'release=%s;nvr=%s;key=%s;koji=%s;sha256=%s\n' "$rel" "$p" "$key" \
         "$(rpm -q --qf '%{SOURCERPM}' "$p" | sed 's/\.src\.rpm$//')" "$(sha256sum "$f" | cut -d' ' -f1)" >> "$g/share/qemu-origins.tsv"
 done
 rm -rf "$dl"

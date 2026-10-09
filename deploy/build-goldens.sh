@@ -5056,7 +5056,8 @@ if ! golden_unchanged qemu "$GOLDEN_KEY"; then
         "$(ls "$QEMU_MNT/lib64" | wc -l)" "$(ls "$QEMU_MNT/share/edk2" | wc -l)"
     # The trace (#447): every file above belongs to a signed Fedora package of
     # the build host's release, listed in share/qemu-rpms.tsv; refused if not.
-    QEMU_PROV=$("$(dirname "$0")/members/qemu-provenance.sh" "$QEMU_MNT" "$QEMU_BIN") || {
+    QEMU_PROV=$("$(dirname "$0")/members/qemu-provenance.sh" "$QEMU_MNT" "$QEMU_BIN" 2> "$BUILD/qemu-prov.err") || {
+        sed 's/^/   qemu-provenance: /' "$BUILD/qemu-prov.err" >&2
         echo "   MISSING: qemu has files with no package trace (#447)"; umount "$QEMU_MNT" 2>/dev/null; drop_stale_golden qemu; exit 1; }
     echo "   qemu: $QEMU_PROV"
     cp "$QEMU_MNT/share/qemu-origins.tsv" "$BUILD/qemu-origins.tsv" 2>/dev/null || true
