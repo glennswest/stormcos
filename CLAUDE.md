@@ -119,6 +119,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Priorities set on 15 unprioritised; #387 needs-owner. Comments: #303 (crds/ not copied), #468 (kernel has no Koji
   fallback), #469, #374, #326, #191 (fix not in 11.88), #273, #82, #187, #396, #456. Release requests left to the train.
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — consistency pass #3 (#65)
+
+- 507 docs / 72 repos changed since 10-02 (nana-* excluded), 7 read-only audits (notes tmp/c65c, filer issues.py,
+  filed.json). Filed 51 + 2 comments, all prioritised; summary on #65. P1: stormpump#138 (system-data path: no boot
+  recorded), stormlb#30 (9103/9104 clash with sectionsystems/stormblock-csi). Ours: #479 (P2: API-HEALTH console
+  route 404s, CLUSTER env.d unbuilt, SECURITY/METRICS/FORGE/INSTALL-CONFIG statuses). #219 premise comment.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — test/performance crawl since 10-07 22:15Z
 
 - New samples: pvetest1 11.95 (faster than 11.93 everywhere: apiserver 170→48 s); Dell 11.95/11.96/11.97, all diskless from forge
