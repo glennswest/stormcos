@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### 2026-10-09
+- **docs:** documentation refreshed from the code since 10-02: README (status, members, ports, built-in PVC driver, members traced not rebuilt), ARCHITECTURE, RUNTIME, GLOSSARY, presentation, kernel and test READMEs; goldens (switches FORMFACTOR/ABSENT/KERNEL/NO_FETCH, dist profile, blanks table, cmdline and slab limits, modsplit, kernel requirements), ADDING-A-COMPONENT (#349), BUILD-FARM, TESTBED; BOOT, BOOT-TIMING, INSTALL-CONFIG, SYSTEM-DATA, NETWORK-TYPE (flowsdn as it is, no kube-proxy); STORAGE (data slab table, 1 PiB ladder), STORAGE-TIERS (#399), SCALE, storage-story, FORGE, BASTION; CLUSTER (#475 SPKI pin, #365, CRD table), SECURITY, SECRETS (every tier-0 mint), METRICS; CLAUDE.md status. Filed #478 (port 9103 clash)
+- **fix:** StorageClass `storm.io/size-classes` names the kubelet's ladder to 1P; stale comments (node profile start lines, controller-manager/scheduler HTTPS, stormcert renew, token-auth-file, stormvm/stormimds members, data slab total, add-component's fourteen edits)
 - **docs:** open-issue validation pass recorded in the work plan (26 closed, 15 prioritised)
 
 ### 2026-10-09
