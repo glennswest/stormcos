@@ -778,6 +778,8 @@ import glob, os, yaml
 ok = {"redundancy", "spread", "tier"}
 n = 0
 for f in sorted(glob.glob(os.environ["MD"] + "/*.yaml")):
+    if not os.path.isfile(f):  # a link into /pallets/<network> (resolves on a node only)
+        continue
     for d in yaml.safe_load_all(open(f)):
         if d and d.get("kind") == "StorageClass" and d.get("provisioner") == "stormblock.storm.io":
             bad = [k for k in (d.get("parameters") or {}) if k not in ok and not k.startswith("csi.storage.k8s.io/")]
