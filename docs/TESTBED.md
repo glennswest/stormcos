@@ -18,8 +18,8 @@ someone with root on pve.
 | **register** a new one | the master, through stormcentral | a `test` testhost. A pve VM (pvetest*) is created by its first install (#208); hardware is reached through its BMC |
 | **install** a release on it | the master, or a session through a lease | `stormcentral testhost install <machine> <release>`: boothost repoint, wipe by boot intent, power through the BMC or pve API, checks and probes. No ssh anywhere |
 | **run** a suite | a component session | `stormcentral test run <component> <suite> [--tag <machine>]`: the image is built and pushed by stormcentral, run as a Job on the machine per docs/test-standard.md |
-| **hold** machines for longer work | a component session | `stormcentral testhost lease <machine \| any:pve \| any:hardware> --count N --for <minutes> --why …`: waits in line, `renew`, `release` |
-| **tear down** | stormcentral | pve test VMs are destroyed after use (owner; stormcentral#392 tunes when), and the next install makes them again. Hardware is reinstalled, never repurposed by hand |
+| **hold** machines for longer work | a component session | `stormcentral testhost lease <machine \| any:pve \| any:hardware> --count N --for <minutes> --why …`: waits in line; `renew` a `--renewable` lease, `release` |
+| **tear down** | stormcentral | pve test VMs are destroyed after use (owner, stormcentral#392), and the next install makes them again. Hardware is reinstalled, never repurposed by hand |
 
 **Privileges a session needs:** the agent token at
 `/etc/stormcentral/agent-token`, and nothing else. Power, wipes and installs

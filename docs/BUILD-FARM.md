@@ -15,7 +15,7 @@ that VM, and the goldens they make are sealed to forge.
 | register blades as machines with a `build` role | stormcentral | not started |
 | the buildbox2 golden (Fedora 44 + dev's toolchain, empty `/work`) | buildbox2 | playbook done; sealing waits on buildbox2#2 / stormblock#143 |
 | **the blade's build VM** | **stormcos: `deploy/build-farm/buildvm.sh`** | written, checked offline; not yet run on a blade |
-| sc-build picks a free build VM | stormcentral | not started |
+| sc-build picks a free build VM | stormcentral | a fresh build VM per job exists (`SC_BUILD_VM=1`, stormcentral#107); default and template: stormcentral#417; a blade's VM: not started |
 
 ## The blade's build VM
 
@@ -53,11 +53,12 @@ distinct between nodes.
 
 ## What it still waits on
 
-- **The golden.** No `golden-buildbox2-*` exists yet. Sealing a stopped VM's
-  root is buildbox2#2, which is blocked on stormblock#143.
+- **The golden.** No `golden-buildbox2-*` exists yet. Shipping the sealed disk
+  as a media golden is buildbox2#2, which is blocked on stormblock#143.
 - **The golden reaching the blade.** A blade has only what its release
   carries. A VM golden made elsewhere reaches it only once nodes pull media
-  from forge (#129, `SBREGISTRY_MEDIA_MIRRORS`) or the release carries it.
+  from forge (#129: vmcloud-image-operator asks the forge itself,
+  vmcloud-image-operator#29) or the release carries it.
 - **The VM's address.** stormvm#40 means the VMI reports no bridged address.
   The fixed MAC and a microdns reservation on the blades' network cover this
   (`DHCP_API=` prints the lease).
@@ -66,4 +67,4 @@ distinct between nodes.
   as data (stormdrive) is not automated. The work claim uses whatever the data
   role has.
 - **A node's own sbregistry has to be up** for the golden to be cloned
-  (#135, stormpump#54).
+  (it is since #135 and stormpump#54, both closed).

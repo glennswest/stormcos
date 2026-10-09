@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Generate the edits that put a component into the node image.
 
-Adding a Rust daemon under `stormd` is twelve edits across two files in this
+Adding a Rust daemon under `stormd` is fourteen edits across two files in this
 repo (deploy/build-goldens.sh, deploy/image.toml), three of them traps (stormcos#43). This
 writes them.
 
     scripts/add-component.py mything --port 9099 --health /healthz
 
 **Dry run is the default**, and printing the diff is as much the point as
-making it: twelve edits scattered over 4,300 lines of shell and 600 of TOML is
+making it: fourteen edits scattered over 4,300 lines of shell and 600 of TOML is
 hard to hold in your head, and the diff is the only view that shows all of
 them at once. `--write` applies them; nothing is ever committed.
 

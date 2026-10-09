@@ -40,7 +40,7 @@ why a sno can become any node type without being rebuilt.
 |---|---|---|
 | A Rust daemon that runs under `stormd` | `service_golden` | `stormlb`, `stormdrive`, `stormconsole`, `cadvisor` |
 | A released container image | `golden_from_registry` | `cilium`, `busybox`, `hubble-relay` |
-| A tarball, or a directory you assemble | `golden_from_tar`, `golden_from_dir` | `coredns`, the kernel `modules` golden |
+| A directory you assemble | `golden_from_dir` | `coredns`, `flowsdn` |
 
 **`service_golden` is the common case and the rest of this document.** It is
 also the one that does the most for you: it builds the musl binary, stages a
@@ -105,7 +105,7 @@ them at once. `--write` applies them; nothing is ever committed, and the TODO
 comments it leaves are yours to write.
 
 It refuses a hyphenated name, a name already in the build, and a port already
-in use — see §The two traps and §7 for why the first of those matters. After
+in use — see §7 (the blanks loop) for why the first of those matters. After
 `--write` it runs `check-image-spec.py` for you.
 
 Read the rest of this section anyway. The generator makes the edits; it does
@@ -134,11 +134,11 @@ Use it for components a cluster opts into (bare-metal host management, for
 instance) — never for something another component depends on, since an image
 without the start line must still boot and work.
 
-**stormipmi: one node only, for now.** It has no leader election yet
-(stormipmi#3), so two nodes running it would both act on the same BMCs (power,
-boot device). Put `start stormipmi` on **one** node per cluster until #3 lands.
-Check the component you make optional for the same thing: "optional" says
-whether a node runs it, not how many may.
+**stormipmi: one leader.** Since stormipmi#3 its copies elect a leader
+through a Lease and only the leader acts on BMCs (power, boot device), so two
+nodes running it no longer both act (`leader.enabled: false` turns that off and
+means one copy only). Check the component you make optional for the same
+thing: "optional" says whether a node runs it, not how many may.
 
 ## The walkthrough
 
@@ -156,7 +156,8 @@ neighbour.
 MYTHING_SRC="${MYTHING_SRC:-$SRC_DEFAULT/mything}"
 ```
 
-**2 — the components table**. `name|dir|binaries|required`. `no`
+**2 — the components table**. `name|dir|binaries|required`, with an
+optional fifth field naming the packages to build (`-p`, as flowsdn's). `no`
 means the image still builds when this source tree is absent.
 
 ```
@@ -230,7 +231,12 @@ anything — which is the class of failure the build audit exists to catch.
 for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster mything; do
 ```
 
-Forget this one and the `-data` golden is a pallet member that does not
+**And the carried-services loop** under `ONLY` (`for _svc in … ; do`, beside
+`ABSENT`): a staged stormpump treats each service named there as carried by
+the release. Leave it out and a staged stormpump defines no unit and starts
+nothing for the component (#69, where stormrdp was missed this way).
+
+Forget the blanks loop and the `-data` golden is a pallet member that does not
 exist. `check-image-spec.py` cannot catch it — it validates the spec, and the
 spec is correct; the golden is simply never made.
 
@@ -296,7 +302,10 @@ command line has to fit in **2047 bytes** — x86's limit, and the EFI stub
 silently drops whole words past it, `rd.stormblock.mount=` first: 11.68 at
 2208 bytes mounted nothing and started no workload (#236). compose refuses a
 line over the limit, and `deploy/test/cmdline-fits.sh` checks every edition.
-It is near 1,960 bytes now; stormuefi 0.8 appends about 106 more.
+It is 2,034 bytes in the cilium edition now (1,971 flowsdn), and stormuefi
+0.8+ appends about 106 more, so a new component's three mounts do not fit
+until the mount list leaves the command line (#259 phase 2, after
+stormcentral#496).
 
 That line is long. A missing comma, or a name that does not
 match the pallet member, is a volume that silently is not mounted — and if
@@ -327,7 +336,7 @@ assumed**:
 | Service | Path |
 |---|---|
 | stormdrive, stormstorage | `/api/v1/health` |
-| stormconsole | `/admin/healthz` (it also serves `/healthz`; see README, #102) |
+| stormconsole | `/healthz` (#102) |
 | stormlb | `/healthz` |
 
 The default is `/api/v1/health`. A probe against a path your service does not
@@ -382,11 +391,9 @@ stormcentral component stage stormpump $U      # the stormpump golden with the n
 ```
 
 **Shipping:** a release picks the goldens (`release compose --pick mything
---pick stormpump`). A pallet member or slab golden **new to `image.toml`**
-reaches a release only once compose reads a current `image.toml`:
-stormcentral#86 (compose still reads the spec at the base's commit). Until then
-a new component's golden is built and recorded but not carried. Say so on its
-release request rather than expecting it on a node.
+--pick stormpump`). compose reads the current `image.toml` (stormcentral#86,
+closed), so a pallet member or slab golden new to it is carried once a release
+picks its golden.
 
 Never `ssh root@dev.g8.lo`, and never build on the stormcentral VM: see the
 cross-project `CLAUDE.md`.

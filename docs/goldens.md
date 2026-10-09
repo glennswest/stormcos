@@ -42,7 +42,8 @@ needs root on dev for NVMe attach and mounts, and only the master does it.
 
 Everything below is what the script does and how it fails.
 
-**It runs on `dev.g8.lo`, never on the Mac.** The target is Linux and most of
+**It runs on a Linux build host through `sc-build` (the build box, or a build
+VM with `SC_BUILD_VM=1`), never on the Mac.** The target is Linux and most of
 the storage path is behind `cfg(target_os = "linux")`, so a macOS build skips
 the code most likely to be wrong. See the top-level `CLAUDE.md`.
 
@@ -68,7 +69,8 @@ because it is not visible in a diff.
 ### 1. Preflight — decide before writing anything
 
 `preflight()` resolves every component in the `COMPONENTS` table (name, source
-dir, binaries it must produce, required yes/no), builds it, and prints one
+dir, binaries it must produce, required yes/no, and optionally the packages to
+build with `-p`, as flowsdn's agent and CNI), builds it, and prints one
 table of what this image will contain.
 
 It exists because the old behaviour was to discover a missing binary component
@@ -94,16 +96,24 @@ If a required component fails to compile, `PREFLIGHT_BROKEN` is set and
 **nothing is written**. Before that guard existed a build printed `build
 FAILED` and then `ok=yes`, and shipped the previous binary.
 
-Builds use `cargo build --locked`. Without it cargo silently updates the lock
+Builds use `cargo build --locked` (`deploy/test/locked-builds.sh` guards it,
+#181). Without it cargo silently updates the lock
 when a dependency has moved, so the build both dirties the tree it is building
 and picks up versions nobody chose.
 
+Each golden ships its crate's **ship profile** (#169): `--profile dist` when
+the crate's `Cargo.toml` defines `[profile.dist]`, else `--release`
+(`cargo_profile`). That is stormcentral's rule for component builds too, so a
+staged golden and a component golden of one commit carry the same bytes.
+
 ### 2. Build each golden
 
-Roughly in order: stormpump (PID 1), stormblock, registry, a Fedora userland,
-kernel + initramfs + modules, qemu and cloud-hypervisor, fastetcd, the rustkube
-control plane, busybox/stormbox, the CNI for this edition, then the node
-services (`service_golden`).
+Roughly in order: stormpump (PID 1), stormblock, registry, a Fedora userland
+(fedora-base, fedora), kernel + initramfs + modules (and the optional `gpu`
+and `misc`), qemu and cloud-hypervisor, fastetcd, the rustkube control plane,
+fips-base and irondirectory, busybox/stormbox, the CNI for this edition,
+CoreDNS, rustkube-node, the node services (`service_golden`), then the blanks
+(below).
 
 Each one follows the same shape:
 
@@ -127,6 +137,22 @@ a file edited in place — will *not* trigger a rebuild. That is what
 `report` refuses a golden that cannot say where it came from. A digest says the
 bytes are these bytes; it does not say which source produced them, and that is
 the question asked when something is wrong.
+
+**Blanks** are empty journaled ext4 filesystems (`blank_golden <name>
+<size>`), sparse, so a clone costs only what is written. The sizes, as
+`build-goldens.sh` gives them:
+
+| blank | size | slab |
+|---|---|---|
+| `pvc-ext4j-<mib>m`: the PVC classes 1M, 16M, 64M, 256M, 1G | as named | data |
+| `kubelet-data` (`/var/lib/kubelet`, #231) | 4G | data |
+| `registry-data` (the node registry's blobs, #122) | 4G | data |
+| `fastetcd-data` / `fastetcd-backup` (#132) | 1G / 2G | data |
+| `stormcert-data`, `stormblock-state`, `stormblock-data`, `stormcos-state` (made with an empty `/config`) | 64M each | data |
+| `<service>-data` for each node service | 64M | data |
+| `pod-logs` (`/var/log/pods`, #231) | 2G | system |
+| `cni-bin` (`/opt/cni/bin`) | 256M | system |
+| `<service>-logs`, and the control plane's `-logs` (not on `PROFILE=storage`) | 64M | system |
 
 ### 3. Manifest, ledger, audit
 
@@ -162,6 +188,19 @@ pallets and slabs, deriving the kernel cmdline mount list from what it actually
 composed. Edition filtering is applied on **every** pass over the spec — a
 missed one shipped a cilium release that claimed a flowsdn golden.
 
+Two limits compose enforces, each with a test that fails before a compose does:
+- **The command line fits in 2047 bytes** (x86's `COMMAND_LINE_SIZE`; the EFI
+  stub drops whole words past it, `rd.stormblock.mount=` first, #236). compose
+  refuses a longer line and warns when fewer than the 106 bytes stormuefi 0.8+
+  appends are left. The cilium line is 2034 bytes today, flowsdn's 1971, so a
+  new component's mounts wait on the list leaving the command line (#259).
+  `deploy/test/cmdline-fits.sh`.
+- **The data slab holds its goldens.** A slab reserves each golden's full size,
+  not what it occupies, so `[data_slab]` needs an explicit size (16G in
+  `image.toml`, 8G in `image-storage.toml`) and the data goldens must add up to
+  less (about 13.3 GiB today). `deploy/test/slab-fits.sh` adds them up from the
+  sizes above (#122).
+
 **Every member names where it came from** (#447, owner 2026-10-08: not
 necessarily built from source, but traced). A golden that is not our own source
 declares its source in the stage manifest as a row stormcentral's supply-chain
@@ -185,13 +224,24 @@ gate reads, `source <TAB> <golden> <TAB> fedora|upstream|ours <TAB> k=v;…`
 **Firmware comes from Fedora's packages, not a host** (#465). A kernel fetch
 also takes every package built from the `linux-firmware` source package for
 that kernel's release, checks each against the release's key, and extracts it
-beside the kernel. The modules image lists them in
-`lib/firmware/.fedora-packages.tsv` (NEVRA, signature, header sha256). A staged
+beside the kernel. The modules image lists them, and the kernel's own RPMs, in
+`lib/firmware/.fedora-packages.tsv` (role, NEVRA, signature, header sha256,
+build time, the .rpm's sha256), so it stays traceable after the mirrors drop
+them (Koji keeps them). A staged
 build never reads the build host's `/usr/lib/firmware`: build VMs have none,
 and a host's disk traces to nothing. The core keeps the fleet's firmware (NIC,
 storage) at about 63 MB; GPU firmware goes to `gpu`, and wireless, audio,
 media, Qualcomm SoC and Mellanox switch-ASIC firmware to `misc` (`FW_GPU`,
 `FW_MISC`, which may name a subdirectory such as `intel/iwlwifi`).
+
+**One kernel, three module images** (#254). `deploy/kernel/modsplit.py` moves
+the GPU drivers to `extra/gpu` and the wireless, sound and media drivers to
+`extra/wireless`, keeps in the core anything a core module depends on, and
+`depmod` runs once over the whole tree. `modules` (what a server release
+carries) links `extra/gpu` and `extra/wireless`, and the moved firmware, to
+`/usr/lib/kernel-gpu` and `/usr/lib/kernel-wireless`, where the optional `gpu`
+and `misc` images mount; where one is not mounted its links dangle. The
+modules image is refused without `lib/modules/<kver>/modules.dep` (#246).
 
 **The kernel does not move unless asked** (#56). Before writing anything,
 compose reads the kernel this build packs (`build/manifest.tsv`, `kernel
@@ -243,19 +293,22 @@ step that failed:
 | variable | does |
 |---|---|
 | `EDITION` | `cilium` (default) or `flowsdn` |
+| `FORMFACTOR` | `server` (default) or `laptop`: the manifest's `formfactor` row (#272) |
 | `REBUILD_ALL=1` | ignore every stamp and rebuild |
 | `ALLOW_DIRTY=1` | build from uncommitted work, and say so in the manifest |
 | `ALLOW_BEHIND=1` | build from a tree behind its remote |
-| `NO_FETCH=1` | do not fetch a kernel or image |
+| `NO_FETCH=1` | do not `git fetch` each source before the behind-origin check (the default in stage mode) |
 | `PROFILE` | what boot.d starts: `sno` (default: the control plane and every service but stormipmi), `bastion` (docs/BASTION.md), `storage` (the appliance, `image-storage.toml`, #77), `node` (no control plane or kubelet). Every image carries every golden |
 | `STORMCONSOLE_START=0` | the console is carried but not started |
 | `FW_PROFILE` | no longer used (#254): every firmware set is built, and the release picks which it carries |
 | `STAGE_DIR`, `ONLY`, `STAGE_OUT` | a staged build, below |
 | `STAGE_IN` | stage mode: golden inputs the platform mounted (stormd, fedora-base, CLI goldens) |
 | `STORMD_STATIC` | a stormd binary to use instead of compiling one (stage mode: from `STAGE_IN`) |
-| `KERNEL` | `keep` (the build's kernel tree), a Fedora releasever, or an exact n-v-r (`7.2.5-100.fc43`) |
+| `KERNEL` | `keep` (default: the tree a previous run fetched), `running` (the build host's own), a Fedora releasever, or an exact n-v-r (`7.2.9-200.fc44`, fetched from that release's repos) |
 | `FEDORA_RELEASE` | fedora-base's Fedora release (default 43) |
-| `ABSENT` | under `ONLY`: services the release does not carry |
+| `ABSENT` | under `ONLY`: services the release does not carry (empty by default) |
+| `USE_UPSTREAM_COREDNS=1` | skip stormcoredns; builds nothing in its place, so the release has no cluster DNS |
+| `STAGE_ASSET_CACHE` | stage mode: where downloaded assets are cached (default `~/.cache/stormcos-assets`) |
 
 ## Staged builds: one golden, from a commit, without root
 
@@ -363,7 +416,10 @@ The kernel goldens are Fedora's signed kernel, with no custom config. What a
 release needs from that config is listed in `deploy/kernel-requirements.txt`:
 - ublk and io_uring for the storage engine;
 - `INET_DIAG` with TCP, UDP and `INET_DIAG_DESTROY` for flowsdn's socket
-  termination (SOCK_DIAG SOCK_DESTROY, flowsdn#3).
+  termination (SOCK_DIAG SOCK_DESTROY, flowsdn#3);
+- `PSTORE` and `EFI_VARS_PSTORE` so a panic's dmesg survives the reboot, and
+  `KEXEC_FILE`, `CRASH_DUMP`, `PROC_VMCORE` for an opt-in vmcore (#461). The
+  stormpump golden loads `efi_pstore` at boot (`modules-load.d`).
 
 When the build fetches a kernel, `deploy/check-kernel-config.sh` reads that
 kernel's own `lib/modules/<kver>/config` against the list. It refuses the
