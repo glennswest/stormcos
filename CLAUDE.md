@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #228 (P2): desktop tabs on the VGA console
+
+- Owner's layout: tty5 COSMIC, tty6 ReactOS (VMs full-screen). Filed stormrfb#25 (stormrfb-vt viewer: vnc.sock → KMS, evdev,
+  VT_PROCESS), vmcloud-image-operator#46 (fedora-cosmic, reactos goldens); stormpump#87 (VT layout) open. stormcos after them:
+  viewer member + tty5/tty6 tasks + VMs + per-node switch (off by default). #228 --after the three.
+
 ### 2026-10-09 — #488 (P0): 12.05+/12.06 regression after #259
 
 - Dell 12.06: (1) cilium-operator: mount fine (engine mounted_at /p/operator-generic), rustkube-node maps pallet→volume from
