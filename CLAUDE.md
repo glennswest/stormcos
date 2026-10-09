@@ -135,6 +135,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   stormblock E0597 = #357 (closed); "registry did not list it" = stormcentral#512; dev build 255 = stormcentral#526; rkn medium no log
   = stormcentral#438. CI: none since 10-07 20:59Z (nana#146). Nothing new filed.
 
+### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — #60: node login sc, proof only
+
+- Code shipped since 11.44 (sc.sh + check-sc-login.sh, stormcert-data ro, node-admin after sa). stormcentral#73 closed (no
+  ssh). Filed stormcos_qa#59 (P2): tier-0 token+CA reach the apiserver, sc get nodes Ready. #60 --after it.
+
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — #329 (P1): max-pods 250
 
 - kubelet --max-pods 250 (rustkube-node#165 in its golden) + stage check. Pod range /24 → /23 is stormcos-cilium's
