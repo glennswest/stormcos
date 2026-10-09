@@ -2216,12 +2216,14 @@ echo "   /etc/stormblock/mounts: $(grep -vc '^#' "$MNT/etc/stormblock/mounts") v
 grep -v '^#' "$MNT/etc/stormblock/mounts" | sed 's/^?//; s/^[^:]*://' | while read -r mp; do
     mkdir -p "$MNT$mp" || exit 1
 done || exit 1
-# The links wait for stormblock#380: today's /init copies its resolver with
-# busybox cp, which will not write through a dangling link (the stage check
-# found it), so this golden with the links and an older initramfs would boot
-# with no resolver. They go in with a compose pairing on #380's initramfs.
-# ln -sfn /run/resolv.conf "$MNT/etc/resolv.conf"
-# ln -sfn /run/hostname "$MNT/etc/hostname"
+# **Pair with an initramfs from stormblock >= 9765d1e** (stormblock#380): it
+# writes /run/resolv.conf and /run/hostname directly and mounts the root ro.
+# An older /init copied its resolver with busybox cp, which does not write
+# through a dangling link (the stage check found it), so this golden with an
+# older initramfs boots with no resolver; and #380's initramfs with an older
+# stormpump leaves /etc/resolv.conf unwritable on a ro root. Ship them together.
+ln -sfn /run/resolv.conf "$MNT/etc/resolv.conf"
+ln -sfn /run/hostname "$MNT/etc/hostname"
 
 cat > "$MNT/etc/stormpump/boot.d/00-timesync" << 'UNIT'
 # The clock, as a service rather than a step in the boot.

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-09
+- **feat:** the read-only root's links are back (#470): `/etc/resolv.conf` → `/run/resolv.conf`, `/etc/hostname` → `/run/hostname`, now that stormblock#380 (9765d1e) writes them there and mounts the root `ro`; the stormpump golden and that initramfs ship together (both directions); stage check; BOOT.md
 - **feat:** fastetcd's peer port :2380 is mutual TLS (#350, fastetcd#23): https peer URLs and `--peer-cert-file/--peer-key-file/--peer-trusted-ca-file/--peer-client-cert-auth`, the pair minted by `stormcert-agent peer` (stormcert#70: node CA, or the adopted cluster certificate after a join); stage checks (argv; live :2380 refuses plaintext and certificate-less TLS, accepts a peer pair; the minted pair's EKUs and SANs); SECURITY.md. stormcluster's `[etcd] peer_scheme = "https"` ships with it
 - **feat:** Cilium listener pairs minted in tier-0 by the apiserver golden (#327): `hubble-server` (`*.default.hubble-grpc.cilium.io`, node name/address, loopback), `hubble-metrics`, `cilium-operator-metrics`, and hubble-relay's client pair; stage check (verify, 0600, SANs, client EKU; renew check skips the wildcards until stormcert#69); ironprom's operator/Hubble jobs use mTLS with its node-CA pair. Secrets = stormcert#89, node-only :4240/:9964 = stormpump#147
 - **feat:** stormcos-manifest `[kernel] optional = ["gpu" | "misc"]`: the optional module images a node takes (#276, owner: only when asked, with an offer); validated (known images, no repeats), tested; example config; ARCHITECTURE.md

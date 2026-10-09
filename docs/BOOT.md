@@ -489,15 +489,16 @@ boot learns about the machine goes to `/run` instead:
 
 - every mount point `/init` mounts over (`/etc/stormblock/mounts`) is made in
   the golden, so its `mkdir -p` finds it there;
-- (with stormblock#380's initramfs; held back until then, because today's
-  `/init` copies the resolver with a busybox `cp` that will not write through
-  a dangling link) `/etc/resolv.conf` and `/etc/hostname` become links to `/run/resolv.conf` and
+- `/etc/resolv.conf` and `/etc/hostname` are links to `/run/resolv.conf` and
   `/run/hostname`, which `/init` writes (DHCP) and PID 1 fills from
   `/proc/net/pnp` when nothing did. Absolute links resolve to the same file in
   the initramfs (whose `/run` becomes the root's) and after `switch_root`.
 
-`/init` honouring `ro` (mounting the root read-only, writing those two files to
-`/run`) is stormblock#380; stormcos_qa's `root` check expects "/ on
+`/init` honours `ro` (it mounts the root read-only and writes those two files to
+`/run`) since stormblock#380 (9765d1e). **A stormpump golden with the links ships
+with an initramfs from stormblock ≥ 9765d1e, and the reverse**: an older `/init`
+cannot write through the links (no resolver), and the newer one leaves an older
+golden's `/etc/resolv.conf` unwritable on a read-only root. stormcos_qa's `root` check expects "/ on
 `/dev/ublkb*`, read-only" (stormcos_qa#60). Anything else that writes the
 root is found by booting it read-only.
 
