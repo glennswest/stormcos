@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #200 (P1): console :9094 closed — owner chose (A), both halves together
+
+- Pieces filed + P1 + proposed: stormconsole#127 (auth_token_file list, any admits), stormpump#142 (apiToken bare at
+  /state/config/console/admin.token), stormcentral#291 (test installs carry an apiToken it keeps; logs read through it).
+  Then stormcos: console unit binds /state/config/console ro, registry auth_token_file = [minted, install], goldens,
+  install check 401 anon / 200 each token, SECURITY.md. #200 --after the three.
+
 ### 2026-10-09 — #458 (P0): API health declarations in the images
 
 - stormd#49 + stormpump#127 done. stormcos: PID 1 `api` lines in 00-stormblock (volumes) and 10-registry (catalog);
