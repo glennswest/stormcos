@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #249 (P2): multi-NIC — owner approved 1a/2 yes/3 yes
+
+- Shipped: 97-network-attachment-crd.yaml (NPWG v1.7.7 verbatim) + stage check + CLUSTER.md (d-commit). Filed P2: rustkube-node#233
+  (CNI per NAD, network-status), stormvm#85 (NIC per multus network), network-operator#32 (VLAN CR → NADs, ns default; #248),
+  flowsdn#371 (network-status). Doing: stage apiserver, golden; #249 --after the four; #248 --after network-operator#32.
+
 ### 2026-10-09 — #245 (P2): network type per node
 
 - Owner: flowsdn working first (flowsdn#291/#292 open), then the switch. Filed + queued after them: stormpump#143 (networkType →
