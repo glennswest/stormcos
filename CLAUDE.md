@@ -118,6 +118,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   cm/scheduler (healthz), kubelet (pods); store/engine never restarted, others 600 s. Stage checks; API-HEALTH.md.
   Doing: stage ONLY="stormpump fastetcd rustkube-*" on a VM, goldens. Left: health.d bind once stormd#52 (state_file);
   containers' history needs system-data in them (#456); service goldens = stormcentral#596; console = stormconsole#123.
+  **10-09:** stage PASS on a VM (772 s); goldens stormpump/fastetcd-78c2b9ad9201 (#457/#420), rustkube-{apiserver,cm,scheduler}
+  -1e9fe0f8c0f6, rustkube-node-3413c7a7330d. #458 --after stormd#52, stormcentral#596, stormconsole#123.
 
 ### 2026-10-09 — #76 (P1): control plane off anonymous, step 2
 
