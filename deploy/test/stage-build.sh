@@ -1035,6 +1035,11 @@ PY
     echo "   router: *.storm1.g8.lo from the node CA"
     # Cilium's listeners (#327): Hubble's server with the name Hubble clients
     # verify, the two metrics listeners for loopback scrapes, relay's client.
+    # stormd's serving pair (#371): the node's name, address and loopback.
+    openssl verify -CAfile "$T/ca.crt" "$T/stormd.crt" > /dev/null || fail "stormd.crt does not verify against the node CA (#371)"
+    ssan=$(openssl x509 -in "$T/stormd.crt" -noout -ext subjectAltName)
+    for want in DNS:stage-node "IP Address:192.0.2.10" "IP Address:127.0.0.1"; do grep -q "$want" <<< "$ssan" || fail "stormd.crt has no $want (#371)"; done
+    echo "   stormd: serving pair for every process API on the node"
     # fastetcd's peer pair (#350): both EKUs and the node's names, from the node CA.
     openssl verify -CAfile "$T/ca.crt" "$T/etcd-peer.crt" > /dev/null || fail "etcd-peer.crt does not verify against the node CA (#350)"
     peku=$(openssl x509 -in "$T/etcd-peer.crt" -noout -ext extendedKeyUsage)

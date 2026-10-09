@@ -5894,6 +5894,26 @@ args = [
 on_failure = "ignore"
 on_exit = "stop"
 
+# Every stormd's process API (#371, stormd#32): one serving pair per node,
+# since every stormd on the node listens on the host network at the node's
+# address (9081-9085, port + 100). Each golden's [api] tls_cert_file /
+# tls_key_file names it once its clients present certificates (the console's
+# fleet view, the node scraper, stormcentral); until then the APIs stay as
+# they are (stormcos#200's rule: no blind window).
+[[process]]
+name = "stormcert-serving-stormd"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "stormd",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+
 # fastetcd's peer pair (#350, stormcert#70): serverAuth + clientAuth with the
 # node's names, for raft between members. Before a join it is issued from the
 # node CA; on a joined node it is the adopted cluster certificate and ca.crt

@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #371 (P2): stormd APIs over TLS
+
+- #200's rule (no blind window): the readers first. Minted stormcert-serving-stormd (one pair per node) + stage check. Filed
+  stormconsole#130 (fleet TLS + pair), stormd#59 (client_ca_file list: node CA + forge CA), stormcentral#670 (stormd_config
+  switch + its reads with the forge cert; after stormd#59, stormblock#381). Then stormcos: [api] tls/client_ca in the
+  control-plane goldens, ironprom stormd jobs https + pair, console [fleet] config, SECURITY rows. #371 queued.
+
 ### 2026-10-09 — #350 (P2): fastetcd peer TLS
 
 - stormcert-agent peer (stormcert#70) → stormcert-peer-etcd mint; fastetcd https peer URLs + 4 --peer-* flags; stage checks
