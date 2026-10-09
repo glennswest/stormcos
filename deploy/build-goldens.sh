@@ -35,9 +35,10 @@ set -euo pipefail
 #             so promotion is a day-2 action against a running node.
 #   sno       a single node that is the whole cluster. Same goldens, started at
 #             boot, so a test rig is a Kubernetes cluster the moment it is up.
-#   bastion   the fleet manager (docs/BASTION.md; whether it stays a profile
-#             is #269).
 #
+# There is no bastion profile (retired, #269, owner 2026-10-09): every SNO
+# starts stormipmi, so any SNO manages servers and is "the bastion" once BMCs
+# are registered in it; forge mode is on every SNO already (stormblock#287).
 # There is no storage profile (retired, #77): a storage node is the normal image
 # with the day-2 role `storage`, set by stormcluster (stormcluster#25), which
 # taints it node-role.kubernetes.io/storage:NoSchedule.
@@ -56,11 +57,12 @@ set -euo pipefail
 # in either direction, on a machine that is already up.
 PROFILE="${PROFILE:-sno}"
 case "$PROFILE" in
-    node|sno|bastion) ;;
+    node|sno) ;;
+    bastion) echo "PROFILE=bastion is retired (#269): every SNO starts stormipmi; a node is the bastion when BMCs are registered in it"; exit 1 ;;
     # storage was retired (#77): a storage node is the normal image with the
     # day-2 role `storage` (stormcluster#25), not a profile.
     storage) echo "PROFILE=storage is retired (#77): storage is a day-2 role on the normal image (stormcluster#25)"; exit 1 ;;
-    *) echo "unknown PROFILE '$PROFILE' (node|sno|bastion)"; exit 1 ;;
+    *) echo "unknown PROFILE '$PROFILE' (node|sno)"; exit 1 ;;
 esac
 
 # Stage mode: build named goldens into a directory, as a build user, from
@@ -2779,15 +2781,7 @@ UNIT
 # later stays removed, which is what makes draining one for maintenance
 # possible at all. The label is the readable half -- `oc get nodes -l
 # storm.io/role=storage` is how you find the shelves.
-if [ "$PROFILE" = bastion ]; then
-    # A bastion (#90, docs/BASTION.md) runs its own control plane because the
-    # fleet's machines are BareMetalHost objects stormipmi keeps there, and it
-    # runs nothing else: no user containers, no user VMs.
-    sed -i 's|  # @@NODE_EXTRA_ENV@@|  env       REGISTER_WITH_TAINTS=storm.io/dedicated=bastion:NoSchedule\n  env       NODE_LABELS=storm.io/role=bastion|' \
-        "$MNT/etc/stormpump/boot.d/30-kube"
-else
-    sed -i '/  # @@NODE_EXTRA_ENV@@/d' "$MNT/etc/stormpump/boot.d/30-kube"
-fi
+sed -i '/  # @@NODE_EXTRA_ENV@@/d' "$MNT/etc/stormpump/boot.d/30-kube"
 
 # The node's own web services: stormdrive, stormstorage, stormconsole.
 #
@@ -3118,13 +3112,10 @@ cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 # fleet's physical machines, and the always-on SOL console (since stormipmi
 # v0.3.0). It
 # needs the apiserver and UDP 623 / HTTPS to the BMC networks, which is why
-# it is `profile host`. Opt-in: a cluster that manages bare metal starts it
-# on one node.
+# it is `profile host`. Started on every SNO (#269), below.
 volume  storm      /pallets/stormipmi
 volume  stormdata  /data/stormipmi
 volume  stormlogs  /logs/stormipmi
-# Optional: bundled, NOT started by default. A node that runs it is
-# given `start   stormipmi` in a boot.d file.
 spec    stormipmi
   domain    container
   root      storm
@@ -3136,8 +3127,9 @@ spec    stormipmi
   # /data/stormcert/ca.crt. vmimages crash-looped without this mount, with
   # nothing saying why; read-only, as every service mounts it.
   mount     stormcertdata /data/stormcert ro
-  # The engine's token (#90): on a bastion stormipmi drives boothost through
-  # the engine next door, which refuses every call without it.
+  # The engine's token (#90): stormipmi drives boothost through the engine
+  # next door (the node is a forge, stormblock#287), which refuses every call
+  # without it.
   mount     sbrun /run/stormblock ro
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
@@ -3269,6 +3261,13 @@ UNIT
     [ -n "${STORMRDP_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 start   stormrdp
 UNIT
+    # Every SNO manages servers (#269, owner 2026-10-09): stormipmi on every
+    # SNO, as forge is (stormblock#287). Idle with no BareMetalHosts. A node
+    # that joins a cluster stops it (roles=sno); keeping it there while it
+    # still holds BareMetalHosts is stormcluster's to decide.
+    [ -n "${STORMIPMI_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   stormipmi                    roles=sno
+UNIT
     # add-component: new start lines go above this line.
     #
     # A named insertion point, because the generator used to anchor on
@@ -3278,16 +3277,6 @@ UNIT
     # component never breaks adding the one after it.
 fi
 
-# A bastion (#90): fleet management, not workloads. The console and the
-# router so the Machines page is reachable by name, cadvisor for its own
-# metrics, and stormipmi: every BMC, power, serial console and boothost.
-# No stormstorage, vmimages or stormvm: it runs no volumes or VMs of its own.
-if [ "$PROFILE" = bastion ]; then
-    for svc in STORMCONSOLE:stormconsole CADVISOR:cadvisor STORMLB:stormlb STORMIPMI:stormipmi; do
-        var="${svc%%:*}_BUILT"
-        [ -n "${!var:-}" ] && printf 'start   %s\n' "${svc#*:}" >> "$MNT/etc/stormpump/boot.d/40-services"
-    done
-fi
 
 # The manifest travels *in* the image.
 #
@@ -6002,10 +5991,9 @@ CONF
         # it binds anonymous requests to cluster-admin. It goes in this image
         # and no other, which is why it is here rather than in the config
         # heredoc above.
-        # A bastion too, for now: stormipmi and the console have no identity
-        # of their own yet (#76 step 2), and without this they cannot read
-        # a BareMetalHost. docs/BASTION.md lists it as a gap.
-        if [ "$PROFILE" = sno ] || [ "$PROFILE" = bastion ]; then
+        # stormipmi and the console have no identity of their own yet (#76
+        # step 2); this is what lets them read a BareMetalHost meanwhile.
+        if [ "$PROFILE" = sno ]; then
             sed -i 's|APISERVER_EXTRA|, "--dev-anonymous-admin", "true"|' \
                 "$stage/etc/stormd/config.toml"
             echo "   sno: anonymous requests are cluster-admin (test images only)"
@@ -7229,8 +7217,8 @@ softOffTimeoutSeconds = 180
 pollSeconds = 30
 
 # The forge it repoints boothost on and lists releases from: the engine on
-# the same node, since stormipmi is started only on a bastion, which is the
-# forge (#90). Its token is the one the engine mints for itself.
+# the same node, which is a forge on every SNO (stormblock#287, #269). Its
+# token is the one the engine mints for itself.
 [stormblock]
 endpoint = "http://127.0.0.1:9090"
 tokenFile = "/run/stormblock/engine/api_token"' /healthz

@@ -25,8 +25,8 @@ if [ -z "${STAGE_BUILD_NS:-}" ]; then
 fi
 cd "$(dirname "$0")/../.."
 ONLY="${ONLY:-stormpump rustkube-apiserver rustkube-controller-manager rustkube-scheduler}"
-# sno is what stormcentral stages; PROFILE=bastion checks the fleet manager
-# (#90). There is no storage profile (#77).
+# sno is what stormcentral stages. There is no bastion profile (#269: every
+# SNO starts stormipmi) and no storage profile (#77).
 PROFILE="${PROFILE:-sno}"
 # Outside the checkout: stormcos is a Cargo workspace, and a single-package
 # repo fetched inside it is taken for an unlisted member and refused.
@@ -374,20 +374,13 @@ PY
         grep -q '^  mount     stormcertdata /data/stormcert ro$' <<< "$rdp" || fail "stormrdp: no tier-0 (#69)"
         [ "$PROFILE" != sno ] || grep -q '^start   stormrdp$' <<< "$svc" || fail "stormrdp: not started on sno (#69)"
     fi
-    # A bastion (#90): control plane, tainted, and the fleet services only.
-    if [ "$PROFILE" = bastion ]; then
-        kube=$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)
-        # Since #282 the control plane's start lines carry roles=sno,master.
-        grep -qE '^start +rustkube-apiserver( |$)' <<< "$kube" || fail "bastion: no control plane"
-        grep -q 'REGISTER_WITH_TAINTS=storm.io/dedicated=bastion:NoSchedule' <<< "$kube" || fail "bastion: not tainted"
-        for want in stormdrive stormconsole stormipmi; do
-            grep -qE "^start +$want( |\$)" <<< "$svc" || fail "bastion: $want not started"
-        done
-        for never in stormvm vmimages stormstorage; do
-            ! grep -qE "^start +$never( |\$)" <<< "$svc" || fail "bastion: $never started"
-        done
+    # Every SNO manages servers (#269): stormipmi starts with roles=sno and can
+    # read the engine's token (it drives boothost on this node's forge).
+    if ! case " $absent " in *" stormipmi "*) true ;; *) false ;; esac && [ "$PROFILE" = sno ]; then
+        grep -qE '^start +stormipmi +roles=sno$' <<< "$svc" || fail "stormipmi: not started on every SNO (roles=sno, #269)"
         awk '/^spec    stormipmi/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  mount     sbrun /run/stormblock ro$' \
-            || fail "bastion: stormipmi cannot read the engine token"
+            || fail "stormipmi: cannot read the engine token"
+        echo "   stormipmi: started on every SNO (roles=sno)"
     fi
     # Every start line names goldens this profile's image mounts (#77).
     spec=deploy/image.toml

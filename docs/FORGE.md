@@ -35,7 +35,7 @@ default"). Every node installs and boots as an SNO, and **every SNO is a
 forge**: its engine serves the NVMe/TCP target and answers boot claims unless
 its own persisted state says off (stormblock#287). There is no install-config
 route (storminstall#7 closed) and no separate image or stormpump profile
-(`PROFILE=bastion`, docs/BASTION.md, is #269's question).
+(every SNO is also the bastion since #269: docs/BASTION.md).
 
 - **The switch** is the engine's `PUT`/`DELETE /api/v1/forge` (admin token),
   kept in `<data_dir>/forge.json` across restarts and updates (stormblock#272).
@@ -60,7 +60,7 @@ route (storminstall#7 closed) and no separate image or stormpump profile
 | …on by default on every SNO | stormblock#287 | done |
 | Off on cluster members, on for an SNO and a forge pair | stormcluster#16 | done; engine token mounted (#283), storage-admin identity (#296) |
 | Boot helpers served to machines (minismbd) | #364 | open; waits on the mount list leaving the kernel command line (#259) |
-| The master registry and the BMC controller | sbregistry, stormipmi | sbregistry on every node; stormipmi only under `PROFILE=bastion` (#269) |
+| The master registry and the BMC controller | sbregistry, stormipmi | sbregistry on every node; stormipmi on every SNO (#269) |
 | Cleanup, so a node-sized forge does not fill | stormblock-registry#70 | done |
 | Builds and composes into a stormcos forge, boots from it | stormcentral#416 | open (prototype on server8, #273) |
 | Data survives an update (N → N+1, every golden still served) | stormcentral#225 | open |

@@ -50,8 +50,8 @@ boot intent (install / local), and how a machine is keyed are in
 
 **Every node built from `image.toml` carries every image**; a node's role is
 which of them its boot.d starts. `PROFILE=sno` (the default) starts the control
-plane and every service except stormipmi; `bastion` the fleet manager
-(docs/BASTION.md). A storage node is the same image with the day-2 role `storage` (stormcluster#25); the old `storage` profile is retired (#77). stormimds, stormdrive and
+plane and every service, stormipmi included: every SNO manages servers and is
+a forge (docs/BASTION.md; the `bastion` profile is retired, #269). A storage node is the same image with the day-2 role `storage` (stormcluster#25); the old `storage` profile is retired (#77). stormimds, stormdrive and
 stormcluster start on every profile, and stormpanel (the node status panel) on tty8. The control plane's start lines are written on every profile with `roles=sno,master`: stormpump runs them when the node's `[cluster] role` in `/state/config/stormcos.toml` holds (none recorded = sno), and starts or stops them live when stormcluster changes it (#38, #282). Editions pick the pod network: `EDITION=cilium` (default)
 or `flowsdn`. Choosing it per node instead, at install, is designed in
 [docs/NETWORK-TYPE.md](docs/NETWORK-TYPE.md) (#245), not built.
@@ -143,7 +143,7 @@ follow stormcentral's test standard (the stormcos system suites are
 | [SECURITY.md](docs/SECURITY.md), [SECRETS.md](docs/SECRETS.md), [METRICS.md](docs/METRICS.md) | listeners, secrets, metrics |
 | [INSTALL-CONFIG.md](docs/INSTALL-CONFIG.md), [NETWORK-TYPE.md](docs/NETWORK-TYPE.md) | first-boot input to a node; the network type per node (design) |
 | [SYSTEM-DATA.md](docs/SYSTEM-DATA.md), [API-HEALTH.md](docs/API-HEALTH.md) | the node's kept record of itself (#456); API health at the OS level (#458), design |
-| [FORGE.md](docs/FORGE.md), [BASTION.md](docs/BASTION.md), [BUILD-FARM.md](docs/BUILD-FARM.md) | forge, the bastion profile, the build farm |
+| [FORGE.md](docs/FORGE.md), [BASTION.md](docs/BASTION.md), [BUILD-FARM.md](docs/BUILD-FARM.md) | forge, the bastion (every SNO), the build farm |
 | [history](docs/history/2026-08-readme.md) | the 2026-08 image and plan |
 
 ---

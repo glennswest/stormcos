@@ -4,40 +4,36 @@
 server management." **2026-09-27:** server8, a Supermicro MicroCloud node on
 g16, becomes the first one (#144).
 
-A bastion is a stormcos node like any other. It carries every golden, as
-every node does, and differs only in what it starts: `PROFILE=bastion` in
-`deploy/build-goldens.sh`. From one bastion a fleet can be brought up cold,
-and forge (today `forge.g16.lo`, a hand-built box) becomes a stormcos node.
+**Owner, 2026-10-09 (#269): every SNO is a bastion.** There is no bastion
+image or profile. Every SNO starts **stormipmi** (every BMC: power, serial
+console, service tag, the release each machine boots), as every SNO is a
+forge (below). A node is "the bastion" when BMCs are registered in it: it
+holds them as `BareMetalHost` objects in its own apiserver. One idle service
+per SNO is the cost.
 
 ## What it starts
 
+The normal SNO set (docs/BOOT.md), with stormipmi in it:
+
 | unit | what | why |
 |---|---|---|
-| 00-stormblock | the storage engine, :9090 | always; on a bastion it is also the forge (see "Forge" below) |
-| 10-registry | sbregistry, :5100 | goldens and images for the fleet |
-| 20-fedora | the ssh login | always |
-| 30-kube | fastetcd, apiserver, controller-manager, scheduler, kubelet | stormipmi keeps every machine as a `BareMetalHost` (with its BMC credentials in a Secret) in the apiserver |
-| 40-services | stormimds, stormdrive, stormcluster (:9102) | on every node |
-| 40-services | **stormconsole**, **stormlb**, **cadvisor** | the Machines page, reachable by name through the router |
-| 40-services | **stormipmi**, :9097 | every BMC: power, serial console, service tag, the release each machine boots |
-| 00-timesync, 50-stormpanel, 90-boot-ok | the clock, the panel on tty8, marking the boot successful | on every node |
+| 00-stormblock | the storage engine, :9090 | always; it is also the forge (below) |
+| 30-kube | fastetcd, apiserver, controller-manager, scheduler (`roles=sno,master`), kubelet | stormipmi keeps every machine as a `BareMetalHost` (BMC credentials in a Secret) |
+| 40-services | stormconsole, stormlb, and the rest of an SNO's services | the Machines page, reachable by name through the router |
+| 40-services | **stormipmi** (`roles=sno`), :9097 | every BMC |
 
-It does **not** start stormstorage, vmimages or stormvm. A bastion runs no
-volumes or VMs for anyone.
+stormipmi reads the engine's token (`/run/stormblock` read-only,
+`STORMBLOCK_TOKEN_FILE`), and its `[stormblock]` section points at the engine
+on the same node (`http://127.0.0.1:9090`). Without it the Machines API lists
+hosts, but every release is empty and `forge.error` says "no forge
+configured".
 
-The kubelet registers with the taint `storm.io/dedicated=bastion:NoSchedule`
-and the label `storm.io/role=bastion`, so no workload lands on it without a
-deliberate toleration. `sc get nodes -l storm.io/role=bastion` finds it.
+A node that joins a cluster stops stormipmi (`roles=sno`). Keeping it running
+there while the node still holds BareMetalHosts is stormcluster's to decide.
+Workloads may run on an SNO that manages servers: there is no taint.
 
-stormipmi gets the engine's token (`/run/stormblock` read-only,
-`STORMBLOCK_TOKEN_FILE`) and a `[stormblock]` section that points at the
-engine on the same node (`http://127.0.0.1:9090`,
-`tokenFile = /run/stormblock/engine/api_token`). Without that section the
-Machines API lists hosts, but every release is empty and `forge.error` says
-"no forge configured".
-
-`deploy/test/stage-build.sh` with `PROFILE=bastion ONLY=stormpump` checks all
-of the above in the staged stormpump.
+`deploy/test/stage-build.sh` (`ONLY=stormpump`) checks the start line and the
+token mount; `PROFILE=bastion` is refused with the reason.
 
 ## Forge: every SNO is one (day 2)
 
@@ -56,28 +52,14 @@ Each node's own stormcluster keeps its engine in line with that rule
 from `/run/stormblock` mounted read-only (#283). Nothing in the image marks a node
 as "the forge", and no profile is needed for it.
 
-So booting machines from a bastion needs no bastion profile: any SNO does it.
-
-## A bastion profile, or a day-2 role? (#269)
-
-`PROFILE=bastion` is still a separately staged stormpump: the start set above
-and the kubelet's taint are fixed when the image is built. No release carries
-it (stormcentral stages `sno` only, stormcentral#112). Under the day-2 model
-the same image serves every node, and stormpump chooses start lines by
-`[cluster] role` and changes them live (stormpump#88). Whether a bastion
-becomes such a role, or whether every SNO runs the server-management set, is
-the owner's decision on #269. `PROFILE=bastion` and its stage check stay until
-that decision is made.
+So booting machines needs no profile either: any SNO does it.
 
 ## Gaps
 
-- **Anonymous admin:** the bastion's apiserver runs `--dev-anonymous-admin`,
-  like `sno`, because stormipmi and the console have no identity of their own
+- **Anonymous admin:** an SNO's apiserver runs `--dev-anonymous-admin`, because stormipmi and the console have no identity of their own
   yet (#76 step 2). On a machine that holds every BMC's credentials this is the
   first gap to close.
-- **stormcentral stages `sno` only,** and its copy of stormipmi's config has no
-  `[stormblock]`: stormcentral#112.
 - **minismbd** (virtual media for BMCs) is registered as a component
-  (stormcentral#98) but is not in the image and no profile starts it.
+  (stormcentral#98) but is not in the image.
 - **microdns** (the machine network's DHCP/DNS) is optional and not packaged.
-- **An install on a test machine** is the master's, once the above land.
+- **The live check** (a BMC registered on an SNO, power and SOL from the console) is the master's install.

@@ -32,7 +32,7 @@ plane), the check reads it instead.
 | console | stormconsole `:9094/metrics` | **200 with HTML** | stormconsole#41 |
 | every service's supervisor | stormd, port+100 (`:9192` …, stormlb `:180`, stormimds `:8269`) | ok | — |
 | stormd: stormrdp, stormcluster | `:9201`, `:9202` | in the releases since stormcentral#86; not measured here | — |
-| stormd: stormstorage, stormipmi | `:9193`, `:9197` | stormstorage ok (11.80, after stormpump#54); stormipmi only on a bastion (`PROFILE=bastion`) | — |
+| stormd: stormstorage, stormipmi | `:9193`, `:9197` | stormstorage ok (11.80, after stormpump#54); stormipmi on every SNO since #269 | — |
 
 kube-proxy has no level: it is not run. Cilium replaces it
 (`kube-proxy-replacement: 'true'`), and the flowsdn flavor handles Services

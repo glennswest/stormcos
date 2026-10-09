@@ -300,7 +300,7 @@ step that failed:
 | `ALLOW_DIRTY=1` | build from uncommitted work, and say so in the manifest |
 | `ALLOW_BEHIND=1` | build from a tree behind its remote |
 | `NO_FETCH=1` | do not `git fetch` each source before the behind-origin check (the default in stage mode) |
-| `PROFILE` | what boot.d starts: `sno` (default: the control plane and every service but stormipmi), `bastion` (docs/BASTION.md), `node` (no control plane or kubelet). There is no `storage` profile (retired, #77): storage is a day-2 role (stormcluster#25). Every image carries every golden |
+| `PROFILE` | what boot.d starts: `sno` (default: the control plane and every service, stormipmi included since #269), `node` (no control plane or kubelet). There is no `bastion` profile (retired, #269: every SNO starts stormipmi) and no `storage` profile (retired, #77): storage is a day-2 role (stormcluster#25). Every image carries every golden |
 | `STORMCONSOLE_START=0` | the console is carried but not started |
 | `FW_PROFILE` | no longer used (#254): every firmware set is built, and the release picks which it carries |
 | `STAGE_DIR`, `ONLY`, `STAGE_OUT` | a staged build, below |

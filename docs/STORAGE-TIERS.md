@@ -92,4 +92,4 @@ The old storage appliance (`deploy/image-storage.toml`, `PROFILE=storage`,
 its own cluster, taint `storm.io/dedicated=storage:NoSchedule`) is retired
 (#77). stormcluster#25 settled the day-2 shape: the normal image, role
 `storage`, and the taint `node-role.kubernetes.io/storage:NoSchedule`.
-`PROFILE=bastion` is #269's question.
+The `bastion` profile is retired too (#269): every SNO starts stormipmi.

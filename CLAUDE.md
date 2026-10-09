@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #269 (P2): bastion — owner chose (A), every SNO starts stormipmi
+
+- PROFILE=bastion refused; its 30-kube taint/label and 40-services start set dropped; `start stormipmi roles=sno` in the sno set;
+  stage check; docs. Verify: ONLY=stormpump stage + PROFILE=bastion refused + cmdline/slab/user-words; stormpump golden; close;
+  stormcentral#112 obsolete (comment).
+
 ### 2026-10-09 — #249 (P2): multi-NIC — owner approved 1a/2 yes/3 yes
 
 - Shipped: 97-network-attachment-crd.yaml (NPWG v1.7.7 verbatim) + stage check + CLUSTER.md (d-commit). Filed P2: rustkube-node#233
