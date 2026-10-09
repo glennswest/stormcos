@@ -138,7 +138,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — #329 (P1): max-pods 250
 
 - kubelet --max-pods 250 (rustkube-node#165 in its golden) + stage check. Pod range /24 → /23 is stormcos-cilium's
-  values.yaml (50-cilium-config.yaml is rendered there): filing. Then stage rustkube-node, `shipped`.
+  values.yaml (50-cilium-config.yaml is rendered there): stormcos-cilium#25 (P1). **Done 10-09:** stage PASS; golden-rustkube-node-0c8d465503ed
+  (#424); `shipped`.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #465 (P1): kernel goldens' firmware from signed packages
 
