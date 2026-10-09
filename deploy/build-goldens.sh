@@ -6729,6 +6729,11 @@ args = [
   "--tls-private-key-file", "/data/stormcert/kubelet-serving.key",
   "--node-name", "${NODE_NAME}",
   "--registry", "http://127.0.0.1:5100",
+  # Pods per node: OpenShift's 250, not upstream's 110 (owner 2026-10-06,
+  # rustkube#205, #329). A 100-Pod burst on pvetest1 waited ~60 s for slots at
+  # 110. The kubelet writes it to the Node's capacity and allocatable pods
+  # (rustkube-node#165); the pod range per node follows (stormcos-cilium, /23).
+  "--max-pods", "250",
 ]
 on_failure = "restart"
 on_exit = "restart"

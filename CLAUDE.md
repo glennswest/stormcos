@@ -128,6 +128,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   stormblock E0597 = #357 (closed); "registry did not list it" = stormcentral#512; dev build 255 = stormcentral#526; rkn medium no log
   = stormcentral#438. CI: none since 10-07 20:59Z (nana#146). Nothing new filed.
 
+### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — #329 (P1): max-pods 250
+
+- kubelet --max-pods 250 (rustkube-node#165 in its golden) + stage check. Pod range /24 → /23 is stormcos-cilium's
+  values.yaml (50-cilium-config.yaml is rendered there): filing. Then stage rustkube-node, `shipped`.
+
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — #465 (P1): kernel goldens' firmware from signed packages
 
 - Fetch linux-firmware + its resolved requires + iwlwifi-*-firmware for the kernel's release, rpmkeys with its key,

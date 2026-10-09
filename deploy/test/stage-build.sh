@@ -1085,5 +1085,9 @@ case " $ONLY " in *" rustkube-node "*)
     grep -q '"--client-key", "/data/stormcert/kubelet.key"' <<< "$cfg" || fail "kubelet: no client key"
     grep -q '"--tls-cert-file", "/data/stormcert/kubelet-serving.crt"' <<< "$cfg" || fail "kubelet: no serving certificate (#81)"
     grep -q '"--tls-private-key-file", "/data/stormcert/kubelet-serving.key"' <<< "$cfg" || fail "kubelet: no serving key (#81)"
+    # 250 Pods per node (#329, rustkube#205), and this kubelet takes the flag.
+    grep -q '"--max-pods", "250"' <<< "$cfg" || fail "kubelet: no --max-pods 250 (#329)"
+    "$OUT/rustkube-node/usr/bin/kubelet" --help 2>&1 | grep -q -- '--max-pods' || fail "kubelet: this kubelet has no --max-pods (rustkube-node#165, #329)"
+    echo "   kubelet: --max-pods 250"
 esac
 echo "PASS: staged $(echo $ONLY | wc -w) golden(s) without root"
