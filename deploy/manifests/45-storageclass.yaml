@@ -17,8 +17,9 @@
 # released clone left behind is space nobody will ever identify again.
 #
 # `allowVolumeExpansion: false` — a claim gets the size class that holds it
-# and no more (`class_for` refuses a claim larger than the largest class, 1T,
-# rather than rounding down). Growing one means a bigger class, which means a
+# and no more (`class_for` refuses a claim larger than the largest class, 1P,
+# rather than rounding down; 64T and up are raw block only, rustkube-node's
+# SIZE_CLASSES). Growing one means a bigger class, which means a
 # new clone.
 #
 # **A claim is a clone.** With `dataSource` (another claim, or across
@@ -36,7 +37,7 @@ metadata:
     # The ladder a claim is rounded up to. Stated here because a claim for
     # 100Mi becoming a 256M volume is otherwise only discoverable by looking
     # at what was made.
-    storm.io/size-classes: "1M, 16M, 64M, 256M, 1G, 4G, 16G, 64G, 256G, 1T"
+    storm.io/size-classes: "1M, 16M, 64M, 256M, 1G, 4G, 16G, 64G, 256G, 1T, 4T, 16T, 64T, 256T, 1P (64T and up: volumeMode Block)"
 provisioner: stormblock.storm.io
 reclaimPolicy: Delete
 volumeBindingMode: WaitForFirstConsumer
