@@ -245,6 +245,16 @@ carries) links `extra/gpu` and `extra/wireless`, and the moved firmware, to
 and `misc` images mount; where one is not mounted its links dangle. The
 modules image is refused without `lib/modules/<kver>/modules.dep` (#246).
 
+**A server takes `gpu` or `misc` on day 2, only when asked** (#276, owner
+2026-10-09). The node manifest's `[kernel] optional = ["gpu"]`
+(`/state/config/stormcos.toml`, stormcos-manifest) is the ask; sc, the console
+or stormcluster writes it. A node whose PCI devices match a module in an image
+it does not take offers it as a Node condition, as stormdrive offers a blank
+drive. Pulling the image from the forge into the node's slab is stormblock's,
+mounting it at runtime and on later boots (following the kernel on an A/B
+switch) stormpump's, the offer stormcluster's. A laptop image would carry both;
+there is no laptop edition yet.
+
 **The kernel does not move unless asked** (#56). Before writing anything,
 compose reads the kernel this build packs (`build/manifest.tsv`, `kernel
 <uname -r>`) and the kernel of the newest earlier published release (its

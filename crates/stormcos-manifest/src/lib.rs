@@ -64,6 +64,52 @@ pub struct NodeManifest {
     /// stormpump#88). Absent means a single-node cluster.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cluster: Option<Cluster>,
+    /// `[kernel]`: the optional kernel module images this node takes (#276).
+    /// Absent means none: the core `modules` image only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kernel: Option<Kernel>,
+}
+
+/// `[kernel]`: which optional module images the node takes from the forge
+/// and mounts beside the core set (#254, #276). Owner, 2026-10-09: **only when
+/// asked**. A node whose hardware matches a module in an image it does not
+/// take *offers* it (a Node condition, "GPU present, the gpu image is not
+/// taken"); setting `optional = ["gpu"]` here (written by sc, the console or
+/// stormcluster) is what takes it. Nothing is pulled behind anyone's back.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Kernel {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub optional: Vec<OptionalModules>,
+}
+
+/// An optional module image, by its golden's name (build-goldens.sh's
+/// modsplit: `gpu` is GPU drivers and their firmware, `misc` the wireless,
+/// sound and the rest a server does not need).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OptionalModules {
+    Gpu,
+    Misc,
+}
+
+impl OptionalModules {
+    /// The golden's name.
+    pub fn golden(self) -> &'static str {
+        match self {
+            OptionalModules::Gpu => "gpu",
+            OptionalModules::Misc => "misc",
+        }
+    }
+
+    /// Where the image mounts, where the core `modules` image's links point
+    /// (build-goldens.sh's modsplit).
+    pub fn mount(self) -> &'static str {
+        match self {
+            OptionalModules::Gpu => "/usr/lib/kernel-gpu",
+            OptionalModules::Misc => "/usr/lib/kernel-wireless",
+        }
+    }
 }
 
 /// `[cluster]`: what stormcluster records about this node's membership.
@@ -428,6 +474,17 @@ impl NodeManifest {
                     .into(),
             ));
         }
+        if let Some(k) = &self.kernel {
+            let mut seen = std::collections::BTreeSet::new();
+            for o in &k.optional {
+                if !seen.insert(*o) {
+                    return Err(ManifestError::Invalid(format!(
+                        "kernel.optional names {} twice",
+                        o.golden()
+                    )));
+                }
+            }
+        }
         if self.network.mode == NetworkMode::Static && self.network.address.is_none() {
             return Err(ManifestError::Invalid(
                 "network.mode = \"static\" requires network.address".into(),
@@ -615,6 +672,26 @@ mod tests {
             "[node]\nhostname = \"n1\"\nedition = \"kubernetes\"\n[[network.interfaces]]\nnmae = \"eth0\"\n",
         );
         assert!(err.is_err(), "a misspelt key is still refused");
+    }
+
+    #[test]
+    fn kernel_optional_is_asked_for_by_name() {
+        let base = "[node]\nhostname = \"n1\"\nedition = \"kubernetes\"\n";
+        // Absent: the core modules only.
+        assert!(NodeManifest::parse(base).unwrap().kernel.is_none());
+        let m = NodeManifest::parse(&format!("{base}[kernel]\noptional = [\"gpu\"]\n")).unwrap();
+        let k = m.kernel.clone().unwrap();
+        assert_eq!(k.optional, vec![OptionalModules::Gpu]);
+        assert_eq!(k.optional[0].golden(), "gpu");
+        assert_eq!(k.optional[0].mount(), "/usr/lib/kernel-gpu");
+        assert_eq!(OptionalModules::Misc.mount(), "/usr/lib/kernel-wireless");
+        // Round-trips through the writer (sc, the console, stormcluster).
+        let again = NodeManifest::parse(&toml::to_string(&m).unwrap()).unwrap();
+        assert_eq!(again.kernel, m.kernel);
+        // Strict: an image that does not exist, a repeat, a misspelt key.
+        assert!(NodeManifest::parse(&format!("{base}[kernel]\noptional = [\"nvidia\"]\n")).is_err());
+        assert!(NodeManifest::parse(&format!("{base}[kernel]\noptional = [\"gpu\", \"gpu\"]\n")).is_err());
+        assert!(NodeManifest::parse(&format!("{base}[kernel]\noptinal = [\"gpu\"]\n")).is_err());
     }
 
     #[test]

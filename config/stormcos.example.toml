@@ -65,3 +65,9 @@ driver = "vfio-pci"
 # --- storage role (requires boot.mode = "local": cold-start rule) ---
 # [stormblock]
 # server = true
+
+# --- optional kernel module images (#276): only when asked ---
+# A node with a GPU and no `gpu` image offers it (a Node condition); this
+# takes it from the forge and mounts it at /usr/lib/kernel-gpu.
+# [kernel]
+# optional = ["gpu"]          # "gpu", "misc"

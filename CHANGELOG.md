@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-09
+- **feat:** stormcos-manifest `[kernel] optional = ["gpu" | "misc"]`: the optional module images a node takes (#276, owner: only when asked, with an offer); validated (known images, no repeats), tested; example config; ARCHITECTURE.md
 - **feat:** no shared engine token (#241, owner: Kubernetes identity): `storage-user` ClusterRole (get/list/watch/create/update on storage.storm.io), kube-system/vmimages ServiceAccount with its own least-privilege apiserver role, bound to storage-user, and its token minted into tier-0 (vmimages.token); storage-rbac.sh and the stage check cover them. Engine side stormblock#382, operator vmcloud-image-operator#47, test Jobs stormcentral#133
 - **BREAKING:** the bastion profile is retired (#269, owner 10-09): every SNO starts stormipmi (`roles=sno`), as every SNO is a forge; `PROFILE=bastion` is refused with the reason; its taint/label and start set are gone; stage check; BASTION.md rewritten, README/goldens/BOOT/FORGE/METRICS/STORAGE-TIERS, check-metrics probes :9197 on every SNO
 - **feat:** the NetworkAttachmentDefinition CRD (k8s.cni.cncf.io/v1, Network Plumbing WG v1.7.7, verbatim) ships in the apiserver golden (#249, owner: the Multus/OpenShift standard as is); stage check; CLUSTER.md CRD table
