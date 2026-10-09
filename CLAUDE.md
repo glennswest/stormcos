@@ -114,8 +114,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 ### 2026-10-09 — #269 (P2): bastion — owner chose (A), every SNO starts stormipmi
 
 - PROFILE=bastion refused; its 30-kube taint/label and 40-services start set dropped; `start stormipmi roles=sno` in the sno set;
-  stage check; docs. Verify: ONLY=stormpump stage + PROFILE=bastion refused + cmdline/slab/user-words; stormpump golden; close;
-  stormcentral#112 obsolete (comment).
+  stage check; docs. **Closed 10-09:** VM PASS (refused + stage + check-boot-starts); golden-stormpump-652a2a65efb7 (#457);
+  stormcentral#112 told obsolete.
 
 ### 2026-10-09 — #249 (P2): multi-NIC — owner approved 1a/2 yes/3 yes
 
