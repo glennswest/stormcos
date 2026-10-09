@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### 2026-10-09
+- **docs:** open-issue validation pass recorded in the work plan (26 closed, 15 prioritised)
+
+### 2026-10-09
 - **docs:** goldens.md: how every member names its source (upstream release, Fedora packages, pinned images) for the supply-chain gate (#447)
 - **feat:** cloud-hypervisor's provenance rides inside its golden as PROVENANCE; qemu's packages gone from the repos are fetched signed from Koji to record their sha256 (#447)
 

@@ -67,11 +67,13 @@ rustkube-node, flowsdn, the kernel goldens, blanks) come from
 composed by stormcentral (`release compose`); `compose-release.py` only makes a
 base, as root on dev, which is the master's.
 
-## Where things stand — 2026-09-30
+## Where things stand — 2026-10-09
 
-Releases 11.5x are composed and published by stormcentral. `C2NR0Q2` and
-`pvetest1` point at 11.56; both last installs failed, and C2NR0Q2 was not
-answering on 09-30 (the master's). pve boots since the FAT16 ESP (#188, closed 10-02).
+Releases are composed and published by stormcentral, every flavor (cilium, flowsdn) at once.
+The newest published is 11.88 / 11.88-flowsdn; 11.89–12.03 are composed on that base
+(12.03 also carries cni-bin, stormcos-state, stormblock-state and the five small PVC blanks).
+Test machines (C2NR0Q2, pvetest1, pvetest2, server3, server8) are installed by the master
+through `stormcentral testhost`. Builds and stage runs go to build VMs since the owner retired dev (10-07).
 The rest of this section is the 2026-09-23 record, still true where not
 superseded.
 
@@ -108,6 +110,14 @@ fastetcd's corrupted DB from the first test is kept at
 (`release compose/publish`, `testhost install`). This session builds goldens,
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
+
+### 2026-10-09 — open-issue validation pass (234 issues)
+
+- Closed 26: build failures #356 #393 #394 #450–#452 #463 #464 #466 #471–#473 (later runs/goldens passed; stormd-input
+  flake = stormcentral#549); published in 11.88: #122 #130 #135 #146 #171 #145 #261 #278 #283; #52 (builds on VMs),
+  #376 (decided, registered), #378 (stormraid v0.16.0 CRDs shipped); #375 obsolete; #302 dup of #369.
+- Priorities set on 15 unprioritised; #387 needs-owner. Comments: #303 (crds/ not copied), #468 (kernel has no Koji
+  fallback), #469, #374, #326, #191 (fix not in 11.88), #273, #82, #187, #396, #456. Release requests left to the train.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-08 — test/performance crawl since 10-07 22:15Z
 
