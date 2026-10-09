@@ -38,12 +38,17 @@ metadata:
     # 100Mi becoming a 256M volume is otherwise only discoverable by looking
     # at what was made.
     storm.io/size-classes: "1M, 16M, 64M, 256M, 1G, 4G, 16G, 64G, 256G, 1T, 4T, 16T, 64T, 256T, 1P (64T and up: volumeMode Block)"
+    # A claim is a copy-on-write clone of a sealed blank ext4 filesystem, so
+    # it costs nothing until it is written to and takes no mkfs on the hot
+    # path. Said here, not in `parameters`: the kubelet's provisioner takes
+    # only the keys it acts on (redundancy, spread, tier; rustkube-node#71)
+    # and refuses any other, as an upstream provisioner does, so `kind` and
+    # `fsType` there failed every new claim (#488).
+    storm.io/claim-kind: clone
+    storm.io/fs-type: ext4
 provisioner: stormblock.storm.io
 reclaimPolicy: Delete
 volumeBindingMode: WaitForFirstConsumer
 allowVolumeExpansion: false
-parameters:
-  # A claim is a copy-on-write clone of a sealed blank filesystem, so it costs
-  # nothing until it is written to and takes no mkfs on the hot path.
-  kind: clone
-  fsType: ext4
+# No `parameters`: the defaults (redundancy as the node has it, no spread, no
+# tier) are what this class is. See rustkube-node#71 for the keys it takes.
