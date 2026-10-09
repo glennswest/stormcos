@@ -141,6 +141,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   line alone). image.toml [mounts] list (65), cmdline 2034 -> 169 B; build-goldens writes the file from it, stormpump key
   includes it; cmdline-fits/check-boot-starts/stage check read it. Verify: stage stormpump + cmdline-fits; golden; tell
   master (initramfs >= ef4c376, blob-80a02048013b8a4b or later). Unblocks #208/#293/#346/#364/#390/#227.
+  **Done 10-09:** sc-build PASS on a VM (cilium 65 / flowsdn 63 mounts from the file, line none); golden-stormpump-
+  c74541a546ea (#457); master told (pair initramfs >= ef4c376); stormcentral#515 → P1; `shipped`.
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — #77: storage profile retired
 
