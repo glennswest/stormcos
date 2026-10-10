@@ -111,6 +111,17 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #521 (P0, owner): ssh keys reach every node
+
+- Found: (1) baked keys = stormcentral [build] node_ssh_keys via SSH_PUBKEY_FILE into fedora-base /root/.ssh — ok; (2) stormpump
+  writes /state/config/ssh/authorized_keys whole per install-config: a new file without an old key drops it silently → stormpump
+  issue; (3) sshd started once by console-login (`sshd -E`), nothing restarts it → gap.
+- Doing: 20-fedora `sshd` spec (fed root, sshd -D -e, /state ro; restarted by PID 1); console-login skips its sshd when the spec
+  says so (env STORMCOS_SSHD_UNIT=1; old stormpump + new fedora still gets one). Publisher: deploy/node/ssh-keys-report.sh (in
+  stormpump, bound into a fed container) writes ConfigMap kube-system/ssh-keys-<node> (fingerprints per source, sshd :22 banner)
+  with its own SA (98-ssh-keys.yaml, configmaps in kube-system) + sa-token mint. File stormpump (keys merge) + stormcos_qa (short
+  check reads the ConfigMap). Stage check; docs.
+
 ### 2026-10-10 — #480, #483 (P0): build failures from 10-09
 
 - #480 closed: platform stage had no stormd input (stormcentral#549, occurrence added); rustkube-node goldens fine since (885c18965611).
