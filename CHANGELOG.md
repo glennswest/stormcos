@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-10
+- **test:** #501 closed: a stage check's `listing | grep -q` died of SIGPIPE under pipefail and reported boot-ok missing (fixed 22b04aa); stormpump stages pass at head.
 - **fix:** #502 a stage build asked for a service golden (built by stormcentral) now says so, instead of dying on `cd: …/no-source/<name>`.
 - **test:** #510 closed: the build failure was an over-broad cni-plugins script check in my own #495 run (fixed a662f6a, removed 3ca1af8); stage with cni-bin passes at faca537 on a build VM.
 - **fix:** #470 the root is read-only again (`ro`; goldens stormpump, rustkube-apiserver, cni-netd, flowsdn-state -8bc3fdde212b): the network agents get volumes of their own (`cni-netd` at /etc/cni/net.d, `flowsdn-state` at /var/lib/flowsdn on flowsdn), the golden makes every mount point again, and the apiserver's network links resolve through a directory inside the network's golden (/pallets/cilium/usr, /pallets/flowsdn/manifests), so an empty mount point applies nothing. New `deploy/test/root-writes.sh`, also run by the stage check: fails on any hostPath or writable boot.d volume on the root, in both flavors.
