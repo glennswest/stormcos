@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #502 (P0): build failure, my #208 run
+
+- 034487b: ONLY named stormupdate, a service golden (stormcentral's), so the stage had no source: bare `cd: …/no-source/stormupdate`.
+  #208 later passed with the blanks only. Fix: service_golden refuses with the reason. Verify: the issue's command with
+  ONLY="stormpump rustkube-apiserver stormupdate-data stormupdate-logs" passes, and ONLY=stormupdate prints the reason.
+
 ### 2026-10-10 — #470 (P0, owner): the real read-only root
 
 - Master: network agents get their own writable mounts (/etc/cni/net.d, /var/lib/flowsdn, cilium state; /opt/cni/bin = cni-bin),

@@ -7255,6 +7255,15 @@ service_golden() {
     local argv="${7:-\"--config\", \"/etc/$name/$name.toml\"}"
     wanted "$name" || return 0
     echo "== $name — a node web service =="
+    # A stage build fetches only the special components' trees: a service
+    # golden is stormcentral's (`component build <name>`), from its registry
+    # entry. Named in ONLY here, it had no source, and the build died on a
+    # bare `cd: …/no-source/<name>` that said nothing of why (#502).
+    if [ ! -d "$src" ]; then
+        echo "   $name: a service golden, built by stormcentral (component build $name), not by this build: no source at $src"
+        echo "   (its -data/-logs blanks are this build's: ONLY=\"$name-data $name-logs\")"
+        return 1
+    fi
     ( cd "$src" && cargo build $(profile_flag "$src") --quiet --locked --target x86_64-unknown-linux-musl )
     local bin; bin="$(musl_bin "$src" "$name")"
     if [ ! -x "$bin" ]; then
