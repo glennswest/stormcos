@@ -116,6 +116,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - #480 closed: platform stage had no stormd input (stormcentral#549, occurrence added); rustkube-node goldens fine since (885c18965611).
 - #483 (5c4349d): bastion stage "no control plane" = pre-#269; PROFILE=bastion is now refused. Doing: issue's command at head with
   the bastion stage replaced by its refusal (tmp/sc483.log); close on PASS.
+  **Closed 10-10:** PASS at 9b2c293.
 
 ### 2026-10-10 — #491 (P0): build failure at d136db1 — closed
 

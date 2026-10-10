@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-10
+- **test:** #483 closed: its bastion stage predates #269 (the profile is refused now); the rest passes at head.
 - **test:** #480 closed: a platform stage without its stormd input (stormcentral#549), not stormcos.
 - **test:** #491 closed: the #488 StorageClass check opened manifests.d's links into /pallets (fixed 8ac599f); passes at head.
 - **test:** #496 closed: the #270 one-shot check did not know fastetcd's peer mint (fixed bce91ce); `ONLY="fastetcd rustkube-apiserver"` passes at head.
