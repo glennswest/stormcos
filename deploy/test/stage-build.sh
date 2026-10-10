@@ -238,19 +238,25 @@ for ed in ("cilium", "flowsdn"):
     assert got == want, (ed, sorted(set(got) ^ set(want)))
     print(f"   {ed}: /etc/stormblock/mounts gives {len(want)} mounts, the line none")
 PY
-    # A read-only root (#470): the line says ro, every mount point /init mounts
-    # over is in the golden already, and the two files the boot writes about
-    # the machine are links into /run.
-    grep -q ' ro"' <(grep 'role = "cmdline"' "$(cd "$(dirname "$0")/../.." && pwd)/deploy/image.toml") \
-        || fail "image.toml: the command line does not mount the root ro (#470)"
-    nmp=0
-    while read -r mp; do
-        [ -d "$OUT/stormpump$mp" ] && [ ! -L "$OUT/stormpump$mp" ] || fail "stormpump: no mount point $mp in the golden (#470)"
-        nmp=$((nmp + 1))
-    done < <(golden_cat stormpump ./etc/stormblock/mounts | grep -v '^#' | sed 's/^?//; s/^[^:]*://')
+    # The root (#470, #500): read-write for now (the network agents write
+    # /etc/cni/net.d and /var/lib/flowsdn on it); every required mount point is
+    # in the golden, and **no optional one is**: an empty /p/<network> on a node
+    # without that network resolves the apiserver's links to its manifests and
+    # deploys it there (12.08-flowsdn deployed Cilium). The two files the boot
+    # writes about the machine are links into /run.
+    grep -q ' rw"' <(grep 'role = "cmdline"' "$(cd "$(dirname "$0")/../.." && pwd)/deploy/image.toml") \
+        || fail "image.toml: the command line does not mount the root rw (#500: ro waits on writable CNI and agent paths)"
+    nmp=0; nopt=0
+    while read -r line; do
+        mp=${line#*:}
+        case "$line" in
+            \?*) [ ! -e "$OUT/stormpump$mp" ] || fail "stormpump: optional mount point $mp is in the golden (#500)"; nopt=$((nopt + 1)) ;;
+            *) [ -d "$OUT/stormpump$mp" ] && [ ! -L "$OUT/stormpump$mp" ] || fail "stormpump: no mount point $mp in the golden (#470)"; nmp=$((nmp + 1)) ;;
+        esac
+    done < <(golden_cat stormpump ./etc/stormblock/mounts | grep -v '^#')
     [ "$(readlink "$OUT/stormpump/etc/resolv.conf")" = /run/resolv.conf ] || fail "stormpump: /etc/resolv.conf is not a link to /run/resolv.conf (#470)"
     [ "$(readlink "$OUT/stormpump/etc/hostname")" = /run/hostname ] || fail "stormpump: /etc/hostname is not a link to /run/hostname (#470)"
-    echo "   read-only root: cmdline ro, $nmp mount points made, resolv.conf + hostname -> /run (pair: initramfs >= stormblock 9765d1e)"
+    echo "   root: cmdline rw, $nmp required mount points made, $nopt optional left out, resolv.conf + hostname -> /run (pair: initramfs >= stormblock 9765d1e)"
     # Paired with an initramfs from before stormblock#380, /init still copies
     # its resolver to /sysroot/etc/resolv.conf: the link's absolute target is
     # then the initramfs's own /run, which becomes the root's. That holds only

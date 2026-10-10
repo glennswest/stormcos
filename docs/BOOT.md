@@ -479,7 +479,16 @@ resolve `boothost/<tag>` for the asking host and the last manual step goes away
 — a machine connects to the discovery subsystem and is told exactly its own
 image, with no claim call in the firmware at all.
 
-## The root is read-only (#470)
+## The root: read-only is the aim (#470); read-write for now (#500)
+
+**12.08 found two problems, so the command line is `rw` again:** the network
+agents write host paths on the root (flowsdn's `install-cni` and Cilium write
+`/etc/cni/net.d`; flowsdn's DaemonSet makes `/var/lib/flowsdn`), and the golden
+had every mount point made, optional ones included, so an empty `/p/cilium` on
+a flowsdn node resolved the apiserver's links to Cilium's manifests and deployed
+Cilium there. The golden now makes only the required mount points; read-only
+comes back once those paths are writable volumes. The rest of this section is
+the read-only design.
 
 The node's root is `/dev/ublkb0`, a clone of the sealed stormpump golden
 (ext4, no journal), and it is never written: the command line says `ro`

@@ -2224,7 +2224,13 @@ echo "   /etc/stormblock/mounts: $(grep -vc '^#' "$MNT/etc/stormblock/mounts") v
 # they resolve to the same /run inside the initramfs (whose /run becomes the
 # root's) and after switch_root; a container bound the host's resolv.conf gets
 # the file the link names.
-grep -v '^#' "$MNT/etc/stormblock/mounts" | sed 's/^?//; s/^[^:]*://' | while read -r mp; do
+# Only the required entries' mount points (#500): an optional (`?`, per
+# edition) one must not exist where its volume is absent, because the
+# apiserver applies a network's manifests through links that resolve only
+# where /pallets/<net> exists (/pallets/cilium/../../…): an empty /p/cilium on a
+# flowsdn node deployed Cilium there. The initramfs makes those where the
+# volume is present (the root is read-write again, #491).
+grep -v '^#' "$MNT/etc/stormblock/mounts" | grep -v '^?' | sed 's/^[^:]*://' | while read -r mp; do
     mkdir -p "$MNT$mp" || exit 1
 done || exit 1
 # **Pair with an initramfs from stormblock >= 9765d1e** (stormblock#380): it

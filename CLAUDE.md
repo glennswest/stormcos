@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #500 (P0): 12.08 regressions from #470
+
+- install-cni can't write /etc/cni/net.d (+ /var/lib/flowsdn) on the ro root; empty optional /p/cilium (pre-made by #470)
+  resolves the apiserver's cilium links on flowsdn. Fix now: cmdline rw, pre-make only required mount points, stage check.
+  Doing: VM stage both editions, stormpump golden, master (12.08 recompose). Then: writable /etc/cni/net.d etc. before ro.
+
 ### 2026-10-09 — #293 (P0): stormraid on every node
 
 - #259 closed, so the member fits. Done: image member + slab golden + mount stormraid:/p/stormraid, 60-stormraid host task,
