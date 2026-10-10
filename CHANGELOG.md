@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-10
+- **feat:** minismbd in the image (#364): members minismbd/-logs (system1) and minismbd-data (data1) with mounts, a 40-services unit (state at /var/lib/minismbd on its data volume) started on every SNO beside stormipmi (`roles=sno`); stage check; README, BASTION
 - **fix:** boot-ok no longer calls a missing `stormuefi.pallet=` harmless when the loader is new (another `stormuefi.*` word) or the line is near 2047 bytes: stormuefi >= 0.8.1 drops its words for length and still counts, so it logs an ERROR (#381); two test cases; cmdline-fits keeps 140 bytes for stormuefi's words; BOOT/goldens
 - **feat:** stormoptions, the options operator, on the control plane (#346, #128): image members with mounts, a 40-services unit (tier-0 and the release ro), `start … roles=sno,master`, 98-stormoptions.yaml (its SA and an installer's ClusterRole from its code, with escalate/bind for the catalog's roles), its token minted into tier-0; stage checks; README, SECURITY
 

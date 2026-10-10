@@ -59,7 +59,7 @@ So booting machines needs no profile either: any SNO does it.
 - **Anonymous admin:** an SNO's apiserver runs `--dev-anonymous-admin`, because stormipmi and the console have no identity of their own
   yet (#76 step 2). On a machine that holds every BMC's credentials this is the
   first gap to close.
-- **minismbd** (virtual media for BMCs) is registered as a component
-  (stormcentral#98) but is not in the image.
+- **minismbd** (virtual media for BMCs) runs beside stormipmi on every SNO
+  since #364 (SMB :445, its API on loopback :8445).
 - **microdns** (the machine network's DHCP/DNS) is optional and not packaged.
 - **The live check** (a BMC registered on an SNO, power and SOL from the console) is the master's install.

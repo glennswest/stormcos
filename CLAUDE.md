@@ -111,6 +111,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #364 (P2): minismbd in the image
+
+- Members + mounts, unit (/var/lib/minismbd on its data), start roles=sno (every SNO is the bastion, #269), stage check, docs.
+  Doing: VM stage stormpump; stormpump golden + minismbd-data/-logs blanks (staged, recorded) + minismbd golden.
+
 ### 2026-10-10 — #381 (P1): boot-ok vs a dropped stormuefi.pallet=
 
 - #259 took the line to 169 B (risk gone). Guards: boot-ok logs ERROR for no pallet with a newer loader or >= 1990 B; cmdline-fits

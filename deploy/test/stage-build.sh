@@ -413,6 +413,13 @@ PY
         grep -qx 'start   stormupdate' <<< "$svc" || fail "stormupdate: not started on every node (#208)"
         echo "   stormupdate: started on every node; reboot requests, /p rshared, tier-0, engine token"
     fi
+    # minismbd beside stormipmi on every SNO (#364), its state on its data.
+    if ! case " $absent " in *" minismbd "*) true ;; *) false ;; esac && [ "$PROFILE" = sno ]; then
+        grep -qE '^start +minismbd +roles=sno$' <<< "$svc" || fail "minismbd: not started on every SNO (#364)"
+        awk '/^spec    minismbd/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -qxF '  mount     msmbdata /var/lib/minismbd' \
+            || fail "minismbd: its data is not /var/lib/minismbd (#364)"
+        echo "   minismbd: started on every SNO; state on its data volume"
+    fi
     # stormoptions on the control plane (#346).
     if ! case " $absent " in *" stormoptions "*) true ;; *) false ;; esac; then
         grep -qE '^start +stormoptions +roles=sno,master$' <<< "$svc" || fail "stormoptions: not started on the control plane (#346)"

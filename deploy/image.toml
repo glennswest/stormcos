@@ -260,6 +260,9 @@ members = [
   # stormoptions: the options operator on the control plane (#346, #128).
   { name = "stormoptions", role = "service", kind = "raw", file = "build/goldens/stormoptions.img" },
   { name = "stormoptions-logs", role = "logs", kind = "raw", file = "build/goldens/stormoptions-logs.img" },
+  # minismbd: read-only SMB for BMC virtual media, on every SNO (#364, #269).
+  { name = "minismbd", role = "service", kind = "raw", file = "build/goldens/minismbd.img" },
+  { name = "minismbd-logs", role = "logs", kind = "raw", file = "build/goldens/minismbd-logs.img" },
   # stormpanel: the graphical node status panel on tty8 (#229, stormpanel#1).
   # A binaries golden (bin/stormpanel, static musl), run on the host as a
   # task from /pallets/stormpanel; no data or logs of its own.
@@ -408,6 +411,7 @@ members = [
   { name = "stormcluster-data", role = "data", kind = "raw", file = "build/goldens/stormcluster-data.img" },
   { name = "stormupdate-data", role = "data", kind = "raw", file = "build/goldens/stormupdate-data.img" },
   { name = "stormoptions-data", role = "data", kind = "raw", file = "build/goldens/stormoptions-data.img" },
+  { name = "minismbd-data", role = "data", kind = "raw", file = "build/goldens/minismbd-data.img" },
   # The kubelet's /var/lib/kubelet (pod volumes, its state), off the root (#231).
   { name = "kubelet-data", role = "data", kind = "raw", file = "build/goldens/kubelet-data.img" },
 ]
@@ -569,6 +573,10 @@ tier = "hot"
   [[data_slab.golden]]
   name = "stormoptions-data"
   from = "pallet:data1/stormoptions-data"
+
+  [[data_slab.golden]]
+  name = "minismbd-data"
+  from = "pallet:data1/minismbd-data"
 
   [[data_slab.golden]]
   name = "kubelet-data"
@@ -801,6 +809,14 @@ tier = "hot"
   from = "pallet:system1/stormoptions-logs"
 
   [[slab.golden]]
+  name = "minismbd"
+  from = "pallet:system1/minismbd"
+
+  [[slab.golden]]
+  name = "minismbd-logs"
+  from = "pallet:system1/minismbd-logs"
+
+  [[slab.golden]]
   name = "stormpanel"
   from = "pallet:system1/stormpanel"
 
@@ -887,6 +903,9 @@ list = [
   "stormoptions:/p/stormoptions",
   "stormoptions-data:/d/stormoptions",
   "stormoptions-logs:/l/stormoptions",
+  "minismbd:/p/minismbd",
+  "minismbd-data:/d/minismbd",
+  "minismbd-logs:/l/minismbd",
   "stormpanel:/p/stormpanel",
   "stormraid:/p/stormraid",
 ]

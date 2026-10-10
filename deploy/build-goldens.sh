@@ -242,6 +242,7 @@ STORMRDP_SRC="${STORMRDP_SRC:-$SRC_DEFAULT/stormrdp}"
 STORMCLUSTER_SRC="${STORMCLUSTER_SRC:-$SRC_DEFAULT/stormcluster}"
 STORMUPDATE_SRC="${STORMUPDATE_SRC:-$SRC_DEFAULT/stormupdate}"
 STORMOPTIONS_SRC="${STORMOPTIONS_SRC:-$SRC_DEFAULT/stormcos-options}"
+MINISMBD_SRC="${MINISMBD_SRC:-$SRC_DEFAULT/minismbd}"
 IRONDIRECTORY_SRC="${IRONDIRECTORY_SRC:-$SRC_DEFAULT/irondirectory}"
 
 # Which pod network this image carries.
@@ -476,6 +477,7 @@ fastetcd|$FASTETCD_SRC|fastetcd fastetcd-ctl fastetcd-migrate|yes
 stormcluster|$STORMCLUSTER_SRC|stormcluster|no
 stormupdate|$STORMUPDATE_SRC|stormupdate|no
 stormoptions|$STORMOPTIONS_SRC|stormoptions|no
+minismbd|$MINISMBD_SRC|minismbd|no
 "
 if [ "$EDITION" = flowsdn ]; then
     # Two binaries from one tree: the agent that runs on every node and the
@@ -1128,6 +1130,7 @@ STORMRDP_BUILT="$HAVE_stormrdp"
 STORMCLUSTER_BUILT="$HAVE_stormcluster"
 STORMUPDATE_BUILT="$HAVE_stormupdate"
 STORMOPTIONS_BUILT="$HAVE_stormoptions"
+MINISMBD_BUILT="$HAVE_minismbd"
 # Under ONLY these mean "the release carries it", not "this run built it".
 #
 # They decide the stormpump golden's boot.d start lines and each service's
@@ -1142,7 +1145,7 @@ STORMOPTIONS_BUILT="$HAVE_stormoptions"
 # kept every staged stormpump from starting them. Empty by default.
 if [ -n "$ONLY" ]; then
     ABSENT="${ABSENT-}"
-    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions; do
+    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd; do
         _v="$(echo "$_svc" | tr "[:lower:]" "[:upper:]")_BUILT"
         case " ${ABSENT:-} " in
             *" $_svc "*) eval "$_v=''" ;;
@@ -3315,6 +3318,30 @@ spec    stormoptions
 UNIT
 fi
 
+if [ -n "${MINISMBD_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# minismbd — read-only SMB for BMC virtual media (#364, minismbd): stormipmi
+# allowlists a BMC and publishes an ISO through its loopback API (:8445), and
+# the BMC mounts it over SMB on :445. On every SNO, beside stormipmi (#269):
+# every SNO is the bastion. Its state (the allowlist and shares stormipmi
+# added) is kept in its data volume, so a restart does not refuse a mounted
+# BMC's reconnect (minismbd#13, #16).
+volume  msmb      /pallets/minismbd
+volume  msmbdata  /data/minismbd
+volume  msmblogs  /logs/minismbd
+spec    minismbd
+  domain    container
+  root      msmb
+  profile   host
+  share     uts
+  mount     msmbdata /var/lib/minismbd
+  mount     msmblogs /var/log/stormd
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
 # What starts at boot, and what merely exists.
 #
 # stormdrive starts everywhere: a node's drives are worth watching whether or
@@ -3380,6 +3407,10 @@ UNIT
     # still holds BareMetalHosts is stormcluster's to decide.
     [ -n "${STORMIPMI_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 start   stormipmi                    roles=sno
+UNIT
+    # BMC virtual media beside stormipmi, on every SNO (#364).
+    [ -n "${MINISMBD_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   minismbd                     roles=sno
 UNIT
     # add-component: new start lines go above this line.
     #
@@ -7523,6 +7554,20 @@ else
     drop_stale_golden stormrdp-logs
 fi
 
+if [ -n "${MINISMBD_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # Its config is stormcentral's registry entry; the staged harness's stand-in.
+    service_golden minismbd 16M "$MINISMBD_SRC" 8445 \
+'# minismbd under stormd, in a golden.
+listen = "0.0.0.0:445"
+[api]
+listen = "127.0.0.1:8445"' /api/v1/status
+else
+    echo "== minismbd — SKIPPED: no source at $MINISMBD_SRC =="
+    drop_stale_golden minismbd
+    drop_stale_golden minismbd-data
+    drop_stale_golden minismbd-logs
+fi
+
 if [ -n "${STORMOPTIONS_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
     # Its config is stormcentral's registry entry; the staged harness's stand-in.
     service_golden stormoptions 32M "$STORMOPTIONS_SRC" 9106 \
@@ -7750,7 +7795,7 @@ fi
 # One writer each. A single shared volume would be several containers writing
 # one ext4 filesystem at once, which corrupts it: the rule that governs every
 # other volume on this node.
-for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions; do
+for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd; do
     var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
     [ -n "${!var:-}" ] || continue
     wanted_any "$who-data" "$who-logs" && echo "== $who data and logs =="

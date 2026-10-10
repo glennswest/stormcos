@@ -82,6 +82,7 @@ ports and health paths of the service components are stormcentral's registry
 | vmimages | 9099 | `/healthz` |
 | stormrdp | 3389 (RDP), 8443 (HTTPS: cluster logins, RD Gateway, browser client), 127.0.0.1:9101 admin | |
 | stormimds | 169.254.169.254:80; admin 127.0.0.1:8169 | instance metadata; health `/admin/health` on the admin port |
+| minismbd | 445 SMB, 8445 API (loopback; stormd 8545) | read-only SMB for BMC virtual media, beside stormipmi on every SNO (#364) |
 | stormoptions | 9106 (stormd 9206) | the options operator on the control plane: the optional services' catalog and installer (#346, #128) |
 | stormupdate | 9088 (stormd 9188) | the cluster updater on every node: the agent for itself, the controller on its Lease holder (#208, stormupdate#1) |
 | stormlb metrics | 9104 | `/metrics`, plain and read-only, like cilium `:9962` and cadvisor `:9096` (stormlb#12, #367) |
