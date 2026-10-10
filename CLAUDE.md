@@ -111,6 +111,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #90 (P1): the bastion role
+
+- Settled by #269 (every SNO starts stormipmi, is a forge); BASTION.md rewritten; Machines page = stormconsole#31 (closed).
+  Live bastion = #273 / stormcentral#646 (server8). #90 --after them.
+
 ### 2026-10-09 — #208 (P1): stormupdate on every node
 
 - Redone on main (wip branch was cmdline-based): members + mounts, unit (sturel, stormcertdata, sbrun, stureq, stup /p rshared,
