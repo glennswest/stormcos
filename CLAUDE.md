@@ -121,6 +121,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   stormpump, bound into a fed container) writes ConfigMap kube-system/ssh-keys-<node> (fingerprints per source, sshd :22 banner)
   with its own SA (98-ssh-keys.yaml, configmaps in kube-system) + sa-token mint. File stormpump (keys merge) + stormcos_qa (short
   check reads the ConfigMap). Stage check; docs.
+  **10-10:** VM PASS at 4a3c31b (3 fixes of my own: parens, doc wording, Fedora's merged sbin); stormpump#151 done (in stormpump
+  9877a97); goldens stormpump/fedora-base/fedora/rustkube-apiserver-5db0609b020d (supersede #470's stormpump/apiserver);
+  `shipped`; master told; stormcos_qa#66 queued after. Closes on installs (pve, Dell, X9; reboot/update/keep-data).
 
 ### 2026-10-10 — #480, #483 (P0): build failures from 10-09
 
