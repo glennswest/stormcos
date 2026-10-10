@@ -111,6 +111,10 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #491 (P0): build failure at d136db1 — closed
+
+- #488 StorageClass check opened manifests.d's /pallets links; fixed 8ac599f; PASS at 59e3940 (ONLY="fastetcd rustkube-apiserver").
+
 ### 2026-10-10 — #496 (P0): build failure at 9e44e16 — closed
 
 - #270 check didn't know the peer mint (#350); fixed bce91ce; issue's command PASS at 59e3940 (25 one-shots, :2380 mTLS).
