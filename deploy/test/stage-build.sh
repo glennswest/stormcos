@@ -427,7 +427,26 @@ PY
         awk "/^spec    console-tty$n\$/{f=1} f&&/^  argv/{exit} f" <<< "$fed" | grep -qx "  tty       tty$n" || fail "console: tty$n spec does not hold tty$n (#218)"
     done
     grep -qx '  mount     spissue /run/stormpump-host ro' <<< "$fed" || fail "console: the banner's directory is not read-only (#218)"
-    echo "   console: tty1-tty4 run console-vt (banner; break-glass shell with stormcos.console=shell)"
+    echo "   console: tty1-tty4 run console-vt (banner only, #513)"
+    # ssh, the primary way in (#521): sshd is a boot service PID 1 restarts,
+    # reading /state for install-config's keys; console-login leaves sshd to it;
+    # the reporter runs from this golden's script with its own token.
+    grep -qx "start   sshd" <<< "$fed" || fail "ssh: no sshd unit started (#521)"
+    sshd_u=$(awk '/^spec    sshd$/{f=1} f&&/^start/{exit} f' <<< "$fed")
+    for want in "  root      fed" "  profile   host" "  mount     nodestate /state ro" "  argv      /usr/sbin/sshd -D -e"; do
+        grep -qxF "$want" <<< "$sshd_u" || fail "ssh: sshd unit lacks '$want' (#521)"
+    done
+    awk '/^spec    fedora$/{f=1} f&&/^start/{exit} f' <<< "$fed" | grep -qx "  env       STORMCOS_SSHD_UNIT=1" \
+        || fail "ssh: the fedora unit does not tell console-login that sshd has its own unit (#521)"
+    grep -qx "start   ssh-keys" <<< "$fed" || fail "ssh: no ssh-keys reporter started (#521)"
+    rep_u=$(awk '/^spec    ssh-keys$/{f=1} f&&/^start/{exit} f' <<< "$fed")
+    for want in "  mount     sclibexec /mnt ro" "  mount     stormcertdata /data/stormcert ro" "  mount     nodestate /state ro" "  argv      /bin/bash /mnt/ssh-keys-report"; do
+        grep -qxF "$want" <<< "$rep_u" || fail "ssh: ssh-keys unit lacks '$want' (#521)"
+    done
+    grep -q '^volume  sclibexec /usr/libexec/stormcos$' <<< "$fed" || fail "ssh: no sclibexec volume (#521)"
+    grep -q <<< "$(listing stormpump)" '^-rwxr-xr-x .* ./usr/libexec/stormcos/ssh-keys-report$' \
+        || fail "stormpump: /usr/libexec/stormcos/ssh-keys-report missing or not executable (#521)"
+    echo "   ssh: sshd a boot service (restarted by PID 1, reads /state), console-login defers to it, ssh-keys reporter started"
     # minismbd beside stormipmi on every SNO (#364), its state on its data.
     if ! case " $absent " in *" minismbd "*) true ;; *) false ;; esac && [ "$PROFILE" = sno ]; then
         grep -qE '^start +minismbd +roles=sno$' <<< "$svc" || fail "minismbd: not started on every SNO (#364)"
@@ -556,6 +575,17 @@ case " $ONLY " in *" fedora "*)
     grep -qE '^---------- 0/0 \./etc/shadow$' <<< "$l" || fail "fedora: /etc/shadow is not 0000 root"
     golden_cat fedora ./root/.ssh/authorized_keys | grep -q stage-test || fail "fedora: keys not baked"
     golden_cat fedora ./etc/shadow | grep -q '^root:\*:' || fail "fedora: root is still locked"
+    # #521: sshd is its own boot.d unit; console-login starts one only for a
+    # stormpump that has none. The reporter is bound in at /mnt, and runs
+    # bash, ssh-keygen, sshd -T and curl from this root.
+    golden_cat fedora ./usr/local/bin/console-login \
+        | grep -qxF '[ -n "${STORMCOS_SSHD_UNIT:-}" ] || /usr/sbin/sshd -E /var/log/sshd.log' \
+        || fail "fedora: console-login starts sshd even where it has its own unit (#521)"
+    grep -qE '^d.* \./mnt$' <<< "$l" || fail "fedora: no /mnt for the ssh-keys reporter (#521)"
+    for b in usr/bin/bash usr/bin/ssh-keygen usr/sbin/sshd usr/bin/curl usr/bin/awk; do
+        grep -qE " \./$b( -> .*)?$" <<< "$l" || fail "fedora: no /$b for the ssh-keys reporter (#521)"
+    done
+    echo "   fedora: sshd reads both key files; console-login defers to the sshd unit; reporter's tools present"
 esac
 case " $ONLY " in *" flowsdn "*)
     # The CNI plugin stays static musl: it links no TLS (#171).
@@ -1082,6 +1112,19 @@ PY
     [ -s "$T/vmimages.token" ] && [ "$(stat -c %a "$T/vmimages.token")" = 600 ] || fail "no 0600 vmimages.token (#241)"
     [ -s "$T/stormupdate.token" ] && [ "$(stat -c %a "$T/stormupdate.token")" = 600 ] || fail "no 0600 stormupdate.token (#208)"
     [ -s "$T/stormoptions.token" ] && [ "$(stat -c %a "$T/stormoptions.token")" = 600 ] || fail "no 0600 stormoptions.token (#346)"
+    [ -s "$T/ssh-keys.token" ] && [ "$(stat -c %a "$T/ssh-keys.token")" = 600 ] || fail "no 0600 ssh-keys.token (#521)"
+    python3 - "$B/etc/kubernetes/manifests.d/98-ssh-keys.yaml" << 'PY' || fail "98-ssh-keys.yaml: kube-system/ssh-keys is not limited to config maps in kube-system (#521)"
+import sys, yaml
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
+kinds = sorted(d["kind"] for d in docs)
+assert kinds == ["Role", "RoleBinding", "ServiceAccount"], kinds   # no ClusterRole
+role = next(d for d in docs if d["kind"] == "Role")
+assert role["metadata"]["namespace"] == "kube-system"
+assert role["rules"] == [{"apiGroups": [""], "resources": ["configmaps"], "verbs": ["get", "create", "update"]}], role["rules"]
+rb = next(d for d in docs if d["kind"] == "RoleBinding")
+assert rb["subjects"] == [{"kind": "ServiceAccount", "name": "ssh-keys", "namespace": "kube-system"}], rb["subjects"]
+print("   ssh-keys: token minted; config maps in kube-system only")
+PY
     for f in 99-stormupdate.yaml; do [ -f "$B/etc/kubernetes/manifests.d/$f" ] || fail "rustkube-apiserver: no $f (#208)"; done
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: kube-system/sectionsystems cannot get nodes or create events in default (#227)"
 import sys, yaml

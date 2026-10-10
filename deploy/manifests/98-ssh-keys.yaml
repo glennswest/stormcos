@@ -1,0 +1,41 @@
+# The ssh-keys reporter (#521): deploy/node/ssh-keys-report.sh, in a fedora
+# container on every node, publishes which ssh keys the node lets in as
+# ConfigMap kube-system/ssh-keys-<node>, for checks that do not log in
+# (stormcos_qa's short). Its own identity, kube-system/ssh-keys, whose token
+# the apiserver golden mints into tier-0 (ssh-keys.token): config maps in
+# kube-system and nothing else. It never publishes a key, only fingerprints.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ssh-keys
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:ssh-keys
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:ssh-keys
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:ssh-keys
+subjects:
+  - kind: ServiceAccount
+    name: ssh-keys
+    namespace: kube-system

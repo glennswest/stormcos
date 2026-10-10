@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-10
+- **feat:** #521 ssh keys on every node: sshd is a boot.d unit of its own (restarted by PID 1; console-login starts one only for an older stormpump), and `deploy/node/ssh-keys-report.sh` publishes each node's baked and install-config key fingerprints and sshd's state as ConfigMap kube-system/ssh-keys-<node> (98-ssh-keys.yaml, its own token). Stage checks and `deploy/test/ssh-keys-report.sh`. stormpump#151 (never drop a key silently) and stormcos_qa#66 (short check) filed at P0.
 - **test:** #483 closed: its bastion stage predates #269 (the profile is refused now); the rest passes at head.
 - **test:** #480 closed: a platform stage without its stormd input (stormcentral#549), not stormcos.
 - **test:** #491 closed: the #488 StorageClass check opened manifests.d's links into /pallets (fixed 8ac599f); passes at head.

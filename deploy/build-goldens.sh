@@ -2161,6 +2161,9 @@ UNIT
 # task from the stormraid golden (/pallets/stormraid). The script says what it
 # runs and why: deploy/node/stormraid.sh. Needs stormraid >= v0.20.1.
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/stormraid.sh" "$MNT/usr/libexec/stormcos/stormraid"
+# Which ssh keys the node lets in, published as a ConfigMap (#521); run in a
+# fedora container (boot.d 20-fedora `ssh-keys`): deploy/node/ssh-keys-report.sh.
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/ssh-keys-report.sh" "$MNT/usr/libexec/stormcos/ssh-keys-report"
 cat > "$MNT/etc/stormpump/boot.d/60-stormraid" << 'UNIT'
 spec    stormraid
   domain    task
@@ -2547,11 +2550,44 @@ spec    fedora
   # another, and the console fills with the issue banner on a loop. The shell
   # is what the login would have run anyway.
   argv      /usr/local/bin/console-login
+  # sshd is its own unit below (#521): console-login leaves it alone when told
+  # so. A fedora golden from before #521 does not read this and starts its own,
+  # and the unit's then finds :22 taken and is retried with backoff.
+  env       STORMCOS_SSHD_UNIT=1
   # Kept in the image, and what proved the console path sound when the shell
   # would not answer:  /usr/local/bin/console-probe
   # Kept, because it costs nothing and it is what proved the console sound:
   #   /usr/local/bin/console-probe
 start   fedora
+# sshd, the primary way in (owner, #521), as a boot service of its own, so PID 1
+# restarts it if it exits. It was a daemon console-login started once, which
+# nothing watched: an sshd that died stayed dead while the node ran. Foreground
+# (-D), its log on stderr (-e) into PID 1's log for the unit. It reads the
+# baked keys (/root/.ssh in the fedora golden) and install-config's
+# (/state/config/ssh/authorized_keys), as sshd_config.d/10-stormcos.conf says.
+spec    sshd
+  domain    container
+  root      fed
+  profile   host
+  share     uts
+  mount     nodestate /state ro
+  argv      /usr/sbin/sshd -D -e
+start   sshd
+# Which keys this node lets in, published for checks that do not log in
+# (#521): ConfigMap kube-system/ssh-keys-<node>, by deploy/node/ssh-keys-report.sh
+# as kube-system/ssh-keys. The script is this golden's, bound in at /mnt (a
+# directory every Fedora root has), so it needs no newer fedora golden.
+volume  sclibexec /usr/libexec/stormcos
+spec    ssh-keys
+  domain    container
+  root      fed
+  profile   host
+  share     uts
+  mount     sclibexec /mnt ro
+  mount     stormcertdata /data/stormcert ro
+  mount     nodestate /state ro
+  argv      /bin/bash /mnt/ssh-keys-report
+start   ssh-keys
 # The VGA console's screens tty1-tty4 (#218): the banner from PID 1, banner
 # only (a shell there is the debug mode's, #513).
 volume  spissue /run/stormpump
@@ -3693,7 +3729,10 @@ cat > "$MNT/usr/local/bin/console-login" << 'LOGIN'
 # which showed up as ssh connecting and then stalling with no banner, because
 # the connection handler died before it could send one. A log file has no such
 # opinion about how much it will accept.
-/usr/sbin/sshd -E /var/log/sshd.log
+#
+# Only where boot.d has no sshd unit of its own (#521): a stormpump from
+# before it does not set STORMCOS_SSHD_UNIT, and the node must still get one.
+[ -n "${STORMCOS_SSHD_UNIT:-}" ] || /usr/sbin/sshd -E /var/log/sshd.log
 
 # Respawned, not exec'd. agetty runs the login program and *is replaced by it*,
 # so when the shell exits, agetty is gone too. With `exec` that shell was this
@@ -6142,6 +6181,20 @@ args = [
   "--tier0", "/data/stormcert",
   "sa-token", "--serviceaccount", "kube-system/stormoptions",
   "--out", "/data/stormcert/stormoptions.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
+# The ssh-keys reporter's token (#521, 98-ssh-keys.yaml): config maps in
+# kube-system, to publish which keys this node lets in.
+[[process]]
+name = "stormcert-sa-ssh-keys"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/ssh-keys",
+  "--out", "/data/stormcert/ssh-keys.token",
 ]
 on_failure = "ignore"
 on_exit = "stop"
