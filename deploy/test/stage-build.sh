@@ -1107,6 +1107,20 @@ b = next(x for x in docs if x["kind"] == "ClusterRoleBinding" and x["roleRef"]["
 assert {"kind": "ServiceAccount", "name": "stormraid", "namespace": "kube-system"} in b["subjects"], b
 PY
     echo "   stormraid: token minted; 3 CRDs and the controller role in manifests.d"
+    # stormdrive's controller (#369): its three CRDs, DriveOperation's format
+    # step with `protection` (stormdrive#85; a schema without it prunes it),
+    # and its role bound to the identity whose token it presents.
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" << 'PY' || fail "stormdrive CRDs or controller role missing (#369)"
+import sys, yaml
+d = sys.argv[1]
+crds = {x["metadata"]["name"]: x for x in yaml.safe_load_all(open(f"{d}/82-stormdrive-crds.yaml")) if x}
+assert set(crds) == {"drives.storage.storm.io", "driveoperations.storage.storm.io", "drivepolicies.storage.storm.io"}, sorted(crds)
+assert "protection" in yaml.safe_dump(crds["driveoperations.storage.storm.io"]["spec"]), "DriveOperation has no protection"
+docs = [x for x in yaml.safe_load_all(open(f"{d}/83-stormdrive.yaml")) if x]
+b = next(x for x in docs if x["kind"] == "ClusterRoleBinding" and x["roleRef"]["name"] == "stormdrive-controller")
+assert b["subjects"] == [{"kind": "ServiceAccount", "name": "stormdrive", "namespace": "kube-system"}], b
+print("   stormdrive: 3 CRDs (DriveOperation with protection) and the controller role in manifests.d")
+PY
     # The control plane's metrics (#384): ironprom's token and binding, and the
     # node-CA serving pairs for :10257 and :10259.
     [ -s "$T/ironprom.token" ] && [ "$(stat -c %a "$T/ironprom.token")" = 600 ] || fail "no 0600 ironprom.token (#384)"

@@ -1,0 +1,272 @@
+# stormdrive's API (#369, #296, stormdrive#85): Drive, DriveOperation and
+# DrivePolicy in storage.storm.io. Copied from stormdrive's deploy/crds.yaml at
+# v0.31.0 (765be19, the commit of golden-stormdrive-fd0a54680e42), with only the
+# addon label added to each. It carries DriveOperation's format step
+# `protection` (T10 PI), which a structural schema without it would prune.
+# Re-copy it when stormdrive changes the file.
+#
+# Who may write these objects is 47-storage-rbac.yaml's `storage-admin` (a
+# DriveOperation formats or closes a drive); the controller's own role is
+# 83-stormdrive.yaml.
+# stormdrive's Kubernetes kinds (#45), in the release's storage group
+# (stormcos 47-storage-rbac.yaml: storage-admin may do everything to
+# storage.storm.io, storage-viewer may read it). Cluster-scoped: a drive is
+# hardware, it belongs to no namespace.
+#
+# - Drive: one per physical drive, written by the stormdrive of the node that
+#   has it. Read it; writing it changes nothing on the drive (the node puts
+#   its report back).
+# - DriveOperation: format, sanitize, partition, enroll on one node's drives.
+#   Creating one is the destructive act, so only storage-admin can. The node's
+#   stormdrive re-checks the requester the apiserver stamped on it
+#   (storage.storm.io/requester) with a SubjectAccessReview before it starts
+#   and before every step.
+# - DrivePolicy (#50): which drives of the nodes it selects become stormblock
+#   slabs of which tier, reformatted first when they need it — the node's
+#   stormdrive does it without anyone running an operation. Only
+#   storage-admin can create one; its requester is re-checked the same way.
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: drives.storage.storm.io
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  group: storage.storm.io
+  scope: Cluster
+  names:
+    kind: Drive
+    plural: drives
+    singular: drive
+    shortNames: [drv]
+    categories: [storage]
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - { name: Node, type: string, jsonPath: .status.node }
+        - { name: Device, type: string, jsonPath: .status.name }
+        - { name: Model, type: string, jsonPath: .status.model }
+        - { name: Size, type: integer, jsonPath: .status.capacityBytes }
+        - { name: Sector, type: integer, jsonPath: .status.blockSize }
+        - { name: Enclosure, type: string, jsonPath: .status.enclosure, priority: 1 }
+        - { name: Bay, type: integer, jsonPath: .status.bay }
+        - { name: Health, type: string, jsonPath: .status.health.status }
+        - { name: Owner, type: string, jsonPath: .status.owner }
+        - { name: Prep, type: string, jsonPath: .status.prep.phase }
+        - { name: SAS, type: string, jsonPath: .status.sasAddress, priority: 1 }
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: A physical drive on a node, as that node's stormdrive sees it. The name is the drive's stable id (from its WWN, else model + serial).
+          properties:
+            spec:
+              type: object
+              description: "The node's own settings for the drive (designation, fleet, drain), mirrored. Change them through a DriveOperation or the node's API, not here. Set `format: {blockSize: 4096|512, protection: none|type1}` to ask for a format: the node plans it into status.plannedFormat; a DriveOperation with that format step runs it (#85)."
+              x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+              properties:
+                node: { type: string }
+                name: { type: string, description: "Kernel name (sdb, nvme0n1)." }
+                path: { type: string }
+                model: { type: string }
+                serial: { type: string }
+                firmware: { type: string }
+                wwid: { type: string, nullable: true }
+                capacityBytes: { type: integer }
+                blockSize: { type: integer, description: "Logical sector size: 512, 4096, or 520/528 on a drive that needs a reformat." }
+                needsReformat: { type: boolean }
+                owner: { type: string, enum: [free, stormblock, stormraid] }
+                enclosure: { type: string, nullable: true }
+                bay: { type: integer, nullable: true }
+                sasAddress: { type: string, nullable: true }
+                membership: { type: string }
+                activity: { type: string }
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: driveoperations.storage.storm.io
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  group: storage.storm.io
+  scope: Cluster
+  names:
+    kind: DriveOperation
+    plural: driveoperations
+    singular: driveoperation
+    shortNames: [dop]
+    categories: [storage]
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - { name: Node, type: string, jsonPath: .spec.node }
+        - { name: Phase, type: string, jsonPath: .status.phase }
+        - { name: Requester, type: string, jsonPath: .status.requester }
+        - { name: Job, type: string, jsonPath: .status.job, priority: 1 }
+        - { name: Message, type: string, jsonPath: .status.message }
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: Format, sanitize, partition or enroll a selection of one node's drives. A drive worker job (stormdrive POST /api/v1/worker/jobs) as an object.
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [node, select, steps]
+              properties:
+                node:
+                  type: string
+                  description: The node whose drives these are (its stormdrive runs the operation).
+                select:
+                  type: object
+                  description: Which drives. Every field given must match; at least one of drives, shelf, model, unusable.
+                  properties:
+                    drives: { type: array, items: { type: string }, description: "Handles: stable id, WWN, /dev path or name, serial." }
+                    shelf: { type: string, description: "Logical id, serial, sysfs id or SES SCSI id." }
+                    bays: { type: string, description: "Bays on that shelf, e.g. 0-11,14." }
+                    model: { type: string }
+                    unusable: { type: boolean, description: "Drives the kernel cannot use (520/528-byte sectors)." }
+                steps:
+                  type: array
+                  description: In order, per drive. format/sanitize/security_erase/test, then partition, then enroll; each at most once.
+                  items:
+                    type: object
+                    required: [op]
+                    properties:
+                      op: { type: string, enum: [format, sanitize, security_erase, test, partition, enroll] }
+                      blockSize: { type: integer, description: "format: 512 or 4096." }
+                      block_size: { type: integer }
+                      protection: { type: string, enum: [none, type1], description: "format: T10 PI to format with (SCSI; the drive must offer it — Drive status.supports)." }
+                      method: { type: string, enum: [block, crypto, overwrite], description: "sanitize." }
+                      kind: { type: string, enum: [smoke, read_scan, destructive_sample], description: "test: which drive test (a failed one stops the drive's later steps)." }
+                      enhanced: { type: boolean, description: "security_erase: enhanced erase (default: when the drive supports it)." }
+                      role: { type: string, enum: [data, system], description: "partition/enroll." }
+                      tier: { type: string, description: "enroll: the slab's tier (default from the drive kind)." }
+                destroy:
+                  type: array
+                  items: { type: string }
+                  description: Drives whose current contents (a stormblock slab, a stormraid set, a filesystem) may be destroyed, by stable id, WWN or serial — never a /dev name. An owner has to let go first (leave the fleet, delete the RaidSet).
+                dryRun:
+                  type: boolean
+                  description: Report the plan (which drives would run, which are refused and why) and do nothing.
+                resume:
+                  type: integer
+                  description: Raise to resume the drives a restart or an unreachable apiserver interrupted.
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+              properties:
+                phase: { type: string, description: "Pending, Refused, Planned, Running, Interrupted, Succeeded, Failed, Cancelled." }
+                message: { type: string }
+                requester: { type: string, nullable: true }
+                job: { type: string }
+                observedGeneration: { type: integer, nullable: true }
+                resumed: { type: integer }
+                drives:
+                  type: array
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: drivepolicies.storage.storm.io
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  group: storage.storm.io
+  scope: Cluster
+  names:
+    kind: DrivePolicy
+    plural: drivepolicies
+    singular: drivepolicy
+    shortNames: [dpol]
+    categories: [storage]
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - { name: Nodes, type: string, jsonPath: .spec.nodes }
+        - { name: Tier, type: string, jsonPath: .spec.enroll.tier }
+        - { name: Reformat, type: integer, jsonPath: .spec.reformat }
+        - { name: Suspend, type: boolean, jsonPath: .spec.suspend, priority: 1 }
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: Which drives of the selected nodes become stormblock slabs of which tier, reformatted first when the kernel cannot use them. Each node's stormdrive applies it to its own drives through the drive worker, never to a drive in the fleet, holding data (a slab, a RAID set, a filesystem), designated reserved, spare or failed, or failing.
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [enroll]
+              properties:
+                nodes:
+                  type: array
+                  items: { type: string }
+                  description: Node names. At least one of nodes, nodeSelector.matchLabels; both given = both must match.
+                nodeSelector:
+                  type: object
+                  properties:
+                    matchLabels:
+                      type: object
+                      additionalProperties: { type: string }
+                      description: Labels the Node object must carry.
+                drives:
+                  type: object
+                  description: Which drives on those nodes. Every field given must match; none = every drive.
+                  properties:
+                    kinds:
+                      type: array
+                      items: { type: string, enum: [nvme_ssd, sas_ssd, sas_hdd, sata_ssd, sata_hdd, unknown] }
+                    minBytes: { type: integer }
+                    maxBytes: { type: integer }
+                    blockSizes:
+                      type: array
+                      items: { type: integer }
+                      description: Logical sector sizes as the drive reports them, e.g. [520, 512].
+                    model: { type: string }
+                    shelf: { type: string, description: "The enclosure: logical id, serial or sysfs id." }
+                    bays: { type: string, description: "Bays on that shelf, e.g. 0-11,14 (needs shelf)." }
+                reformat:
+                  type: integer
+                  enum: [512, 4096]
+                  description: Reformat a drive the kernel cannot use (520/528-byte sectors) to this size first. A drive at 512 or 4096 keeps its size.
+                enroll:
+                  type: object
+                  required: [tier]
+                  properties:
+                    role: { type: string, enum: [data, system], description: "The slab's role (default data)." }
+                    tier: { type: string, enum: [hot, warm, cool, cold], description: "The slab's tier: what stormstorage pools select by." }
+                requireDataSlab:
+                  type: boolean
+                  description: Act only on a node that already has a stormblock data slab (phase Waiting until it does) — grow a storage node, never make one.
+                suspend:
+                  type: boolean
+                  description: Start nothing new (what runs finishes).
+                dryRun:
+                  type: boolean
+                  description: Report per drive what would run (status.nodes.<node>.drives) and do nothing.
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+              properties:
+                nodes:
+                  type: object
+                  description: "Per node: phase (Active, Planned, Waiting, Suspended, Refused, Pending, Invalid), message, requester, observedGeneration, and drives by stable id: state (skipped, planned, queued, running, enrolled, failed, refused, cancelled, interrupted), reason, job, steps, generation."
+                  x-kubernetes-preserve-unknown-fields: true

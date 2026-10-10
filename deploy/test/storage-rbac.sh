@@ -7,8 +7,9 @@
 # storage-viewer may only read it; neither aggregates into the built-in
 # admin/edit/view roles, and no other manifest grants storage.storm.io
 # writes to anyone, except the controllers named in CONTROLLERS: a node
-# service's role over exactly the kinds it controls, with no delete and no
-# wildcard (stormraid's RaidSet controller, #293).
+# service's role over exactly the kinds it controls, deleting only what it
+# keeps as inventory, with no wildcard (stormraid's RaidSet controller, #293;
+# stormdrive's Drive controller, #369).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 python3 - << 'PY'
@@ -49,20 +50,34 @@ for n in ("storage-admin", "storage-viewer", "storage-user"):
     agg = [k for k in labels if "aggregate-to" in k]
     (bad if agg else ok)(f"{n}: {'aggregates via ' + str(agg) if agg else 'no aggregation into admin/edit/view'}")
 
-# Controllers: the role -> the resources it may write (and no others). Its
-# writes are status, finalizers and adopting what it finds on its drives; a
-# person's change still needs storage-admin.
+# Controllers: the role -> the resources it may write (and no others), and
+# which of those it may delete. Its writes are status, finalizers and keeping
+# what it finds on the node; a person's change still needs storage-admin.
+# Reads are not limited, and rules outside storage.storm.io (a node's labels,
+# Events) are allowed as long as they do not reach it through a wildcard.
 CONTROLLERS = {
-    "stormraid-controller": {"raidsets", "raidpools", "raidspares",
-                             "raidsets/status", "raidpools/status", "raidspares/status"},
+    "stormraid-controller": ({"raidsets", "raidpools", "raidspares",
+                              "raidsets/status", "raidpools/status", "raidspares/status"}, set()),
+    # stormdrive keeps this node's Drive objects, the inventory of its drives:
+    # a drive that leaves the node is deleted (stormdrive#45, #369). It only
+    # reads DriveOperations: creating one, which formats or closes a drive,
+    # is storage-admin's.
+    "stormdrive-controller": ({"drives", "drives/status", "driveoperations/status", "drivepolicies/status"},
+                              {"drives"}),
 }
-for name, allowed in CONTROLLERS.items():
+WRITES = {"create", "update", "patch", "delete", "deletecollection", "*"}
+for name, (allowed, deletable) in CONTROLLERS.items():
     for rule in rules(name):
-        verbs, res = set(rule.get("verbs", [])), set(rule.get("resources", []))
-        if rule.get("apiGroups") != ["storage.storm.io"] or "*" in verbs or "*" in res \
-                or verbs & {"delete", "deletecollection"} or not res <= allowed:
-            bad(f"controller {name} reaches past its own kinds: {rule}")
-    ok(f"controller {name}: writes only {sorted(allowed)}, never deletes")
+        verbs, res, groups = set(rule.get("verbs", [])), set(rule.get("resources", [])), set(rule.get("apiGroups", []))
+        if "*" in groups or "*" in verbs or "*" in res:
+            bad(f"controller {name} has a wildcard: {rule}")
+        elif "storage.storm.io" not in groups:
+            continue
+        elif verbs & WRITES and not res <= allowed:
+            bad(f"controller {name} writes past its own kinds: {rule}")
+        elif verbs & {"delete", "deletecollection"} and not res <= deletable:
+            bad(f"controller {name} deletes what it may not: {rule}")
+    ok(f"controller {name}: writes only {sorted(allowed)}, deletes {sorted(deletable) or 'nothing'}")
 
 # No other role writes storage.storm.io (a wildcard group counts).
 WRITE = {"*", "create", "update", "patch", "delete", "deletecollection"}

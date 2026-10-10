@@ -1,0 +1,51 @@
+# stormdrive's controller role (#369, stormdrive#45): keep this node's Drive
+# objects, read DriveOperations and DrivePolicies and keep their status, read
+# this node's labels (a policy's nodeSelector), post Events. The ClusterRole is
+# copied from stormdrive's deploy/rbac.yaml at v0.31.0 (765be19) with only the
+# addon label added; it is bound to kube-system/stormdrive, the identity whose
+# token stormdrive presents (tier-0 stormdrive.token, #296).
+#
+# Not copied from that file, because 88-storage-identities.yaml already gives
+# them: the ServiceAccount, TokenReview/SubjectAccessReview
+# (stormcos:token-reviewer in place of system:auth-delegator), and the engine's
+# slab format and drive close (stormdrive-engine), which kube-system/stormdrive
+# holds through storage-admin (#296). Creating a DriveOperation stays a
+# person's storage-admin write: this role can only read them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormdrive-controller
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["storage.storm.io"]
+    resources: ["drives"]
+    verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
+  - apiGroups: ["storage.storm.io"]
+    resources: ["drives/status", "driveoperations/status", "drivepolicies/status"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: ["storage.storm.io"]
+    resources: ["driveoperations", "drivepolicies"]
+    verbs: ["get", "list", "watch"]
+  # A DrivePolicy's nodeSelector is matched against this node's labels (#50).
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormdrive-controller
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormdrive-controller
+subjects:
+  - kind: ServiceAccount
+    name: stormdrive
+    namespace: kube-system
