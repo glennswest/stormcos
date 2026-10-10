@@ -763,7 +763,8 @@ def applied(present):
             assert t.startswith("/pallets/"), t
             # the kernel's walk: every component must exist before /.. is
             # taken, so no normpath here
-            assert "/../" in t and t.split("/../")[0].count("/") >= 3, t   # inside the golden
+            # inside the golden: /pallets/<n>/<dir> before any ..
+            assert t.split("/..")[0].count("/") >= 3, t
             if os.path.isfile(root + t):
                 out.add(name)
         elif os.path.isfile(p):
