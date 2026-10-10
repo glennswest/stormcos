@@ -115,7 +115,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - console-vt (fedora golden): banner from /run/stormpump/issue + "use :9094 or sc"; break-glass = serial's autologin shell.
   20-fedora: console-tty1..4 (tty ttyN, spissue ro). Test console-vt.sh, stage check, BOOT.md. Doing: VM stage stormpump +
-  console-vt test; goldens stormpump + fedora (component stage; fedora not in the harness); pair them.
+  console-vt test; **10-10:** VM PASS; golden-stormpump/fedora-97cea6f80bae (together); `shipped`.
 
 ### 2026-10-10 — test/performance crawl since 10-08 22:15Z
 
