@@ -115,14 +115,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - install-cni can't write /etc/cni/net.d (+ /var/lib/flowsdn) on the ro root; empty optional /p/cilium (pre-made by #470)
   resolves the apiserver's cilium links on flowsdn. Fix now: cmdline rw, pre-make only required mount points, stage check.
-  Doing: VM stage both editions, stormpump golden, master (12.08 recompose). Then: writable /etc/cni/net.d etc. before ro.
+  **10-09:** VM PASS (63 required, 4 optional left out); golden-stormpump-6649c5492f06 (#457) for 12.09; `shipped`. ro = #470.
 
 ### 2026-10-09 — #293 (P0): stormraid on every node
 
 - #259 closed, so the member fits. Done: image member + slab golden + mount stormraid:/p/stormraid, 60-stormraid host task,
   deploy/node/stormraid.sh (daemon --kube, node from kernel hostname, loopback apiserver, tier-0 token, sysfs scan), stage
-  check. Doing: VM stage stormpump (both editions) + cmdline/slab; stormpump golden; stormraid golden in the release (>= v0.20.1,
-  golden-stormraid-219da9219d48); close on a node with the daemon healthy (master's install).
+  check. **10-09:** VM PASS; golden-stormpump-6649c5492f06 + stormraid 219da9219d48 in 12.09; `shipped`.
 
 ### 2026-10-09 — #371 (P2): stormd APIs over TLS
 
