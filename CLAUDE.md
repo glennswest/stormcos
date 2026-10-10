@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #470 (P0, owner): the real read-only root
+
+- Master: network agents get their own writable mounts (/etc/cni/net.d, /var/lib/flowsdn, cilium state; /opt/cni/bin = cni-bin),
+  apiserver's network links gated inside the network golden, `ro` back on the cmdline, a check (both flavors) that fails on a
+  root write; stormcos_qa#60 (root check) → P0. Doing: inventory hostPath writers (manifests + network goldens + boot.d).
+
 ### 2026-10-10 — #143 (P1): cadvisor TLS + auth — waiting on the owner
 
 - Route gone (f1e11c9); stormcentral#431 (health_scheme) and cadvisor#4 closed. cadvisor's auth is a static token file, but
