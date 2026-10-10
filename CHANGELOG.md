@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-10
+- **test:** #510 closed: the build failure was an over-broad cni-plugins script check in my own #495 run (fixed a662f6a, removed 3ca1af8); stage with cni-bin passes at faca537 on a build VM.
 - **fix:** #470 the root is read-only again (`ro`): the network agents get volumes of their own (`cni-netd` at /etc/cni/net.d, `flowsdn-state` at /var/lib/flowsdn on flowsdn), the golden makes every mount point again, and the apiserver's network links resolve through a directory inside the network's golden (/pallets/cilium/usr, /pallets/flowsdn/manifests), so an empty mount point applies nothing. New `deploy/test/root-writes.sh`, also run by the stage check: fails on any hostPath or writable boot.d volume on the root, in both flavors.
 - **test:** #44 verified: a keep-data reinstall of 12.13-flowsdn over pvetest2 keeps the node CA, the SA signing key and fastetcd data (`identity-survives.sh compare` PASS).
 - **fix:** the fedora golden's key names the fedora-base recipe it clones: a change in fedora-base (#218's console-vt) left fedora "unchanged", so golden-fedora-97cea6f80bae never carried console-vt
