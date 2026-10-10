@@ -111,6 +111,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #381 (P1): boot-ok vs a dropped stormuefi.pallet=
+
+- #259 took the line to 169 B (risk gone). Guards: boot-ok logs ERROR for no pallet with a newer loader or >= 1990 B; cmdline-fits
+  margin 140 B; boot-ok test 8 cases. Doing: VM boot-ok.sh + cmdline-fits + stormpump stage; golden; close.
+
 ### 2026-10-10 — #346 (P1): stormoptions on the control plane
 
 - Members + mounts, unit, roles=sno,master, 98-stormoptions.yaml (SA + installer role, escalate/bind), token mint, checks,

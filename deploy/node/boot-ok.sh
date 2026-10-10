@@ -21,8 +21,13 @@
 # fallback. What runs above the engine is not the boot pallet's to prove.
 #
 # Outcomes, each logged once:
-#   - no stormuefi.pallet= (a loader older than 0.8.0, which does not count):
-#     nothing to mark.
+#   - no stormuefi.pallet= from a loader older than 0.8.0 (which does not
+#     count): nothing to mark.
+#   - no stormuefi.pallet= though the loader is newer (another stormuefi.*
+#     word is there) or the line is near the kernel's 2047 bytes: stormuefi
+#     >= 0.8.1 leaves its own words out of a line they would overflow and still
+#     counts the attempt (stormuefi#22). Nothing can mark that pallet, and it
+#     will run out of tries: said as an ERROR, so it shows (#381).
 #   - 404 from the engine: the pallet is not on a drive this node's engine
 #     holds. That is a network boot from a fresh clone, whose tries start
 #     again at every claim: nothing to mark.
@@ -55,14 +60,23 @@ finish() {
 
 pallet=
 disk=
+newer=
 for w in $($bb cat "$CMDLINE"); do
     case "$w" in
         stormuefi.pallet=*) pallet="${w#stormuefi.pallet=}" ;;
-        stormuefi.disk=*) disk="${w#stormuefi.disk=}" ;;
+        stormuefi.disk=*) disk="${w#stormuefi.disk=}"; newer=1 ;;
+        stormuefi.*) newer=1 ;;
     esac
 done
 if [ -z "$pallet" ]; then
-    log "no stormuefi.pallet= on the command line (a loader older than stormuefi 0.8.0, which does not count boots): nothing to mark"
+    len=$($bb wc -c < "$CMDLINE" | $bb tr -d ' ')
+    # 54 bytes are `stormuefi.pallet=<GUID>` and its space: a line within that
+    # of 2047 could not have taken it.
+    if [ -n "$newer" ] || [ "${len:-0}" -ge 1990 ]; then
+        log "ERROR: no stormuefi.pallet= on a ${len}-byte command line$( [ -n "$newer" ] && echo ' from a stormuefi that writes its own words'): the loader left its identity out for length (stormuefi >= 0.8.1) and still counts this pallet's boots, so it cannot be marked and will run out of tries (stormcos#381)"
+    else
+        log "no stormuefi.pallet= on the command line (a loader older than stormuefi 0.8.0, which does not count boots): nothing to mark"
+    fi
     finish 0
 fi
 

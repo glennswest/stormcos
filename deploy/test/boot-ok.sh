@@ -89,6 +89,16 @@ grep -q 'nothing to mark' <<< "$OUT" || fail "no stormuefi.pallet: not said"
 [ "$(posts)" = 0 ] || fail "no stormuefi.pallet: it POSTed"
 [ ! -s "$WORK/requests" ] || fail "no stormuefi.pallet: it asked the engine anything at all"
 
+# stormuefi >= 0.8.1 drops its own words from a line they would overflow and
+# still counts (#381): said as an error, never "nothing to mark".
+run "pallet left out for length" "console=ttyS0 root=/dev/ublkb0 rw $(printf 'x%.0s' $(seq 1995))"
+[ "$RC" = 0 ] || fail "dropped for length: want rc 0"
+grep -q 'ERROR: no stormuefi.pallet= on a 20[0-9][0-9]-byte command line' <<< "$OUT" || fail "dropped for length: not said as an error: $OUT"
+! grep -q 'nothing to mark' <<< "$OUT" || fail "dropped for length: called harmless"
+[ "$(posts)" = 0 ] || fail "dropped for length: it POSTed"
+run "pallet left out, newer loader" "console=ttyS0 root=/dev/ublkb0 rw stormuefi.version=0.11.0 stormuefi.disk=$GUID"
+grep -q 'ERROR: no stormuefi.pallet=.*from a stormuefi that writes its own words' <<< "$OUT" || fail "newer loader without pallet: not said as an error: $OUT"
+
 echo 200 > "$WORK/mode"
 run "marked" "$CMD"
 [ "$RC" = 0 ] || fail "200: want rc 0"
@@ -124,4 +134,4 @@ run "refused" "$CMD"
 grep -q 'could not mark' <<< "$OUT" || fail "401: not said"
 [ ! -e "$WORK/run/boot-ok.$GUID" ] || fail "401: left a marker, so it would never retry"
 
-echo "PASS: boot-ok (6 cases)"
+echo "PASS: boot-ok (8 cases)"

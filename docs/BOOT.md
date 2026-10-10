@@ -82,8 +82,12 @@ The stormpump golden's `boot-ok` unit (`boot.d/90-boot-ok`, script
 `POST /api/v1/pallets/<GUID>/successful` with the engine's token.
 
 - An older loader puts no GUID on the command line, and doesn't count either:
-  nothing to mark. (stormuefi ≥ 0.8.1 also leaves the GUID off a line too near
-  2047 bytes, and still counts: the cilium line is 2034, #381.)
+  nothing to mark.
+- stormuefi ≥ 0.8.1 also leaves its own words off a line they would overflow,
+  **and still counts** (stormuefi#22): no GUID with another `stormuefi.*` word
+  present, or on a line of 1,990 bytes or more, is logged as an **ERROR**,
+  because that pallet will run out of tries (#381). The line is 169 bytes since
+  #259, and `cmdline-fits.sh` keeps 140 bytes free for all of stormuefi's words.
 - A 404 means the pallet is on no drive this node's engine holds. That is a
   network boot from a fresh clone, whose tries start again at every claim:
   nothing to mark.

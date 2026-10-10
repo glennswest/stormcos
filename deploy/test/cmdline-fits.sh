@@ -9,7 +9,7 @@
 # nothing was mounted and no workload started. So:
 #
 #   1. each edition's line, as compose writes it, is within the limit with
-#      room for stormuefi's 106 bytes, carries no rd.stormblock.mount= (the
+#      room for stormuefi's 140 bytes, carries no rd.stormblock.mount= (the
 #      list is image.toml's [mounts] since #259), and compose's own guard
 #      refuses one byte more;
 #   2. every [mounts] path is /p/, /d/ or /l/ (the stormpump root links
@@ -35,7 +35,11 @@ def ok(m): print(f"   [ok] {m}")
 def bad(m):
     global fails; fails += 1; print(f"   [FAIL] {m}")
 
-STORMUEFI = 106   # what stormuefi >= 0.8 appends (#130, #220)
+# What stormuefi >= 0.8 appends when there is room: stormuefi.pallet= and
+# stormuefi.disk= (two GUIDs, 106 bytes), stormuefi.version= (#21) and the SPCR
+# console= (0.9.0). Past that it drops its own words and still counts the boot,
+# so boot-ok cannot mark it (#381): keep room for all of them.
+STORMUEFI = 140
 for ed in ("cilium", "flowsdn"):
     line = cr.cmdline_for(raw, spec, ed)
     try:
