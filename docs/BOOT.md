@@ -489,12 +489,13 @@ stormpump's layout (stormpump#81, #87): **tty1–tty4** screens, **tty7** the
 kernel and service log, **tty8** stormpanel; tty5 and tty6 are for desktops
 later (#228). On tty1–tty4 the fedora container runs `console-vt` (owner,
 2026-10-09: (A)):
-- **by default** each shows the node's banner, which PID 1 keeps in
-  `/run/stormpump/issue` (hostname, release, links and addresses, the console
-  URL), redrawn when it changes, and "No console login on this screen: use the
-  console at :9094, or sc." Nobody logs in here; no new secret.
-- **with `stormcos.console=shell`** on the command line (break-glass), each
-  runs the same autologin root shell the serial console gets.
+- each shows the node's banner, which PID 1 keeps in `/run/stormpump/issue`
+  (hostname, release, links and addresses, the console URL), redrawn when it
+  changes, and "No console login on this screen: use the console at :9094, or
+  sc." Nobody logs in here; no new secret.
+- **banner only**: a shell on a VGA console is an engineering/debug capability,
+  for the tainted debug mode (stormcluster#44) and read from the node's kept
+  config, never from the kernel command line (#456): #513.
 
 ## The root: read-only is the aim (#470); read-write for now (#500)
 

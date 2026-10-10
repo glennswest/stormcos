@@ -2552,8 +2552,8 @@ spec    fedora
   # Kept, because it costs nothing and it is what proved the console sound:
   #   /usr/local/bin/console-probe
 start   fedora
-# The VGA console's screens tty1-tty4 (#218): the banner from PID 1, or with
-# stormcos.console=shell the break-glass shell, as on the serial console.
+# The VGA console's screens tty1-tty4 (#218): the banner from PID 1, banner
+# only (a shell there is the debug mode's, #513).
 volume  spissue /run/stormpump
 spec    console-tty1
   domain    container
@@ -3652,37 +3652,18 @@ SSHD
 echo "  ssh:         $(grep -c . "$SSH_KEYS") key(s) from $SSH_KEYS"
 
 # The screens on the VGA console, tty1-tty4 (#218, stormpump#81/#87; owner
-# 2026-10-09: (A)). By default each shows the node's banner, which PID 1 keeps
-# in /run/stormpump/issue (hostname, release, links and addresses, the console
+# 2026-10-09: (A)). Each shows the node's banner, which PID 1 keeps in
+# /run/stormpump/issue (hostname, release, links and addresses, the console
 # URL), redrawn when it changes, and says how to get in; nobody types here.
-# With stormcos.console=shell on the command line (break-glass) each runs the
-# same autologin root shell the serial console gets. No new secret, nothing new
-# to attack. One per VT, `tty ttyN` in boot.d 20-fedora.
+# **Banner only**: a shell on a VGA console is an engineering/debug capability,
+# gated by the tainted debug mode (stormcluster#44) and read from the node's
+# kept config, never a kernel command-line flag (#456): #513. One per VT,
+# `tty ttyN` in boot.d 20-fedora.
 cat > "$MNT/usr/local/bin/console-vt" << 'VT'
 #!/bin/bash
 # The paths are variables so deploy/test/console-vt.sh can run it.
 tty="${1:?usage: console-vt ttyN}"
-cmdline="${CONSOLE_VT_CMDLINE:-/proc/cmdline}"
 issue="${CONSOLE_VT_ISSUE:-/run/stormpump-host/issue}"
-agetty="${CONSOLE_VT_AGETTY:-/sbin/agetty}"
-case " $(cat "$cmdline" 2>/dev/null) " in
-    *" stormcos.console=shell "*)
-        # The serial console's loop: agetty is replaced by the shell, so a
-        # logout ends it and the loop starts another, backing off if it will
-        # not stay up.
-        backoff=0
-        while :; do
-            start=$(cut -d. -f1 /proc/uptime)
-            "$agetty" --noclear --autologin root \
-                --login-program /bin/bash --login-options -l "$tty" linux
-            [ -n "${CONSOLE_VT_ONCE:-}" ] && exit 0
-            if [ $(( $(cut -d. -f1 /proc/uptime) - start )) -lt 2 ]; then
-                backoff=$(( backoff < 30 ? backoff + 5 : 30 )); sleep "$backoff"
-            else
-                backoff=0; sleep 0.2
-            fi
-        done ;;
-esac
 last=
 while :; do
     cur=$(cat "$issue" 2>/dev/null)

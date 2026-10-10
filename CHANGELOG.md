@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-10
+- **fix:** the VGA console's tty1–tty4 are banner only (#218, master): no `stormcos.console=shell` shell there, since a console shell belongs to the tainted debug mode (stormcluster#44) and config is never on the command line (#456); the gate, for the serial console too, is #513
 - **feat:** the VGA console's tty1–tty4 (#218, owner (A)): `console-vt` in the fedora golden shows PID 1's banner (`/run/stormpump/issue`, redrawn on change) and "no console login; use the console at :9094, or sc", or with `stormcos.console=shell` the serial console's autologin shell; four `console-ttyN` specs (`tty ttyN`) in boot.d 20-fedora; deploy/test/console-vt.sh + stage check; BOOT.md
 - **chore:** `.github/workflows/ci.yml` removed (#126): nothing builds on GitHub (Actions disabled since 2026-09-27); builds and tests are `sc-build`, goldens `stormcentral component build/stage`
 - **refactor:** the standard CNI plugins live in the cni-bin golden itself, not a separate `cni-plugins` member copied at boot (#495, master): one traced volume for every CNI binary, cloned from the release by each install; the boot task and member are gone; stage check on cni-bin
