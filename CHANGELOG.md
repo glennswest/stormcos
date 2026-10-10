@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-09
+- **fix:** stormraid's host-task wrapper read the hostname with `cat`, which the host root does not have (12.09: exit 127); it uses the shell's `read` now, and the stage check refuses external tools in it (#293)
 - **feat:** stormupdate, the cluster updater, on every node (#208, stormupdate#1): image members stormupdate/-data/-logs with mounts, a 40-services unit (release ro, tier-0 ro, engine token ro, `/run/stormpump/requests` for ordered reboots, `/p` rshared for test goldens, `/dev`), started everywhere; 99-stormupdate.yaml (SA, its CRD and RBAC verbatim, a storage.storm.io releases role for the engine's release verbs); its token minted into tier-0; registry goldens/placement and kube token; storage-rbac names the updater; stage checks; README/BOOT/CLUSTER
 - **fix:** 12.08 regressions from #470 (#500): the command line is `rw` again (flowsdn's install-cni and Cilium write `/etc/cni/net.d`, flowsdn makes `/var/lib/flowsdn`, on the host root), and the stormpump golden makes only the required mount points: an empty optional `/p/cilium` on a flowsdn node resolved the apiserver's links and deployed Cilium there; stage check; BOOT.md
 - **feat:** stormraid runs on every node as the RaidSet controller (#293, stormraid#8): image member `stormraid` (`/p/stormraid`), boot.d `60-stormraid` host task, `deploy/node/stormraid.sh` (`daemon --kube`, node name from the kernel, loopback apiserver with its tier-0 token, `/sys/block` scan, no `--recovery`; needs stormraid >= v0.20.1); stage check

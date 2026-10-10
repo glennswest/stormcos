@@ -396,6 +396,11 @@ PY
     done
     ! grep -v '^ *#' <<< "$sr" | grep -qE -- '--scan|--recovery' || fail "stormraid: --scan or --recovery in its script (#293)"
     sh -n "$OUT/stormpump/usr/libexec/stormcos/stormraid" || fail "stormraid: its script does not parse"
+    # The host root has no applet links (12.09: `cat: not found`, exit 127):
+    # the script runs on shell builtins and stormraid only.
+    for t in cat sed awk grep tr cut head tail; do
+        ! grep -v '^ *#' <<< "$sr" | grep -qE "(^|[^a-z/-])$t( |$)" || fail "stormraid: its script calls '$t', which the host root does not have (#293)"
+    done
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx 'stormraid:/p/stormraid' || fail "stormraid: not in the mount list (#293)"
     echo "   stormraid: host task on every node, sysfs scan, node name from the kernel, its own token"
     # stormupdate on every node (#208): its unit with the reboot requests, /p

@@ -21,8 +21,11 @@
 #   and the controller connects when it can (every 5 s).
 # - **Health:** http://127.0.0.1:9470/health ("ok N sets", or a 503 naming a
 #   set that lost more drives than its parity).
+#
+# The host root has busybox but no applet links (no `cat`, 12.09, #293), so
+# this uses only the shell itself: `read` is a builtin.
 set -eu
-NODE="$(cat /proc/sys/kernel/hostname)"
+read -r NODE < /proc/sys/kernel/hostname
 exec /pallets/stormraid/bin/stormraid daemon --kube \
     --node "$NODE" \
     --kube-apiserver https://127.0.0.1:6443 \
