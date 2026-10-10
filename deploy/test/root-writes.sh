@@ -17,7 +17,10 @@
 #   3. every boot.d `volume` on a host path that a unit mounts without `ro`
 #      is on such a place too (the staged stormpump's boot.d, when given),
 #      except the kubelet's /hostroot (it creates nothing on the root once
-#      every hostPath it is asked for exists; 2. makes sure they do).
+#      every hostPath it is asked for exists; 2. makes sure they do) and
+#      stormupdate's /p (it mounts over the pallets' mount points, #208).
+#
+# /pallets, /data and /logs are the root's links to /p, /d and /l.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 BOOTD="${1:-}" FLOWSDN_MANIFESTS="${2:-}" python3 - << 'PY'
@@ -42,8 +45,17 @@ WRITABLE = ["/run", "/var/run", "/sys", "/proc", "/dev"] + mounts
 # modules volume, ro), and Cilium's reads of /proc/sys (it writes sysctls
 # through /proc, which is writable anyway).
 READ_ONLY = ["/lib/modules"]
-def under(p, roots):
+# The root's links (cmdline-fits checks them): /pallets, /data and /logs are
+# /p, /d and /l, where the [mounts] volumes are.
+LINK = {"/pallets": "/p", "/data": "/d", "/logs": "/l"}
+def resolve(p):
     p = os.path.normpath(p)
+    for a, b in LINK.items():
+        if p == a or p.startswith(a + "/"):
+            return b + p[len(a):]
+    return p
+def under(p, roots):
+    p = resolve(p)
     return any(p == r or p.startswith(r.rstrip("/") + "/") for r in roots)
 
 files = sorted(glob.glob("deploy/manifests/*.yaml") + glob.glob("deploy/manifests/network-*/*.yaml"))
@@ -78,7 +90,10 @@ if bootd:
     checked, before = 0, fails
     for v in sorted(rw):
         p = vols.get(v)
-        if p is None or v == "hostroot":
+        # The kubelet's /hostroot, and stormupdate's /p (rshared): it mounts
+        # test goldens over the pallets' mount points there (#92, #208),
+        # which writes nothing to the root.
+        if p is None or v == "hostroot" or resolve(p) == "/p":
             continue
         checked += 1
         if not under(p, WRITABLE):
