@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #143 (P1): cadvisor TLS + auth — waiting on the owner
+
+- Route gone (f1e11c9); stormcentral#431 (health_scheme) and cadvisor#4 closed. cadvisor's auth is a static token file, but
+  the apiserver scrapes every node (rustkube#89 --cadvisor-*), the test Job (cadvisor#19) and routes are off-node. Asked:
+  (A) TokenReview+SAR in cadvisor, SA tokens (rec., #241's rule) / (B) per-node token / (C) cluster-wide token. Nothing built.
+
 ### 2026-10-10 — #218 (P3): tty1–tty4, owner chose (A)
 
 - console-vt (fedora golden): banner from /run/stormpump/issue + "use :9094 or sc"; break-glass = serial's autologin shell.
