@@ -40,7 +40,7 @@ NAME="ssh-keys-$NODE"
 fingerprints() {
     [ -s "$1" ] || return 0
     ssh-keygen -lf "$1" 2>/dev/null | awk '{
-        fp = $2; type = $NF; $1 = ""; $2 = ""; $NF = ""
+        fp = $2; type = $NF; gsub(/[()]/, "", type); $1 = ""; $2 = ""; $NF = ""
         sub(/^ +/, ""); sub(/ +$/, "")
         if ($0 == "") print fp, type; else print fp, type, $0 }'
 }
