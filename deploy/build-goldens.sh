@@ -3602,6 +3602,10 @@ fi
 # whatever Fedora's repositories hold when it is built: this golden is rebuilt
 # when one of these changes, and reused otherwise.
 GOLDEN_KEY="fedora $FEDORA_RELEASE packages $(printf '%s' "$FEDORA_PACKAGES" | tr -s ' \n' ' ' | sha256sum | cut -c1-16) keys $(sha256sum < "$SSH_KEYS" | cut -c1-16)@$(recipe_at $LINENO)"
+# fedora (below) is a clone of this; its key names this one's, so a new
+# fedora-base (a package, a key, a console script) is a new fedora too (#218:
+# console-vt was in a new fedora-base and fedora came back "unchanged").
+FEDORA_BASE_KEY="$GOLDEN_KEY"
 if ! golden_unchanged fedora-base "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden fedora-base 384M ro)
 # The host's dnf, its own state kept off the host: cache and persistdir on the
@@ -4034,7 +4038,9 @@ echo "== fedora — fedora-base plus the platform's CLIs =="
 [ -n "$STAGE_DIR" ] && [ -n "$STAGE_IN" ] || {
     echo "   fedora is a clone of fedora-base plus the CLI goldens, which only the" >&2
     echo "   platform provides (stormcentral: stage fedora)" >&2; exit 1; }
-FEDORA_KEY="base clone"
+# Which fedora-base it clones, by that recipe's hash (recipe_at the line that
+# sets FEDORA_BASE_KEY): known whether or not fedora-base is in this run.
+FEDORA_KEY="base clone of $(recipe_at "$(grep -n '^FEDORA_BASE_KEY=' "$0" | cut -d: -f1)")"
 for tool in $FEDORA_CLIS; do
     bin="$STAGE_IN/${tool#*:}"
     [ -x "$bin" ] || { echo "   fedora: no ${tool%%:*} at $bin" >&2; exit 1; }

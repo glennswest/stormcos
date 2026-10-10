@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-10
+- **fix:** the fedora golden's key names the fedora-base recipe it clones: a change in fedora-base (#218's console-vt) left fedora "unchanged", so golden-fedora-97cea6f80bae never carried console-vt
 - **fix:** the VGA console's tty1–tty4 are banner only (#218, master): no `stormcos.console=shell` shell there, since a console shell belongs to the tainted debug mode (stormcluster#44) and config is never on the command line (#456); the gate, for the serial console too, is #513
 - **feat:** the VGA console's tty1–tty4 (#218, owner (A)): `console-vt` in the fedora golden shows PID 1's banner (`/run/stormpump/issue`, redrawn on change) and "no console login; use the console at :9094, or sc", or with `stormcos.console=shell` the serial console's autologin shell; four `console-ttyN` specs (`tty ttyN`) in boot.d 20-fedora; deploy/test/console-vt.sh + stage check; BOOT.md
 - **chore:** `.github/workflows/ci.yml` removed (#126): nothing builds on GitHub (Actions disabled since 2026-09-27); builds and tests are `sc-build`, goldens `stormcentral component build/stage`
