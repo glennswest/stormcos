@@ -1282,14 +1282,7 @@ for comp in controller-manager scheduler; do
             || fail "$comp: no --tls-cert-file/--tls-private-key-file (#384)"
         "$OUT/rustkube-$comp/usr/bin/kube-$comp" --help 2>&1 | grep -q -- '--tls-cert-file' \
             || fail "$comp: this kube-$comp has no --tls-cert-file (rustkube#90, #384)"
-        # Liveness on its own /healthz (#78): 10257 and 10259, as rustkube serves them.
         case "$comp" in controller-manager) h=10257 ;; scheduler) h=10259 ;; esac
-        CFG="$cfg" python3 - "$h" << 'PY' || fail "$comp: no liveness probe on :$h/healthz (#78)"
-import os, sys, tomllib
-c = tomllib.loads(os.environ["CFG"])
-l = c["process"][0].get("liveness", {})
-assert l.get("type") == "http" and l.get("url") == f"https://127.0.0.1:{sys.argv[1]}/healthz", l
-PY
         # And the golden's own binary answers there: started in a network
         # namespace of its own (no port clash on a shared build box) against
         # an apiserver that is not there, which it waits for while serving.
@@ -1340,17 +1333,18 @@ print(f"   {proc}: {flag} " + (f"from env_default {var}={p['env_default'][var]}"
 PY
     esac
 done
-# One missed probe is not a dead process (#300): stormd's default threshold is
-# 1, and on a slow boot it killed a fastetcd still opening its store, and the
-# apiserver after it. Every liveness probe on the boot path allows three.
-for g in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; do
+# No stormd liveness on the control plane (owner, #523): Kubernetes' job, and
+# stormd has ignored the old table since stormd#48. These are stormd processes
+# in PID 1's containers, not kubelet pods, so no probe may kill a fastetcd that
+# is still opening a large store. ready_probe stays: it only holds dependents.
+for g in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
     case " $ONLY " in *" $g "*)
-        CFG="$(golden_cat "$g" ./etc/stormd/config.toml)" python3 - "$g" << 'PY' || fail "$g: a liveness probe kills on fewer than 3 misses (#300)"
+        CFG="$(golden_cat "$g" ./etc/stormd/config.toml)" python3 - "$g" << 'PY' || fail "$g: a stormd liveness probe on the control plane (#523)"
 import os, sys, tomllib
-probes = [p["liveness"] for p in tomllib.loads(os.environ["CFG"])["process"] if "liveness" in p]
-assert probes, "no liveness probe"
-assert all(p.get("failure_threshold", 1) >= 3 for p in probes), probes
-print(f"   {sys.argv[1]}: {len(probes)} liveness probe(s), failure_threshold >= 3")
+procs = tomllib.loads(os.environ["CFG"])["process"]
+bad = [p["name"] for p in procs if "liveness" in p or "liveness_probe" in p or "livenessProbe" in p]
+assert not bad, bad
+print(f"   {sys.argv[1]}: no stormd liveness ({len(procs)} processes)")
 PY
     esac
 done

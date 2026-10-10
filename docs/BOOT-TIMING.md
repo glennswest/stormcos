@@ -172,7 +172,12 @@ onto the same HDD the boot read from (stormblock#278). Every unit waited on
 I/O, and fastetcd was not listening when its first liveness probe ran. stormd's
 default `failure_threshold` is 1, so one miss killed it, and the apiserver's
 probe then failed against the missing datastore. Every liveness probe in the
-goldens now allows three misses (stage-build checks it).
+goldens then allowed three misses. **Since #523 there is none** (owner,
+2026-10-10: "liveness should be done by kubernetes; liveness from stormd is
+obsolete"): stormd ignores the old table (stormd#48), the control plane runs as
+stormd processes in PID 1's containers rather than kubelet pods, and nothing
+kills fastetcd while it opens its store, however long that takes. stage-build
+checks that no control-plane golden has one.
 
 **Reading SOL arrival times:** the engine and every unit log to ttyS0 at
 115200 baud, and the console fell up to 8 s behind the node on the reboot.

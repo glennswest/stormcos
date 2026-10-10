@@ -111,6 +111,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #523 (P0, owner): liveness is Kubernetes', not stormd's
+
+- Found: stormd retired [process.liveness] (stormd#48: parsed, logged, never acted on); the stormd input golden-stormd-845a567e9315
+  (c495fd9) has it, so nothing kills fastetcd that way today. The control plane runs as stormd processes in PID 1's containers,
+  not kubelet pods (their pods are PID 1's asset mirror), so no kubelet probe can apply. ready_probe gates dependents only, kills
+  nothing. Doing: drop the 4 [process.liveness] blocks (fastetcd, apiserver, cm/scheduler, service_golden), stage check that no
+  control-plane golden has liveness/liveness_probe; docs (BOOT-TIMING, README). Live: large-DB reboot = master's install.
+
 ### 2026-10-10 — #521 (P0, owner): ssh keys reach every node
 
 - Found: (1) baked keys = stormcentral [build] node_ssh_keys via SSH_PUBKEY_FILE into fedora-base /root/.ssh — ok; (2) stormpump

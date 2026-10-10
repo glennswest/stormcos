@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-10
+- **fix:** #523 no stormd liveness anywhere in the goldens (owner: liveness is Kubernetes'): the four `[process.liveness]` tables (fastetcd, apiserver, controller-manager/scheduler, the service stand-in) are gone. stormd ignored them since stormd#48, and the control plane runs as stormd processes, not kubelet pods, so nothing kills a fastetcd opening a large store. `ready_probe` stays (it only holds dependents). The stage check now fails on any stormd liveness on the control plane.
 - **feat:** #521 ssh keys on every node: sshd is a boot.d unit of its own (restarted by PID 1; console-login starts one only for an older stormpump), and `deploy/node/ssh-keys-report.sh` publishes each node's baked and install-config key fingerprints and sshd's state as ConfigMap kube-system/ssh-keys-<node> (98-ssh-keys.yaml, its own token). Stage checks and `deploy/test/ssh-keys-report.sh`. stormpump#151 (never drop a key silently) and stormcos_qa#66 (short check) filed at P0.
 - **test:** #483 closed: its bastion stage predates #269 (the profile is refused now); the rest passes at head.
 - **test:** #480 closed: a platform stage without its stormd input (stormcentral#549), not stormcos.

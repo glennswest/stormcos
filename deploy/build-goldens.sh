@@ -4398,7 +4398,7 @@ golden_from_registry() {
 # point, and there is no way to ask it anything from outside.
 #
 # stormd is a container init: it supervises the binary, restarts it on the
-# policy the config states, probes it for liveness, captures stdout and stderr
+# policy the config states, watches the APIs it declares, captures stdout and stderr
 # into a rotated file on a log volume, puts every line on the fleet's multicast
 # group, and serves a REST API and a web console on its own port. So the
 # component golden becomes *stormd plus one binary plus a config*, and every
@@ -5158,7 +5158,7 @@ fi   # wanted modules, gpu or misc
 #
 # The last two serve only /healthz and /metrics, over HTTPS on 0.0.0.0 with
 # their node-CA serving pairs, /metrics behind a bearer (rustkube#90, #384),
-# and are probed for liveness there (#78).
+# where stormd watches /healthz as their API (#458; liveness is Kubernetes', #523).
 # fastetcd is built from source like every other component of ours, at the
 # commit the build fetched: nothing is downloaded from a release (owner,
 # 2026-09-28). Its data golden (1G, below) is headroom on top of the
@@ -5487,28 +5487,13 @@ args = [
 on_failure = "restart"
 on_exit = "restart"
 
-# It answers on the client port or it is not a datastore. TCP, not HTTP
-# /livez: the client port is mutual TLS (#146) and stormd's HTTP probe presents
-# no client certificate, so an HTTP probe there would fail the handshake and
-# restart a healthy member. When fastetcd serves /livez and /readyz on its plain
-# metrics port (fastetcd#133) and they check something (fastetcd#69), this and
-# the apiserver's ready probe move to http://127.0.0.1:2381 (#192).
-#
-# Three misses, not stormd's default of one (#300). The first probe is 15 s
-# after the start, and on the Dell's reboot from its own disk (a flow-over
-# still moving extents onto the same HDD) fastetcd was still opening its
-# store then: one miss SIGKILLed it, the apiserver's own probe failed against
-# the missing datastore and was killed too, and the control plane came up
-# ~20 s later than it would have. A store that is really gone is still
-# restarted, 20 s later. Every liveness probe in this file says the same.
-[process.liveness]
-type = "tcp"
-port = 2379
-initial_delay_secs = 5
-failure_threshold = 3
+# No liveness here (owner 2026-10-10, #523): "liveness should be done by
+# kubernetes; liveness from stormd is obsolete". stormd has ignored the old
+# liveness table since stormd#48, and this runs as a stormd process in one of
+# PID 1's containers, not a kubelet pod, so nothing kills it for being slow to
+# answer: a large store takes as long to open as it takes.
 
-# API health (#458, stormd#49): liveness asks whether the port answers; this
-# asks whether the store does. /readyz runs etcd's checks (leader, alarms, a
+# API health (#458, stormd#49): whether the store answers. /readyz runs etcd's checks (leader, alarms, a
 # read; fastetcd#69) over the client port's mutual TLS, presenting the
 # apiserver's etcd client pair. Slow and stalled are logged and kept, never
 # acted on: restarting the datastore takes the cluster's store with it.
@@ -6371,15 +6356,11 @@ depends_on = ["stormcert-init", "stormcert-sa"]
 # boot is indistinguishable in the log from one that will never succeed.
 ready_probe = { type = "tcp", port = 2379, interval_secs = 1 }
 
-# The probe stays on loopback: it is asking whether the process on *this*
-# machine is alive, which is a different question from whether the cluster can
-# reach it, and a probe that fails when the network does would restart a
-# healthy apiserver during an outage.
-[process.liveness]
-type = "http"
-url = "https://127.0.0.1:6443/healthz"
-initial_delay_secs = 10
-failure_threshold = 3
+# No liveness here (owner 2026-10-10, #523): "liveness should be done by
+# kubernetes; liveness from stormd is obsolete". stormd has ignored the old
+# liveness table since stormd#48, and this runs as a stormd process in one of
+# PID 1's containers, not a kubelet pod, so nothing kills it for being slow to
+# answer: a large store takes as long to open as it takes.
 
 # API health (#458): /healthz answers while a read behind the store hangs.
 # This is a real read, through authentication, authorization and fastetcd,
@@ -6611,8 +6592,8 @@ STRICT
     fi
 
     # Each serves /healthz and /metrics on its upstream port, 10257 and 10259,
-    # HTTPS from a node-CA serving pair (#384), and is probed for liveness
-    # there (#78). They also get a ready
+    # HTTPS from a node-CA serving pair (#384), watched there as their API
+    # (#458; no stormd liveness, #523). They also get a ready
     # probe against the apiserver: starting before it is up means a leader
     # election against nothing.
     for comp in controller-manager scheduler; do
@@ -6664,15 +6645,11 @@ on_exit = "restart"
 # apiserver on this machine.
 ready_probe = { type = "http", url = "https://127.0.0.1:6443/healthz", interval_secs = 2 }
 
-# Its own /healthz, on loopback: is this process alive, not can the cluster
-# reach it. It answers whether or not this instance holds the lease, so a
-# standby is not restarted for being a standby. HTTPS since #384, as the
-# port is.
-[process.liveness]
-type = "http"
-url = "https://127.0.0.1:$health/healthz"
-initial_delay_secs = 10
-failure_threshold = 3
+# No liveness here (owner 2026-10-10, #523): "liveness should be done by
+# kubernetes; liveness from stormd is obsolete". stormd has ignored the old
+# liveness table since stormd#48, and this runs as a stormd process in one of
+# PID 1's containers, not a kubelet pod, so nothing kills it for being slow to
+# answer: a large store takes as long to open as it takes.
 
 # API health (#458): /healthz is the only API it serves (with /metrics).
 [[process.api]]
@@ -7358,13 +7335,8 @@ on_exit = "restart"
 # exits 78.
 no_restart_exit_codes = [78]
 
-# It answers on its port or it is not serving. HTTP rather than TCP, because
-# these are HTTP servers and an accepted connection is not an answer.
-[process.liveness]
-type = "http"
-url = "http://127.0.0.1:$port$health"
-initial_delay_secs = 5
-failure_threshold = 3
+# No liveness (#523): Kubernetes' job, not stormd's (ignored since stormd#48).
+# stormcentral's own service goldens follow (stormcentral#607).
 CONF
     golden_stormd "$name" "$size" "$stage" "$name@$(src_commit "$name")"
 }

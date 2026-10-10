@@ -75,7 +75,7 @@ ports and health paths of the service components are stormcentral's registry
 | stormcert (cluster tier) | 9098 | in the apiserver's image; TLS, its certificate naming the node's address (stormcert#9, #148) |
 | stormdrive | 9092 | `/api/v1/health` |
 | stormstorage | 9093 | `/api/v1/health` |
-| stormconsole | 9094 | liveness on `/healthz` (#102); reads stormcluster over TLS with its own pair (#294) |
+| stormconsole | 9094 | health on `/healthz` (#102; no stormd liveness, #523); reads stormcluster over TLS with its own pair (#294) |
 | stormvm | 127.0.0.1:9095 | `/healthz`; loopback only (the console and the kubelet call it on the node) |
 | cadvisor | 9096 | `/healthz` |
 | stormipmi | 9097 | optional; on more than one node, one leads by a Lease (stormipmi#3) |
