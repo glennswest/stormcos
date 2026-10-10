@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #495 (P2): standard CNI plugins for NADs
+
+- cni-plugins member (upstream v1.9.1 static tgz pinned, members/cni-plugins.sh), golden 128M ro at /p/cni-plugins, boot.d
+  15-cni-plugins copies into /opt/cni/bin every boot, image.toml + mount, registered special. Doing: VM stage cni-plugins +
+  stormpump; goldens; close on a fresh install with the 8 plugins in /opt/cni/bin.
+
 ### 2026-10-10 — #364 (P2): minismbd in the image
 
 - Members + mounts, unit (/var/lib/minismbd on its data), start roles=sno (every SNO is the bastion, #269), stage check, docs.

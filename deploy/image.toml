@@ -198,6 +198,10 @@ members = [
   # boot, so it is derived from the image and belongs with the image. Every
   # blank that is **not** derived from the image is in `data1` instead.
   { name = "cni-bin", role = "data", kind = "raw", file = "build/goldens/cni-bin.img" },
+  # The standard CNI plugins (bridge, macvlan, ipvlan, vlan, host-local, static,
+  # dhcp, tuning, …), upstream's static release as pinned (#495), read-only;
+  # boot.d copies them into cni-bin every boot.
+  { name = "cni-plugins", role = "service", kind = "raw", file = "build/goldens/cni-plugins.img" },
   # Container logs at /var/log/pods, off the root (#231). Per boot, like -logs.
   { name = "pod-logs", role = "logs", kind = "raw", file = "build/goldens/pod-logs.img" },
   # The node's web services. stormdrive starts at boot on every profile — a
@@ -609,6 +613,10 @@ tier = "hot"
   from = "pallet:system1/cni-bin"
 
   [[slab.golden]]
+  name = "cni-plugins"
+  from = "pallet:system1/cni-plugins"
+
+  [[slab.golden]]
   name = "pod-logs"
   from = "pallet:system1/pod-logs"
 
@@ -843,6 +851,7 @@ list = [
   "hubble-relay:/p/hubble-relay",
   "coredns:/p/coredns",
   "cni-bin:/opt/cni/bin",
+  "cni-plugins:/p/cni-plugins",
   "kubelet-data:/var/lib/kubelet",
   "pod-logs:/var/log/pods",
   "stormcert-data:/d/stormcert",

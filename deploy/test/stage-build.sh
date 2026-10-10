@@ -413,6 +413,15 @@ PY
         grep -qx 'start   stormupdate' <<< "$svc" || fail "stormupdate: not started on every node (#208)"
         echo "   stormupdate: started on every node; reboot requests, /p rshared, tier-0, engine token"
     fi
+    # The standard CNI plugins copied into /opt/cni/bin every boot (#495), with
+    # only the shell and `busybox <applet>` (no applet links on the host root).
+    golden_cat stormpump ./etc/stormpump/boot.d/15-cni-plugins | grep -qx 'start   cni-plugins' || fail "cni-plugins: no boot task (#495)"
+    cp_sh=$(golden_cat stormpump ./usr/libexec/stormcos/cni-plugins)
+    for t in cat cp mv chmod sed awk grep sleep; do
+        ! grep -v '^ *#' <<< "$cp_sh" | grep -qE "(^|[;&|( ]) *$t( |$)" || fail "cni-plugins: its script calls '$t' without \$bb (#495)"
+    done
+    golden_cat stormpump ./etc/stormblock/mounts | grep -qx 'cni-plugins:/p/cni-plugins' || fail "cni-plugins: not in the mount list (#495)"
+    echo "   cni-plugins: boot task copies /pallets/cni-plugins/bin into /opt/cni/bin"
     # minismbd beside stormipmi on every SNO (#364), its state on its data.
     if ! case " $absent " in *" minismbd "*) true ;; *) false ;; esac && [ "$PROFILE" = sno ]; then
         grep -qE '^start +minismbd +roles=sno$' <<< "$svc" || fail "minismbd: not started on every SNO (#364)"
@@ -638,6 +647,17 @@ case " $ONLY " in *" irondirectory "*)
     else
         echo "   irondirectory: no ldapwhoami/kinit on this box; test/golden-e2e.sh not run"
     fi
+esac
+case " $ONLY " in *" cni-plugins "*)
+    # Upstream's static plugins as pinned (#495, #447): the ones a NAD names, all
+    # static, the provenance inside the golden.
+    for b in bridge macvlan ipvlan vlan host-local static dhcp tuning; do
+        f="$OUT/cni-plugins/bin/$b"
+        [ -x "$f" ] || fail "cni-plugins: no bin/$b (#495)"
+        ! file "$f" | grep -q 'dynamically linked' || fail "cni-plugins: bin/$b is dynamically linked (#495)"
+    done
+    grep -q '^cni-plugins@adc3e6b5b581638afbd194cf2e9319ecbb0151a1 (v1.9.1, ' "$OUT/cni-plugins/PROVENANCE" || fail "cni-plugins: PROVENANCE is not the pin (#495)"
+    echo "   cni-plugins: $(ls "$OUT/cni-plugins/bin" | wc -l) static plugins, v1.9.1 as pinned"
 esac
 case " $ONLY " in *" fastetcd "*)
     # Metrics readable off the node (#242): the golden's own argv, run in a

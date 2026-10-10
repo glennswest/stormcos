@@ -2157,6 +2157,16 @@ spec    stormpanel
   argv      /pallets/stormpanel/bin/stormpanel
 start   stormpanel
 UNIT
+# The standard CNI plugins into /opt/cni/bin, every boot (#495): a host task
+# from the cni-plugins golden. deploy/node/cni-plugins.sh says why.
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/cni-plugins.sh" "$MNT/usr/libexec/stormcos/cni-plugins"
+cat > "$MNT/etc/stormpump/boot.d/15-cni-plugins" << 'UNIT'
+spec    cni-plugins
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/cni-plugins
+start   cni-plugins
+UNIT
+
 # stormraid, the RaidSet controller, on every node (#293, stormraid#8): a host
 # task from the stormraid golden (/pallets/stormraid). The script says what it
 # runs and why: deploy/node/stormraid.sh. Needs stormraid >= v0.20.1.
@@ -5292,6 +5302,43 @@ else
 fi
 rm -rf "$CHV_OUT"
 fi   # wanted cloud-hypervisor
+
+# The standard CNI plugins (#495, rustkube-node#233): bridge, macvlan, ipvlan,
+# vlan, host-local, static, dhcp, tuning and the rest, for a pod's
+# NetworkAttachmentDefinitions (#249). Upstream's static release as pinned
+# (deploy/upstream-pins.txt), not built here (#447); members/cni-plugins.sh
+# refuses any other sha256 and any dynamically linked plugin. Read-only, at
+# /pallets/cni-plugins; boot.d 15-cni-plugins copies them into /opt/cni/bin
+# (the writable cni-bin volume) every boot.
+if wanted cni-plugins; then
+echo "== cni-plugins — the standard CNI plugins, upstream's release as pinned =="
+CNIP_OUT=$(mktemp -d)
+if "$(dirname "$0")/members/cni-plugins.sh" "$CNIP_OUT" "$ASSET_CACHE"; then
+CNIP_PROV=$(cat "$CNIP_OUT/.provenance")
+GOLDEN_KEY="cnip $(cd "$CNIP_OUT" && sha256sum bin/* | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
+if ! golden_unchanged cni-plugins "$GOLDEN_KEY"; then
+    CNIP_MNT=$(mkfs_golden cni-plugins 128M ro)
+    mkdir -p "$CNIP_MNT/bin"
+    cp "$CNIP_OUT"/bin/* "$CNIP_MNT/bin/"
+    chmod 755 "$CNIP_MNT"/bin/*
+    cp "$CNIP_OUT/LICENSE" "$CNIP_MNT/LICENSE"
+    cp "$CNIP_OUT/.provenance" "$CNIP_MNT/PROVENANCE"
+    for p in "$CNIP_MNT"/bin/*; do
+        record_asset binary "cni-${p##*/}" "$p" "$CNIP_PROV"
+    done
+    seal "$CNIP_MNT"
+    golden_source cni-plugins "$CNIP_PROV"
+    read -r _ _cniptag _cnipcommit _cnipurl _cnipsha _ <<< "$(awk '!/^#/ && $1 == "cni-plugins"' "$(dirname "$0")/upstream-pins.txt")"
+    golden_origin cni-plugins upstream "project=containernetworking/plugins;tag=$_cniptag;commit=$_cnipcommit;url=$_cnipurl;sha256=$_cnipsha"
+stamp_golden cni-plugins "$GOLDEN_KEY" "$CNIP_PROV"
+report cni-plugins
+fi
+else
+    echo "   MISSING: cni-plugins as pinned — NetworkAttachmentDefinitions will fail"
+    drop_stale_golden cni-plugins
+fi
+rm -rf "$CNIP_OUT"
+fi   # wanted cni-plugins
 
 # Every golden built inside this block is named here (deploy/test/only-guards.sh,
 # #216): one that is not is skipped when ONLY names it alone.

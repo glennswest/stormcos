@@ -213,6 +213,10 @@ gate reads, `source <TAB> <golden> <TAB> fedora|upstream|ours <TAB> k=v;…`
   takes the static asset pinned in `deploy/upstream-pins.txt` (tag, the tag's
   commit, URL, sha256) and refuses any other bytes; the same line rides in the
   golden as `PROVENANCE`.
+  **cni-plugins** (#495), `deploy/members/cni-plugins.sh`, the same way for
+  containernetworking/plugins' static tarball (it also refuses a dynamically
+  linked plugin); boot.d `15-cni-plugins` copies them into `/opt/cni/bin`
+  every boot, for NetworkAttachmentDefinitions.
 - **Fedora packages:** qemu, copied from the build VM's Fedora release (the
   kernel's). `deploy/members/qemu-provenance.sh` maps every file to its signed
   package, refuses an unowned file, and records one row per package (release,
