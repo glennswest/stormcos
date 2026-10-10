@@ -388,7 +388,7 @@ PY
     for want in '/pallets/stormraid/bin/stormraid daemon --kube' '--kube-token-file /data/stormcert/stormraid.token' '--kube-ca /data/stormcert/ca.crt' '/proc/sys/kernel/hostname'; do
         grep -qF -- "$want" <<< "$sr" || fail "stormraid: its script lacks '$want' (#293)"
     done
-    ! grep -qE -- '--scan|--recovery' <<< "$sr" || fail "stormraid: --scan or --recovery in its script (#293)"
+    ! grep -v '^ *#' <<< "$sr" | grep -qE -- '--scan|--recovery' || fail "stormraid: --scan or --recovery in its script (#293)"
     sh -n "$OUT/stormpump/usr/libexec/stormcos/stormraid" || fail "stormraid: its script does not parse"
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx 'stormraid:/p/stormraid' || fail "stormraid: not in the mount list (#293)"
     echo "   stormraid: host task on every node, sysfs scan, node name from the kernel, its own token"
