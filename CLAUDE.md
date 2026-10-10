@@ -120,8 +120,10 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   made, links via /pallets/cilium/usr/.. and /pallets/flowsdn/manifests/.., cmdline ro, deploy/test/root-writes.sh (+ stage).
   1st VM run: the check missed the /data,/logs,/pallets links (5bde0a8). stormcos_qa#60 P0 proposed. Doing: VM run (tmp/sc470b.log)
   both flavors; then stage stormpump, apiserver, cni-netd, flowsdn-state → master as one set (+ initramfs >= 9765d1e).
+  **10-10:** VM PASS at faca537 (both flavors; 2nd run's own assertion fixed); goldens stormpump/apiserver/cni-netd/flowsdn-state
+  -8bc3fdde212b (+ fedora-base 54308f1d40ab, fedora 2ae92ec573dc, initramfs >= 9765d1e); `shipped`; master told. Closes on install.
 - #510 (build failure, my #495 run at a765f7e: over-broad check, fixed a662f6a; check gone in 3ca1af8): same VM run verifies
-  ONLY=cni-bin at head; close on PASS.
+  ONLY=cni-bin at head; **closed 10-10** (PASS at faca537).
 
 ### 2026-10-10 — #143 (P1): cadvisor TLS + auth — waiting on the owner
 
