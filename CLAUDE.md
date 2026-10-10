@@ -111,6 +111,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #519 (P1): NFSv4.1 client + RPC-over-TLS on the node
+
+- nfsop csi-node (nextnfs-operator#17) mounts with mount(2), NFSv4.1, xprtsec=tls: no mount.nfs4 helper needed. Modules: fs/nfs,
+  net/sunrpc, net/tls stay in the core image (modsplit moves only gpu/wireless). Doing: kernel-requirements (NFS_FS, NFS_V4,
+  NFS_V4_1, SUNRPC, NET_HANDSHAKE, TLS); modules-load nfs nfsv4 tls; fedora-base + ktls-utils, /etc/tlshd.conf (truststore =
+  node CA); boot.d `tlshd` (fed root, profile host, tier-0 ro); stage checks (modules core, stormpump, fedora-base). Live =
+  nextnfs-operator#17's mount on a release.
+
 ### 2026-10-10 — #369 (P0): stormdrive's CRDs + controller role, controller on
 
 - Blocks stormdrive#85 (owner formats a NetApp drive with PI via Drive/DriveOperation). Doing: 82-stormdrive-crds.yaml =
