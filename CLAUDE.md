@@ -117,6 +117,17 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   20-fedora: console-tty1..4 (tty ttyN, spissue ro). Test console-vt.sh, stage check, BOOT.md. Doing: VM stage stormpump +
   console-vt test; goldens stormpump + fedora (component stage; fedora not in the harness); pair them.
 
+### 2026-10-10 — test/performance crawl since 10-08 22:15Z
+
+- 21 new samples (Dell 11.99–12.07, pvetest1 12.03–12.09, pvetest2 12.03–12.11-flowsdn), test runs, CI. Nothing new filed:
+  every failure has an open issue. Comments: stormblock#339 (pvetest1 12.07 first-boot root ready +8/+23/+88 s, same
+  release), rustkube-node#190 (Dell warm VM guest-up 24.5 → 35 s, pvetest1 recovered), #500 (pvetest2 12.09-flowsdn pods
+  never all ready; 12.11-flowsdn passed). Tracked: 12.07 not-all-ready (Dell, pvetest1) = #488/stormcos-cilium#29;
+  stormvm never ready = stormvm#84; qa root check = stormcos_qa#60; idna push = stormcentral#657; client pair =
+  stormcentral#464; pvetest2 registry 60 s = stormblock-registry#118; EBUSY unmount = stormpump#140; blades = stormcentral#476;
+  server8 in the UEFI shell = stormcentral#459/#550; nana CI = nana#93/stormcentral#422. Dell first boot 224–265 s and
+  pvetest1/pvetest2 apiserver spreads (44–127 s within one release) = noise; Dell stress 25–39× since 12.03 (first measured).
+
 ### 2026-10-10 — #495 (P2): standard CNI plugins for NADs
 
 - cni-plugins member (upstream v1.9.1 static tgz pinned, members/cni-plugins.sh), golden 128M ro at /p/cni-plugins, boot.d
