@@ -116,6 +116,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Master: network agents get their own writable mounts (/etc/cni/net.d, /var/lib/flowsdn, cilium state; /opt/cni/bin = cni-bin),
   apiserver's network links gated inside the network golden, `ro` back on the cmdline, a check (both flavors) that fails on a
   root write; stormcos_qa#60 (root check) → P0. Doing: inventory hostPath writers (manifests + network goldens + boot.d).
+  **10-10:** faa340e: cni-netd (/etc/cni/net.d) + flowsdn-state (/var/lib/flowsdn, flowsdn) blanks on system1, every mount point
+  made, links via /pallets/cilium/usr/.. and /pallets/flowsdn/manifests/.., cmdline ro, deploy/test/root-writes.sh (+ stage).
+  1st VM run: the check missed the /data,/logs,/pallets links (5bde0a8). stormcos_qa#60 P0 proposed. Doing: VM run (tmp/sc470b.log)
+  both flavors; then stage stormpump, apiserver, cni-netd, flowsdn-state → master as one set (+ initramfs >= 9765d1e).
+- #510 (build failure, my #495 run at a765f7e: over-broad check, fixed a662f6a; check gone in 3ca1af8): same VM run verifies
+  ONLY=cni-bin at head; close on PASS.
 
 ### 2026-10-10 — #143 (P1): cadvisor TLS + auth — waiting on the owner
 
