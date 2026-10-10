@@ -118,6 +118,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   = its stormdrive-controller ClusterRole + binding to kube-system/stormdrive (SA/token-review/storage-admin already in 88);
   storage-rbac.sh: controllers judged by their writes (stormdrive may delete Drives, its inventory); stage check; registry
   stormdrive `controller = true` + forced service golden. Live: a Drive per physical drive (master's install).
+  **10-10:** VM PASS at 3690cf5; apiserver golden-rustkube-apiserver-17705e651217 (already staged at 3690cf5), registry
+  controller = true, golden-stormdrive-ec71a1d8e945 (forced); `shipped`; master + stormdrive#85 told. Closes on a Drive per drive.
 
 ### 2026-10-10 — #523 (P0, owner): liveness is Kubernetes', not stormd's
 
