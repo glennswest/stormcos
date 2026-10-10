@@ -172,7 +172,7 @@ extra=$(cd "$OUT" && ls | grep -vxF -f <(tr ' ' '\n' <<< "$ONLY") || true)
 extra=$(cd "$STAGE" && ls | grep -vE '\.(size|kind)$|^manifest\.tsv$|^tmp$' || true)
 [ -z "$extra" ] || fail "left in the stage: $extra"
 case " $ONLY " in *" stormpump "*)
-    listing stormpump | grep -q ' ./sbin/init$' || fail "stormpump: no /sbin/init"
+    grep -q <<< "$(listing stormpump)" ' ./sbin/init$' || fail "stormpump: no /sbin/init"
     # What the build is, on rows of their own (#272): the network type and the
     # form factor stormcluster reads to refuse a laptop (stormcluster#19).
     bm=$(golden_cat stormpump ./etc/stormcos/build-manifest.tsv)
@@ -283,7 +283,7 @@ PY
     # boot-ok (#130): the unit, and the script it runs, in PID 1's root.
     golden_cat stormpump ./etc/stormpump/boot.d/90-boot-ok | grep -q '^start   boot-ok$' \
         || fail "stormpump: no 90-boot-ok unit"
-    listing stormpump | grep -q '^-rwxr-xr-x .* ./usr/libexec/stormcos/boot-ok$' \
+    grep -q <<< "$(listing stormpump)" '^-rwxr-xr-x .* ./usr/libexec/stormcos/boot-ok$' \
         || fail "stormpump: /usr/libexec/stormcos/boot-ok missing or not executable"
     # stormcluster on every node (#47, #210): the unit, its read-only tier-0 and
     # release mounts, and a start line outside the sno-only block.
