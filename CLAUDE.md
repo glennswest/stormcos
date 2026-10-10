@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #480, #483 (P0): build failures from 10-09
+
+- #480 closed: platform stage had no stormd input (stormcentral#549, occurrence added); rustkube-node goldens fine since (885c18965611).
+- #483 (5c4349d): bastion stage "no control plane" = pre-#269; PROFILE=bastion is now refused. Doing: issue's command at head with
+  the bastion stage replaced by its refusal (tmp/sc483.log); close on PASS.
+
 ### 2026-10-10 — #491 (P0): build failure at d136db1 — closed
 
 - #488 StorageClass check opened manifests.d's /pallets links; fixed 8ac599f; PASS at 59e3940 (ONLY="fastetcd rustkube-apiserver").
