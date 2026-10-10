@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-10
+- **chore:** `.github/workflows/ci.yml` removed (#126): nothing builds on GitHub (Actions disabled since 2026-09-27); builds and tests are `sc-build`, goldens `stormcentral component build/stage`
 - **refactor:** the standard CNI plugins live in the cni-bin golden itself, not a separate `cni-plugins` member copied at boot (#495, master): one traced volume for every CNI binary, cloned from the release by each install; the boot task and member are gone; stage check on cni-bin
 - **feat:** the standard CNI plugins (bridge, macvlan, ipvlan, vlan, host-local, static, dhcp, tuning, …) for NetworkAttachmentDefinitions (#495, rustkube-node#233): a `cni-plugins` member, upstream containernetworking/plugins v1.9.1's static release as pinned (deploy/upstream-pins.txt, deploy/members/cni-plugins.sh: sha256, static check, provenance in the golden), copied into /opt/cni/bin every boot by boot.d 15-cni-plugins; registered as a special component; stage checks
 - **feat:** minismbd in the image (#364): members minismbd/-logs (system1) and minismbd-data (data1) with mounts, a 40-services unit (state at /var/lib/minismbd on its data volume) started on every SNO beside stormipmi (`roles=sno`); stage check; README, BASTION
