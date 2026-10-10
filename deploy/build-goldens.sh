@@ -1883,7 +1883,10 @@ echo "== stormpump — PID 1 =="
 STORMPUMP_BIN="$(target_dir "$STORMPUMP_SRC")/$(cargo_profile "$STORMPUMP_SRC")/stormpump"
 # The mount list it carries (#259) is part of its key: a volume added to
 # image.toml's [mounts] is a different stormpump golden.
-GOLDEN_KEY="$(srckey stormpump)@32M@ro@mounts:$(python3 -c 'import sys,tomllib,hashlib; print(hashlib.sha256("\n".join(tomllib.load(open(sys.argv[1],"rb"))["mounts"]["list"]).encode()).hexdigest()[:16])' "$(cd "$(dirname "$0")" && pwd)/image.toml")@$(recipe_at $LINENO)"
+# deploy/node/*.sh are installed into this golden (boot-ok, timesync,
+# stormraid's wrapper), so a change to one is a new stormpump (#381: a
+# boot-ok fix came back "unchanged").
+GOLDEN_KEY="$(srckey stormpump)@32M@ro@mounts:$(python3 -c 'import sys,tomllib,hashlib; print(hashlib.sha256("\n".join(tomllib.load(open(sys.argv[1],"rb"))["mounts"]["list"]).encode()).hexdigest()[:16])' "$(cd "$(dirname "$0")" && pwd)/image.toml")@node:$(cat "$(cd "$(dirname "$0")" && pwd)"/node/*.sh | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
 if ! golden_unchanged stormpump "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden stormpump 32M ro)
 mkdir -p "$MNT"/{sbin,lib64,dev,proc,sys,run,tmp,var/log,p,d,l}
