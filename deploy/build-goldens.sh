@@ -2236,13 +2236,13 @@ echo "   /etc/stormblock/mounts: $(grep -vc '^#' "$MNT/etc/stormblock/mounts") v
 # they resolve to the same /run inside the initramfs (whose /run becomes the
 # root's) and after switch_root; a container bound the host's resolv.conf gets
 # the file the link names.
-# Only the required entries' mount points (#500): an optional (`?`, per
-# edition) one must not exist where its volume is absent, because the
-# apiserver applies a network's manifests through links that resolve only
-# where /pallets/<net> exists (/pallets/cilium/../../…): an empty /p/cilium on a
-# flowsdn node deployed Cilium there. The initramfs makes those where the
-# volume is present (the root is read-write again, #491).
-grep -v '^#' "$MNT/etc/stormblock/mounts" | grep -v '^?' | sed 's/^[^:]*://' | while read -r mp; do
+# Every entry's mount point, optional ones too (#470). The root is mounted
+# read-only, so /init cannot make a mount point it lacks: a missing one means
+# that volume is not mounted at all. An empty optional /p/cilium on a flowsdn
+# node is harmless now: the apiserver's network links resolve through a
+# directory *inside* the network's golden (/pallets/cilium/usr/..., not
+# /pallets/cilium/..), so an empty mount point resolves nothing (#500's cause).
+grep -v '^#' "$MNT/etc/stormblock/mounts" | sed 's/^?//; s/^[^:]*://' | while read -r mp; do
     mkdir -p "$MNT$mp" || exit 1
 done || exit 1
 # **Pair with an initramfs from stormblock >= 9765d1e** (stormblock#380): it
@@ -6493,10 +6493,14 @@ STRICT
             # manifests.d holds a link to each that resolves only when that
             # network's golden is mounted on the node:
             #
-            #   60-cilium-agent.yaml -> /pallets/cilium/../../etc/kubernetes/network/cilium/60-cilium-agent.yaml
+            #   60-cilium-agent.yaml -> /pallets/cilium/usr/../../../etc/kubernetes/network/cilium/60-cilium-agent.yaml
             #
-            # `/pallets/cilium/..` exists only if /pallets/cilium does, and the
-            # kernel command line mounts it only in the cilium flavor. The
+            # `/pallets/cilium/usr/..` exists only where the cilium golden (a
+            # container root, so it has /usr) is mounted there: the node
+            # mounts it only in the cilium flavor. Through a directory *inside*
+            # the golden, not /pallets/cilium/.., because the read-only root
+            # carries every mount point, and an empty /p/cilium on a flowsdn
+            # node applied Cilium there (#500, #470). The
             # applier reads a manifest if it `is_file()`, following links, so
             # a link into the absent network is skipped like a missing file.
             # The apiserver's container sees the host's /pallets (30-kube).
@@ -6511,7 +6515,7 @@ STRICT
                 case "$_b" in
                     *-cilium-*.yaml|75-hubble-relay.yaml)
                         cp "$_m" "$stage/etc/kubernetes/network/cilium/"
-                        ln -s "/pallets/cilium/../../etc/kubernetes/network/cilium/$_b" \
+                        ln -s "/pallets/cilium/usr/../../../etc/kubernetes/network/cilium/$_b" \
                             "$stage/etc/kubernetes/manifests.d/$_b" ;;
                     *)  cp "$_m" "$stage/etc/kubernetes/manifests.d/" ;;
                 esac
@@ -6523,7 +6527,7 @@ STRICT
             # /pallets/cilium like Cilium's own manifests, so it applies only
             # in the cilium flavor; with no pool configured the link dangles
             # and is skipped, and LoadBalancer Services wait for an address.
-            ln -s /pallets/cilium/../../state/config/lb-pool.yaml \
+            ln -s /pallets/cilium/usr/../../../state/config/lb-pool.yaml \
                 "$stage/etc/kubernetes/manifests.d/57-cilium-lb-pool.yaml"
             # flowsdn's manifests are flowsdn's (#264): the flowsdn golden
             # carries them, built from the same commit as its binaries, and
@@ -6537,7 +6541,7 @@ STRICT
                 [ -f "$_m" ] || continue
                 _b=$(basename "$_m")
                 cp "$_m" "$stage/etc/kubernetes/network/flowsdn/"
-                ln -s "/pallets/flowsdn/../../etc/kubernetes/network/flowsdn/$_b" \
+                ln -s "/pallets/flowsdn/manifests/../../../etc/kubernetes/network/flowsdn/$_b" \
                     "$stage/etc/kubernetes/manifests.d/$_b"
             done
             n=$(ls "$stage/etc/kubernetes/manifests.d" 2>/dev/null | wc -l)
@@ -7838,6 +7842,23 @@ wanted kubelet-data && echo "== kubelet data =="
 blank_golden kubelet-data 4G
 wanted pod-logs && echo "== pod logs =="
 blank_golden pod-logs 2G
+
+# The network agents' host directories, off the root (#470). The root is
+# mounted read-only, and 12.08 showed what still wrote to it (#500): the CNI
+# config (Cilium's agent and flowsdn's install-cni write the host's
+# /etc/cni/net.d) and flowsdn's state (/var/lib/flowsdn, a DirectoryOrCreate
+# hostPath). The plugins' /opt/cni/bin is the cni-bin volume already.
+#
+#   cni-netd      → /etc/cni/net.d     every edition; system slab, so an
+#                                      install replaces it and a conflist from
+#                                      another network never outlives a
+#                                      flavor change (00-flowsdn would sort
+#                                      before 05-cilium)
+#   flowsdn-state → /var/lib/flowsdn   the flowsdn edition only (`?` mount)
+wanted cni-netd && echo "== CNI config =="
+blank_golden cni-netd 16M
+wanted flowsdn-state && echo "== flowsdn state =="
+blank_golden flowsdn-state 64M
 
 # Tier-0: this node's own certificate authority and the certificates it issues.
 #

@@ -238,25 +238,29 @@ for ed in ("cilium", "flowsdn"):
     assert got == want, (ed, sorted(set(got) ^ set(want)))
     print(f"   {ed}: /etc/stormblock/mounts gives {len(want)} mounts, the line none")
 PY
-    # The root (#470, #500): read-write for now (the network agents write
-    # /etc/cni/net.d and /var/lib/flowsdn on it); every required mount point is
-    # in the golden, and **no optional one is**: an empty /p/<network> on a node
-    # without that network resolves the apiserver's links to its manifests and
-    # deploys it there (12.08-flowsdn deployed Cilium). The two files the boot
-    # writes about the machine are links into /run.
-    grep -q ' rw"' <(grep 'role = "cmdline"' "$(cd "$(dirname "$0")/../.." && pwd)/deploy/image.toml") \
-        || fail "image.toml: the command line does not mount the root rw (#500: ro waits on writable CNI and agent paths)"
+    # The root (#470): mounted ro, so every mount point the initramfs mounts
+    # over is in the golden, optional ones too (/init cannot make one on a ro
+    # root); the network agents' host directories are volumes of their own
+    # (cni-netd, flowsdn-state), and deploy/test/root-writes.sh finds any other
+    # writer. The two files the boot writes about the machine are links into
+    # /run.
+    grep -q ' ro"' <(grep 'role = "cmdline"' "$(cd "$(dirname "$0")/../.." && pwd)/deploy/image.toml") \
+        || fail "image.toml: the command line does not mount the root ro (#470)"
     nmp=0; nopt=0
     while read -r line; do
         mp=${line#*:}
-        case "$line" in
-            \?*) [ ! -e "$OUT/stormpump$mp" ] || fail "stormpump: optional mount point $mp is in the golden (#500)"; nopt=$((nopt + 1)) ;;
-            *) [ -d "$OUT/stormpump$mp" ] && [ ! -L "$OUT/stormpump$mp" ] || fail "stormpump: no mount point $mp in the golden (#470)"; nmp=$((nmp + 1)) ;;
-        esac
+        [ -d "$OUT/stormpump$mp" ] && [ ! -L "$OUT/stormpump$mp" ] || fail "stormpump: no mount point $mp in the golden (#470)"
+        nmp=$((nmp + 1)); case "$line" in \?*) nopt=$((nopt + 1)) ;; esac
     done < <(golden_cat stormpump ./etc/stormblock/mounts | grep -v '^#')
+    for mp in /etc/cni/net.d /var/lib/flowsdn; do
+        golden_cat stormpump ./etc/stormblock/mounts | grep -q ":$mp\$" || fail "stormpump: $mp is not a volume of its own (#470)"
+    done
+    deploy_root=$(cd "$(dirname "$0")/../.." && pwd)
+    "$deploy_root/deploy/test/root-writes.sh" "$OUT/stormpump/etc/stormpump/boot.d" ${FLOWSDN_SRC:+"$FLOWSDN_SRC/deploy/stormcos/manifests"} \
+        || fail "something writes the read-only root (#470)"
     [ "$(readlink "$OUT/stormpump/etc/resolv.conf")" = /run/resolv.conf ] || fail "stormpump: /etc/resolv.conf is not a link to /run/resolv.conf (#470)"
     [ "$(readlink "$OUT/stormpump/etc/hostname")" = /run/hostname ] || fail "stormpump: /etc/hostname is not a link to /run/hostname (#470)"
-    echo "   root: cmdline rw, $nmp required mount points made, $nopt optional left out, resolv.conf + hostname -> /run (pair: initramfs >= stormblock 9765d1e)"
+    echo "   root: cmdline ro, $nmp mount points made ($nopt optional), CNI config + flowsdn state on volumes, resolv.conf + hostname -> /run (pair: initramfs >= stormblock 9765d1e)"
     # Paired with an initramfs from before stormblock#380, /init still copies
     # its resolver to /sysroot/etc/resolv.conf: the link's absolute target is
     # then the initramfs's own /run, which becomes the root's. That holds only
@@ -729,8 +733,12 @@ for a in tomllib.loads(os.environ["CFG"])["process"][0]["args"]: print(a)')
 esac
 case " $ONLY " in *" rustkube-apiserver "*)
     # Each flavor applies only its own pod network (#261): the links in
-    # manifests.d resolve through /pallets/<network>, which only that flavor
-    # mounts. Resolved here against a stand-in root with one network present.
+    # manifests.d resolve through a directory inside the network's golden
+    # (/pallets/cilium/usr, /pallets/flowsdn/manifests), which only that flavor
+    # mounts. The read-only root carries *every* mount point, so the absent
+    # network's is an empty directory (#470; #500 was an empty /p/cilium
+    # applying Cilium). Resolved by the kernel's own walk against a stand-in
+    # root with both mount points and one network's content.
     APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: network manifests do not follow the mounted network (#261)"
 import os, sys, shutil, tempfile
 g = os.environ["APISRV"]
@@ -738,9 +746,12 @@ md = os.path.join(g, "etc/kubernetes/manifests.d")
 def applied(present):
     root = tempfile.mkdtemp()
     shutil.copytree(os.path.join(g, "etc/kubernetes/network"), os.path.join(root, "etc/kubernetes/network"))
-    for n in present:
+    for n in ("cilium", "flowsdn"):
         os.makedirs(os.path.join(root, "pallets", n))
-    # The flowsdn golden carries flowsdn's own manifests (#264).
+    # The cilium golden is a container root; the flowsdn golden carries
+    # flowsdn's own manifests (#264).
+    if "cilium" in present:
+        os.makedirs(os.path.join(root, "pallets/cilium/usr/bin"))
     if "flowsdn" in present:
         os.makedirs(os.path.join(root, "pallets/flowsdn/manifests"))
         open(os.path.join(root, "pallets/flowsdn/manifests/flowsdn.yaml"), "w").write("kind: DaemonSet\n")
@@ -750,9 +761,10 @@ def applied(present):
         if os.path.islink(p):
             t = os.readlink(p)
             assert t.startswith("/pallets/"), t
-            # the kernel's walk: /pallets/<n> must exist before /.. is taken
-            n = t.split("/")[2]
-            if os.path.isdir(os.path.join(root, "pallets", n)) and os.path.isfile(os.path.normpath(root + t)):
+            # the kernel's walk: every component must exist before /.. is
+            # taken, so no normpath here
+            assert "/../" in t and t.split("/../")[0].count("/") >= 3, t   # inside the golden
+            if os.path.isfile(root + t):
                 out.add(name)
         elif os.path.isfile(p):
             out.add(name)
@@ -823,10 +835,10 @@ PY
     # announcement policy, each a link through /pallets/cilium.
     _md="$OUT/rustkube-apiserver/etc/kubernetes/manifests.d"
     for _l in 56-cilium-lb-crds.yaml 58-cilium-l2-announcement.yaml; do
-        [ "$(readlink "$_md/$_l")" = "/pallets/cilium/../../etc/kubernetes/network/cilium/$_l" ] \
+        [ "$(readlink "$_md/$_l")" = "/pallets/cilium/usr/../../../etc/kubernetes/network/cilium/$_l" ] \
             || fail "rustkube-apiserver: $_l is not a cilium-only link (#215)"
     done
-    [ "$(readlink "$_md/57-cilium-lb-pool.yaml")" = /pallets/cilium/../../state/config/lb-pool.yaml ] \
+    [ "$(readlink "$_md/57-cilium-lb-pool.yaml")" = /pallets/cilium/usr/../../../state/config/lb-pool.yaml ] \
         || fail "rustkube-apiserver: 57-cilium-lb-pool.yaml does not link the site's pool (#215)"
     grep -q "^  enable-l2-announcements: 'true'$" "$OUT/rustkube-apiserver/etc/kubernetes/network/cilium/50-cilium-config.yaml" \
         || fail "rustkube-apiserver: Cilium does not announce LoadBalancer addresses (#215)"

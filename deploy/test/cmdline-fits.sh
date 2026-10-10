@@ -27,7 +27,7 @@ spec = tomllib.load(open("deploy/image.toml", "rb"))
 raw = re.search(r'text = "(console[^"]*)"', open("deploy/image.toml").read()).group(1)
 build = open("deploy/build-goldens.sh").read()
 used = set(re.findall(r"^volume\s+\S+\s+(\S+)", build, re.M))
-SYSTEM = {"/opt/cni/bin", "/var/lib/kubelet", "/var/log/pods", "/usr/lib/kernel",
+SYSTEM = {"/opt/cni/bin", "/etc/cni/net.d", "/var/lib/flowsdn", "/var/lib/kubelet", "/var/log/pods", "/usr/lib/kernel",
           "/state", "/etc/stormcos/release"}
 LINK = {"/p/": "/pallets/", "/d/": "/data/", "/l/": "/logs/"}
 fails = 0

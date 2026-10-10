@@ -497,16 +497,25 @@ later (#228). On tty1–tty4 the fedora container runs `console-vt` (owner,
   for the tainted debug mode (stormcluster#44) and read from the node's kept
   config, never from the kernel command line (#456): #513.
 
-## The root: read-only is the aim (#470); read-write for now (#500)
+## The root: read-only (#470)
 
-**12.08 found two problems, so the command line is `rw` again:** the network
-agents write host paths on the root (flowsdn's `install-cni` and Cilium write
-`/etc/cni/net.d`; flowsdn's DaemonSet makes `/var/lib/flowsdn`), and the golden
-had every mount point made, optional ones included, so an empty `/p/cilium` on
-a flowsdn node resolved the apiserver's links to Cilium's manifests and deployed
-Cilium there. The golden now makes only the required mount points; read-only
-comes back once those paths are writable volumes. The rest of this section is
-the read-only design.
+12.08 booted `ro` first and found two problems (#500), so it went back to `rw`
+for a while. Both are fixed:
+- **The network agents** wrote host paths on the root: Cilium and flowsdn's
+  `install-cni` write `/etc/cni/net.d`, and flowsdn's DaemonSet makes
+  `/var/lib/flowsdn`. Each is now a volume of its own, mounted there by the
+  initramfs: `cni-netd` in every edition, and `flowsdn-state` in the flowsdn
+  edition. Both are on the system slab, so an install replaces them with the
+  network it brings. `/opt/cni/bin` is the `cni-bin` volume, as before.
+- **An empty `/p/cilium`** on a flowsdn node resolved the apiserver's links to
+  Cilium's manifests. The links now go through a directory *inside* the
+  network's golden (`/pallets/cilium/usr/..`, `/pallets/flowsdn/manifests/..`),
+  so an empty mount point resolves nothing, and the golden can carry every
+  mount point again.
+
+`deploy/test/root-writes.sh` (also run by the stage check) fails on any
+hostPath a manifest asks for, in both flavors, or any writable boot.d volume,
+that is not on `/run`, `/sys`, `/proc`, `/dev` or a volume of its own.
 
 The node's root is `/dev/ublkb0`, a clone of the sealed stormpump golden
 (ext4, no journal), and it is never written: the command line says `ro`
@@ -514,8 +523,9 @@ The node's root is `/dev/ublkb0`, a clone of the sealed stormpump golden
 running node can be checked against its supply chain (#447, #45). What the
 boot learns about the machine goes to `/run` instead:
 
-- every mount point `/init` mounts over (`/etc/stormblock/mounts`) is made in
-  the golden, so its `mkdir -p` finds it there;
+- every mount point `/init` mounts over (`/etc/stormblock/mounts`), optional
+  ones included, is made in the golden: `/init` cannot make one on a
+  read-only root;
 - `/etc/resolv.conf` and `/etc/hostname` are links to `/run/resolv.conf` and
   `/run/hostname`, which `/init` writes (DHCP) and PID 1 fills from
   `/proc/net/pnp` when nothing did. Absolute links resolve to the same file in
@@ -526,8 +536,8 @@ boot learns about the machine goes to `/run` instead:
 with an initramfs from stormblock ≥ 9765d1e, and the reverse**: an older `/init`
 cannot write through the links (no resolver), and the newer one leaves an older
 golden's `/etc/resolv.conf` unwritable on a read-only root. stormcos_qa's `root` check expects "/ on
-`/dev/ublkb*`, read-only" (stormcos_qa#60). Anything else that writes the
-root is found by booting it read-only.
+`/dev/ublkb*`, read-only" (stormcos_qa#60). A writer the static check misses
+shows up on a node as EROFS, and stormcos_qa's checks fail on it.
 
 ## Still open
 

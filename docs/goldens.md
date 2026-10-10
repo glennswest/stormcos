@@ -152,6 +152,8 @@ the question asked when something is wrong.
 | `<service>-data` for each node service | 64M | data |
 | `pod-logs` (`/var/log/pods`, #231) | 2G | system |
 | `cni-bin` (`/opt/cni/bin`) | 256M | system |
+| `cni-netd` (`/etc/cni/net.d`, #470) | 16M | system |
+| `flowsdn-state` (`/var/lib/flowsdn`, flowsdn edition, #470) | 64M | system |
 | `<service>-logs`, and the control plane's `-logs` | 64M | system |
 
 ### 3. Manifest, ledger, audit
