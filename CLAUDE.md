@@ -111,6 +111,14 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #369 (P0): stormdrive's CRDs + controller role, controller on
+
+- Blocks stormdrive#85 (owner formats a NetApp drive with PI via Drive/DriveOperation). Doing: 82-stormdrive-crds.yaml =
+  stormdrive deploy/crds.yaml @765be19 (v0.31.0, golden-stormdrive-fd0a54680e42; has `protection`) + addon label; 83-stormdrive.yaml
+  = its stormdrive-controller ClusterRole + binding to kube-system/stormdrive (SA/token-review/storage-admin already in 88);
+  storage-rbac.sh: controllers judged by their writes (stormdrive may delete Drives, its inventory); stage check; registry
+  stormdrive `controller = true` + forced service golden. Live: a Drive per physical drive (master's install).
+
 ### 2026-10-10 — #523 (P0, owner): liveness is Kubernetes', not stormd's
 
 - Found: stormd retired [process.liveness] (stormd#48: parsed, logged, never acted on); the stormd input golden-stormd-845a567e9315
