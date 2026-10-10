@@ -27,3 +27,13 @@ CONFIG_EFI_VARS_PSTORE     y|m  pstore's UEFI variable backend (efi_pstore)
 CONFIG_KEXEC_FILE          y    kdump: loading the crash kernel (opt-in vmcore)
 CONFIG_CRASH_DUMP          y    kdump: the crash kernel's side
 CONFIG_PROC_VMCORE         y    kdump: /proc/vmcore in the crash kernel
+
+# Shared ReadWriteMany claims (#519, nextnfs-operator#17): the CSI node plugin
+# mounts NFSv4.1 with mount(2), over RPC-over-TLS (xprtsec=tls): the kernel's
+# TLS handshake upcall (net/handshake) to tlshd, and kTLS for the records.
+CONFIG_NFS_FS              y|m  NFS client (shared claims)
+CONFIG_NFS_V4              y|m  NFSv4 client
+CONFIG_NFS_V4_1            y    NFSv4.1 (sessions), what nextnfs serves
+CONFIG_SUNRPC              y|m  the RPC transport under NFS
+CONFIG_NET_HANDSHAKE       y    the TLS handshake upcall to tlshd (xprtsec=tls)
+CONFIG_TLS                 y|m  kernel TLS records for RPC-over-TLS

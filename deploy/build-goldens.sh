@@ -2061,6 +2061,13 @@ bridge
 # wants a GPU is discovering it too late.
 vfio_pci
 vfio_iommu_type1
+# The NFSv4.1 client and kernel TLS for shared ReadWriteMany claims (#519,
+# nextnfs-operator#17): the CSI node plugin mounts with mount(2), and a mount
+# asking for nfs4 would otherwise wait on the kernel's request_module, which
+# this host root has no modprobe for.
+nfs
+nfsv4
+tls
 MODULES
 
 # Mount points and hostPath targets the node is expected to already have.
@@ -2588,6 +2595,19 @@ spec    ssh-keys
   mount     nodestate /state ro
   argv      /bin/bash /mnt/ssh-keys-report
 start   ssh-keys
+# tlshd (#519): the TLS handshake agent for RPC-over-TLS NFS mounts
+# (xprtsec=tls), which the CSI node plugin of shared claims makes
+# (nextnfs-operator#17). The kernel's handshake upcall goes to a listener in
+# the socket's network namespace, and the plugin mounts from the node's, so
+# this is on the host network. /etc/tlshd.conf (fedora golden) trusts the node
+# CA from tier-0. Foreground, logging to stderr (-s).
+spec    tlshd
+  domain    container
+  root      fed
+  profile   host
+  mount     stormcertdata /data/stormcert ro
+  argv      /usr/sbin/tlshd -s
+start   tlshd
 # The VGA console's screens tty1-tty4 (#218): the banner from PID 1, banner
 # only (a shell there is the debug mode's, #513).
 volume  spissue /run/stormpump
@@ -3613,7 +3633,7 @@ FEDORA_RELEASE="${FEDORA_RELEASE:-43}"
 FEDORA_PACKAGES="fedora-release bash coreutils findutils grep sed gawk tar gzip \
     vim-minimal shadow-utils util-linux less hostname which ncurses \
     openssh-server openssh-clients iproute procps-ng curl iputils \
-    kmod pciutils ethtool net-tools mstflint dnf5"
+    kmod pciutils ethtool net-tools mstflint dnf5 ktls-utils"
 if wanted fedora-base; then
 echo "== fedora-base — a Fedora userland, no kernel =="
 # A way in that is not the console.
@@ -3690,6 +3710,21 @@ UsePAM no
 PrintMotd no
 SSHD
 echo "  ssh:         $(grep -c . "$SSH_KEYS") key(s) from $SSH_KEYS"
+
+# tlshd, the kernel's TLS handshake agent, for RPC-over-TLS NFS mounts
+# (#519, xprtsec=tls): the kernel hands it a socket, it does the handshake and
+# gives the socket back with kTLS on. As a client it trusts the node CA, which
+# signs the nextnfs servers' stormcert certificates (nextnfs-operator#5). Run
+# by boot.d 20-fedora `tlshd`, with tier-0 mounted read-only.
+cat > "$MNT/etc/tlshd.conf" << 'TLSHD'
+[debug]
+loglevel=0
+tls=0
+nl=0
+
+[authenticate.client]
+x509.truststore=/data/stormcert/ca.crt
+TLSHD
 
 # The screens on the VGA console, tty1-tty4 (#218, stormpump#81/#87; owner
 # 2026-10-09: (A)). Each shows the node's banner, which PID 1 keeps in

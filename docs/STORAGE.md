@@ -396,6 +396,28 @@ every build.
   the block size), so it cannot be measured with our formatter.
 - **1 PiB fsck with our tool:** waits for a mkfs.ext4.rs tag carrying #11's fix (above).
 
+## Shared claims over NFS (#519)
+
+ReadWriteMany claims of the `storm-nfs` class are nextnfs exports that
+nextnfs-operator makes per claim (nextnfs-operator#17). Its CSI node plugin
+(`nfsop csi-node`) mounts them into pods with `mount(2)`: NFSv4.1 over
+RPC-over-TLS (`xprtsec=tls`). The node carries the client half:
+
+- **the kernel's NFSv4.1 client and kTLS**: `nfs`, `nfsv4`, `sunrpc` and `tls`
+  stay in the core modules image, and PID 1 loads `nfs`, `nfsv4` and `tls` at
+  boot (modules-load.d). The release kernel must have `NFS_FS`, `NFS_V4`,
+  `NFS_V4_1`, `SUNRPC`, `NET_HANDSHAKE` and `TLS`
+  (`deploy/kernel-requirements.txt`, checked when the modules image is built);
+- **tlshd** (Fedora's `ktls-utils`, in the fedora image), the agent the
+  kernel's TLS handshake upcall goes to. It runs as boot.d 20-fedora `tlshd` on
+  the host network, because the plugin mounts from the node's network
+  namespace. `/etc/tlshd.conf` trusts the node CA (`/data/stormcert/ca.crt`,
+  mounted read-only), which signs the nextnfs servers' stormcert certificates.
+
+No `mount.nfs4` helper is needed, since the plugin calls `mount(2)` itself. No
+NFS server runs on the host: nextnfs serves from its own containers. Mounts are
+runtime state only, so nothing writes the read-only root (#470).
+
 ## Status / gaps
 
 - ✅ Thin volumes, correct virtual sizes, exported and mounted at boot.

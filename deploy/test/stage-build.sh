@@ -319,6 +319,15 @@ PY
         || fail "stormpump: mlx4_en not in modules-load.d (#211)"
     golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'efi_pstore' \
         || fail "stormpump: efi_pstore not in modules-load.d (#461)"
+    for m in nfs nfsv4 tls; do
+        golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx "$m" \
+            || fail "stormpump: $m not loaded at boot (#519)"
+    done
+    tl_u=$(golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | awk '/^spec    tlshd$/{f=1} f&&/^start/{print; exit} f')
+    for want in "  profile   host" "  mount     stormcertdata /data/stormcert ro" "  argv      /usr/sbin/tlshd -s" "start   tlshd"; do
+        grep -qxF "$want" <<< "$tl_u" || fail "stormpump: tlshd unit lacks '$want' (#519)"
+    done
+    echo "   NFS client (#519): nfs, nfsv4, tls loaded at boot; tlshd on the host network, trusting the node CA"
     # The engine reviews Kubernetes bearers with its own token from tier-0, and
     # stormdrive and stormstorage read theirs from it (#296).
     sbu=$(golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock)
@@ -502,6 +511,12 @@ case " $ONLY " in *" modules "*)
         [ -s "$OUT/modules/lib/modules/$kv/$f" ] || fail "modules: no lib/modules/$kv/$f (#246): the initramfs cannot close its driver set"
     done
     grep -qE '/mlx4_en\.ko(\.xz|\.zst)?$' <<< "$ml" || fail "modules: no mlx4_en (#211)"
+    # The NFSv4.1 client and kernel TLS for shared claims (#519), in the core,
+    # not an optional set: kernel/fs/nfs, kernel/net/sunrpc, kernel/net/tls.
+    for m in fs/nfs/nfs fs/nfs/nfsv4 net/sunrpc/sunrpc net/tls/tls; do
+        grep -qE " \./lib/modules/$kv/kernel/$m\.ko(\.xz|\.zst)?$" <<< "$ml" \
+            || fail "modules: no kernel/$m in the core golden (#519)"
+    done
     # Firmware from Fedora's signed packages, never the build host's (#465):
     # the package list, every entry signed, and NIC firmware in the core
     # (tigon: the tg3 ports on the Dell; bnx2x: Broadcom 10G).
@@ -606,6 +621,9 @@ case " $ONLY " in *" fedora-base "*)
         grep -qE " \./usr/s?bin/$b( -> .*)?$" <<< "$l" || fail "fedora-base: no $b for the ssh-keys reporter (#521)"
     done
     grep -qE " \./usr/sbin( -> bin)?$| \./usr/sbin/sshd( -> .*)?$" <<< "$l" || fail "fedora-base: /usr/sbin/sshd does not resolve (#521)"
+    grep -qE " \./usr/s?bin/tlshd( -> .*)?$" <<< "$l" || fail "fedora-base: no tlshd (ktls-utils) for RPC-over-TLS (#519)"
+    golden_cat fedora-base ./etc/tlshd.conf | grep -qx 'x509.truststore=/data/stormcert/ca.crt' \
+        || fail "fedora-base: tlshd does not trust the node CA (#519)"
     echo "   fedora-base: sshd reads both key files; console-login defers to the sshd unit; reporter's tools present"
 esac
 case " $ONLY " in *" flowsdn "*)
