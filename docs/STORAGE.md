@@ -405,8 +405,8 @@ RPC-over-TLS (`xprtsec=tls`). The node carries the client half:
 
 - **the kernel's NFSv4.1 client and kTLS**: `nfs`, `nfsv4`, `sunrpc` and `tls`
   stay in the core modules image, and PID 1 loads `nfs`, `nfsv4` and `tls` at
-  boot (modules-load.d). The release kernel must have `NFS_FS`, `NFS_V4`,
-  `NFS_V4_1`, `SUNRPC`, `NET_HANDSHAKE` and `TLS`
+  boot (modules-load.d). The release kernel must have `NFS_FS`, `NFS_V4` (with 4.1, checked in `nfsv4.ko`),
+  `SUNRPC`, `NET_HANDSHAKE` and `TLS`
   (`deploy/kernel-requirements.txt`, checked when the modules image is built);
 - **tlshd** (Fedora's `ktls-utils`, in the fedora image), the agent the
   kernel's TLS handshake upcall goes to. It runs as boot.d 20-fedora `tlshd` on

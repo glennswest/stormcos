@@ -517,6 +517,20 @@ case " $ONLY " in *" modules "*)
         grep -qE " \./lib/modules/$kv/kernel/$m\.ko(\.xz|\.zst)?$" <<< "$ml" \
             || fail "modules: no kernel/$m in the core golden (#519)"
     done
+    # NFSv4.1, which nextnfs serves: its session code is in nfsv4.ko (the 7.2
+    # kernels have no CONFIG_NFS_V4_1 to check).
+    python3 - "$OUT/modules/lib/modules/$kv/kernel/fs/nfs" << 'PY' || fail "modules: nfsv4.ko has no NFSv4.1 session code (#519)"
+import glob, lzma, sys
+f = (glob.glob(sys.argv[1] + "/nfsv4.ko*") or [""])[0]
+raw = open(f, "rb").read()
+if f.endswith(".xz"):
+    raw = lzma.decompress(raw)
+elif f.endswith(".zst"):
+    import subprocess
+    raw = subprocess.run(["zstd", "-dc", f], capture_output=True, check=True).stdout
+assert b"nfs41_" in raw, f
+print(f"   modules: {f.rsplit('/', 1)[1]} carries NFSv4.1 (nfs41_ session code)")
+PY
     # Firmware from Fedora's signed packages, never the build host's (#465):
     # the package list, every entry signed, and NIC firmware in the core
     # (tigon: the tg3 ports on the Dell; bnx2x: Broadcom 10G).

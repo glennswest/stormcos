@@ -32,8 +32,10 @@ CONFIG_PROC_VMCORE         y    kdump: /proc/vmcore in the crash kernel
 # mounts NFSv4.1 with mount(2), over RPC-over-TLS (xprtsec=tls): the kernel's
 # TLS handshake upcall (net/handshake) to tlshd, and kTLS for the records.
 CONFIG_NFS_FS              y|m  NFS client (shared claims)
-CONFIG_NFS_V4              y|m  NFSv4 client
-CONFIG_NFS_V4_1            y    NFSv4.1 (sessions), what nextnfs serves
+CONFIG_NFS_V4              y|m  NFSv4 client, with 4.1 (sessions): what nextnfs serves
+# No CONFIG_NFS_V4_1 line: the 7.2 kernels have no such option (Fedora's
+# 7.2.9 config does not mention it), NFSv4.1 comes with NFS_V4. The stage
+# check looks for its session code in nfsv4.ko instead.
 CONFIG_SUNRPC              y|m  the RPC transport under NFS
 CONFIG_NET_HANDSHAKE       y    the TLS handshake upcall to tlshd (xprtsec=tls)
 CONFIG_TLS                 y|m  kernel TLS records for RPC-over-TLS
