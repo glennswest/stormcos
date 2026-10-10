@@ -111,6 +111,10 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-10 — #499 (P0): build failure at 11499b4 — closed
+
+- stormraid check matched --scan/--recovery in the script's comments; fixed bfc123b; PASS both editions at faca537, 259ef33.
+
 ### 2026-10-10 — #501 (P0): build failure at bfc123b — closed
 
 - `listing | grep -q` SIGPIPE under pipefail (boot-ok "missing"); fixed 22b04aa; ONLY=stormpump both editions PASS at faca537/259ef33.

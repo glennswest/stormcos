@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-10
+- **test:** #499 closed: the stormraid stage check matched words in the script's comments (fixed bfc123b); passes at head.
 - **test:** #501 closed: a stage check's `listing | grep -q` died of SIGPIPE under pipefail and reported boot-ok missing (fixed 22b04aa); stormpump stages pass at head.
 - **fix:** #502 a stage build asked for a service golden (built by stormcentral) now says so, instead of dying on `cd: …/no-source/<name>`.
 - **test:** #510 closed: the build failure was an over-broad cni-plugins script check in my own #495 run (fixed a662f6a, removed 3ca1af8); stage with cni-bin passes at faca537 on a build VM.
