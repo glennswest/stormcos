@@ -582,8 +582,8 @@ case " $ONLY " in *" fedora "*)
         | grep -qxF '[ -n "${STORMCOS_SSHD_UNIT:-}" ] || /usr/sbin/sshd -E /var/log/sshd.log' \
         || fail "fedora: console-login starts sshd even where it has its own unit (#521)"
     grep -qE '^d.* \./mnt$' <<< "$l" || fail "fedora: no /mnt for the ssh-keys reporter (#521)"
-    for b in usr/bin/bash usr/bin/ssh-keygen usr/sbin/sshd usr/bin/curl usr/bin/awk; do
-        grep -qE " \./$b( -> .*)?$" <<< "$l" || fail "fedora: no /$b for the ssh-keys reporter (#521)"
+    for b in bash ssh-keygen sshd curl awk; do
+        grep -qE " \./usr/s?bin/$b( -> .*)?$" <<< "$l" || fail "fedora: no $b for the ssh-keys reporter (#521)"
     done
     echo "   fedora: sshd reads both key files; console-login defers to the sshd unit; reporter's tools present"
 esac
@@ -600,9 +600,12 @@ case " $ONLY " in *" fedora-base "*)
         | grep -qxF '[ -n "${STORMCOS_SSHD_UNIT:-}" ] || /usr/sbin/sshd -E /var/log/sshd.log' \
         || fail "fedora-base: console-login starts sshd even where it has its own unit (#521)"
     grep -qE '^d.* \./mnt$' <<< "$l" || fail "fedora-base: no /mnt for the ssh-keys reporter (#521)"
-    for b in usr/bin/bash usr/bin/ssh-keygen usr/sbin/sshd usr/bin/curl usr/bin/awk; do
-        grep -qE " \./$b( -> .*)?$" <<< "$l" || fail "fedora-base: no /$b for the ssh-keys reporter (#521)"
+    # Fedora merges /usr/sbin into /usr/bin (sbin is a link to bin since F42),
+    # so each tool is looked for in either.
+    for b in bash ssh-keygen sshd curl awk; do
+        grep -qE " \./usr/s?bin/$b( -> .*)?$" <<< "$l" || fail "fedora-base: no $b for the ssh-keys reporter (#521)"
     done
+    grep -qE " \./usr/sbin( -> bin)?$| \./usr/sbin/sshd( -> .*)?$" <<< "$l" || fail "fedora-base: /usr/sbin/sshd does not resolve (#521)"
     echo "   fedora-base: sshd reads both key files; console-login defers to the sshd unit; reporter's tools present"
 esac
 case " $ONLY " in *" flowsdn "*)
