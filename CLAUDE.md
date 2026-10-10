@@ -269,6 +269,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   install of 12.07-flowsdn (with #172, rustkube-node#231/#232) → `compare`. The old record is void.
   **10-10:** recorded on pvetest2 12.13-flowsdn (96 GB) 14:29Z (tmp/identity44-pvetest2.json; CA B2:AC:FC…EB:48);
   master-a2 reinstalls 12.13-flowsdn keep-data, then `compare` before 10-11 14:29Z (token 24 h).
+  **Closed 10-10:** compare PASS 15:01Z (CA, token, control); warm probes slow (kept DS pods' status 13:03 = pre-reinstall) → master files.
 
 ### 2026-10-09 — #64 (P2): metrics at every level
 
