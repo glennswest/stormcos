@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-10
+- **test:** #496 closed: the #270 one-shot check did not know fastetcd's peer mint (fixed bce91ce); `ONLY="fastetcd rustkube-apiserver"` passes at head.
 - **test:** #499 closed: the stormraid stage check matched words in the script's comments (fixed bfc123b); passes at head.
 - **test:** #501 closed: a stage check's `listing | grep -q` died of SIGPIPE under pipefail and reported boot-ok missing (fixed 22b04aa); stormpump stages pass at head.
 - **fix:** #502 a stage build asked for a service golden (built by stormcentral) now says so, instead of dying on `cd: …/no-source/<name>`.
