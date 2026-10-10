@@ -413,6 +413,17 @@ PY
         grep -qx 'start   stormupdate' <<< "$svc" || fail "stormupdate: not started on every node (#208)"
         echo "   stormupdate: started on every node; reboot requests, /p rshared, tier-0, engine token"
     fi
+    # The VGA console's screens tty1-tty4 (#218): one spec per VT on the fedora
+    # root, `tty ttyN`, the host's issue read-only, started on every node.
+    fed=$(golden_cat stormpump ./etc/stormpump/boot.d/20-fedora)
+    for n in 1 2 3 4; do
+        grep -qx "start   console-tty$n" <<< "$fed" || fail "console: tty$n not started (#218)"
+        awk "/^spec    console-tty$n\$/{f=1} f&&/^  argv/{print; exit} f" <<< "$fed" | grep -qx "  argv      /usr/local/bin/console-vt tty$n" \
+            || fail "console: tty$n does not run console-vt (#218)"
+        awk "/^spec    console-tty$n\$/{f=1} f&&/^  argv/{exit} f" <<< "$fed" | grep -qx "  tty       tty$n" || fail "console: tty$n spec does not hold tty$n (#218)"
+    done
+    grep -qx '  mount     spissue /run/stormpump-host ro' <<< "$fed" || fail "console: the banner's directory is not read-only (#218)"
+    echo "   console: tty1-tty4 run console-vt (banner; break-glass shell with stormcos.console=shell)"
     # minismbd beside stormipmi on every SNO (#364), its state on its data.
     if ! case " $absent " in *" minismbd "*) true ;; *) false ;; esac && [ "$PROFILE" = sno ]; then
         grep -qE '^start +minismbd +roles=sno$' <<< "$svc" || fail "minismbd: not started on every SNO (#364)"

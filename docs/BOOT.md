@@ -483,6 +483,19 @@ resolve `boothost/<tag>` for the asking host and the last manual step goes away
 — a machine connects to the discovery subsystem and is told exactly its own
 image, with no claim call in the firmware at all.
 
+## The VGA console's screens (#218)
+
+stormpump's layout (stormpump#81, #87): **tty1–tty4** screens, **tty7** the
+kernel and service log, **tty8** stormpanel; tty5 and tty6 are for desktops
+later (#228). On tty1–tty4 the fedora container runs `console-vt` (owner,
+2026-10-09: (A)):
+- **by default** each shows the node's banner, which PID 1 keeps in
+  `/run/stormpump/issue` (hostname, release, links and addresses, the console
+  URL), redrawn when it changes, and "No console login on this screen: use the
+  console at :9094, or sc." Nobody logs in here; no new secret.
+- **with `stormcos.console=shell`** on the command line (break-glass), each
+  runs the same autologin root shell the serial console gets.
+
 ## The root: read-only is the aim (#470); read-write for now (#500)
 
 **12.08 found two problems, so the command line is `rw` again:** the network

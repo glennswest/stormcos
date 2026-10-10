@@ -2552,6 +2552,49 @@ spec    fedora
   # Kept, because it costs nothing and it is what proved the console sound:
   #   /usr/local/bin/console-probe
 start   fedora
+# The VGA console's screens tty1-tty4 (#218): the banner from PID 1, or with
+# stormcos.console=shell the break-glass shell, as on the serial console.
+volume  spissue /run/stormpump
+spec    console-tty1
+  domain    container
+  root      fed
+  profile   host
+  share     pid
+  mount     spissue /run/stormpump-host ro
+  mount     stormcertdata /data/stormcert ro
+  tty       tty1
+  argv      /usr/local/bin/console-vt tty1
+start   console-tty1
+spec    console-tty2
+  domain    container
+  root      fed
+  profile   host
+  share     pid
+  mount     spissue /run/stormpump-host ro
+  mount     stormcertdata /data/stormcert ro
+  tty       tty2
+  argv      /usr/local/bin/console-vt tty2
+start   console-tty2
+spec    console-tty3
+  domain    container
+  root      fed
+  profile   host
+  share     pid
+  mount     spissue /run/stormpump-host ro
+  mount     stormcertdata /data/stormcert ro
+  tty       tty3
+  argv      /usr/local/bin/console-vt tty3
+start   console-tty3
+spec    console-tty4
+  domain    container
+  root      fed
+  profile   host
+  share     pid
+  mount     spissue /run/stormpump-host ro
+  mount     stormcertdata /data/stormcert ro
+  tty       tty4
+  argv      /usr/local/bin/console-vt tty4
+start   console-tty4
 UNIT
 # Written for every profile. A storage node runs this too: it is the normal
 # image with the day-2 role `storage` (stormcluster#25, #77), and what it does
@@ -3607,6 +3650,52 @@ UsePAM no
 PrintMotd no
 SSHD
 echo "  ssh:         $(grep -c . "$SSH_KEYS") key(s) from $SSH_KEYS"
+
+# The screens on the VGA console, tty1-tty4 (#218, stormpump#81/#87; owner
+# 2026-10-09: (A)). By default each shows the node's banner, which PID 1 keeps
+# in /run/stormpump/issue (hostname, release, links and addresses, the console
+# URL), redrawn when it changes, and says how to get in; nobody types here.
+# With stormcos.console=shell on the command line (break-glass) each runs the
+# same autologin root shell the serial console gets. No new secret, nothing new
+# to attack. One per VT, `tty ttyN` in boot.d 20-fedora.
+cat > "$MNT/usr/local/bin/console-vt" << 'VT'
+#!/bin/bash
+# The paths are variables so deploy/test/console-vt.sh can run it.
+tty="${1:?usage: console-vt ttyN}"
+cmdline="${CONSOLE_VT_CMDLINE:-/proc/cmdline}"
+issue="${CONSOLE_VT_ISSUE:-/run/stormpump-host/issue}"
+agetty="${CONSOLE_VT_AGETTY:-/sbin/agetty}"
+case " $(cat "$cmdline" 2>/dev/null) " in
+    *" stormcos.console=shell "*)
+        # The serial console's loop: agetty is replaced by the shell, so a
+        # logout ends it and the loop starts another, backing off if it will
+        # not stay up.
+        backoff=0
+        while :; do
+            start=$(cut -d. -f1 /proc/uptime)
+            "$agetty" --noclear --autologin root \
+                --login-program /bin/bash --login-options -l "$tty" linux
+            [ -n "${CONSOLE_VT_ONCE:-}" ] && exit 0
+            if [ $(( $(cut -d. -f1 /proc/uptime) - start )) -lt 2 ]; then
+                backoff=$(( backoff < 30 ? backoff + 5 : 30 )); sleep "$backoff"
+            else
+                backoff=0; sleep 0.2
+            fi
+        done ;;
+esac
+last=
+while :; do
+    cur=$(cat "$issue" 2>/dev/null)
+    if [ "$cur" != "$last" ]; then
+        printf '\033[H\033[2J%s\n\nNo console login on this screen: use the console at :9094, or sc.\n' \
+            "${cur:-$(hostname)}"
+        last=$cur
+    fi
+    [ -n "${CONSOLE_VT_ONCE:-}" ] && exit 0
+    sleep 5
+done
+VT
+chmod 755 "$MNT/usr/local/bin/console-vt"
 
 # What the console container runs: ssh first, so a node that boots is
 # reachable whether or not anyone is watching the console, then the getty.
