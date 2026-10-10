@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #208 (P1): stormupdate on every node
+
+- Redone on main (wip branch was cmdline-based): members + mounts, unit (sturel, stormcertdata, sbrun, stureq, stup /p rshared,
+  studev), start everywhere, 99-stormupdate.yaml (SA + CRD/RBAC verbatim @8e4bd0a + releases role), sa-token mint, storage-rbac
+  exception, registry goldens/placement/token. Doing: VM stage stormpump+apiserver+stormupdate; goldens; release verbs need
+  stormupdate#12 (present its SA to the engine).
+
 ### 2026-10-09 — #500 (P0): 12.08 regressions from #470
 
 - install-cni can't write /etc/cni/net.d (+ /var/lib/flowsdn) on the ro root; empty optional /p/cilium (pre-made by #470)

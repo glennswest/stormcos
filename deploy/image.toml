@@ -254,6 +254,9 @@ members = [
   # stormcluster: the day-2 cluster operator, on every node (#47, #210).
   { name = "stormcluster", role = "service", kind = "raw", file = "build/goldens/stormcluster.img" },
   { name = "stormcluster-logs", role = "logs", kind = "raw", file = "build/goldens/stormcluster-logs.img" },
+  # stormupdate: the cluster updater on every node (#208, stormupdate#1).
+  { name = "stormupdate", role = "service", kind = "raw", file = "build/goldens/stormupdate.img" },
+  { name = "stormupdate-logs", role = "logs", kind = "raw", file = "build/goldens/stormupdate-logs.img" },
   # stormpanel: the graphical node status panel on tty8 (#229, stormpanel#1).
   # A binaries golden (bin/stormpanel, static musl), run on the host as a
   # task from /pallets/stormpanel; no data or logs of its own.
@@ -400,6 +403,7 @@ members = [
   { name = "stormipmi-data", role = "data", kind = "raw", file = "build/goldens/stormipmi-data.img" },
   { name = "stormrdp-data", role = "data", kind = "raw", file = "build/goldens/stormrdp-data.img" },
   { name = "stormcluster-data", role = "data", kind = "raw", file = "build/goldens/stormcluster-data.img" },
+  { name = "stormupdate-data", role = "data", kind = "raw", file = "build/goldens/stormupdate-data.img" },
   # The kubelet's /var/lib/kubelet (pod volumes, its state), off the root (#231).
   { name = "kubelet-data", role = "data", kind = "raw", file = "build/goldens/kubelet-data.img" },
 ]
@@ -553,6 +557,10 @@ tier = "hot"
   [[data_slab.golden]]
   name = "stormcluster-data"
   from = "pallet:data1/stormcluster-data"
+
+  [[data_slab.golden]]
+  name = "stormupdate-data"
+  from = "pallet:data1/stormupdate-data"
 
   [[data_slab.golden]]
   name = "kubelet-data"
@@ -769,6 +777,14 @@ tier = "hot"
   from = "pallet:system1/stormcluster-logs"
 
   [[slab.golden]]
+  name = "stormupdate"
+  from = "pallet:system1/stormupdate"
+
+  [[slab.golden]]
+  name = "stormupdate-logs"
+  from = "pallet:system1/stormupdate-logs"
+
+  [[slab.golden]]
   name = "stormpanel"
   from = "pallet:system1/stormpanel"
 
@@ -849,6 +865,9 @@ list = [
   "stormcluster:/p/stormcluster",
   "stormcluster-data:/d/stormcluster",
   "stormcluster-logs:/l/stormcluster",
+  "stormupdate:/p/stormupdate",
+  "stormupdate-data:/d/stormupdate",
+  "stormupdate-logs:/l/stormupdate",
   "stormpanel:/p/stormpanel",
   "stormraid:/p/stormraid",
 ]

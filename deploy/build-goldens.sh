@@ -240,6 +240,7 @@ STORMIMDS_SRC="${STORMIMDS_SRC:-$SRC_DEFAULT/stormimds}"
 STORMIPMI_SRC="${STORMIPMI_SRC:-$SRC_DEFAULT/stormipmi}"
 STORMRDP_SRC="${STORMRDP_SRC:-$SRC_DEFAULT/stormrdp}"
 STORMCLUSTER_SRC="${STORMCLUSTER_SRC:-$SRC_DEFAULT/stormcluster}"
+STORMUPDATE_SRC="${STORMUPDATE_SRC:-$SRC_DEFAULT/stormupdate}"
 IRONDIRECTORY_SRC="${IRONDIRECTORY_SRC:-$SRC_DEFAULT/irondirectory}"
 
 # Which pod network this image carries.
@@ -472,6 +473,7 @@ stormipmi|$STORMIPMI_SRC|stormipmi|no
 stormrdp|$STORMRDP_SRC|stormrdp|no
 fastetcd|$FASTETCD_SRC|fastetcd fastetcd-ctl fastetcd-migrate|yes
 stormcluster|$STORMCLUSTER_SRC|stormcluster|no
+stormupdate|$STORMUPDATE_SRC|stormupdate|no
 "
 if [ "$EDITION" = flowsdn ]; then
     # Two binaries from one tree: the agent that runs on every node and the
@@ -1122,6 +1124,7 @@ STORMIMDS_BUILT="$HAVE_stormimds"
 STORMIPMI_BUILT="$HAVE_stormipmi"
 STORMRDP_BUILT="$HAVE_stormrdp"
 STORMCLUSTER_BUILT="$HAVE_stormcluster"
+STORMUPDATE_BUILT="$HAVE_stormupdate"
 # Under ONLY these mean "the release carries it", not "this run built it".
 #
 # They decide the stormpump golden's boot.d start lines and each service's
@@ -1136,7 +1139,7 @@ STORMCLUSTER_BUILT="$HAVE_stormcluster"
 # kept every staged stormpump from starting them. Empty by default.
 if [ -n "$ONLY" ]; then
     ABSENT="${ABSENT-}"
-    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster; do
+    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate; do
         _v="$(echo "$_svc" | tr "[:lower:]" "[:upper:]")_BUILT"
         case " ${ABSENT:-} " in
             *" $_svc "*) eval "$_v=''" ;;
@@ -3232,6 +3235,52 @@ spec    stormcluster
 UNIT
 fi
 
+if [ -n "${STORMUPDATE_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# stormupdate — the cluster updater on every node (#208, stormupdate#1): the
+# agent for its own node, and the controller on whichever node holds its
+# Lease. One action upgrades a running cluster to the next release, node by
+# node, drained and health-gated, with rollback; it also runs the golden gate's
+# test goldens (stormupdate#4) and pre-pulls a release's images (#5).
+volume  stormu      /pallets/stormupdate
+volume  stormudata  /data/stormupdate
+volume  stormulogs  /logs/stormupdate
+volume  sturel      /etc/stormcos/release
+volume  stureq      /run/stormpump/requests
+volume  stup        /p
+volume  studev      /dev
+spec    stormupdate
+  domain    container
+  root      stormu
+  profile   host
+  share     uts
+  mount     stormudata /data/stormupdate
+  mount     stormulogs /var/log/stormd
+  # The running release's version (its manifest), read-only.
+  mount     sturel /etc/stormcos/release ro
+  # The node CA and its own ServiceAccount token (kube-system/stormupdate,
+  # 99-stormupdate.yaml), read-only.
+  mount     stormcertdata /data/stormcert ro
+  # The engine's token (#104), for /api/v1/health and the pallet calls; the
+  # destructive release verbs go as its ServiceAccount (stormupdate#12, #296).
+  mount     sbrun /run/stormblock ro
+  # Ordered reboots (stormpump#71): it writes `reason=…` to reboot here.
+  # The bind is the permission; no other unit has it.
+  mount     stureq /run/stormpump/requests
+  # The golden gate's test goldens (stormupdate#4) mount an overlay over
+  # /p/<component> that PID 1 must see at that component's next spawn: the
+  # host's /p, shared both ways (stormpump#92, in the stormpump golden that
+  # carries this unit).
+  mount     stup /p rshared
+  # NVMe/TCP to the forge for test goldens: /dev/nvme-fabrics and the
+  # devices it creates.
+  mount     studev /dev
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
 # What starts at boot, and what merely exists.
 #
 # stormdrive starts everywhere: a node's drives are worth watching whether or
@@ -3279,6 +3328,11 @@ start   stormvm
 UNIT
     [ -n "${STORMRDP_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 start   stormrdp
+UNIT
+    # The cluster updater on every node (#208): the agent for itself, the
+    # controller on the Lease holder.
+    [ -n "${STORMUPDATE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   stormupdate
 UNIT
     # Every SNO manages servers (#269, owner 2026-10-09): stormipmi on every
     # SNO, as forge is (stormblock#287). Idle with no BareMetalHosts. A node
@@ -5931,6 +5985,21 @@ args = [
 on_failure = "ignore"
 on_exit = "stop"
 
+# stormupdate's token (#208, 99-stormupdate.yaml): the cluster updater's own
+# identity, for the apiserver and for the engine's release verbs (stage,
+# activate, discard, rollback), which the engine reviews (stormupdate#12).
+[[process]]
+name = "stormcert-sa-stormupdate"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormupdate",
+  "--out", "/data/stormcert/stormupdate.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # fastetcd's peer pair (#350, stormcert#70): serverAuth + clientAuth with the
 # node's names, for raft between members. Before a join it is issued from the
 # node CA; on a joined node it is the adopted cluster certificate and ca.crt
@@ -7400,6 +7469,19 @@ else
     drop_stale_golden stormrdp-logs
 fi
 
+if [ -n "${STORMUPDATE_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # Its config is stormcentral's registry entry (component edit stormupdate);
+    # this is the staged harness's stand-in. /healthz answers while it serves.
+    service_golden stormupdate 32M "$STORMUPDATE_SRC" 9088 \
+'# stormupdate under stormd, in a golden.
+listen = "0.0.0.0:9088"' /healthz
+else
+    echo "== stormupdate — SKIPPED: no source at $STORMUPDATE_SRC =="
+    drop_stale_golden stormupdate
+    drop_stale_golden stormupdate-data
+    drop_stale_golden stormupdate-logs
+fi
+
 if [ -n "${STORMCLUSTER_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
     # Its API on :9102, and /healthz is its own liveness path (stormcluster
     # README). node_api.port and endpoint.mode stay unset until #38 and #47's
@@ -7602,7 +7684,7 @@ fi
 # One writer each. A single shared volume would be several containers writing
 # one ext4 filesystem at once, which corrupts it: the rule that governs every
 # other volume on this node.
-for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster; do
+for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate; do
     var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
     [ -n "${!var:-}" ] || continue
     wanted_any "$who-data" "$who-logs" && echo "== $who data and logs =="

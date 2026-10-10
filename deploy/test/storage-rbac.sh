@@ -67,14 +67,23 @@ for name, allowed in CONTROLLERS.items():
 # No other role writes storage.storm.io (a wildcard group counts).
 WRITE = {"*", "create", "update", "patch", "delete", "deletecollection"}
 for name, r in roles.items():
-    if name in ("storage-admin", "storage-user") or name in CONTROLLERS:
+    # stormupdate applies a whole release's cluster objects, of any kind
+    # (stormcentral#239), so its own role (stormupdate's rbac.yaml, verbatim)
+    # reaches every group with get/patch/create; its engine release verbs are
+    # stormcos:stormupdate-releases, releases only (#208, stormupdate#12).
+    if name == "stormcos:stormupdate-releases":
+        for rule in r.get("rules", []):
+            if rule.get("apiGroups") != ["storage.storm.io"] or rule.get("resources") != ["releases"]:
+                bad(f"stormcos:stormupdate-releases reaches past releases: {rule}")
+        continue
+    if name in ("storage-admin", "storage-user", "stormupdate") or name in CONTROLLERS:
         continue
     for rule in r.get("rules", []):
         groups = set(rule.get("apiGroups", []))
         if groups & {"storage.storm.io", "*"} and WRITE & set(rule.get("verbs", [])):
             bad(f"ClusterRole {name} can write storage.storm.io: {rule}")
 if not fails:
-    ok("no other ClusterRole in the release can write storage.storm.io (storage-user and controllers above excepted)")
+    ok("no other ClusterRole in the release can write storage.storm.io (storage-user, stormupdate (the updater, any kind), its releases role and controllers above excepted)")
 sys.exit(1 if fails else 0)
 PY
 echo "PASS: storage-rbac"

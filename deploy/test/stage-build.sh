@@ -398,6 +398,16 @@ PY
     sh -n "$OUT/stormpump/usr/libexec/stormcos/stormraid" || fail "stormraid: its script does not parse"
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx 'stormraid:/p/stormraid' || fail "stormraid: not in the mount list (#293)"
     echo "   stormraid: host task on every node, sysfs scan, node name from the kernel, its own token"
+    # stormupdate on every node (#208): its unit with the reboot requests, /p
+    # shared, tier-0 and the engine token, started everywhere.
+    if ! case " $absent " in *" stormupdate "*) true ;; *) false ;; esac; then
+        su=$(awk '/^spec    stormupdate/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
+        for want in '  mount     stureq /run/stormpump/requests' '  mount     stup /p rshared' '  mount     stormcertdata /data/stormcert ro' '  mount     sbrun /run/stormblock ro' '  mount     sturel /etc/stormcos/release ro'; do
+            grep -qxF "$want" <<< "$su" || fail "stormupdate: unit lacks '$want' (#208)"
+        done
+        grep -qx 'start   stormupdate' <<< "$svc" || fail "stormupdate: not started on every node (#208)"
+        echo "   stormupdate: started on every node; reboot requests, /p rshared, tier-0, engine token"
+    fi
     # Every start line names goldens this profile's image mounts (#77).
     spec=deploy/image.toml
     python3 deploy/test/check-boot-starts.py "$OUT/stormpump/etc/stormpump/boot.d" "$spec" \
@@ -1013,6 +1023,8 @@ PY
     # sectionsystems' Event identity (#227): token minted; get nodes, create events in default.
     [ -s "$T/sectionsystems.token" ] && [ "$(stat -c %a "$T/sectionsystems.token")" = 600 ] || fail "no 0600 sectionsystems.token (#227)"
     [ -s "$T/vmimages.token" ] && [ "$(stat -c %a "$T/vmimages.token")" = 600 ] || fail "no 0600 vmimages.token (#241)"
+    [ -s "$T/stormupdate.token" ] && [ "$(stat -c %a "$T/stormupdate.token")" = 600 ] || fail "no 0600 stormupdate.token (#208)"
+    for f in 99-stormupdate.yaml; do [ -f "$B/etc/kubernetes/manifests.d/$f" ] || fail "rustkube-apiserver: no $f (#208)"; done
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: kube-system/sectionsystems cannot get nodes or create events in default (#227)"
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]

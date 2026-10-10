@@ -320,7 +320,7 @@ an earlier unit to be up, so each waits for what it needs with its own probe:
 | `15-stormcert` | the tier-0 volume declaration only; stormcert runs in the apiserver golden |
 | `20-fedora` | the ssh login container |
 | `30-kube` | fastetcd, apiserver, controller-manager, scheduler with `roles=sno,master`, and the kubelet, on every profile: stormpump reads `[cluster] role` from `/state/config/stormcos.toml` (absent means sno) and starts only the lines whose `roles=` hold (#38, #282, stormpump#88) |
-| `40-services` | stormimds, stormdrive, stormcluster everywhere; on `sno` also stormstorage, stormconsole, cadvisor, stormlb, vmimages, stormvm, stormrdp and stormipmi (`roles=sno`, #269, docs/BASTION.md) |
+| `40-services` | stormimds, stormdrive, stormcluster everywhere; on `sno` also stormstorage, stormconsole, cadvisor, stormlb, vmimages, stormvm, stormrdp and stormipmi (`roles=sno`, #269, docs/BASTION.md); stormupdate on every node (#208) |
 | `50-stormpanel` | the node status panel on tty8 (Alt-F8), a host task from the stormpanel image at `/pallets/stormpanel` (#229) |
 | `90-boot-ok` | marks the booted pallet successful after 5 healthy minutes (#130) |
 
