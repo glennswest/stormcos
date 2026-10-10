@@ -418,7 +418,7 @@ PY
     golden_cat stormpump ./etc/stormpump/boot.d/15-cni-plugins | grep -qx 'start   cni-plugins' || fail "cni-plugins: no boot task (#495)"
     cp_sh=$(golden_cat stormpump ./usr/libexec/stormcos/cni-plugins)
     for t in cat cp mv chmod sed awk grep sleep; do
-        ! grep -v '^ *#' <<< "$cp_sh" | grep -qE "(^|[;&|( ]) *$t( |$)" || fail "cni-plugins: its script calls '$t' without \$bb (#495)"
+        ! grep -v '^ *#' <<< "$cp_sh" | grep -qE "(^|[;&|(]) *$t( |$)" || fail "cni-plugins: its script calls '$t' without \$bb (#495)"
     done
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx 'cni-plugins:/p/cni-plugins' || fail "cni-plugins: not in the mount list (#495)"
     echo "   cni-plugins: boot task copies /pallets/cni-plugins/bin into /opt/cni/bin"
