@@ -587,6 +587,24 @@ case " $ONLY " in *" fedora "*)
     done
     echo "   fedora: sshd reads both key files; console-login defers to the sshd unit; reporter's tools present"
 esac
+case " $ONLY " in *" fedora-base "*)
+    # What fedora clones (#521): sshd reads both key files, console-login
+    # defers to the sshd unit, and the reporter's /mnt and tools are there.
+    # The harness stages fedora-base; fedora itself needs the platform.
+    l=$(listing fedora-base)
+    golden_cat fedora-base ./etc/ssh/sshd_config.d/10-stormcos.conf \
+        | grep -qx 'AuthorizedKeysFile .ssh/authorized_keys /state/config/ssh/authorized_keys' \
+        || fail "fedora-base: sshd does not read the install-config's keys (#256)"
+    golden_cat fedora-base ./root/.ssh/authorized_keys | grep -q stage-test || fail "fedora-base: keys not baked"
+    golden_cat fedora-base ./usr/local/bin/console-login \
+        | grep -qxF '[ -n "${STORMCOS_SSHD_UNIT:-}" ] || /usr/sbin/sshd -E /var/log/sshd.log' \
+        || fail "fedora-base: console-login starts sshd even where it has its own unit (#521)"
+    grep -qE '^d.* \./mnt$' <<< "$l" || fail "fedora-base: no /mnt for the ssh-keys reporter (#521)"
+    for b in usr/bin/bash usr/bin/ssh-keygen usr/sbin/sshd usr/bin/curl usr/bin/awk; do
+        grep -qE " \./$b( -> .*)?$" <<< "$l" || fail "fedora-base: no /$b for the ssh-keys reporter (#521)"
+    done
+    echo "   fedora-base: sshd reads both key files; console-login defers to the sshd unit; reporter's tools present"
+esac
 case " $ONLY " in *" flowsdn "*)
     # The CNI plugin stays static musl: it links no TLS (#171).
     f="$OUT/flowsdn/opt/cni/bin/flowsdn"
