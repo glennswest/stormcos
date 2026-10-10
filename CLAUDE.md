@@ -118,6 +118,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   not kubelet pods (their pods are PID 1's asset mirror), so no kubelet probe can apply. ready_probe gates dependents only, kills
   nothing. Doing: drop the 4 [process.liveness] blocks (fastetcd, apiserver, cm/scheduler, service_golden), stage check that no
   control-plane golden has liveness/liveness_probe; docs (BOOT-TIMING, README). Live: large-DB reboot = master's install.
+  **10-10:** VM PASS at a42e7dd; goldens fastetcd/apiserver/cm/scheduler-ba9a638c5974 (2nd stage: stormcentral#549 flake);
+  `shipped`; master told; #186/#192 commented (close on the live large-DB reboot).
 
 ### 2026-10-10 — #521 (P0, owner): ssh keys reach every node
 
