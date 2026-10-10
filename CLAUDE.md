@@ -114,7 +114,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 ### 2026-10-10 — #364 (P2): minismbd in the image
 
 - Members + mounts, unit (/var/lib/minismbd on its data), start roles=sno (every SNO is the bastion, #269), stage check, docs.
-  Doing: VM stage stormpump; stormpump golden + minismbd-data/-logs blanks (staged, recorded) + minismbd golden.
+  **10-10:** VM PASS; stormpump/minismbd-data/-logs-ec86d3a3c798, minismbd-88b6642a97de (forced: config); `shipped`.
 
 ### 2026-10-10 — #381 (P1): boot-ok vs a dropped stormuefi.pallet=
 
