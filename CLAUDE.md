@@ -183,7 +183,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   kind/fsType → stormcos 023d79a drops them (+ stage check, running), rustkube-node#232 (P0, immutable classes). **10-09:** stage PASS;
   golden-rustkube-apiserver-121abf323c5a (#421). #488 --after rustkube-node#231/#232; master told.
   **10-09 later:** rkn#231/#232 done (golden-rustkube-node-9b876df216c9); 12.07 rollout stall → stormcos-cilium#29 (8a0dfd9,
-  maxSurge 0) copied; doing: stage apiserver, golden; close on a 12.08 install's probes.
+  maxSurge 0) copied; VM PASS; golden-rustkube-apiserver-62b2d71594ee (#421); `shipped` (12.08).
 
 ### 2026-10-09 — #44: reinstall keeps node identity
 
