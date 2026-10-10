@@ -116,6 +116,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - 034487b: ONLY named stormupdate, a service golden (stormcentral's), so the stage had no source: bare `cd: …/no-source/stormupdate`.
   #208 later passed with the blanks only. Fix: service_golden refuses with the reason. Verify: the issue's command with
   ONLY="stormpump rustkube-apiserver stormupdate-data stormupdate-logs" passes, and ONLY=stormupdate prints the reason.
+  **Closed 10-10:** VM PASS at 259ef33 (both halves).
 
 ### 2026-10-10 — #470 (P0, owner): the real read-only root
 
