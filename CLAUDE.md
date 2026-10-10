@@ -116,6 +116,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - cni-plugins member (upstream v1.9.1 static tgz pinned, members/cni-plugins.sh), golden 128M ro at /p/cni-plugins, boot.d
   15-cni-plugins copies into /opt/cni/bin every boot, image.toml + mount, registered special. **10-10:** VM PASS (18 static);
   golden-cni-plugins/stormpump-dcb29b47e3e8; `shipped`.
+  **Reworked (master):** no boot copy; the plugins are in the cni-bin golden itself (one traced volume). cni-plugins member,
+  boot task, mount and registry entry removed. Doing: VM ONLY=cni-bin stage; cni-bin golden; stormpump golden (boot task gone).
 
 ### 2026-10-10 — #364 (P2): minismbd in the image
 
