@@ -466,6 +466,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   pid, sbrun ro, /dev, /sys ro, release ro, tier-0 ro). Engine: its DELETE of its own ro export may be gated once
   #368 enforces (check then). **10-07:** stage PASS (285 s); set golden-rustkube-*-e6f9cea5e6ce @04cc3e1 (#306/#332/#333),
   golden-sectionsystems-307ff267fa59 (#226); #227 --after #259.
+  **10-10:** #259 done, but port 9103 clashes with stormlb's VIP API (127.0.0.1:9103 on every SNO) → stormlb#30 raised to
+  P1 + proposed; #227 --after it (then members + unit + start on every node).
 
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #384 (P1): control-plane metrics behind a token
 
