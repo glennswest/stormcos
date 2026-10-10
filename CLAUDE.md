@@ -116,7 +116,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - console-vt (fedora golden): banner from /run/stormpump/issue + "use :9094 or sc"; break-glass = serial's autologin shell.
   20-fedora: console-tty1..4 (tty ttyN, spissue ro). Test console-vt.sh, stage check, BOOT.md. Doing: VM stage stormpump +
   console-vt test; **10-10:** VM PASS; golden-stormpump/fedora-97cea6f80bae (together); `shipped`.
-  **Then (master):** banner only; the shell gate (kept config + debug mode, serial too) = #513. Fedora golden restaged.
+  **Then (master):** banner only; the shell gate (kept config + debug mode, serial too) = #513. fedora-97cea6f80bae void (no
+  console-vt: it is in fedora-base; fedora's key ignored its base, fixed 98e3bd5). Goldens: fedora-base-54308f1d40ab,
+  fedora-2ae92ec573dc, stormpump-97cea6f80bae.
 
 ### 2026-10-10 — test/performance crawl since 10-08 22:15Z
 
