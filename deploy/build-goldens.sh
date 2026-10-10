@@ -2145,6 +2145,17 @@ spec    stormpanel
   argv      /pallets/stormpanel/bin/stormpanel
 start   stormpanel
 UNIT
+# stormraid, the RaidSet controller, on every node (#293, stormraid#8): a host
+# task from the stormraid golden (/pallets/stormraid). The script says what it
+# runs and why: deploy/node/stormraid.sh. Needs stormraid >= v0.20.1.
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/stormraid.sh" "$MNT/usr/libexec/stormcos/stormraid"
+cat > "$MNT/etc/stormpump/boot.d/60-stormraid" << 'UNIT'
+spec    stormraid
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/stormraid
+start   stormraid
+UNIT
+
 cat > "$MNT/etc/stormpump/boot.d/90-boot-ok" << 'UNIT'
 # Mark the booted pallet successful once the node is healthy (#130). Last,
 # because it waits on the node rather than anything waiting on it. It sleeps

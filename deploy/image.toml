@@ -258,6 +258,10 @@ members = [
   # A binaries golden (bin/stormpanel, static musl), run on the host as a
   # task from /pallets/stormpanel; no data or logs of its own.
   { name = "stormpanel", role = "service", kind = "raw", file = "build/goldens/stormpanel.img" },
+  # stormraid: the RaidSet controller on every node (#293, stormraid#8). A
+  # binaries golden (bin/stormraid, static musl), run on the host as a task
+  # from /pallets/stormraid: it needs the host's /dev, /sys and ublk.
+  { name = "stormraid", role = "service", kind = "raw", file = "build/goldens/stormraid.img" },
 ]
 
 # The control plane, in its own pallet.
@@ -768,6 +772,10 @@ tier = "hot"
   name = "stormpanel"
   from = "pallet:system1/stormpanel"
 
+  [[slab.golden]]
+  name = "stormraid"
+  from = "pallet:system1/stormraid"
+
 # The volumes the initramfs exports and mounts at boot (#259, stormblock#262):
 # no longer on the kernel command line, whose 2047 bytes they had filled
 # (11.68 booted with nothing mounted, #236). build-goldens.sh writes this list
@@ -842,4 +850,5 @@ list = [
   "stormcluster-data:/d/stormcluster",
   "stormcluster-logs:/l/stormcluster",
   "stormpanel:/p/stormpanel",
+  "stormraid:/p/stormraid",
 ]

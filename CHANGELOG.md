@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-09
+- **feat:** stormraid runs on every node as the RaidSet controller (#293, stormraid#8): image member `stormraid` (`/p/stormraid`), boot.d `60-stormraid` host task, `deploy/node/stormraid.sh` (`daemon --kube`, node name from the kernel, loopback apiserver with its tier-0 token, `/sys/block` scan, no `--recovery`; needs stormraid >= v0.20.1); stage check
 - **fix:** cilium-operator rolls in place on one node (`maxSurge: 0`), copied verbatim from stormcos-cilium@8a0dfd9 (#29): the 12.07 rollout after #482's template change could not schedule its surge pod beside the old one (required anti-affinity) (#488); stage check
 - **feat:** a per-node stormd serving pair (`stormd.{crt,key}`, node name/address/loopback) minted by the apiserver golden (#371); stage check. TLS on the stormd APIs waits for their readers: stormconsole#130 (fleet over TLS), stormd#59 (client CA list), stormcentral#670 (service goldens' stormd + its own reads)
 - **feat:** the read-only root's links are back (#470): `/etc/resolv.conf` → `/run/resolv.conf`, `/etc/hostname` → `/run/hostname`, now that stormblock#380 (9765d1e) writes them there and mounts the root `ro`; the stormpump golden and that initramfs ship together (both directions); stage check; BOOT.md

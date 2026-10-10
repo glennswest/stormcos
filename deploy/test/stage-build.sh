@@ -380,6 +380,18 @@ PY
             || fail "stormipmi: cannot read the engine token"
         echo "   stormipmi: started on every SNO (roles=sno)"
     fi
+    # stormraid on every node (#293): a host task from its golden, with the
+    # node's name, the apiserver on loopback and its own token, no --scan.
+    golden_cat stormpump ./etc/stormpump/boot.d/60-stormraid | grep -qx 'start   stormraid' \
+        || fail "stormraid: not started on every node (#293)"
+    sr=$(golden_cat stormpump ./usr/libexec/stormcos/stormraid)
+    for want in '/pallets/stormraid/bin/stormraid daemon --kube' '--kube-token-file /data/stormcert/stormraid.token' '--kube-ca /data/stormcert/ca.crt' '/proc/sys/kernel/hostname'; do
+        grep -qF -- "$want" <<< "$sr" || fail "stormraid: its script lacks '$want' (#293)"
+    done
+    ! grep -qE -- '--scan|--recovery' <<< "$sr" || fail "stormraid: --scan or --recovery in its script (#293)"
+    sh -n "$OUT/stormpump/usr/libexec/stormcos/stormraid" || fail "stormraid: its script does not parse"
+    golden_cat stormpump ./etc/stormblock/mounts | grep -qx 'stormraid:/p/stormraid' || fail "stormraid: not in the mount list (#293)"
+    echo "   stormraid: host task on every node, sysfs scan, node name from the kernel, its own token"
     # Every start line names goldens this profile's image mounts (#77).
     spec=deploy/image.toml
     python3 deploy/test/check-boot-starts.py "$OUT/stormpump/etc/stormpump/boot.d" "$spec" \

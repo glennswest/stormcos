@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-09 — #293 (P0): stormraid on every node
+
+- #259 closed, so the member fits. Done: image member + slab golden + mount stormraid:/p/stormraid, 60-stormraid host task,
+  deploy/node/stormraid.sh (daemon --kube, node from kernel hostname, loopback apiserver, tier-0 token, sysfs scan), stage
+  check. Doing: VM stage stormpump (both editions) + cmdline/slab; stormpump golden; stormraid golden in the release (>= v0.20.1,
+  golden-stormraid-219da9219d48); close on a node with the daemon healthy (master's install).
+
 ### 2026-10-09 — #371 (P2): stormd APIs over TLS
 
 - #200's rule (no blind window): the readers first. Minted stormcert-serving-stormd (one pair per node) + stage check. Filed
