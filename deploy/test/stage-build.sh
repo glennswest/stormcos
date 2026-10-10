@@ -413,6 +413,15 @@ PY
         grep -qx 'start   stormupdate' <<< "$svc" || fail "stormupdate: not started on every node (#208)"
         echo "   stormupdate: started on every node; reboot requests, /p rshared, tier-0, engine token"
     fi
+    # stormoptions on the control plane (#346).
+    if ! case " $absent " in *" stormoptions "*) true ;; *) false ;; esac; then
+        grep -qE '^start +stormoptions +roles=sno,master$' <<< "$svc" || fail "stormoptions: not started on the control plane (#346)"
+        so=$(awk '/^spec    stormoptions/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
+        for want in '  mount     stormcertdata /data/stormcert ro' '  mount     soptrel /etc/stormcos/release ro'; do
+            grep -qxF "$want" <<< "$so" || fail "stormoptions: unit lacks '$want' (#346)"
+        done
+        echo "   stormoptions: started on the control plane; tier-0 and the release ro"
+    fi
     # Every start line names goldens this profile's image mounts (#77).
     spec=deploy/image.toml
     python3 deploy/test/check-boot-starts.py "$OUT/stormpump/etc/stormpump/boot.d" "$spec" \
@@ -1029,6 +1038,7 @@ PY
     [ -s "$T/sectionsystems.token" ] && [ "$(stat -c %a "$T/sectionsystems.token")" = 600 ] || fail "no 0600 sectionsystems.token (#227)"
     [ -s "$T/vmimages.token" ] && [ "$(stat -c %a "$T/vmimages.token")" = 600 ] || fail "no 0600 vmimages.token (#241)"
     [ -s "$T/stormupdate.token" ] && [ "$(stat -c %a "$T/stormupdate.token")" = 600 ] || fail "no 0600 stormupdate.token (#208)"
+    [ -s "$T/stormoptions.token" ] && [ "$(stat -c %a "$T/stormoptions.token")" = 600 ] || fail "no 0600 stormoptions.token (#346)"
     for f in 99-stormupdate.yaml; do [ -f "$B/etc/kubernetes/manifests.d/$f" ] || fail "rustkube-apiserver: no $f (#208)"; done
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: kube-system/sectionsystems cannot get nodes or create events in default (#227)"
 import sys, yaml

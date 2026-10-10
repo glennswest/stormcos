@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-10
+- **feat:** stormoptions, the options operator, on the control plane (#346, #128): image members with mounts, a 40-services unit (tier-0 and the release ro), `start … roles=sno,master`, 98-stormoptions.yaml (its SA and an installer's ClusterRole from its code, with escalate/bind for the catalog's roles), its token minted into tier-0; stage checks; README, SECURITY
+
 ### 2026-10-09
 - **fix:** stormraid's host-task wrapper read the hostname with `cat`, which the host root does not have (12.09: exit 127); it uses the shell's `read` now, and the stage check refuses external tools in it (#293)
 - **feat:** stormupdate, the cluster updater, on every node (#208, stormupdate#1): image members stormupdate/-data/-logs with mounts, a 40-services unit (release ro, tier-0 ro, engine token ro, `/run/stormpump/requests` for ordered reboots, `/p` rshared for test goldens, `/dev`), started everywhere; 99-stormupdate.yaml (SA, its CRD and RBAC verbatim, a storage.storm.io releases role for the engine's release verbs); its token minted into tier-0; registry goldens/placement and kube token; storage-rbac names the updater; stage checks; README/BOOT/CLUSTER

@@ -241,6 +241,7 @@ STORMIPMI_SRC="${STORMIPMI_SRC:-$SRC_DEFAULT/stormipmi}"
 STORMRDP_SRC="${STORMRDP_SRC:-$SRC_DEFAULT/stormrdp}"
 STORMCLUSTER_SRC="${STORMCLUSTER_SRC:-$SRC_DEFAULT/stormcluster}"
 STORMUPDATE_SRC="${STORMUPDATE_SRC:-$SRC_DEFAULT/stormupdate}"
+STORMOPTIONS_SRC="${STORMOPTIONS_SRC:-$SRC_DEFAULT/stormcos-options}"
 IRONDIRECTORY_SRC="${IRONDIRECTORY_SRC:-$SRC_DEFAULT/irondirectory}"
 
 # Which pod network this image carries.
@@ -474,6 +475,7 @@ stormrdp|$STORMRDP_SRC|stormrdp|no
 fastetcd|$FASTETCD_SRC|fastetcd fastetcd-ctl fastetcd-migrate|yes
 stormcluster|$STORMCLUSTER_SRC|stormcluster|no
 stormupdate|$STORMUPDATE_SRC|stormupdate|no
+stormoptions|$STORMOPTIONS_SRC|stormoptions|no
 "
 if [ "$EDITION" = flowsdn ]; then
     # Two binaries from one tree: the agent that runs on every node and the
@@ -1125,6 +1127,7 @@ STORMIPMI_BUILT="$HAVE_stormipmi"
 STORMRDP_BUILT="$HAVE_stormrdp"
 STORMCLUSTER_BUILT="$HAVE_stormcluster"
 STORMUPDATE_BUILT="$HAVE_stormupdate"
+STORMOPTIONS_BUILT="$HAVE_stormoptions"
 # Under ONLY these mean "the release carries it", not "this run built it".
 #
 # They decide the stormpump golden's boot.d start lines and each service's
@@ -1139,7 +1142,7 @@ STORMUPDATE_BUILT="$HAVE_stormupdate"
 # kept every staged stormpump from starting them. Empty by default.
 if [ -n "$ONLY" ]; then
     ABSENT="${ABSENT-}"
-    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate; do
+    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions; do
         _v="$(echo "$_svc" | tr "[:lower:]" "[:upper:]")_BUILT"
         case " ${ABSENT:-} " in
             *" $_svc "*) eval "$_v=''" ;;
@@ -3281,6 +3284,34 @@ spec    stormupdate
 UNIT
 fi
 
+if [ -n "${STORMOPTIONS_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# stormoptions — the options operator (#346, #128, stormcos-options#4): the
+# catalog and installer of the optional services. It applies the Option CRD,
+# seeds the catalog (every option disabled) and starts an option's operator
+# only when its Option says enabled. On the control plane.
+volume  sopt      /pallets/stormoptions
+volume  soptdata  /data/stormoptions
+volume  soptlogs  /logs/stormoptions
+volume  soptrel   /etc/stormcos/release
+spec    stormoptions
+  domain    container
+  root      sopt
+  profile   host
+  share     uts
+  mount     soptdata /var/lib/stormoptions
+  mount     soptlogs /var/log/stormd
+  # The node CA and its own token (kube-system/stormoptions, 98-stormoptions.yaml).
+  mount     stormcertdata /data/stormcert ro
+  # The running release's manifest: an operator golden with a new digest is
+  # rolled one option at a time (#138).
+  mount     soptrel /etc/stormcos/release ro
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
 # What starts at boot, and what merely exists.
 #
 # stormdrive starts everywhere: a node's drives are worth watching whether or
@@ -3333,6 +3364,12 @@ UNIT
     # controller on the Lease holder.
     [ -n "${STORMUPDATE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 start   stormupdate
+UNIT
+    # The options operator, on the control plane (#346): the one optional-
+    # services component every release starts; the operators it installs stay
+    # carried and not started until an Option enables them.
+    [ -n "${STORMOPTIONS_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   stormoptions                 roles=sno,master
 UNIT
     # Every SNO manages servers (#269, owner 2026-10-09): stormipmi on every
     # SNO, as forge is (stormblock#287). Idle with no BareMetalHosts. A node
@@ -5985,6 +6022,20 @@ args = [
 on_failure = "ignore"
 on_exit = "stop"
 
+# stormoptions' token (#346, 98-stormoptions.yaml): the options operator's
+# identity on the apiserver, in place of sno's anonymous admin.
+[[process]]
+name = "stormcert-sa-stormoptions"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormoptions",
+  "--out", "/data/stormcert/stormoptions.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # stormupdate's token (#208, 99-stormupdate.yaml): the cluster updater's own
 # identity, for the apiserver and for the engine's release verbs (stage,
 # activate, discard, rollback), which the engine reviews (stormupdate#12).
@@ -7469,6 +7520,18 @@ else
     drop_stale_golden stormrdp-logs
 fi
 
+if [ -n "${STORMOPTIONS_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # Its config is stormcentral's registry entry; the staged harness's stand-in.
+    service_golden stormoptions 32M "$STORMOPTIONS_SRC" 9106 \
+'# stormoptions under stormd, in a golden.
+listen = "0.0.0.0:9106"' /healthz
+else
+    echo "== stormoptions — SKIPPED: no source at $STORMOPTIONS_SRC =="
+    drop_stale_golden stormoptions
+    drop_stale_golden stormoptions-data
+    drop_stale_golden stormoptions-logs
+fi
+
 if [ -n "${STORMUPDATE_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
     # Its config is stormcentral's registry entry (component edit stormupdate);
     # this is the staged harness's stand-in. /healthz answers while it serves.
@@ -7684,7 +7747,7 @@ fi
 # One writer each. A single shared volume would be several containers writing
 # one ext4 filesystem at once, which corrupts it: the rule that governs every
 # other volume on this node.
-for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate; do
+for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions; do
     var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
     [ -n "${!var:-}" ] || continue
     wanted_any "$who-data" "$who-logs" && echo "== $who data and logs =="

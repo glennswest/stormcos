@@ -1,0 +1,67 @@
+# stormoptions, the options operator (#346, #128): its own identity in place
+# of sno's anonymous admin, kube-system/stormoptions, whose token the
+# apiserver golden mints into tier-0 (stormoptions.token).
+#
+# Its rules, read from stormcos-options' code (2026-10-09, for #76): its Option
+# CRD and objects, and what an enabled option's operator needs installed, by
+# server-side apply: namespaces, CRDs, service accounts, roles and bindings,
+# config maps, secrets, services and deployments, plus reading the pods and
+# deployments it starts. Applying the catalog's ClusterRoles needs `escalate`
+# and `bind`: an option's operator is granted what it needs, and stormoptions
+# is the installer that grants it. This is an installer's role, not a
+# workload's; it reaches no storage.storm.io.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormoptions
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:stormoptions
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["options.storm.io"]
+    resources: ["options"]
+    verbs: ["get", "list", "watch", "create", "patch"]
+  - apiGroups: ["options.storm.io"]
+    resources: ["options/status"]
+    verbs: ["patch"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["serviceaccounts", "configmaps", "secrets", "services"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles", "roles"]
+    verbs: ["get", "create", "patch", "escalate"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterrolebindings", "rolebindings"]
+    verbs: ["get", "create", "patch", "bind"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:stormoptions
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:stormoptions
+subjects:
+  - { kind: ServiceAccount, name: stormoptions, namespace: kube-system }
