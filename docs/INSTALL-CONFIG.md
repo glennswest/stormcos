@@ -48,7 +48,7 @@ in the fedora login container (`AuthorizedKeysFile .ssh/authorized_keys
 
 | file | holds | written by | kept across |
 |---|---|---|---|
-| `/root/.ssh/authorized_keys` in the fedora golden | the build's keys: stormcentral's `[build] node_ssh_keys` plus its own (`SSH_PUBKEY_FILE`) | the fedora-base stage | every boot of a release that carries that golden |
+| `/root/.ssh/authorized_keys` in the fedora image | the build's keys: stormcentral's `[build] node_ssh_keys` plus its own (`SSH_PUBKEY_FILE`) | the build of the fedora image | every boot of a release that carries that image |
 | `/state/config/ssh/authorized_keys` | install-config's `sshKey` | PID 1 on a first boot (stormpump#78) | reboots, updates and keep-data reinstalls (`/state` is stormcos-state); a later install-config adds keys and never drops one silently once stormpump#151 lands (today it replaces the list) |
 
 - **sshd is a boot service of its own** (boot.d 20-fedora `sshd`, `sshd -D -e`), so
