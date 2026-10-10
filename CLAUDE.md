@@ -114,7 +114,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 ### 2026-10-10 — #346 (P1): stormoptions on the control plane
 
 - Members + mounts, unit, roles=sno,master, 98-stormoptions.yaml (SA + installer role, escalate/bind), token mint, checks,
-  docs. Doing: VM stage stormpump+apiserver, goldens (+ stormoptions-data/-logs blanks!), registry token_file, close on install.
+  docs. **10-10:** VM PASS; goldens stormpump/apiserver/stormoptions-data/-logs-d1fc2c337339, stormoptions-107aaa76fb92;
+  registry token_file set; `shipped`.
 
 ### 2026-10-10 — #90 (P1): the bastion role
 
