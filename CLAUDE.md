@@ -267,6 +267,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   **10-09 later:** that install filled the 28 GB data half (flow-over "destination slab is full" → ENOSPC → ext4 ro → fastetcd
   down), stormblock#172. Master's plan: pvetest2 gets 96 GB; fresh 12.03-flowsdn, master tells me → `record` again → keep-data
   install of 12.07-flowsdn (with #172, rustkube-node#231/#232) → `compare`. The old record is void.
+  **10-10:** recorded on pvetest2 12.13-flowsdn (96 GB) 14:29Z (tmp/identity44-pvetest2.json; CA B2:AC:FC…EB:48);
+  master-a2 reinstalls 12.13-flowsdn keep-data, then `compare` before 10-11 14:29Z (token 24 h).
 
 ### 2026-10-09 — #64 (P2): metrics at every level
 
