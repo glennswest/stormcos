@@ -118,6 +118,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   NFS_V4_1, SUNRPC, NET_HANDSHAKE, TLS); modules-load nfs nfsv4 tls; fedora-base + ktls-utils, /etc/tlshd.conf (truststore =
   node CA); boot.d `tlshd` (fed root, profile host, tier-0 ro); stage checks (modules core, stormpump, fedora-base). Live =
   nextnfs-operator#17's mount on a release.
+  **10-10:** VM PASS (stormpump+fedora-base at 7c94429; modules gpu misc KERNEL=7.2.9 at 47ff74b: 16 options, nfsv4.ko has nfs41_;
+  7.2 has no CONFIG_NFS_V4_1). Goldens stormpump/fedora-base/fedora-847c5ec22755; `shipped`; master (after 12.16) + nfsop#17 told.
 
 ### 2026-10-10 — #369 (P0): stormdrive's CRDs + controller role, controller on
 
