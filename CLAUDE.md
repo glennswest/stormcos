@@ -120,6 +120,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   nextnfs-operator#17's mount on a release.
   **10-10:** VM PASS (stormpump+fedora-base at 7c94429; modules gpu misc KERNEL=7.2.9 at 47ff74b: 16 options, nfsv4.ko has nfs41_;
   7.2 has no CONFIG_NFS_V4_1). Goldens stormpump/fedora-base/fedora-847c5ec22755; `shipped`; master (after 12.16) + nfsop#17 told.
+  Release order (master, 10-10): 12.15 core (#470/#521/#523), 12.16 stormdrive (#369), 12.17 NFS client (#519). AI paused after
+  tonight's 12.15 pve test until the owner resumes.
 
 ### 2026-10-10 — #369 (P0): stormdrive's CRDs + controller role, controller on
 
