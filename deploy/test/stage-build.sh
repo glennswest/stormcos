@@ -344,6 +344,10 @@ PY
     echo "   API health (#458): $nh stormd containers bind /run/stormpump/health.d for PID 1's summary"
     # Every unit's program exists in the image it runs in (#554).
     python3 "$(cd "$(dirname "$0")" && pwd)/bootd-exec.py" "$OUT" || fail "a boot.d unit execs a path its image does not have (#554)"
+    # The kubelet runs static pods from the golden's manifests dir (#559).
+    knu=$(awk '$1 == "spec" && $2 == "rustkube-node" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
+    grep -qx 'volume  staticpods /etc/kubernetes/manifests' <<< "$units" && grep -qx '  mount     staticpods /etc/kubernetes/manifests ro' <<< "$knu" \
+        && [ -d "$OUT/stormpump/etc/kubernetes/manifests" ] || fail "kubelet: no static-pod manifests dir bound in (#559)"
     # stormcluster reads the kernel's module tables to offer optional images (#529).
     scu=$(awk '$1 == "spec" && $2 == "stormcluster" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
     if [ -n "$scu" ]; then
@@ -1443,6 +1447,10 @@ done
 # the engine are never restarted on a stall, the others after 10 minutes.
 for g in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
     case " $ONLY " in *" $g "*)
+        if [ "$g" = rustkube-node ]; then
+            golden_cat "$g" ./etc/stormd/config.toml | grep -q '"--pod-manifest-path", "/etc/kubernetes/manifests"' \
+                || fail "rustkube-node: no --pod-manifest-path (#559)"
+        fi
         # And stormd writes the states where PID 1 merges them (stormd#52):
         # health.d/<container>.json, the container being the boot.d spec.
         golden_cat "$g" ./etc/stormd/config.toml | python3 -c 'import sys, tomllib; c = tomllib.load(sys.stdin.buffer); sys.exit(c.get("api_health", {}).get("state_file") != f"/run/stormpump/health.d/{sys.argv[1]}.json")' "$g" \

@@ -2112,6 +2112,9 @@ ln -sfn ../run "$MNT/var/run"
 # matters because that is exactly how a container will follow it.
 mkdir -p "$MNT/lib"
 ln -sfn ../usr/lib/kernel/lib/modules "$MNT/lib/modules"
+# The kubelet's static pods (#559): the control plane's manifests, shipped
+# with the boot units that start the kubelet. Empty until they land.
+mkdir -p "$MNT/etc/kubernetes/manifests"
 mkdir -p "$MNT"/etc/stormpump/boot.d
 cp "$STORMPUMP_BIN" "$MNT/sbin/init"
 # The kernel's module auto-loader.
@@ -2868,6 +2871,8 @@ volume  hostcnibin  /opt/cni/bin
 # A node agent having the node's filesystem is what a kubelet is — upstream
 # runs on the host and has it by default.
 volume  hostroot   /
+# The kubelet's static pods (#559), from this golden, read-only.
+volume  staticpods /etc/kubernetes/manifests
 spec    rustkube-node
   domain    container
   root      nodeagent
@@ -2879,6 +2884,7 @@ spec    rustkube-node
   mount     hostrun /hostrun
   mount     hostpallets /pallets ro
   mount     podlogs /var/log/pods
+  mount     staticpods /etc/kubernetes/manifests ro
   mount     kubeletdir /var/lib/kubelet
   mount     hostroot /hostroot
   mount     hostcni /etc/cni/net.d
@@ -7331,11 +7337,17 @@ args = [
   # 110. The kubelet writes it to the Node's capacity and allocatable pods
   # (rustkube-node#165); the pod range per node follows (stormcos-cilium, /23).
   "--max-pods", "250",
+  # Static pods (#559, owner #556 (C)): the control plane moves here, so its
+  # probes are the kubelet's. The directory is the stormpump golden's
+  # /etc/kubernetes/manifests, bound in read-only by the boot unit; empty until
+  # the control plane's manifests land, so this changes nothing yet.
+  "--pod-manifest-path", "/etc/kubernetes/manifests",
 ]
 on_failure = "restart"
 on_exit = "restart"
-# Waits for the apiserver: a kubelet that starts first spends its opening
-# minute failing to register, and the log of that buries the real first error.
+# Ready when the apiserver answers. A ready_probe gates only this stormd's
+# dependents (stormd README): the kubelet itself starts at once, as it must to
+# run static pods before there is an apiserver (#559).
 ready_probe = { type = "http", url = "https://127.0.0.1:6443/healthz", interval_secs = 2 }
 
 # API health (#458): the pods it runs, a real read of its own state. The
