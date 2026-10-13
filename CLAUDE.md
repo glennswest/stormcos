@@ -116,6 +116,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - stormd#52, stormcentral#596, stormconsole#123 closed. Left: `[api_health] state_file = "/run/stormpump/health.d/<container>.json"`
   in the stage-built stormd configs (fastetcd, apiserver, cm, scheduler, rustkube-node; service stand-in too; stormcentral writes it
   for service goldens), and every stormd container binds /run/stormpump/health.d rw (volume sphealth). Stage check; API-HEALTH.md.
+  **10-13:** VM PASS at 7be4c67 (19 units bind health.d; 5 state_files). Parked (master: #543 first); goldens staged with #543's.
+
+### 2026-10-13 — #543 (P0): 12.16 regressions — cadvisor cgroup, console-tty1
+
+- (1) cadvisor: host /sys/fs/cgroup ro (= #520; cadvisor c2e3c26 now refuses a non-cgroup2 /sys/fs/cgroup). (2) console-tty1..4
+  Error after 1 restart on the pve VMs: VMs gone, reading kept logs (`stormcentral testhost logs`) for why. Then goldens, comment #543.
 
 ### 2026-10-10 — #519 (P1): NFSv4.1 client + RPC-over-TLS on the node
 
