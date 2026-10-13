@@ -1934,6 +1934,13 @@ cat > "$MNT/etc/modprobe.d/stormcos.conf" <<'MODPROBE'
 # are mlx4_en, which binds only to the auxiliary device mlx4_core creates at
 # the end of its probe. Without this the port never appears (#211, #280).
 softdep mlx4_core post: mlx4_en
+# Sound is not in the server image (#254: it is the optional `wireless` set),
+# but modules.alias still maps the HDA controller and the PC speaker to it, so
+# coldplug asked for them and logged "would not load" on every pve boot
+# (#551, #545). Not chosen by alias resolution here; an image that carries
+# sound drops these two lines.
+blacklist snd_hda_intel
+blacklist snd_pcsp
 MODPROBE
 mkdir -p "$MNT/etc/modules-load.d"
 cat > "$MNT/etc/modules-load.d/stormcos.conf" <<'MODULES'
@@ -2598,6 +2605,8 @@ spec    ssh-keys
   root      fed
   profile   host
   share     uts
+  # The host's processes, read-only use: which one holds :22 (#547).
+  share     pid
   mount     sclibexec /mnt ro
   mount     stormcertdata /data/stormcert ro
   mount     nodestate /state ro
@@ -3728,7 +3737,8 @@ chmod 700 "$MNT/root/.ssh"
 cat "$SSH_KEYS" > "$MNT/root/.ssh/authorized_keys"
 chmod 600 "$MNT/root/.ssh/authorized_keys"
 # Fedora ships root *locked* — `root:!locked:` in /etc/shadow — and this sshd
-# is a PAM build (the 'UsePAM no' below is warned about and ignored), so it
+# is a PAM build (it always uses PAM; `UsePAM no` was warned about on every
+# login and ignored, so it is gone, #549), so it
 # refuses the account before ever looking at a key: "User root not allowed
 # because account is locked", and the client sees only "Permission denied".
 # `*` is the unlocked-but-unusable password: key logins work, password logins
@@ -3741,7 +3751,6 @@ PermitRootLogin prohibit-password
 AuthorizedKeysFile .ssh/authorized_keys /state/config/ssh/authorized_keys
 PasswordAuthentication no
 KbdInteractiveAuthentication no
-UsePAM no
 PrintMotd no
 SSHD
 echo "  ssh:         $(grep -c . "$SSH_KEYS") key(s) from $SSH_KEYS"

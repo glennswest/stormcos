@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-13 — #545 (P0): clean boot console — stormcos's lines
+
+- 12.16 review: every line now has an issue; mine: #547-#551 (#543 shipped). Done in code: #549 UsePAM gone; #551 blacklist
+  snd_hda_intel/snd_pcsp; #548 stormraid waits for its files (stormcluster/stormdrive = stormcentral#798, wait_for_files);
+  #550 = stormblock#417 (default advertised_addr); #547: who holds :22 on flowsdn's 2nd boot unknown (not in the capture) →
+  ssh-keys publishes `port-22-holder` (share pid) for the next install. #545 closes on 2 releases with 0 unexplained lines.
+
 ### 2026-10-13 — #458 (P0): API health — the last stormcos piece
 
 - stormd#52, stormcentral#596, stormconsole#123 closed. Left: `[api_health] state_file = "/run/stormpump/health.d/<container>.json"`

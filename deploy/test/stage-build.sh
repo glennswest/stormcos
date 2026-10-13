@@ -482,6 +482,13 @@ PY
     grep -q '^volume  sclibexec /usr/libexec/stormcos$' <<< "$fed" || fail "ssh: no sclibexec volume (#521)"
     grep -q <<< "$(listing stormpump)" '^-rwxr-xr-x .* ./usr/libexec/stormcos/ssh-keys-report$' \
         || fail "stormpump: /usr/libexec/stormcos/ssh-keys-report missing or not executable (#521)"
+    grep -qxF "  share     pid" <<< "$rep_u" || fail "ssh: ssh-keys cannot see who holds :22 without the host's PIDs (#547)"
+    # #545's clean console: stormraid waits for its stormcert files (#548);
+    # coldplug does not ask for the sound drivers the image leaves out (#551).
+    grep -q 'stormraid.token \]; }; do' "$OUT/stormpump/usr/libexec/stormcos/stormraid" || fail "stormraid: does not wait for its CA and token (#548)"
+    for m in snd_hda_intel snd_pcsp; do
+        golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx "blacklist $m" || fail "stormpump: $m not blacklisted (#551)"
+    done
     echo "   ssh: sshd a boot service (restarted by PID 1, reads /state), console-login defers to it, ssh-keys reporter started"
     # minismbd beside stormipmi on every SNO (#364), its state on its data.
     if ! case " $absent " in *" minismbd "*) true ;; *) false ;; esac && [ "$PROFILE" = sno ]; then
@@ -651,6 +658,8 @@ case " $ONLY " in *" fedora-base "*)
     golden_cat fedora-base ./etc/ssh/sshd_config.d/10-stormcos.conf \
         | grep -qx 'AuthorizedKeysFile .ssh/authorized_keys /state/config/ssh/authorized_keys' \
         || fail "fedora-base: sshd does not read the install-config's keys (#256)"
+    golden_cat fedora-base ./etc/ssh/sshd_config.d/10-stormcos.conf | grep -q '^UsePAM' \
+        && fail "fedora-base: UsePAM in 10-stormcos.conf, warned on every login (#549)"
     golden_cat fedora-base ./root/.ssh/authorized_keys | grep -q stage-test || fail "fedora-base: keys not baked"
     golden_cat fedora-base ./usr/local/bin/console-login \
         | grep -qxF '[ -n "${STORMCOS_SSHD_UNIT:-}" ] || /usr/sbin/sshd -E /var/log/sshd.log' \

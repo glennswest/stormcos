@@ -26,6 +26,13 @@
 # this uses only the shell itself: `read` is a builtin.
 set -eu
 read -r NODE < /proc/sys/kernel/hostname
+# Its CA and token come from stormcert's first-boot mints, which may not have
+# run yet: wait for both, quietly, instead of starting and printing "failed to
+# load certificate authority; retrying" on every first boot (#548, #545).
+# `[ -s ]` is the shell's own test; busybox's sleep is called as an applet.
+while ! { [ -s /data/stormcert/ca.crt ] && [ -s /data/stormcert/stormraid.token ]; }; do
+    /usr/bin/busybox sleep 1
+done
 exec /pallets/stormraid/bin/stormraid daemon --kube \
     --node "$NODE" \
     --kube-apiserver https://127.0.0.1:6443 \

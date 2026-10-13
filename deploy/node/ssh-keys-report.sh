@@ -13,8 +13,8 @@
 #
 # Every INTERVAL seconds this writes ConfigMap kube-system/ssh-keys-<node> with
 # each file's key fingerprints (`ssh-keygen -lf`: SHA256, type, comment, never
-# the key itself), whether sshd is listening on :22, and the key files sshd
-# says it reads (`sshd -T`). stormcos_qa's short check compares them with the
+# the key itself), whether sshd is listening on :22 and which process holds it
+# (#547), and the key files sshd says it reads (`sshd -T`). stormcos_qa's short check compares them with the
 # release's list. It writes only when something changed, and every 30 minutes
 # regardless, so `updated` says the reporter is alive.
 #
@@ -59,6 +59,26 @@ sshd_state() {
     echo "not listening on :22"
 }
 
+# Which process holds :22 (#547): on pvetest2's second boot (12.16-flowsdn)
+# something bound it before sshd did, and sshd restarted every 10 s. The
+# listening socket's inode, from the socket table, then the process whose fd
+# names it ("pid comm"). Needs the host's PID namespace (`share pid`).
+port22_holder() {
+    local f ino p
+    for f in $PROC_TCP; do
+        [ -r "$f" ] || continue
+        ino=$(awk 'NR > 1 && $4 == "0A" && $2 ~ /:0016$/ { print $10; exit }' "$f")
+        [ -n "$ino" ] && break
+    done
+    [ -n "${ino:-}" ] || { echo "nobody"; return; }
+    for p in /proc/[0-9]*; do
+        if ls -l "$p/fd" 2>/dev/null | grep -q "socket:\[$ino\]"; then
+            echo "${p#/proc/} $(cat "$p/comm" 2>/dev/null)"; return
+        fi
+    done
+    echo "socket $ino, owner not visible"
+}
+
 json() {  # a JSON string, from stdin
     local s; s=$(cat)
     s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\t'/\\t}; s=${s//$'\r'/}; s=${s//$'\n'/\\n}
@@ -73,6 +93,7 @@ configmap() {  # $1 = the time to put in `updated`
     printf '"baked":%s,' "$(fingerprints "$BAKED" | json)"
     printf '"install-config":%s,' "$(fingerprints "$INSTALL" | json)"
     printf '"sshd":%s,' "$(sshd_state | json)"
+    printf '"port-22-holder":%s,' "$(port22_holder | json)"
     printf '"authorized-keys-files":%s,' "$(printf '%s' "$akf" | json)"
     printf '"updated":%s}}\n' "$(printf '%s' "$1" | json)"
 }
@@ -105,7 +126,7 @@ while :; do
     cur=$(configmap "-")
     if [ "$cur" != "$last" ] || [ $((n % 30)) -eq 0 ]; then
         if put "$(configmap "$(date -u +%Y-%m-%dT%H:%M:%SZ)")"; then
-            [ "$cur" != "$last" ] && echo "ssh-keys: $NS/$NAME: $(fingerprints "$BAKED" | wc -l) baked, $(fingerprints "$INSTALL" | wc -l) from install-config, sshd $(sshd_state)"
+            [ "$cur" != "$last" ] && echo "ssh-keys: $NS/$NAME: $(fingerprints "$BAKED" | wc -l) baked, $(fingerprints "$INSTALL" | wc -l) from install-config, sshd $(sshd_state), :22 held by $(port22_holder)"
             last=$cur
         fi
     fi

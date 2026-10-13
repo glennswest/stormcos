@@ -44,6 +44,7 @@ assert baked == fps(f"{T}/baked"), (baked, fps(f"{T}/baked"))
 assert inst == fps(f"{T}/install"), (inst, fps(f"{T}/install"))
 assert d["install-config"].endswith('ED25519 owner "laptop" \\ test'), d["install-config"]
 assert d["sshd"] == "listening on :22", d["sshd"]
+assert "port-22-holder" in d, d.keys()
 assert json.load(open(f"{T}/down.json"))["data"]["sshd"] == "not listening on :22"
 empty = json.load(open(f"{T}/empty.json"))["data"]
 assert empty["baked"] == "" and empty["install-config"] == "", empty
