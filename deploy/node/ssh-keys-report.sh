@@ -73,7 +73,11 @@ port22_holder() {
     [ -n "${ino:-}" ] || { echo "nobody"; return; }
     for p in /proc/[0-9]*; do
         if ls -l "$p/fd" 2>/dev/null | grep -q "socket:\[$ino\]"; then
-            echo "${p#/proc/} $(cat "$p/comm" 2>/dev/null)"; return
+            # Who started it (#547): the parent and the cgroup, which name the
+            # unit or the workload it belongs to.
+            local pp; pp=$(awk '/^PPid:/ {print $2}' "$p/status" 2>/dev/null)
+            echo "${p#/proc/} $(cat "$p/comm" 2>/dev/null), parent ${pp:-?} $(cat "/proc/$pp/comm" 2>/dev/null), cgroup $(tr '\n' ' ' < "$p/cgroup" 2>/dev/null)"
+            return
         fi
     done
     echo "socket $ino, owner not visible"
