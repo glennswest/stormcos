@@ -2580,10 +2580,6 @@ spec    fedora
   # another, and the console fills with the issue banner on a loop. The shell
   # is what the login would have run anyway.
   argv      /usr/local/bin/console-login
-  # sshd is its own unit below (#521): console-login leaves it alone when told
-  # so. A fedora golden from before #521 does not read this and starts its own,
-  # and the unit's then finds :22 taken and is retried with backoff.
-  env       STORMCOS_SSHD_UNIT=1
   # Kept in the image, and what proved the console path sound when the shell
   # would not answer:  /usr/local/bin/console-probe
   # Kept, because it costs nothing and it is what proved the console sound:
@@ -3809,17 +3805,14 @@ chmod 755 "$MNT/usr/local/bin/console-vt"
 # reachable whether or not anyone is watching the console, then the getty.
 cat > "$MNT/usr/local/bin/console-login" << 'LOGIN'
 #!/bin/sh
-# sshd, logging to its own file.
-#
-# Not `-e ... | head`: sshd writes a line per connection to stderr, `head`
-# exits after its count, and from then on every write to that pipe fails —
-# which showed up as ssh connecting and then stalling with no banner, because
-# the connection handler died before it could send one. A log file has no such
-# opinion about how much it will accept.
-#
-# Only where boot.d has no sshd unit of its own (#521): a stormpump from
-# before it does not set STORMCOS_SSHD_UNIT, and the node must still get one.
-[ -n "${STORMCOS_SSHD_UNIT:-}" ] || /usr/sbin/sshd -E /var/log/sshd.log
+# No sshd here (#547). sshd is boot.d 20-fedora's own unit (#521), which PID 1
+# restarts. This script used to start one too, unless STORMCOS_SSHD_UNIT said
+# not to. On pvetest2's 12.16-flowsdn second boot the two started at the same
+# instant: both bound :22 (SO_REUSEADDR), this one listened first, and the
+# unit's failed at listen() ("listen on [0.0.0.0]:22: Address already in use")
+# and then at bind every 10 s for the rest of the run, while an sshd nothing
+# supervised served the logins. Every stormpump since 12.15 carries the unit,
+# so there is one sshd and it is PID 1's.
 
 # Respawned, not exec'd. agetty runs the login program and *is replaced by it*,
 # so when the shell exits, agetty is gone too. With `exec` that shell was this

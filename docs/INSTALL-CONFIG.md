@@ -49,12 +49,13 @@ in the fedora login container (`AuthorizedKeysFile .ssh/authorized_keys
 | file | holds | written by | kept across |
 |---|---|---|---|
 | `/root/.ssh/authorized_keys` in the fedora image | the build's keys: stormcentral's `[build] node_ssh_keys` plus its own (`SSH_PUBKEY_FILE`) | the build of the fedora image | every boot of a release that carries that image |
-| `/state/config/ssh/authorized_keys` | install-config's `sshKey` | PID 1 on a first boot (stormpump#78) | reboots, updates and keep-data reinstalls (`/state` is stormcos-state); a later install-config adds keys and never drops one silently once stormpump#151 lands (today it replaces the list) |
+| `/state/config/ssh/authorized_keys` | install-config's `sshKey` | PID 1 on a first boot (stormpump#78) | reboots, updates and keep-data reinstalls (`/state` is stormcos-state); a later install-config adds keys and never drops one silently (stormpump#151) |
 
 - **sshd is a boot service of its own** (boot.d 20-fedora `sshd`, `sshd -D -e`), so
   PID 1 restarts it if it exits. It used to be a daemon that console-login
-  started once, with nothing watching it. console-login still starts one for a
-  stormpump without the unit (`STORMCOS_SSHD_UNIT` unset).
+  started once, with nothing watching it. console-login no longer starts one
+  at all (#547): the two raced for :22, and the one nothing supervised won.
+  The ssh-keys ConfigMap's `port-22-holder` names the process that holds :22.
 - **Which keys a node lets in is published** as ConfigMap
   `kube-system/ssh-keys-<node>` by `deploy/node/ssh-keys-report.sh`, as
   kube-system/ssh-keys (config maps in kube-system only). It holds each file's

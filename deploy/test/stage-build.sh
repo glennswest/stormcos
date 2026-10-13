@@ -475,8 +475,6 @@ PY
     for want in "  root      fed" "  profile   host" "  mount     nodestate /state ro" "  argv      /usr/sbin/sshd -D -e"; do
         grep -qxF "$want" <<< "$sshd_u" || fail "ssh: sshd unit lacks '$want' (#521)"
     done
-    awk '/^spec    fedora$/{f=1} f&&/^start/{exit} f' <<< "$fed" | grep -qx "  env       STORMCOS_SSHD_UNIT=1" \
-        || fail "ssh: the fedora unit does not tell console-login that sshd has its own unit (#521)"
     grep -qx "start   ssh-keys" <<< "$fed" || fail "ssh: no ssh-keys reporter started (#521)"
     rep_u=$(awk '/^spec    ssh-keys$/{f=1} f&&/^start/{exit} f' <<< "$fed")
     for want in "  mount     sclibexec /mnt ro" "  mount     stormcertdata /data/stormcert ro" "  mount     nodestate /state ro" "  argv      /bin/bash /mnt/ssh-keys-report"; do
@@ -644,9 +642,8 @@ case " $ONLY " in *" fedora "*)
     # #521: sshd is its own boot.d unit; console-login starts one only for a
     # stormpump that has none. The reporter is bound in at /mnt, and runs
     # bash, ssh-keygen, sshd -T and curl from this root.
-    golden_cat fedora ./usr/local/bin/console-login \
-        | grep -qxF '[ -n "${STORMCOS_SSHD_UNIT:-}" ] || /usr/sbin/sshd -E /var/log/sshd.log' \
-        || fail "fedora: console-login starts sshd even where it has its own unit (#521)"
+    golden_cat fedora ./usr/local/bin/console-login | grep -v '^ *#' | grep -q 'sshd' \
+        && fail "fedora: console-login starts an sshd beside the sshd unit (#547)"
     grep -qE '^d.* \./mnt$' <<< "$l" || fail "fedora: no /mnt for the ssh-keys reporter (#521)"
     for b in bash ssh-keygen sshd curl awk; do
         grep -qE " \./usr/s?bin/$b( -> .*)?$" <<< "$l" || fail "fedora: no $b for the ssh-keys reporter (#521)"
@@ -664,9 +661,8 @@ case " $ONLY " in *" fedora-base "*)
     golden_cat fedora-base ./etc/ssh/sshd_config.d/10-stormcos.conf | grep -q '^UsePAM' \
         && fail "fedora-base: UsePAM in 10-stormcos.conf, warned on every login (#549)"
     golden_cat fedora-base ./root/.ssh/authorized_keys | grep -q stage-test || fail "fedora-base: keys not baked"
-    golden_cat fedora-base ./usr/local/bin/console-login \
-        | grep -qxF '[ -n "${STORMCOS_SSHD_UNIT:-}" ] || /usr/sbin/sshd -E /var/log/sshd.log' \
-        || fail "fedora-base: console-login starts sshd even where it has its own unit (#521)"
+    golden_cat fedora-base ./usr/local/bin/console-login | grep -v '^ *#' | grep -q 'sshd' \
+        && fail "fedora-base: console-login starts an sshd beside the sshd unit (#547)"
     grep -qE '^d.* \./mnt$' <<< "$l" || fail "fedora-base: no /mnt for the ssh-keys reporter (#521)"
     # Fedora merges /usr/sbin into /usr/bin (sbin is a link to bin since F42),
     # so each tool is looked for in either.

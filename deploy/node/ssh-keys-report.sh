@@ -105,7 +105,10 @@ fi
 
 put() {  # replace the ConfigMap, or create it the first time
     local body="$1" token code
-    token=$(tr -d ' \t\r\n' < "$TOKEN_FILE" 2>/dev/null) || return 1
+    # Not minted yet on a first boot: wait quietly (a failed `<` is reported by
+    # the shell before any 2>/dev/null applies, #545).
+    [ -s "$TOKEN_FILE" ] || return 1
+    token=$(tr -d ' \t\r\n' < "$TOKEN_FILE") || return 1
     [ -n "$token" ] || return 1
     code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --cacert "$CA" \
         -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \

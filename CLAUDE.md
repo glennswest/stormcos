@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-13 — #547 (P1): two sshds raced for :22 on flowsdn
+
+- 12.16-flowsdn 2nd boot (cold start): fedora (console-login) and the sshd unit started together; the unit's sshd failed at
+  listen() (EADDRINUSE: both bound with SO_REUSEADDR, the other listened first) → console-login's unsupervised sshd won despite
+  the STORMCOS_SSHD_UNIT guard. Fix: console-login starts no sshd (all stormpumps since 12.15 have the unit); checks; reporter
+  quiet before its token exists (12.18 capture). Doing: VM run, goldens stormpump + fedora.
+
 ### 2026-10-13 — #493 (P1): forge reads boot overrides from stormipmi
 
 - STORMBLOCK_BOOT_OVERRIDE_URL=http://127.0.0.1:9097 in 00-stormblock (every SNO runs stormipmi); no token file (stormipmi writes
