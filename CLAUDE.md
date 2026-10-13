@@ -126,6 +126,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - FALLBACK drops time.cloudflare.com (dup of 162.159.200.1); ntpd 2>&1 | quiet (drops single timeouts, keeps reach 0x00).
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
+  VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
 ### 2026-10-13 — #561 (P0): 12.21 hangs on the Dell before PID 1
 
