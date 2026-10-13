@@ -1,0 +1,72 @@
+# fastetcd as a kubelet static pod (#559, owner #556 (C)): its probes are the
+# kubelet's, Kubernetes semantics, and stormd only reports. The same program
+# and flags as boot.d 30-kube's `fastetcd` unit (stormd config in its golden),
+# which this replaces in the release that ships it (phase 5); until then it is
+# not installed.
+#
+# - startupProbe: a large database opens before anything else is judged
+#   (#186: a 287 MB store was killed 20 s in by a liveness probe). 60 × 10 s =
+#   10 minutes; liveness and readiness are held until it passes.
+# - liveness /livez and readiness /readyz on the plain metrics port :2381
+#   (fastetcd#133): the client port is mutual TLS, which a kubelet probe does
+#   not present.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fastetcd
+  namespace: kube-system
+  labels:
+    component: fastetcd
+    tier: control-plane
+spec:
+  hostNetwork: true
+  priorityClassName: system-node-critical
+  containers:
+    - name: fastetcd
+      image: stormpump://fastetcd
+      command: ["/usr/bin/fastetcd"]
+      args:
+        - --data-dir=/data/fastetcd
+        - --listen-client-urls=https://0.0.0.0:2379
+        - --listen-peer-urls=https://0.0.0.0:2380
+        - --advertise-client-urls=https://$(NODE_IP):2379
+        - --initial-advertise-peer-urls=https://$(NODE_IP):2380
+        - --cert-file=/etc/stormcert/fastetcd.crt
+        - --key-file=/etc/stormcert/fastetcd.key
+        - --trusted-ca-file=/etc/stormcert/ca.crt
+        - --client-cert-auth
+        - --peer-cert-file=/etc/stormcert/etcd-peer.crt
+        - --peer-key-file=/etc/stormcert/etcd-peer.key
+        - --peer-trusted-ca-file=/etc/stormcert/ca.crt
+        - --peer-client-cert-auth
+        - --listen-metrics-url=0.0.0.0:2381
+      env:
+        - name: NODE_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.hostIP
+        - name: FASTETCD_BACKUP_DIR
+          value: /data/backup
+      volumeMounts:
+        - { name: data, mountPath: /data }
+        - { name: backup, mountPath: /data/backup }
+        - { name: stormcert, mountPath: /etc/stormcert, readOnly: true }
+      startupProbe:
+        httpGet: { host: 127.0.0.1, port: 2381, path: /livez }
+        periodSeconds: 10
+        failureThreshold: 60
+      livenessProbe:
+        httpGet: { host: 127.0.0.1, port: 2381, path: /livez }
+        periodSeconds: 10
+        failureThreshold: 3
+      readinessProbe:
+        httpGet: { host: 127.0.0.1, port: 2381, path: /readyz }
+        periodSeconds: 5
+        failureThreshold: 3
+  volumes:
+    # The same host directories the boot.d unit binds: fastetcd's data volume
+    # (mounted at /d/fastetcd by the initramfs; /data is the root's link to /d),
+    # its backup volume, and tier-0.
+    - { name: data, hostPath: { path: /data/fastetcd, type: Directory } }
+    - { name: backup, hostPath: { path: /data/fe-backup, type: Directory } }
+    - { name: stormcert, hostPath: { path: /data/stormcert, type: Directory } }

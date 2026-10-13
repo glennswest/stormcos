@@ -61,7 +61,7 @@ def under(p, roots):
     p = resolve(p)
     return any(p == r or p.startswith(r.rstrip("/") + "/") for r in roots)
 
-files = sorted(glob.glob("deploy/manifests/*.yaml") + glob.glob("deploy/manifests/network-*/*.yaml"))
+files = sorted(glob.glob("deploy/manifests/*.yaml") + glob.glob("deploy/manifests/network-*/*.yaml") + glob.glob("deploy/static-pods/*.yaml"))
 if os.environ.get("FLOWSDN_MANIFESTS"):
     files += sorted(glob.glob(os.environ["FLOWSDN_MANIFESTS"] + "/*.yaml"))
 n, before = 0, fails

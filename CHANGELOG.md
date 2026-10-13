@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-13
+- **feat:** #559 phase 2 drafted: deploy/static-pods/fastetcd.yaml (the same program and flags, NODE_IP from the downward API, a 10-minute startupProbe ahead of liveness/readiness on :2381) and deploy/test/static-pods.sh; not installed until the switch release.
 - **feat:** #559 phase 1: the kubelet takes static pods from /etc/kubernetes/manifests, the stormpump golden's (bound in read-only, empty until the control plane moves there); the comment that said its ready_probe made it wait for the apiserver is corrected (a ready_probe gates only dependents).
 - **docs:** #556 decided by the owner (static pods): the control plane moves under the kubelet as static pods, tracked as #559.
 - **fix:** #547 (12.19: still two sshds after a reboot) the sshd unit runs deploy/node/sshd-unit.sh, which waits while another process holds :22 instead of failing every 10 s (the node reaches all-workloads-ready), then execs sshd; the :22 holder report names its parent and cgroup. Cause under investigation: rustkube-node#249 (the kubelet re-starting stormpump:// asset pods after a reboot?).

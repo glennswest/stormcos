@@ -127,6 +127,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Phases (issue): 1 kubelet first + manifest dir; 2 fastetcd static pod (startupProbe >= 10 min, :2381 livez/readyz); 3 stormcert
   mints; 4 apiserver/cm/scheduler; 5 remove units + stormd restarts (one release); 6 checks + live. Doing phase 1 now: kubelet without
   its ready_probe on the apiserver, --pod-manifest-path from a dir in the stormpump golden (empty), stage check.
+  **10-13:** phase 1 VM PASS a64bfb0 (ready_probe gates only dependents: kubelet already starts first; comment fixed). Phase 2 drafted:
+  deploy/static-pods/fastetcd.yaml (downward status.hostIP, startupProbe 60x10s :2381/livez, liveness/readiness :2381) +
+  deploy/test/static-pods.sh; not installed until phase 5. Next: phase 3 (stormcert mints) and 4 (apiserver/cm/scheduler).
 
 ### 2026-10-13 — #556: decided (owner: C, static pods) → #559
 
