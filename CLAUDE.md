@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-13 — #554 (P0): tlshd exec ENOENT on 12.18
+
+- tlshd unit → /usr/bin/tlshd (ktls-utils' path; /usr/sbin is a link, cause of the runtime ENOENT unproven: stormpump#154), logs
+  combined; deploy/test/bootd-exec.py (stage): every unit's program in its image. VM PASS f9e9664; goldens stormpump/fedora-base/
+  fedora-123431d3e836 (also #547's one-sshd fix); #554 + #547 `shipped`; master told.
+
 ### 2026-10-13 — #547 (P1): two sshds raced for :22 on flowsdn
 
 - 12.16-flowsdn 2nd boot (cold start): fedora (console-login) and the sshd unit started together; the unit's sshd failed at
