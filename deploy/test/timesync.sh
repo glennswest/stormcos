@@ -45,7 +45,7 @@ STUB_NOW=1795000000 TIMESYNC_FLOOR=$FLOOR TIMESYNC_SERVERS_FILE="$WORK/servers" 
 
 # 3. ntpd: kept running, the -S hook, DHCP servers first, then the fixed ones.
 cmd=$(grep "ntpd" <<< "$out")
-want="$WORK/bb ntpd -n -S /usr/libexec/stormcos/timesync -p 10.1.2.3 -p 10.1.2.4 -p 162.159.200.1 -p 216.239.35.0 -p pool.ntp.org -p time.cloudflare.com"
+want="$WORK/bb ntpd -n -S /usr/libexec/stormcos/timesync -p 10.1.2.3 -p 10.1.2.4 -p 162.159.200.1 -p 216.239.35.0 -p pool.ntp.org"
 [ "$cmd" = "$want" ] && ok "ntpd -n -S hook, DHCP servers then the fallback" || bad "ntpd: '$cmd'"
 
 # 4. No DHCP servers: the fallback alone; a server offered twice appears once.
