@@ -277,6 +277,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Route gone (f1e11c9); stormcentral#431 (health_scheme) and cadvisor#4 closed. cadvisor's auth is a static token file, but
   the apiserver scrapes every node (rustkube#89 --cadvisor-*), the test Job (cadvisor#19) and routes are off-node. Asked:
   (A) TokenReview+SAR in cadvisor, SA tokens (rec., #241's rule) / (B) per-node token / (C) cluster-wide token. Nothing built.
+  **10-13:** owner chose (A). Filed cadvisor#27 (P1, review auth); #143 --after it; stormcos half listed on #143.
 
 ### 2026-10-10 — #218 (P3): tty1–tty4, owner chose (A)
 
