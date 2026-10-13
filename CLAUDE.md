@@ -385,6 +385,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   **10-09:** stage PASS; golden-rustkube-apiserver-cc4de83055d1 (#421); #327 --after stormcert#89, stormpump#147.
   **10-13:** stormcert#89 done; stormpump#147 superseded by #558 (eBPF firewall, owner) → 4240/9964 move there. Doing: 4 k8s-secret
   one-shots (cilium-gated) + cilium-certs SA/Role (59-cilium-certs.yaml), stage checks, apiserver golden.
+  VM PASS 1b1c1bd; golden-rustkube-apiserver-7ea8cd8b13e4 (supersedes 14d6172b7007); `shipped`; firewall noted on #558.
 
 ### 2026-10-09 — #271 (P2): forge peer for node registries — owner chose (A)
 
