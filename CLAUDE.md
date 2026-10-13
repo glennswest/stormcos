@@ -122,6 +122,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   medium = stormvm#28/#56; stormstorage short = its 33a0048 (#8); stormcos-cilium client cert = #286; qa root = stormcos_qa#60;
   nana CI = #146/#93 (no run since #93's fix).
 
+### 2026-10-13 — #556: decided (owner: C, static pods) → #559
+
+- Control plane (fastetcd, apiserver, cm, scheduler) → kubelet static pods (--pod-manifest-path exists; stormpump:// works, rkn#124);
+  kubelet probes; stormd's stalled restarts removed in the same release. Phases on #559 (P1, queued). 10-min restart stays until then.
+
 ### 2026-10-13 — #529 (P2): stormcluster reads the kernel's module tables
 
 - volume hostmods /usr/lib/kernel/lib/modules, mount at /usr/lib/modules ro in stormcluster (stormpump makes bind targets in

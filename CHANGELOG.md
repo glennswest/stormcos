@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-13
+- **docs:** #556 decided by the owner (static pods): the control plane moves under the kubelet as static pods, tracked as #559.
 - **fix:** #547 (12.19: still two sshds after a reboot) the sshd unit runs deploy/node/sshd-unit.sh, which waits while another process holds :22 instead of failing every 10 s (the node reaches all-workloads-ready), then execs sshd; the :22 holder report names its parent and cgroup. Cause under investigation: rustkube-node#249 (the kubelet re-starting stormpump:// asset pods after a reboot?).
 - **feat:** #529 stormcluster gets the kernel's module tables read-only at /usr/lib/modules (volume hostmods = /usr/lib/kernel/lib/modules), for its offer of the optional kernel images (stormcluster#47, #276); root-writes skips volume paths inside a mounted volume.
 - **fix:** #554 (P0) tlshd never started on 12.18 (exec ENOENT): its unit execs /usr/bin/tlshd, where ktls-utils installs it, with `logs combined`; new deploy/test/bootd-exec.py (run by the stage) fails when a boot.d unit's program is not in the image it runs in.
