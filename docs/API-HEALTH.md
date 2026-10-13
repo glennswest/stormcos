@@ -5,11 +5,20 @@ level." On 10-08 the Dell's storage engine held its volume mutex through a
 6+ minute template build. Every call behind it stalled, three test builds
 failed, and nothing at the OS level noticed (stormblock#358).
 
-Status: **the mechanism is built** (stormd#49, stormpump#127), and stormcos's
-own images declare their probes (below, "In the images"). The containers'
-states reaching PID 1's node summary waits on stormd#52 (the state file) and
-then a bind of `/run/stormpump/health.d` into each stormd container; the
-service goldens' declarations are stormcentral's registry (stormcentral#596).
+Status: **built end to end.** The mechanism is stormd#49 and stormpump#127.
+stormcos's own images declare their probes (below, "In the images"), and the
+service goldens' declarations come from stormcentral's registry
+(stormcentral#596). Every container that runs stormd reaches PID 1's node
+summary the same way:
+- its stormd config names `[api_health] state_file =
+  "/run/stormpump/health.d/<container>.json"` (stormd#52). stormcos writes it
+  for the stage-built images, and stormcentral for service goldens with `apis`;
+- its boot.d unit binds `/run/stormpump/health.d` read-write (volume
+  `sphealth`).
+
+The 19 stormd containers are: fastetcd, the apiserver, controller-manager,
+scheduler, the kubelet, and the 14 node services. The console's node view
+reads the summary (stormconsole#123).
 
 ## The mechanism
 

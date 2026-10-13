@@ -2474,6 +2474,10 @@ cat > "$MNT/etc/stormpump/boot.d/15-stormcert" << 'UNIT'
 # there instead, disabling the login container would take the apiserver's
 # certificates with it.
 volume  stormcertdata /data/stormcert
+# Each container's stormd writes its API health here (stormd#52) and PID 1
+# merges them into /run/stormpump/health.json (#458, stormpump#127). PID 1
+# makes the directory before any unit starts.
+volume  sphealth /run/stormpump/health.d
 # The node's own declaration and what the install-config applied (#82, #256):
 # stormpump writes /state/config/ssh/authorized_keys, token-auth.csv and
 # pull-secret.json there on a first boot (stormpump#78). /state itself, not
@@ -2692,6 +2696,7 @@ volume  febackup /data/fe-backup
 spec    fastetcd
   domain    container
   root      fe
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     fedata /data
@@ -2714,6 +2719,7 @@ volume  kapilogs  /logs/rustkube-apiserver
 spec    rustkube-apiserver
   domain    container
   root      kapi
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     kapilogs /var/log/stormd
@@ -2733,6 +2739,7 @@ volume  kcmlogs  /logs/rustkube-controller-manager
 spec    rustkube-controller-manager
   domain    container
   root      kcm
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     kcmlogs /var/log/stormd
@@ -2830,6 +2837,7 @@ volume  hostroot   /
 spec    rustkube-node
   domain    container
   root      nodeagent
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   share     pid
@@ -2869,6 +2877,7 @@ volume  kschlogs  /logs/rustkube-scheduler
 spec    rustkube-scheduler
   domain    container
   root      ksch
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     kschlogs /var/log/stormd
@@ -2960,6 +2969,7 @@ volume  hostsys   /sys
 spec    stormdrive
   domain    container
   root      sdrv
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     sdrvdata /var/lib/stormdrive
@@ -2995,6 +3005,7 @@ volume  sstorlogs  /logs/stormstorage
 spec    stormstorage
   domain    container
   root      sstor
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     sstordata /var/lib/stormstorage
@@ -3020,6 +3031,7 @@ volume  cadvlogs  /logs/cadvisor
 spec    cadvisor
   domain    container
   root      cadv
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   share     pid
@@ -3059,6 +3071,7 @@ volume  sconlogs  /logs/stormconsole
 spec    stormconsole
   domain    container
   root      scon
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     scondata /var/lib/stormconsole
@@ -3091,6 +3104,7 @@ volume  slblogs  /logs/stormlb
 spec    stormlb
   domain    container
   root      slb
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     slbdata /var/lib/stormlb
@@ -3118,6 +3132,7 @@ volume  vmilogs  /logs/vmimages
 spec    vmimages
   domain    container
   root      vmi
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     vmidata /var/lib/vmimages
@@ -3173,6 +3188,7 @@ volume  stologs  /logs/stormvm
 spec    stormvm
   domain    container
   root      sto
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   # `serve` keeps nothing — it reads /run/stormvm and the console logs. The
@@ -3223,6 +3239,7 @@ volume  storlogs  /logs/stormimds
 spec    stormimds
   domain    container
   root      stor
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     stordata /var/lib/stormimds
@@ -3249,6 +3266,7 @@ volume  stormlogs  /logs/stormipmi
 spec    stormipmi
   domain    container
   root      storm
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     stormdata /var/lib/stormipmi
@@ -3280,6 +3298,7 @@ volume  stormrlogs  /logs/stormrdp
 spec    stormrdp
   domain    container
   root      stormr
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     stormrdata /var/lib/stormrdp
@@ -3314,6 +3333,7 @@ volume  stormcosrel /etc/stormcos/release
 spec    stormcluster
   domain    container
   root      stormc
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     stormcdata /var/lib/stormcluster
@@ -3361,6 +3381,7 @@ volume  studev      /dev
 spec    stormupdate
   domain    container
   root      stormu
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     stormudata /data/stormupdate
@@ -3403,6 +3424,7 @@ volume  soptrel   /etc/stormcos/release
 spec    stormoptions
   domain    container
   root      sopt
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     soptdata /var/lib/stormoptions
@@ -3432,6 +3454,7 @@ volume  msmblogs  /logs/minismbd
 spec    minismbd
   domain    container
   root      msmb
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     msmbdata /var/lib/minismbd
@@ -5468,6 +5491,11 @@ cat > "$FE_STAGE/etc/stormd/config.toml" << 'CONF'
 name = "fastetcd"
 log_dir = "/var/log/stormd"
 
+[api_health]
+# This container's API health for PID 1's node summary (#458, stormd#52):
+# stormd writes its probes' states here, and the unit binds health.d in.
+state_file = "/run/stormpump/health.d/fastetcd.json"
+
 [api]
 # The node's address, not loopback: a component nothing off the node can reach
 # cannot be asked what is wrong with it, and that is the moment someone wants
@@ -5580,6 +5608,11 @@ elif [ -d "$RUSTKUBE_SRC" ]; then
 [general]
 name = "rustkube-apiserver"
 log_dir = "/var/log/stormd"
+
+[api_health]
+# This container's API health for PID 1's node summary (#458, stormd#52):
+# stormd writes its probes' states here, and the unit binds health.d in.
+state_file = "/run/stormpump/health.d/rustkube-apiserver.json"
 
 [api]
 bind = "0.0.0.0:9082"
@@ -6650,6 +6683,11 @@ STRICT
 name = "rustkube-$comp"
 log_dir = "/var/log/stormd"
 
+[api_health]
+# This container's API health for PID 1's node summary (#458, stormd#52):
+# stormd writes its probes' states here, and the unit binds health.d in.
+state_file = "/run/stormpump/health.d/rustkube-$comp.json"
+
 [api]
 bind = "0.0.0.0:$port"
 
@@ -7204,6 +7242,11 @@ elif [ -x "$STORMD_STATIC" ] && [ -d "$RUSTKUBE_NODE_SRC" ]; then
 name = "rustkube-node"
 log_dir = "/var/log/stormd"
 
+[api_health]
+# This container's API health for PID 1's node summary (#458, stormd#52):
+# stormd writes its probes' states here, and the unit binds health.d in.
+state_file = "/run/stormpump/health.d/rustkube-node.json"
+
 [api]
 bind = "0.0.0.0:9085"
 
@@ -7349,6 +7392,11 @@ service_golden() {
 [general]
 name = "$name"
 log_dir = "/var/log/stormd"
+
+[api_health]
+# This container's API health for PID 1's node summary (#458, stormd#52):
+# stormd writes its probes' states here, and the unit binds health.d in.
+state_file = "/run/stormpump/health.d/$name.json"
 
 [api]
 # stormd's own API, on the node's address rather than loopback: a service

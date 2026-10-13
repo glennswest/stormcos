@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-13 — #458 (P0): API health — the last stormcos piece
+
+- stormd#52, stormcentral#596, stormconsole#123 closed. Left: `[api_health] state_file = "/run/stormpump/health.d/<container>.json"`
+  in the stage-built stormd configs (fastetcd, apiserver, cm, scheduler, rustkube-node; service stand-in too; stormcentral writes it
+  for service goldens), and every stormd container binds /run/stormpump/health.d rw (volume sphealth). Stage check; API-HEALTH.md.
+
 ### 2026-10-10 — #519 (P1): NFSv4.1 client + RPC-over-TLS on the node
 
 - nfsop csi-node (nextnfs-operator#17) mounts with mount(2), NFSv4.1, xprtsec=tls: no mount.nfs4 helper needed. Modules: fs/nfs,

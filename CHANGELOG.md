@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-13
+- **feat:** #458 every container that runs stormd reaches PID 1's API health summary: `[api_health] state_file = "/run/stormpump/health.d/<container>.json"` in the stage-built stormd configs (fastetcd, apiserver, controller-manager, scheduler, kubelet; and the service stand-in), and all 19 stormd units bind /run/stormpump/health.d read-write (volume `sphealth`). Stage checks for both.
+
 ### 2026-10-10
 - **feat:** #519 the NFSv4.1 client for shared claims (nextnfs-operator#17): kernel requirements NFS_FS/NFS_V4/SUNRPC/NET_HANDSHAKE/TLS (NFSv4.1 checked in nfsv4.ko: 7.2 has no NFS_V4_1 option), `nfs nfsv4 tls` loaded at boot, and tlshd (ktls-utils in the fedora image, /etc/tlshd.conf trusting the node CA) as a host-network boot.d unit for RPC-over-TLS. No mount helper (the plugin uses mount(2)), no NFS server on the host.
 - **feat:** #369 stormdrive's Drive, DriveOperation and DrivePolicy CRDs (82-stormdrive-crds.yaml, from stormdrive v0.31.0, with DriveOperation's `protection`) and its controller role (83-stormdrive.yaml) in the apiserver image; storage-rbac.sh judges controllers by their writes (stormdrive may delete its own Drive objects); registry `controller = true`.

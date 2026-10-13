@@ -328,6 +328,20 @@ PY
         grep -qxF "$want" <<< "$tl_u" || fail "stormpump: tlshd unit lacks '$want' (#519)"
     done
     echo "   NFS client (#519): nfs, nfsv4, tls loaded at boot; tlshd on the host network, trusting the node CA"
+    # API health (#458): every container that runs stormd binds health.d
+    # read-write, so its stormd's state file (stormd#52) reaches PID 1's summary.
+    units=$(cat "$OUT"/stormpump/etc/stormpump/boot.d/*)
+    grep -qx 'volume  sphealth /run/stormpump/health.d' <<< "$units" || fail "stormpump: no sphealth volume (#458)"
+    nh=0
+    for sp in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node \
+              cadvisor minismbd stormcluster stormconsole stormdrive stormimds stormipmi stormlb \
+              stormoptions stormrdp stormstorage stormupdate stormvm vmimages; do
+        u=$(awk -v s="$sp" '$1 == "spec" && $2 == s {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
+        [ -n "$u" ] || continue   # a service this profile does not carry
+        grep -qx '  mount     sphealth /run/stormpump/health.d' <<< "$u" || fail "stormpump: $sp does not bind health.d read-write (#458)"
+        nh=$((nh + 1))
+    done
+    echo "   API health (#458): $nh stormd containers bind /run/stormpump/health.d for PID 1's summary"
     # The engine reviews Kubernetes bearers with its own token from tier-0, and
     # stormdrive and stormstorage read theirs from it (#296).
     sbu=$(golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock)
@@ -1399,6 +1413,10 @@ done
 # the engine are never restarted on a stall, the others after 10 minutes.
 for g in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
     case " $ONLY " in *" $g "*)
+        # And stormd writes the states where PID 1 merges them (stormd#52):
+        # health.d/<container>.json, the container being the boot.d spec.
+        golden_cat "$g" ./etc/stormd/config.toml | python3 -c 'import sys, tomllib; c = tomllib.load(sys.stdin.buffer); sys.exit(c.get("api_health", {}).get("state_file") != f"/run/stormpump/health.d/{sys.argv[1]}.json")' "$g" \
+            || fail "$g: no [api_health] state_file /run/stormpump/health.d/$g.json (#458, stormd#52)"
         CFG="$(golden_cat "$g" ./etc/stormd/config.toml)" python3 - "$g" << 'PY' || fail "$g: API health declarations missing or invalid (#458)"
 import os, sys, tomllib
 want = {
