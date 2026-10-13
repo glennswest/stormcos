@@ -2178,6 +2178,8 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/stormraid.sh" "$MNT/usr/libe
 # Which ssh keys the node lets in, published as a ConfigMap (#521); run in a
 # fedora container (boot.d 20-fedora `ssh-keys`): deploy/node/ssh-keys-report.sh.
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/ssh-keys-report.sh" "$MNT/usr/libexec/stormcos/ssh-keys-report"
+# sshd's unit wrapper (#547): one sshd, PID 1's; waits while :22 is held.
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/sshd-unit.sh" "$MNT/usr/libexec/stormcos/sshd-unit"
 cat > "$MNT/etc/stormpump/boot.d/60-stormraid" << 'UNIT'
 spec    stormraid
   domain    task
@@ -2591,19 +2593,25 @@ start   fedora
 # (-D), its log on stderr (-e) into PID 1's log for the unit. It reads the
 # baked keys (/root/.ssh in the fedora golden) and install-config's
 # (/state/config/ssh/authorized_keys), as sshd_config.d/10-stormcos.conf says.
+# The stormcos scripts the fedora containers run (sshd-unit, ssh-keys-report),
+# this golden's, bound in at /mnt (a directory every Fedora root has), so they
+# need no newer fedora golden.
+volume  sclibexec /usr/libexec/stormcos
 spec    sshd
   domain    container
   root      fed
   profile   host
   share     uts
   mount     nodestate /state ro
-  argv      /usr/sbin/sshd -D -e
+  mount     sclibexec /mnt ro
+  # deploy/node/sshd-unit.sh: execs `sshd -D -e`, after waiting while another
+  # process holds :22 (#547, rustkube-node#249).
+  argv      /bin/bash /mnt/sshd-unit
 start   sshd
 # Which keys this node lets in, published for checks that do not log in
 # (#521): ConfigMap kube-system/ssh-keys-<node>, by deploy/node/ssh-keys-report.sh
 # as kube-system/ssh-keys. The script is this golden's, bound in at /mnt (a
 # directory every Fedora root has), so it needs no newer fedora golden.
-volume  sclibexec /usr/libexec/stormcos
 spec    ssh-keys
   domain    container
   root      fed

@@ -140,6 +140,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   listen() (EADDRINUSE: both bound with SO_REUSEADDR, the other listened first) → console-login's unsupervised sshd won despite
   the STORMCOS_SSHD_UNIT guard. Fix: console-login starts no sshd (all stormpumps since 12.15 have the unit); checks; reporter
   quiet before its token exists (12.18 capture). Doing: VM run, goldens stormpump + fedora.
+  **10-13 (12.19):** still 2 sshds on the 2nd boot, both flavors (holder 2740, unlogged by PID 1, just after rustkube-node starts):
+  filed rustkube-node#249 (P1, kubelet re-starting stormpump:// asset pods?). Stopgap: sshd unit = sshd-unit.sh (waits while :22
+  held, then execs sshd); holder report adds parent + cgroup.
 
 ### 2026-10-13 — #493 (P1): forge reads boot overrides from stormipmi
 

@@ -480,7 +480,7 @@ PY
     # the reporter runs from this golden's script with its own token.
     grep -qx "start   sshd" <<< "$fed" || fail "ssh: no sshd unit started (#521)"
     sshd_u=$(awk '/^spec    sshd$/{f=1} f&&/^start/{exit} f' <<< "$fed")
-    for want in "  root      fed" "  profile   host" "  mount     nodestate /state ro" "  argv      /usr/sbin/sshd -D -e"; do
+    for want in "  root      fed" "  profile   host" "  mount     nodestate /state ro" "  mount     sclibexec /mnt ro" "  argv      /bin/bash /mnt/sshd-unit"; do
         grep -qxF "$want" <<< "$sshd_u" || fail "ssh: sshd unit lacks '$want' (#521)"
     done
     grep -qx "start   ssh-keys" <<< "$fed" || fail "ssh: no ssh-keys reporter started (#521)"
@@ -495,6 +495,7 @@ PY
     # #545's clean console: stormraid waits for its stormcert files (#548);
     # coldplug does not ask for the sound drivers the image leaves out (#551).
     grep -q 'stormraid.token \]; }; do' "$OUT/stormpump/usr/libexec/stormcos/stormraid" || fail "stormraid: does not wait for its CA and token (#548)"
+    grep -qx 'exec /usr/sbin/sshd -D -e' "$OUT/stormpump/usr/libexec/stormcos/sshd-unit" || fail "sshd-unit: does not exec sshd in the foreground (#547)"
     for m in snd_hda_intel snd_pcsp; do
         golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx "blacklist $m" || fail "stormpump: $m not blacklisted (#551)"
     done
