@@ -115,6 +115,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - volume hostmods /usr/lib/kernel/lib/modules, mount at /usr/lib/modules ro in stormcluster (stormpump makes bind targets in
   service roots, as for /opt/rustkube-apiserver); stage check; root-writes skips paths inside [mounts] volumes.
+  **10-13:** VM PASS 57364f3; golden-stormpump-68db82d2a675 (supersedes 123431d3e836); `shipped`; stormcluster#47 told.
 
 ### 2026-10-13 — #554 (P0): tlshd exec ENOENT on 12.18
 
