@@ -342,6 +342,8 @@ PY
         nh=$((nh + 1))
     done
     echo "   API health (#458): $nh stormd containers bind /run/stormpump/health.d for PID 1's summary"
+    # Every unit's program exists in the image it runs in (#554).
+    python3 "$(cd "$(dirname "$0")" && pwd)/bootd-exec.py" "$OUT" || fail "a boot.d unit execs a path its image does not have (#554)"
     # cadvisor reads the host's cgroup2 tree (#520, #543): a container's own
     # sysfs has an empty /sys/fs/cgroup, and cadvisor >= c2e3c26 refuses that.
     cu=$(awk '$1 == "spec" && $2 == "cadvisor" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
