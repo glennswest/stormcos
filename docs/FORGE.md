@@ -72,6 +72,22 @@ stormpump with an older stormblock golden would then fail to start the engine,
 and with it the node. The engine owning its forge settings keeps old and new
 goldens pairable.
 
+## Boot overrides from stormipmi (#493)
+
+A forge asks stormipmi what to do with each machine that claims a boot from
+it: `hold`, `install` a release, `local`, or `recovery`. It then reports how
+the boot went (stormblock#354, stormipmi#70). On a stormcos node the engine
+is told where stormipmi is with `STORMBLOCK_BOOT_OVERRIDE_URL=http://127.0.0.1:9097`
+in its boot.d unit. Every SNO runs stormipmi (#269), so a node serving claims
+asks its own. stormipmi's writes are open while its `api.tokenFile` is unset,
+so no token file is set yet. When stormipmi gets one,
+`STORMBLOCK_BOOT_OVERRIDE_TOKEN_FILE` names the same file. If stormipmi
+doesn't answer, the engine logs it and the boot goes on as it would have.
+
+Today's forge (forge.g16.lo, stormblock 13.7) isn't a stormcos node, so it
+gets this when it is rebuilt as one (#187), or by the same setting in its own
+config.
+
 ## Public images: only the forge pulls them (#321)
 
 **Owner (stormblock-registry#57):** no public pulls. From sbregistry v0.30,

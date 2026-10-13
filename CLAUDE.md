@@ -111,6 +111,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-13 — #493 (P1): forge reads boot overrides from stormipmi
+
+- STORMBLOCK_BOOT_OVERRIDE_URL=http://127.0.0.1:9097 in 00-stormblock (every SNO runs stormipmi); no token file (stormipmi writes
+  open while api.tokenFile unset). Stage check, FORGE.md. forge.g16.lo (13.7) gets it on rebuild (#187).
+
 ### 2026-10-13 — #545 (P0): clean boot console — stormcos's lines
 
 - 12.16 review: every line now has an issue; mine: #547-#551 (#543 shipped). Done in code: #549 UsePAM gone; #551 blacklist

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-13
+- **feat:** #493 forge reads boot overrides from the node's own stormipmi: `STORMBLOCK_BOOT_OVERRIDE_URL=http://127.0.0.1:9097` in the engine's unit (stormblock#354); FORGE.md.
 - **docs:** #62 closed: one component, one golden. rustkube, stormcert and rustkube-node are `special` with no `binaries` golden (stormcentral#626); fedora's CLIs come from their own goldens (32fcdb4); image.toml's cni-bin comments brought up to #495.
 - **test:** #60 closed: the node login's sc reaches the apiserver as node-admin with only the node CA trusted (stormcos_qa#59 live on C2NR0Q2; check-sc-login at head).
 - **fix:** #545 clean console, stormcos's lines: sshd config drops `UsePAM no` (#549); coldplug no longer asks for the sound drivers the server image leaves out (#551, modprobe blacklist); stormraid waits for its stormcert CA and token (#548); the ssh-keys reporter publishes which process holds :22 (#547). stormcentral#798 (wait_for_files for stormcluster/stormdrive) and stormblock#417 (default advertised_addr, #550) filed.

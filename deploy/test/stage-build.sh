@@ -350,6 +350,9 @@ PY
             || fail "cadvisor: no read-only bind of the host's /sys/fs/cgroup (#520, #543)"
         echo "   cadvisor: the host's cgroup2 tree bound read-only"
     fi
+    # Forge reads boot overrides from this node's stormipmi (#493, stormblock#354).
+    golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock | grep -qx '  env       STORMBLOCK_BOOT_OVERRIDE_URL=http://127.0.0.1:9097' \
+        || fail "stormblock: no boot override URL for forge (#493)"
     # The engine reviews Kubernetes bearers with its own token from tier-0, and
     # stormdrive and stormstorage read theirs from it (#296).
     sbu=$(golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock)

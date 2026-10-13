@@ -2398,6 +2398,14 @@ spec    stormblock
   env       STORMBLOCK_KUBE_API=https://127.0.0.1:6443
   env       STORMBLOCK_KUBE_CA=/etc/stormcert/ca.crt
   env       STORMBLOCK_KUBE_TOKEN_FILE=/etc/stormcert/stormblock.token
+  # Boot overrides (#493, stormblock#354, stormipmi#70): a node serving boot
+  # claims as forge asks stormipmi what to do with each machine (hold, install
+  # a release, local, recovery) and reports how it went. Every SNO starts
+  # stormipmi (#269), so it is this node's, on loopback. stormipmi's writes are
+  # open while its api.tokenFile is unset, so no token file yet; when it gets
+  # one, STORMBLOCK_BOOT_OVERRIDE_TOKEN_FILE names the same file. An override
+  # stormipmi cannot answer never holds a boot (the engine logs it and goes on).
+  env       STORMBLOCK_BOOT_OVERRIDE_URL=http://127.0.0.1:9097
   # The node registry's data, read-only (#373, stormblock-registry#61 option A,
   # #95): since vmimages asks the registry to hold media, the registry fetches
   # a file into its own blob store and asks the engine to import it by path.
