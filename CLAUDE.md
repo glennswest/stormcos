@@ -115,6 +115,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - STORMBLOCK_BOOT_OVERRIDE_URL=http://127.0.0.1:9097 in 00-stormblock (every SNO runs stormipmi); no token file (stormipmi writes
   open while api.tokenFile unset). Stage check, FORGE.md. forge.g16.lo (13.7) gets it on rebuild (#187).
+  **10-13:** VM PASS 3d31e4a; golden-stormpump-497af02706f2 (supersedes e4f9ff2b6ab5); `shipped`.
 
 ### 2026-10-13 — #545 (P0): clean boot console — stormcos's lines
 
