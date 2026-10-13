@@ -507,6 +507,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Code shipped since 11.44 (sc.sh + check-sc-login.sh, stormcert-data ro, node-admin after sa). stormcentral#73 closed (no
   ssh). Filed stormcos_qa#59 (P2): tier-0 token+CA reach the apiserver, sc get nodes Ready. #60 --after it.
 
+  **Closed 10-13:** stormcos_qa#59 live PASS on C2NR0Q2 (7d275cbe03, the node Ready); check-sc-login PASS at b3d6e7f.
 ### 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — #329 (P1): max-pods 250
 
 - kubelet --max-pods 250 (rustkube-node#165 in its golden) + stage check. Pod range /24 → /23 is stormcos-cilium's
