@@ -122,6 +122,10 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - (1) cadvisor: host /sys/fs/cgroup ro (= #520; cadvisor c2e3c26 now refuses a non-cgroup2 /sys/fs/cgroup). (2) console-tty1..4
   Error after 1 restart on the pve VMs: VMs gone, reading kept logs (`stormcentral testhost logs`) for why. Then goldens, comment #543.
+  **10-13:** pvetest1 12.16 apiserver: tty1 'failed while opening the terminal (errno 1)', tty2-4 fine → fedora unit's bare `tty`
+  stole /dev/console = tty0 = tty1 on a VT console (pve: ttyS1 not registered). Fixed 6987181 (no tty), cadvisor 1a78e60, volume-dir
+  check bc17d17 (76/76). VM PASS; golden-stormpump-4227eda0d330 (+ cp 14d6172b7007, rkn c6f01d65b9b7 reused); #520 closed; #543 and
+  #458 `shipped`; stormpump#152 (P2, steal). Next: #192 ready_probe → :2381/readyz.
 
 ### 2026-10-10 — #519 (P1): NFSv4.1 client + RPC-over-TLS on the node
 
