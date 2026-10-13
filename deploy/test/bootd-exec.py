@@ -58,7 +58,13 @@ for s in specs:
     if not s["argv"]:
         continue
     if s["root"] is None:
-        golden = "stormpump"
+        # A host task: on the stormpump root, except a program under
+        # /pallets/<golden>/, which is that golden mounted there.
+        a = s["argv"].split("/")
+        if s["argv"].startswith("/pallets/") and len(a) > 3:
+            golden, s = a[2], dict(s, argv="/" + "/".join(a[3:]))
+        else:
+            golden = "stormpump"
     else:
         p = vols.get(s["root"], "")
         golden = p.rsplit("/", 1)[-1] if p.startswith("/pallets/") else None
