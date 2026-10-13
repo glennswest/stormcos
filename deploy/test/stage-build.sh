@@ -342,6 +342,14 @@ PY
         nh=$((nh + 1))
     done
     echo "   API health (#458): $nh stormd containers bind /run/stormpump/health.d for PID 1's summary"
+    # cadvisor reads the host's cgroup2 tree (#520, #543): a container's own
+    # sysfs has an empty /sys/fs/cgroup, and cadvisor >= c2e3c26 refuses that.
+    cu=$(awk '$1 == "spec" && $2 == "cadvisor" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
+    if [ -n "$cu" ]; then
+        grep -qx 'volume  hostcg    /sys/fs/cgroup' <<< "$units" && grep -qx '  mount     hostcg /sys/fs/cgroup ro' <<< "$cu" \
+            || fail "cadvisor: no read-only bind of the host's /sys/fs/cgroup (#520, #543)"
+        echo "   cadvisor: the host's cgroup2 tree bound read-only"
+    fi
     # The engine reviews Kubernetes bearers with its own token from tier-0, and
     # stormdrive and stormstorage read theirs from it (#296).
     sbu=$(golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock)

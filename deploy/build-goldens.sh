@@ -3025,9 +3025,16 @@ spec    stormstorage
 #
 # Reads the cgroup hierarchy stormpump writes, so it sees every domain the
 # engine runs rather than only the ones a container runtime knows about.
+#
+# **The host's cgroup2 tree, read-only** (#520, #543). A container gets a
+# fresh sysfs, whose /sys/fs/cgroup is an empty directory: cadvisor saw only
+# `/` with zero CPU and never found a workload, and since cadvisor c2e3c26 it
+# refuses to start without `cgroup.controllers` there (12.16: Failed on both
+# pve VMs). Read-only: it reads usage and watches for new cgroups (inotify).
 volume  cadv      /pallets/cadvisor
 volume  cadvdata  /data/cadvisor
 volume  cadvlogs  /logs/cadvisor
+volume  hostcg    /sys/fs/cgroup
 spec    cadvisor
   domain    container
   root      cadv
@@ -3037,6 +3044,7 @@ spec    cadvisor
   share     pid
   mount     cadvdata /var/lib/cadvisor
   mount     cadvlogs /var/log/stormd
+  mount     hostcg /sys/fs/cgroup ro
   logs      combined
   argv      /stormd
 UNIT
