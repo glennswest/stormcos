@@ -324,7 +324,7 @@ PY
             || fail "stormpump: $m not loaded at boot (#519)"
     done
     tl_u=$(golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | awk '/^spec    tlshd$/{f=1} f&&/^start/{print; exit} f')
-    for want in "  profile   host" "  mount     stormcertdata /data/stormcert ro" "  argv      /usr/sbin/tlshd -s" "start   tlshd"; do
+    for want in "  profile   host" "  mount     stormcertdata /data/stormcert ro" "  argv      /usr/bin/tlshd -s" "start   tlshd"; do
         grep -qxF "$want" <<< "$tl_u" || fail "stormpump: tlshd unit lacks '$want' (#519)"
     done
     echo "   NFS client (#519): nfs, nfsv4, tls loaded at boot; tlshd on the host network, trusting the node CA"

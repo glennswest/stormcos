@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-13
+- **fix:** #554 (P0) tlshd never started on 12.18 (exec ENOENT): its unit execs /usr/bin/tlshd, where ktls-utils installs it, with `logs combined`; new deploy/test/bootd-exec.py (run by the stage) fails when a boot.d unit's program is not in the image it runs in.
 - **fix:** #547 one sshd: console-login no longer starts its own beside the sshd unit (on pvetest2's 12.16-flowsdn second boot they raced for :22 and the unsupervised one won; the unit then failed every 10 s). The ssh-keys reporter no longer prints a missing-token error before its first mint (#545).
 - **feat:** #493 forge reads boot overrides from the node's own stormipmi: `STORMBLOCK_BOOT_OVERRIDE_URL=http://127.0.0.1:9097` in the engine's unit (stormblock#354); FORGE.md.
 - **docs:** #62 closed: one component, one golden. rustkube, stormcert and rustkube-node are `special` with no `binaries` golden (stormcentral#626); fedora's CLIs come from their own goldens (32fcdb4); image.toml's cni-bin comments brought up to #495.

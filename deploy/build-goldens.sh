@@ -2621,13 +2621,22 @@ start   ssh-keys
 # (nextnfs-operator#17). The kernel's handshake upcall goes to a listener in
 # the socket's network namespace, and the plugin mounts from the node's, so
 # this is on the host network. /etc/tlshd.conf (fedora golden) trusts the node
-# CA from tier-0. Foreground, logging to stderr (-s).
+# CA from tier-0. Foreground, logging to stderr (-s), which PID 1 keeps in
+# its log for the unit and the kubelet serves as the pod's log (`logs
+# combined`; tlshd is not a stormd process, so it has no stormd log volume).
+#
+# **/usr/bin/tlshd, where ktls-utils installs it** (#554). 12.18 exec'd
+# /usr/sbin/tlshd and PID 1 refused every start with ENOENT, and the install
+# never reached all-workloads-ready. Fedora's /usr/sbin is the filesystem
+# package's link to bin; the program's own path does not depend on it, and
+# deploy/test/bootd-exec.py now checks every unit's program in its image.
 spec    tlshd
   domain    container
   root      fed
   profile   host
   mount     stormcertdata /data/stormcert ro
-  argv      /usr/sbin/tlshd -s
+  logs      combined
+  argv      /usr/bin/tlshd -s
 start   tlshd
 # The VGA console's screens tty1-tty4 (#218): the banner from PID 1, banner
 # only (a shell there is the debug mode's, #513).
