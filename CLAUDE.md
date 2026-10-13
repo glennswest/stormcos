@@ -122,6 +122,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   medium = stormvm#28/#56; stormstorage short = its 33a0048 (#8); stormcos-cilium client cert = #286; qa root = stormcos_qa#60;
   nana CI = #146/#93 (no run since #93's fix).
 
+### 2026-10-13 — #561 (P0): 12.21 hangs on the Dell before PID 1
+
+- Diskless boot (no local drive taken): stormblock initramfs `mounts_from` returns no list without a slab → only root mounted, PID 1
+  never up. Filed stormblock#427 (P0, approved); #561 --after it. Then initramfs + reinstall the Dell (master).
+
 ### 2026-10-13 — #559 (P1): control plane as kubelet static pods
 
 - Phases (issue): 1 kubelet first + manifest dir; 2 fastetcd static pod (startupProbe >= 10 min, :2381 livez/readyz); 3 stormcert
