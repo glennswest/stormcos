@@ -122,6 +122,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   medium = stormvm#28/#56; stormstorage short = its 33a0048 (#8); stormcos-cilium client cert = #286; qa root = stormcos_qa#60;
   nana CI = #146/#93 (no run since #93's fix).
 
+### 2026-10-13 — #559 (P1): control plane as kubelet static pods
+
+- Phases (issue): 1 kubelet first + manifest dir; 2 fastetcd static pod (startupProbe >= 10 min, :2381 livez/readyz); 3 stormcert
+  mints; 4 apiserver/cm/scheduler; 5 remove units + stormd restarts (one release); 6 checks + live. Doing phase 1 now: kubelet without
+  its ready_probe on the apiserver, --pod-manifest-path from a dir in the stormpump golden (empty), stage check.
+
 ### 2026-10-13 — #556: decided (owner: C, static pods) → #559
 
 - Control plane (fastetcd, apiserver, cm, scheduler) → kubelet static pods (--pod-manifest-path exists; stormpump:// works, rkn#124);
