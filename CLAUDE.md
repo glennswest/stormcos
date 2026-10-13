@@ -122,6 +122,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   medium = stormvm#28/#56; stormstorage short = its 33a0048 (#8); stormcos-cilium client cert = #286; qa root = stormcos_qa#60;
   nana CI = #146/#93 (no run since #93's fix).
 
+### 2026-10-13 — #560 (P2): timesync console noise
+
+- FALLBACK drops time.cloudflare.com (dup of 162.159.200.1); ntpd 2>&1 | quiet (drops single timeouts, keeps reach 0x00).
+  DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
+
 ### 2026-10-13 — #561 (P0): 12.21 hangs on the Dell before PID 1
 
 - Diskless boot (no local drive taken): stormblock initramfs `mounts_from` returns no list without a slab → only root mounted, PID 1

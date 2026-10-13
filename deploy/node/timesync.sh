@@ -32,9 +32,32 @@ SERVERS_FILE="${TIMESYNC_SERVERS_FILE:-/run/ntp-servers}"
 # The release's build time, written in when the golden is built.
 FLOOR="${TIMESYNC_FLOOR:-@BUILD_FLOOR@}"
 SELF="${TIMESYNC_SELF:-/usr/libexec/stormcos/timesync}"
-FALLBACK="162.159.200.1 216.239.35.0 pool.ntp.org time.cloudflare.com"
+# Addresses that answer without DNS (Cloudflare's, Google's), then the pool.
+# Not time.cloudflare.com as well: it is 162.159.200.1, and ntpd said
+# "duplicate peer" on every boot (#560).
+FALLBACK="162.159.200.1 216.239.35.0 pool.ntp.org"
 
 log() { echo "timesync: $*"; }
+
+# busybox ntpd says "timed out waiting for <server>" on stderr for every
+# reply that did not come, and has no log level for it: one lost UDP answer
+# from a public server is normal, and it was the console's only timesync
+# noise (#560, #545). Dropped, unless the server has never answered
+# (reach 0x00), which is worth a line. Everything else is passed on.
+quiet() {
+    while IFS= read -r l; do
+        case "$l" in
+            *"timed out waiting for "*"reach 0x00"*) echo "$l" ;;
+            *"timed out waiting for "*) ;;
+            *) echo "$l" ;;
+        esac
+    done
+}
+if [ -n "${TIMESYNC_FILTER:-}" ]; then
+    quiet
+    exit 0
+fi
+
 
 case "${1:-}" in
     step|stratum|periodic)
@@ -81,4 +104,4 @@ if [ -n "${TIMESYNC_PRINT:-}" ]; then
     exit 0
 fi
 # shellcheck disable=SC2086
-exec $bb ntpd -n -S "$SELF" $peers
+$bb ntpd -n -S "$SELF" $peers 2>&1 | quiet

@@ -75,4 +75,13 @@ if command -v busybox > /dev/null; then
 fi
 
 [ "$fails" -eq 0 ] || { echo "FAIL: $fails case(s)"; exit 1; }
+# #560: the fallback list names no server twice, and a single timed-out reply
+# is dropped while a server that never answered is still said.
+grep -q 'time.cloudflare.com' <<< "$(grep '^FALLBACK=' deploy/node/timesync.sh)" && { echo "FAIL: time.cloudflare.com duplicates 162.159.200.1 (#560)"; exit 1; }
+filtered=$(printf '%s\n' "ntpd: timed out waiting for 149.28.61.105, reach 0x7e, next query in 33s" \
+    "ntpd: timed out waiting for 10.9.9.9, reach 0x00, next query in 32s" "ntpd: setting time to 2026-10-13" \
+    | TIMESYNC_FILTER=1 sh deploy/node/timesync.sh)
+grep -q '149.28.61.105' <<< "$filtered" && { echo "FAIL: a single timeout reached the console (#560)"; exit 1; }
+grep -q 'reach 0x00' <<< "$filtered" && grep -q 'setting time' <<< "$filtered" || { echo "FAIL: the filter dropped a line it should keep (#560)"; exit 1; }
+echo "   ntpd output: single timeouts dropped, never-answered and other lines kept; no duplicate peer"
 echo "PASS: timesync"
