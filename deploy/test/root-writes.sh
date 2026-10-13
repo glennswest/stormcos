@@ -20,6 +20,9 @@
 #      every hostPath it is asked for exists; 2. makes sure they do) and
 #      stormupdate's /p (it mounts over the pallets' mount points, #208).
 #
+#   4. every boot.d volume on the root names a directory the golden carries
+#      (#543): PID 1 cannot make one on a read-only root.
+#
 # /pallets, /data and /logs are the root's links to /p, /d and /l.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -99,6 +102,23 @@ if bootd:
         if not under(p, WRITABLE):
             bad(f"boot.d: volume {v} ({p}) is mounted writable but is on the read-only root (#470)")
     if fails == before: ok(f"boot.d: {checked} writable host volumes, each on /run, /sys, /dev or a mounted volume")
+    # 4. Every volume's path on the root exists in the golden (#543): the root
+    #    is read-only, so PID 1 cannot make a directory a unit binds, and a
+    #    missing one stops that container. Paths on /run, /sys, /proc and /dev
+    #    are made at boot, not shipped.
+    root = os.path.normpath(os.path.join(bootd, "../../.."))
+    RUNTIME = ["/run", "/var/run", "/sys", "/proc", "/dev"]
+    missing, before = [], fails
+    for v, p in sorted(vols.items()):
+        if under(p, RUNTIME):
+            continue
+        rp = resolve(p)
+        if not (os.path.lexists(root + p) or os.path.lexists(root + rp)):
+            missing.append(f"{v} ({p})")
+    for m in missing:
+        bad(f"boot.d: volume {m} has no directory in the read-only root (#543)")
+    if fails == before:
+        ok(f"boot.d: every volume on the root ({sum(1 for p in vols.values() if not under(p, RUNTIME))}) has its directory in the golden")
 if fails:
     print(f"FAIL: {fails} write(s) to the read-only root"); sys.exit(1)
 print("PASS: nothing writes the read-only root")
