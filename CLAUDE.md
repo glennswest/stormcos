@@ -143,6 +143,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   **10-13 (12.19):** still 2 sshds on the 2nd boot, both flavors (holder 2740, unlogged by PID 1, just after rustkube-node starts):
   filed rustkube-node#249 (P1, kubelet re-starting stormpump:// asset pods?). Stopgap: sshd unit = sshd-unit.sh (waits while :22
   held, then execs sshd); holder report adds parent + cgroup.
+  VM PASS d84be6d; golden-stormpump-ebd1562b0a50 (+ fedora-123431d3e836); #547 --after rustkube-node#249; master told.
 
 ### 2026-10-13 — #493 (P1): forge reads boot overrides from stormipmi
 
