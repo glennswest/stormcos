@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-13
+- **docs:** #62 closed: one component, one golden. rustkube, stormcert and rustkube-node are `special` with no `binaries` golden (stormcentral#626); fedora's CLIs come from their own goldens (32fcdb4); image.toml's cni-bin comments brought up to #495.
 - **test:** #60 closed: the node login's sc reaches the apiserver as node-admin with only the node CA trusted (stormcos_qa#59 live on C2NR0Q2; check-sc-login at head).
 - **fix:** #545 clean console, stormcos's lines: sshd config drops `UsePAM no` (#549); coldplug no longer asks for the sound drivers the server image leaves out (#551, modprobe blacklist); stormraid waits for its stormcert CA and token (#548); the ssh-keys reporter publishes which process holds :22 (#547). stormcentral#798 (wait_for_files for stormcluster/stormdrive) and stormblock#417 (default advertised_addr, #550) filed.
 - **fix:** #543 (12.16) cadvisor binds the host's /sys/fs/cgroup read-only (#520); the fedora unit claims no terminal (its stealing claim on /dev/console took tty1 from console-tty1 where the console is a VT, EPERM); root-writes checks every boot.d volume on the read-only root has its directory in the golden.

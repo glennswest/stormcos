@@ -193,10 +193,12 @@ members = [
   # quay.io/cilium/hubble-relay.
   { name = "hubble-relay", role = "network", kind = "raw", file = "build/goldens/hubble-relay.img", edition = "cilium" },
   { name = "coredns", role = "network", kind = "raw", file = "build/goldens/coredns.img" },
-  # Cilium's plugin directory. A `data` role but a *system* one: what lands in
-  # it is copied out of the cilium golden by install-cni-binaries on every
-  # boot, so it is derived from the image and belongs with the image. Every
-  # blank that is **not** derived from the image is in `data1` instead.
+  # The node's CNI plugin directory (/opt/cni/bin). A `data` role but a
+  # *system* one: it ships filled with the standard plugins (upstream's static
+  # release, pinned, #495, #447), and the network agents add theirs at boot
+  # (Cilium's install-cni-binaries, flowsdn's install-cni), so it is derived
+  # from the image and belongs with the image. Every blank that is **not**
+  # derived from the image is in `data1` instead.
   { name = "cni-bin", role = "data", kind = "raw", file = "build/goldens/cni-bin.img" },
   # Container logs at /var/log/pods, off the root (#231). Per boot, like -logs.
   { name = "pod-logs", role = "logs", kind = "raw", file = "build/goldens/pod-logs.img" },
@@ -345,8 +347,8 @@ members = [
 #
 # The rule for reading this list: a `-data` or state blank is here; a `-logs`
 # volume is not, because a log is about one boot of one image and is meant to
-# be replaced with it. `cni-bin` is not either — what fills it is copied out of
-# the cilium golden on every boot, so it is derived from the image.
+# be replaced with it. `cni-bin` is not either — it ships filled with the
+# release's pinned plugins (#495), so it is derived from the image.
 #
 # **Its own pallet, not part of system1, and that is the point.** A pallet is a
 # GPT partition, so it is a hard allocation boundary rather than a preference —
