@@ -458,6 +458,11 @@ PY
         awk "/^spec    console-tty$n\$/{f=1} f&&/^  argv/{exit} f" <<< "$fed" | grep -qx "  tty       tty$n" || fail "console: tty$n spec does not hold tty$n (#218)"
     done
     grep -qx '  mount     spissue /run/stormpump-host ro' <<< "$fed" || fail "console: the banner's directory is not read-only (#218)"
+    # The fedora unit takes no terminal (#543): its stealing claim on
+    # /dev/console took tty1 where the console is a VT, and console-tty1 was
+    # refused (EPERM).
+    awk '/^spec    fedora$/{f=1} f&&/^start/{exit} f' <<< "$fed" | grep -qE '^  tty( |$)' \
+        && fail "fedora: its unit claims a terminal, which takes tty1 from console-tty1 on a VT console (#543)"
     echo "   console: tty1-tty4 run console-vt (banner only, #513)"
     # ssh, the primary way in (#521): sshd is a boot service PID 1 restarts,
     # reading /state for install-config's keys; console-login leaves sshd to it;

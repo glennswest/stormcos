@@ -2528,11 +2528,15 @@ spec    fedora
   # failure can be quoted back; this one is a shell on the console, and a
   # shell whose output goes to a file looks like a shell that has hung.
   logs      inherit
-  # And the terminal itself, not just its descriptors. Inheriting stdin left
-  # the shell in a background process group, where reading the tty raises
-  # SIGTTIN and stops it: every keystroke echoed and nothing ever ran, which
-  # is indistinguishable from a hang and left the node with no way in.
-  tty
+  # **No `tty` here** (#543). It made this unit's session take /dev/console
+  # as its controlling terminal, and stormpump's claim steals (TIOCSCTTY 1).
+  # Where the console is a VT (a pve VM: one UART, so `console=ttyS1` never
+  # registers and /dev/console is tty0, the VT in front, tty1 at boot), that
+  # took tty1, and console-tty1's own claim was refused (EPERM, "failed while
+  # opening the terminal", 12.16 on both pve VMs). Nothing here needs it now:
+  # the shell runs only with stormcos.console=shell, and then agetty opens each
+  # terminal by name and makes its own session (it was added when the shell
+  # read stdin, which left it in a background process group, SIGTTIN).
   # agetty, not a bare shell. Handing a shell the console's descriptors is not
   # handing it the console: the terminal needs a session, a controlling
   # terminal, and termios set for the line speed, and agetty is the program
