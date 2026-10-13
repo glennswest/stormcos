@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-13
+- **feat:** #327 Cilium's TLS Secrets: the apiserver golden writes hubble-server-certs, hubble-metrics-server-certs, cilium-operator-metrics-certs and hubble-relay-client-certs from the node CA's pairs (stormcert-agent k8s-secret, refreshed on renew), as kube-system/cilium-certs (59-cilium-certs.yaml), cilium only. The 4240/9964 firewall moves to the eBPF host firewall, #558.
 - **feat:** #559 phase 2 drafted: deploy/static-pods/fastetcd.yaml (the same program and flags, NODE_IP from the downward API, a 10-minute startupProbe ahead of liveness/readiness on :2381) and deploy/test/static-pods.sh; not installed until the switch release.
 - **feat:** #559 phase 1: the kubelet takes static pods from /etc/kubernetes/manifests, the stormpump golden's (bound in read-only, empty until the control plane moves there); the comment that said its ready_probe made it wait for the apiserver is corrected (a ready_probe gates only dependents).
 - **docs:** #556 decided by the owner (static pods): the control plane moves under the kubelet as static pods, tracked as #559.

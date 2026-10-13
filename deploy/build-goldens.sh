@@ -6257,6 +6257,57 @@ args = [
 on_failure = "ignore"
 on_exit = "stop"
 
+# Cilium reads its TLS material only from kube-system Secrets (#327): the four
+# pairs above, written there by stormcert-agent k8s-secret (stormcert#89) as
+# kube-system/cilium-certs (59-cilium-certs.yaml: get/create/update on
+# Secrets in kube-system). Recorded, so stormcert-renew refreshes each Secret
+# after it re-issues the pair. Only where Cilium is the network (the same gate
+# as its manifests: its golden at /pallets/cilium); on flowsdn each exits 0.
+# Retried until the apiserver answers (on_failure restart), then done.
+[[process]]
+name = "stormcert-sa-cilium-certs"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/cilium-certs",
+  "--out", "/data/stormcert/cilium-certs.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
+[[process]]
+name = "cilium-secret-hubble-server"
+command = "/bin/sh"
+args = ["-c", "[ -d /pallets/cilium/usr ] || exit 0; exec /usr/bin/stormcert-agent --tier0 /data/stormcert k8s-secret --name hubble-server-certs --namespace kube-system --cert /data/stormcert/hubble-server.crt --key /data/stormcert/hubble-server.key --ca /data/stormcert/ca.crt --kube-api https://127.0.0.1:6443 --kube-ca /data/stormcert/ca.crt --token-file /data/stormcert/cilium-certs.token"]
+on_failure = "restart"
+on_exit = "stop"
+depends_on = ["stormcert-serving-hubble-server", "stormcert-sa-cilium-certs"]
+
+[[process]]
+name = "cilium-secret-hubble-metrics"
+command = "/bin/sh"
+args = ["-c", "[ -d /pallets/cilium/usr ] || exit 0; exec /usr/bin/stormcert-agent --tier0 /data/stormcert k8s-secret --name hubble-metrics-server-certs --namespace kube-system --cert /data/stormcert/hubble-metrics.crt --key /data/stormcert/hubble-metrics.key --ca /data/stormcert/ca.crt --kube-api https://127.0.0.1:6443 --kube-ca /data/stormcert/ca.crt --token-file /data/stormcert/cilium-certs.token"]
+on_failure = "restart"
+on_exit = "stop"
+depends_on = ["stormcert-serving-hubble-metrics", "stormcert-sa-cilium-certs"]
+
+[[process]]
+name = "cilium-secret-cilium-operator-metrics"
+command = "/bin/sh"
+args = ["-c", "[ -d /pallets/cilium/usr ] || exit 0; exec /usr/bin/stormcert-agent --tier0 /data/stormcert k8s-secret --name cilium-operator-metrics-certs --namespace kube-system --cert /data/stormcert/cilium-operator-metrics.crt --key /data/stormcert/cilium-operator-metrics.key --ca /data/stormcert/ca.crt --kube-api https://127.0.0.1:6443 --kube-ca /data/stormcert/ca.crt --token-file /data/stormcert/cilium-certs.token"]
+on_failure = "restart"
+on_exit = "stop"
+depends_on = ["stormcert-serving-cilium-operator-metrics", "stormcert-sa-cilium-certs"]
+
+[[process]]
+name = "cilium-secret-hubble-relay-client"
+command = "/bin/sh"
+args = ["-c", "[ -d /pallets/cilium/usr ] || exit 0; exec /usr/bin/stormcert-agent --tier0 /data/stormcert k8s-secret --name hubble-relay-client-certs --namespace kube-system --cert /data/stormcert/hubble-relay-client.crt --key /data/stormcert/hubble-relay-client.key --ca /data/stormcert/ca.crt --kube-api https://127.0.0.1:6443 --kube-ca /data/stormcert/ca.crt --token-file /data/stormcert/cilium-certs.token"]
+on_failure = "restart"
+on_exit = "stop"
+depends_on = ["stormcert-client-hubble-relay", "stormcert-sa-cilium-certs"]
+
 # Every stormd's process API (#371, stormd#32): one serving pair per node,
 # since every stormd on the node listens on the host network at the node's
 # address (9081-9085, port + 100). Each golden's [api] tls_cert_file /

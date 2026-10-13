@@ -1,0 +1,46 @@
+# Cilium's TLS Secrets (#327): the apiserver golden's one-shots write
+# hubble-server-certs, hubble-metrics-server-certs, cilium-operator-metrics-certs
+# and hubble-relay-client-certs from the node CA's tier-0 pairs
+# (stormcert-agent k8s-secret, stormcert#89), as kube-system/cilium-certs.
+# Updating is limited to those four; `create` cannot be limited by name in
+# Kubernetes RBAC, so it is allowed for Secrets in kube-system. Cilium flavor
+# only (the file name links it through /pallets/cilium).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cilium-certs
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:cilium-certs
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["hubble-server-certs", "hubble-metrics-server-certs", "cilium-operator-metrics-certs", "hubble-relay-client-certs"]
+    verbs: ["get", "update"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:cilium-certs
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:cilium-certs
+subjects:
+  - kind: ServiceAccount
+    name: cilium-certs
+    namespace: kube-system

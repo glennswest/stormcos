@@ -1307,6 +1307,24 @@ PY
     done
     openssl x509 -in "$T/hubble-relay-client.crt" -noout -ext extendedKeyUsage | grep -q 'TLS Web Client' \
         || fail "hubble-relay-client.crt is not a client certificate (#327)"
+    # #327: the four pairs become kube-system Secrets, cilium only, as cilium-certs.
+    golden_cat rustkube-apiserver ./etc/stormd/config.toml | python3 -c '
+import sys, tomllib
+procs = {p["name"]: p for p in tomllib.load(sys.stdin.buffer)["process"]}
+want = {"hubble-server": "hubble-server-certs", "hubble-metrics": "hubble-metrics-server-certs",
+        "cilium-operator-metrics": "cilium-operator-metrics-certs", "hubble-relay-client": "hubble-relay-client-certs"}
+assert "stormcert-sa-cilium-certs" in procs
+for pair, secret in want.items():
+    p = procs[f"cilium-secret-{pair}"]
+    cmd = p["args"][-1]
+    assert cmd.startswith("[ -d /pallets/cilium/usr ] || exit 0;"), cmd
+    for w in (f"--name {secret} ", f"--cert /data/stormcert/{pair}.crt", "--token-file /data/stormcert/cilium-certs.token", "--kube-ca /data/stormcert/ca.crt"):
+        assert w in cmd, (pair, w)
+    assert p["on_failure"] == "restart" and "stormcert-sa-cilium-certs" in p["depends_on"], p
+print("   cilium Secrets: 4 writers (cilium only, retried until the apiserver answers) + cilium-certs token")
+' || fail "rustkube-apiserver: Cilium's TLS Secrets are not written (#327)"
+    [ "$(readlink "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/59-cilium-certs.yaml")" = /pallets/cilium/usr/../../../etc/kubernetes/network/cilium/59-cilium-certs.yaml ] \
+        || fail "rustkube-apiserver: 59-cilium-certs.yaml is not a cilium-only manifest (#327)"
     echo "   cilium: hubble-server (*.default.hubble-grpc.cilium.io), hubble/operator metrics, relay client from the node CA"
     echo "   vmimages: serving pair from the node CA; the console's user may use cloudimages"
     # The console's own bearer (#200): minted per node, 0600, never in a golden.
