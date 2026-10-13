@@ -111,6 +111,17 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-13 — test/performance crawl since 10-10 06:15Z
+
+- New samples: Dell 12.11–12.14; pvetest1 12.11/12.12/12.14/12.16/12.18; pvetest2 12.12/12.13/12.16/12.18-flowsdn. Before 12.18
+  everything is inside the known spread (Dell 12.11 325 s once, back at 12.12). Filed: stormblock#421 (P1, 12.18 first boot from
+  forge ~2x slower, both pve: flow-over system half 77→148 s, root ready +7 s, apiserver phase 6→15/8→21 s; d00a080..50a34c9,
+  #407/#90 suspects), rustkube-node#248 (P2, container-waves cgroups 35→65 after drains on 12.14; passed on 11.88),
+  stormcoredns#29 (P2, medium: 0 answers over TCP for 100 endpoints). #555 commented (forge claim gave no reply / took ~31 s on
+  the 12.18 reboots). Tracked: 12.18 not-all-ready = #554, reboot crash = stormuefi#62/#555; rigs = rustkube's own; stormvm
+  medium = stormvm#28/#56; stormstorage short = its 33a0048 (#8); stormcos-cilium client cert = #286; qa root = stormcos_qa#60;
+  nana CI = #146/#93 (no run since #93's fix).
+
 ### 2026-10-13 — #529 (P2): stormcluster reads the kernel's module tables
 
 - volume hostmods /usr/lib/kernel/lib/modules, mount at /usr/lib/modules ro in stormcluster (stormpump makes bind targets in
