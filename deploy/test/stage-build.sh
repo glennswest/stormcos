@@ -344,6 +344,12 @@ PY
     echo "   API health (#458): $nh stormd containers bind /run/stormpump/health.d for PID 1's summary"
     # Every unit's program exists in the image it runs in (#554).
     python3 "$(cd "$(dirname "$0")" && pwd)/bootd-exec.py" "$OUT" || fail "a boot.d unit execs a path its image does not have (#554)"
+    # stormcluster reads the kernel's module tables to offer optional images (#529).
+    scu=$(awk '$1 == "spec" && $2 == "stormcluster" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
+    if [ -n "$scu" ]; then
+        grep -qx 'volume  hostmods    /usr/lib/kernel/lib/modules' <<< "$units" && grep -qx '  mount     hostmods /usr/lib/modules ro' <<< "$scu" \
+            || fail "stormcluster: no read-only /usr/lib/modules (#529)"
+    fi
     # cadvisor reads the host's cgroup2 tree (#520, #543): a container's own
     # sysfs has an empty /sys/fs/cgroup, and cadvisor >= c2e3c26 refuses that.
     cu=$(awk '$1 == "spec" && $2 == "cadvisor" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")

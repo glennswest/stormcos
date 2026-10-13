@@ -3364,6 +3364,12 @@ volume  stormcdata  /data/stormcluster
 volume  stormclogs  /logs/stormcluster
 volume  stormcosetc /etc/stormcos
 volume  stormcosrel /etc/stormcos/release
+# The running kernel's module tables (#529, stormcluster#47): it reads
+# modules.alias/modules.dep to offer the optional kernel images (#276) to a
+# node whose PCI devices need a module in them. The modules volume is mounted
+# at /usr/lib/kernel, so the tree is /usr/lib/kernel/lib/modules (/lib/modules
+# is a link to it). Read-only; only the core image's tables are read.
+volume  hostmods    /usr/lib/kernel/lib/modules
 spec    stormcluster
   domain    container
   root      stormc
@@ -3392,6 +3398,7 @@ spec    stormcluster
   # manifest. Missing, those fields are left out and nothing breaks.
   mount     stormcosetc /etc/stormcos ro
   mount     stormcosrel /etc/stormcos/release ro
+  mount     hostmods /usr/lib/modules ro
   logs      combined
   argv      /stormd
 UNIT

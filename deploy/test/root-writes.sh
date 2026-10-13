@@ -110,7 +110,9 @@ if bootd:
     RUNTIME = ["/run", "/var/run", "/sys", "/proc", "/dev"]
     missing, before = [], fails
     for v, p in sorted(vols.items()):
-        if under(p, RUNTIME):
+        # Inside a volume the initramfs mounts ([mounts]): made by that
+        # volume, not shipped in the root.
+        if under(p, RUNTIME) or any(resolve(p) != m and under(p, [m]) for m in mounts):
             continue
         rp = resolve(p)
         if not (os.path.lexists(root + p) or os.path.lexists(root + rp)):

@@ -111,6 +111,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-13 — #529 (P2): stormcluster reads the kernel's module tables
+
+- volume hostmods /usr/lib/kernel/lib/modules, mount at /usr/lib/modules ro in stormcluster (stormpump makes bind targets in
+  service roots, as for /opt/rustkube-apiserver); stage check; root-writes skips paths inside [mounts] volumes.
+
 ### 2026-10-13 — #554 (P0): tlshd exec ENOENT on 12.18
 
 - tlshd unit → /usr/bin/tlshd (ktls-utils' path; /usr/sbin is a link, cause of the runtime ENOENT unproven: stormpump#154), logs
