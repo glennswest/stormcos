@@ -436,6 +436,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   to roles; stormpump#142 closed; stormcentral#291 reads logs with its enrolled cert; forge CA at boot = stormblock#381. #200
   --after stormconsole#127, stormblock#381, stormcentral#291.
 
+  **10-13:** blockers closed, but #291's reader needs stormcentral's own forge-CA client cert, which nothing issues: filed
+  stormcentral#807 (P1, --after stormcert#78); #200 --after #807 (no blind window). Plan for after: serving pair, /run/stormblock/forge ro,
+  registry [api], https health probe + router backend, checks.
 ### 2026-10-09 — #458 (P0): API health declarations in the images
 
 - stormd#49 + stormpump#127 done. stormcos: PID 1 `api` lines in 00-stormblock (volumes) and 10-registry (catalog);
