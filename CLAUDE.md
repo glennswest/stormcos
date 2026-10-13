@@ -502,6 +502,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Owner 10-01: no universal break-out. fedora CLIs done (32fcdb4); no -bin needed. Duplicate binaries goldens of rustkube,
   stormcert, rustkube-node (unused; rustkube-node shares a name with its staged golden) = stormcentral#626 (P1). --after it.
 
+  **Closed 10-13:** stormcentral#626 done (rustkube/stormcert/rustkube-node special, no binaries goldens); registry checked; image.toml cni-bin comments fixed (3e28f88).
 ### 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-09 — #60: node login sc, proof only
 
 - Code shipped since 11.44 (sc.sh + check-sc-login.sh, stormcert-data ro, node-admin after sa). stormcentral#73 closed (no
