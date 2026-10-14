@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# deploy/node/static-pod.sh places and removes a control-plane static pod
+# (#559).
+#
+#   sc-build deploy/test/static-pod-placer.sh
+#
+# Against a fake /pallets and manifest dir, with busybox sh as on a node:
+# a manifest is placed with its env_default value, an env.d value replaces it,
+# a value that could break the JSON or sed is refused, a placeholder the .env
+# does not list is refused, a golden with no manifest (from before the switch)
+# fails with the reason, and stopping the task removes the manifest.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+SH=(sh); command -v busybox >/dev/null && SH=(busybox sh)
+T=$(mktemp -d "${TMPDIR:-/tmp}/placer.XXXXXX"); trap 'rm -rf "$T"' EXIT
+P=$T/pallets; D=$T/run/kubernetes/manifests
+mkdir -p "$P/fastetcd/etc/kubernetes/static" "$P/old/etc/kubernetes/static" "$P/bad/etc/kubernetes/static"
+cat > "$P/fastetcd/etc/kubernetes/static/fastetcd.json" << 'J'
+{"kind": "Pod", "spec": {"containers": [{"args": ["--data-dir", "$(FASTETCD_DATA_DIR)"],
+ "env": [{"name": "FASTETCD_DATA_DIR", "value": "@@FASTETCD_DATA_DIR@@"}]}]}}
+J
+echo 'FASTETCD_DATA_DIR=/data/fastetcd' > "$P/fastetcd/etc/kubernetes/static/fastetcd.env"
+cp "$P/fastetcd/etc/kubernetes/static/fastetcd.json" "$P/bad/etc/kubernetes/static/fastetcd.json"
+: > "$P/bad/etc/kubernetes/static/fastetcd.env"
+run() { env STATIC_POD_PALLETS="$P" STATIC_POD_DIR="$D" "$@"; }
+fails=0; bad() { echo "   [FAIL] $*"; fails=$((fails + 1)); }
+
+run STATIC_POD_ONCE=1 "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/out" 2>&1 || bad "default: exit $?: $(cat "$T/out")"
+grep -q '"value": "/data/fastetcd"' "$D/fastetcd.json" || bad "default not filled in: $(cat "$D/fastetcd.json")"
+grep -q 'FASTETCD_DATA_DIR=/data/fastetcd (default)' "$T/out" || bad "default not said: $(cat "$T/out")"
+ls -A "$D" | grep -q '^\.' && bad "a temporary file was left: $(ls -A "$D")"
+
+run STATIC_POD_ONCE=1 FASTETCD_DATA_DIR=/data/fastetcd-joined "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/out" 2>&1 || bad "env.d: exit $?"
+grep -q '"value": "/data/fastetcd-joined"' "$D/fastetcd.json" || bad "env.d value not used: $(cat "$D/fastetcd.json")"
+
+if run STATIC_POD_ONCE=1 FASTETCD_DATA_DIR='/x"|y' "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/out" 2>&1; then
+    bad "a value with a quote was accepted"
+fi
+grep -q 'has a character a manifest value may not' "$T/out" || bad "no reason for the refused value: $(cat "$T/out")"
+grep -q '"value": "/data/fastetcd-joined"' "$D/fastetcd.json" || bad "a refused value replaced the placed manifest"
+
+if run STATIC_POD_ONCE=1 "${SH[@]}" deploy/node/static-pod.sh bad fastetcd > "$T/out" 2>&1; then
+    bad "an unlisted placeholder was accepted"
+fi
+grep -q '@@FASTETCD_DATA_DIR@@ left in the manifest' "$T/out" || bad "no reason for the unlisted placeholder: $(cat "$T/out")"
+
+if run STATIC_POD_ONCE=1 "${SH[@]}" deploy/node/static-pod.sh old fastetcd > "$T/out" 2>&1; then
+    bad "a golden with no manifest was accepted"
+fi
+grep -q 'predates static pods' "$T/out" || bad "no reason for the missing manifest: $(cat "$T/out")"
+
+# As a task: placed, stays, and gone after SIGTERM.
+rm -f "$D/fastetcd.json"
+run "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/task" 2>&1 &
+pid=$!
+for _ in $(seq 50); do [ -f "$D/fastetcd.json" ] && break; sleep 0.1; done
+[ -f "$D/fastetcd.json" ] || bad "the task did not place the manifest"
+sleep 0.3; kill -0 "$pid" 2>/dev/null || bad "the task did not stay"
+kill -TERM "$pid"; wait "$pid" || bad "the task's stop exited $?"
+[ ! -e "$D/fastetcd.json" ] || bad "stopping the task left the manifest"
+grep -q 'removed' "$T/task" || bad "the stop was not said: $(cat "$T/task")"
+
+[ "$fails" = 0 ] || { echo "FAIL: static-pod placer ($fails)"; exit 1; }
+echo "PASS: static-pod placer (${SH[*]}): default, env.d, refused value, unlisted placeholder, pre-switch golden, stop removes"

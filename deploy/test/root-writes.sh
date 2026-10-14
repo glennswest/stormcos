@@ -47,7 +47,10 @@ WRITABLE = ["/run", "/var/run", "/sys", "/proc", "/dev"] + mounts
 # Host paths pods are given but never write: the kernel's modules (the
 # modules volume, ro), and Cilium's reads of /proc/sys (it writes sysctls
 # through /proc, which is writable anyway).
-READ_ONLY = ["/lib/modules"]
+READ_ONLY = ["/lib/modules",
+             # The node's images, read-only in the apiserver's static pod so its
+             # network manifest links resolve (#559, #261): /pallets is /p.
+             "/p"]
 # The root's links (cmdline-fits checks them): /pallets, /data and /logs are
 # /p, /d and /l, where the [mounts] volumes are.
 LINK = {"/pallets": "/p", "/data": "/d", "/logs": "/l"}

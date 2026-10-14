@@ -192,11 +192,9 @@ case " $ONLY " in *" stormpump "*)
     grep -q '^  domain    task$' <<< "$sp" && grep -q '^  tty       tty8$' <<< "$sp" \
         && grep -q '^  argv      /pallets/stormpanel/bin/stormpanel$' <<< "$sp" && grep -q '^start   stormpanel$' <<< "$sp" \
         || fail "stormpump: no stormpanel task on tty8 (#229)"
-    # fastetcd and the console see tier-0 for fastetcd's mutual TLS (#146).
-    golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     stormcertdata /etc/stormcert ro$' \
-        || fail "stormpump: fastetcd does not mount tier-0 read-only (#146)"
-    # The control plane starts by role on every profile (#38, #282, stormpump#88).
-    for s in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; do
+    # The control plane starts by role on every profile (#38, #282, stormpump#88):
+    # stormcert's mints, then the four tasks placing the static pods (#559).
+    for s in stormcert fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; do
         golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -qE "^start +$s +roles=sno,master$" \
             || fail "stormpump: $s does not start by role (#282)"
     done
@@ -211,9 +209,24 @@ case " $ONLY " in *" stormpump "*)
     golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | grep -q '^  mount     nodestate /state ro$' \
         || fail "stormpump: fedora does not mount /state read-only (#256)"
     golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     apipallets /pallets ro$' \
-        || fail "stormpump: the apiserver does not see /pallets, so no network manifests apply (#261)"
-    golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     nodestate /state ro$' \
-        || fail "stormpump: the apiserver does not mount /state read-only (#256)"
+        || fail "stormpump: stormcert does not see /pallets, so the Cilium Secret writers never run (#327)"
+    # The static pods (#559): each control-plane spec is a busybox task placing
+    # its golden's manifest; stormcert runs the golden's stormcert-only config;
+    # the kubelet reads the placed manifests and binds no manifest dir.
+    kube=$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)
+    for sp in fastetcd:fastetcd:fastetcd rustkube-apiserver:rustkube-apiserver:kube-apiserver \
+              rustkube-controller-manager:rustkube-controller-manager:kube-controller-manager \
+              rustkube-scheduler:rustkube-scheduler:kube-scheduler; do
+        IFS=: read -r spn pal pod <<< "$sp"
+        u=$(awk -v s="$spn" '$1 == "spec" && $2 == s {f=1; next} f && ($1 == "start" || $1 == "spec" || $1 == "volume") {exit} f' <<< "$kube")
+        grep -qx '  domain    task' <<< "$u" && grep -qx "  argv      /usr/bin/busybox sh /usr/libexec/stormcos/static-pod $pal $pod" <<< "$u" \
+            || fail "stormpump: $spn is not the task placing $pal's $pod static pod (#559)"
+    done
+    grep -qx '  argv      /stormd --config /etc/stormd/stormcert.toml' <<< "$kube" || fail "stormpump: stormcert does not run stormcert.toml (#559)"
+    sh -n "$OUT/stormpump/usr/libexec/stormcos/static-pod" || fail "stormpump: static-pod does not parse (#559)"
+    ! grep -q 'staticpods\|/etc/kubernetes/manifests' <<< "$kube" || fail "stormpump: the kubelet still binds a manifest dir (#559)"
+    [ ! -e "$OUT/stormpump/etc/kubernetes/manifests" ] || fail "stormpump: /etc/kubernetes/manifests is still in the golden (#559)"
+    echo "   static pods (#559): 4 tasks place fastetcd, kube-apiserver, kube-controller-manager, kube-scheduler; stormcert runs stormcert.toml"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
     # has) is exactly image.toml's [mounts] for that edition (#259 phase 2).
@@ -273,13 +286,8 @@ PY
         && echo "   busybox cp writes through the dangling link: safe with an initramfs before stormblock#380" \
         || echo "   NOTE: busybox cp does not write through the link: pair this stormpump with stormblock#380's initramfs (#470)"
     rm -rf "$bbt"
-    # fastetcd's backups on a volume of their own, mounted inside /data after
-    # it, and the directory named in the same unit (#132).
-    kube=$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)
-    grep -q '^volume  febackup /data/fe-backup$' <<< "$kube" || fail "stormpump: no febackup volume (#132)"
-    awk '/^spec    fastetcd$/{f=1} f&&/^  mount     fedata \/data$/{d=NR} f&&/^  mount     febackup \/data\/backup$/{b=NR} /^spec /&&!/fastetcd/{f=0} END{exit !(d && b && b > d)}' <<< "$kube" \
-        || fail "stormpump: fastetcd does not mount febackup at /data/backup after /data (#132)"
-    grep -q '^  env       FASTETCD_BACKUP_DIR=/data/backup$' <<< "$kube" || fail "stormpump: fastetcd has no FASTETCD_BACKUP_DIR (#132)"
+    # fastetcd's backups (#132) are in its static pod now (#559): checked on
+    # the fastetcd golden's generated manifest.
     # The engine's destructive-verb gate is audit, not enforce, until the
     # node's storage services hold an admin identity (#250, #296).
     golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock | grep -q '^  env       STORMBLOCK_ADMIN_GATE=audit$' \
@@ -333,7 +341,7 @@ PY
     units=$(cat "$OUT"/stormpump/etc/stormpump/boot.d/*)
     grep -qx 'volume  sphealth /run/stormpump/health.d' <<< "$units" || fail "stormpump: no sphealth volume (#458)"
     nh=0
-    for sp in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node \
+    for sp in stormcert rustkube-node \
               cadvisor minismbd stormcluster stormconsole stormdrive stormimds stormipmi stormlb \
               stormoptions stormrdp stormstorage stormupdate stormvm vmimages; do
         u=$(awk -v s="$sp" '$1 == "spec" && $2 == s {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
@@ -344,10 +352,9 @@ PY
     echo "   API health (#458): $nh stormd containers bind /run/stormpump/health.d for PID 1's summary"
     # Every unit's program exists in the image it runs in (#554).
     python3 "$(cd "$(dirname "$0")" && pwd)/bootd-exec.py" "$OUT" || fail "a boot.d unit execs a path its image does not have (#554)"
-    # The kubelet runs static pods from the golden's manifests dir (#559).
+    # The kubelet sees the placed manifests on the host's /run (#559).
     knu=$(awk '$1 == "spec" && $2 == "rustkube-node" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
-    grep -qx 'volume  staticpods /etc/kubernetes/manifests' <<< "$units" && grep -qx '  mount     staticpods /etc/kubernetes/manifests ro' <<< "$knu" \
-        && [ -d "$OUT/stormpump/etc/kubernetes/manifests" ] || fail "kubelet: no static-pod manifests dir bound in (#559)"
+    grep -qx '  mount     hostrun /run' <<< "$knu" || fail "kubelet: the host's /run is not bound in, so it never sees the static pods (#559)"
     # stormcluster reads the kernel's module tables to offer optional images (#529).
     scu=$(awk '$1 == "spec" && $2 == "stormcluster" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
     if [ -n "$scu" ]; then
@@ -1307,28 +1314,21 @@ PY
     done
     openssl x509 -in "$T/hubble-relay-client.crt" -noout -ext extendedKeyUsage | grep -q 'TLS Web Client' \
         || fail "hubble-relay-client.crt is not a client certificate (#327)"
-    # #559: the apiserver golden's static pods, generated from its config.
-    A="$OUT/rustkube-apiserver"
-    sh -n "$A/usr/libexec/stormcos/stormcert-mint" || fail "stormcert-mint does not parse (#559)"
-    python3 - "$A" << 'PY' || fail "rustkube-apiserver: its static pods do not match its stormd config (#559)"
-import json, sys, tomllib
+    # #559: stormcert.toml is config.toml less the apiserver (a static pod),
+    # renew still last, every depends_on inside it, the control plane reported.
+    python3 - "$OUT/rustkube-apiserver" << 'PY' || fail "rustkube-apiserver: stormcert.toml is not config.toml less the apiserver (#559)"
+import sys, tomllib
 a = sys.argv[1]
-cfg = tomllib.load(open(f"{a}/etc/stormd/config.toml", "rb"))
-mint = open(f"{a}/usr/libexec/stormcos/stormcert-mint").read()
-shots = [p["name"] for p in cfg["process"] if p.get("on_exit") == "stop" and not p["name"].startswith("cilium-secret-")]
-for n in shots:
-    assert f"\nrun {n} " in mint, f"{n} not in stormcert-mint"
-sc = json.load(open(f"{a}/etc/kubernetes/static/stormcert.yaml"))
-ka = json.load(open(f"{a}/etc/kubernetes/static/kube-apiserver.yaml"))
-assert [c["name"] for c in sc["spec"]["containers"]] == ["stormcert", "renew", "cilium-secrets"]
-api = next(p for p in cfg["process"] if p["name"] == "apiserver")
-c = ka["spec"]["containers"][0]
-assert c["command"] == [api["command"]] and len(c["args"]) == len(api["args"]), "apiserver args differ"
-assert all("${" not in x for x in c["args"]), "a stormd ${VAR} left in the apiserver args"
-for p in (sc, ka):
-    for v in p["spec"]["volumes"]:
-        assert v["hostPath"]["type"] == "Directory", v
-print(f"   static pods: stormcert-mint runs {len(shots)} one-shots; stormcert + kube-apiserver pods match the config")
+full = tomllib.load(open(f"{a}/etc/stormd/config.toml", "rb"))
+sc = tomllib.load(open(f"{a}/etc/stormd/stormcert.toml", "rb"))
+fn = [p["name"] for p in full["process"]]; sn = [p["name"] for p in sc["process"]]
+assert sn == [n for n in fn if n != "apiserver"], (fn, sn)
+assert sc["general"]["name"] == "stormcert" and sc["api_health"]["state_file"] == "/run/stormpump/health.d/stormcert.json"
+st = next(p for p in sc["process"] if p["name"] == "stormcert")
+rep = {x["name"]: x for x in st.get("api", [])}
+for n in ("fastetcd-readyz", "apiserver-namespace-default", "controller-manager-healthz", "scheduler-healthz"):
+    assert n in rep and "restart_after_stalled_secs" not in rep[n], f"{n}: not reported, or acted on"
+print(f"   stormcert.toml: {len(sn)} processes, no apiserver, renew last; 4 control-plane APIs reported, never restarted")
 PY
     # #327: the four pairs become kube-system Secrets, cilium only, as cilium-certs;
     # no shell (the golden has none, #579); --only-if-exists exits 0 off cilium.
@@ -1349,7 +1349,7 @@ for pair, secret in want.items():
     a = p["args"]; assert a[a.index("--only-if-exists") + 1] == "/pallets/cilium/usr", p
     assert p["on_failure"] == "restart" and "stormcert-sa-cilium-certs" in p["depends_on"], p
 print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/usr + cilium-certs token")
-' || fail "rustkube-apiserver: Cilium's TLS Secrets are not written (#327, #875)"
+' || fail "rustkube-apiserver: Cilium's TLS Secrets are not written (#327, #579)"
     [ "$(readlink "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/59-cilium-certs.yaml")" = /pallets/cilium/usr/../../../etc/kubernetes/network/cilium/59-cilium-certs.yaml ] \
         || fail "rustkube-apiserver: 59-cilium-certs.yaml is not a cilium-only manifest (#327)"
     echo "   cilium: hubble-server (*.default.hubble-grpc.cilium.io), hubble/operator metrics, relay client from the node CA"
@@ -1487,12 +1487,12 @@ print(f"   {sys.argv[1]}: no stormd liveness ({len(procs)} processes)")
 PY
     esac
 done
-# Every process a stormd golden runs is in that golden (#875: a /bin/sh the
+# Every process a stormd golden runs is in that golden (#579: a /bin/sh the
 # apiserver golden did not have failed stormd's start, and every process after
 # it never ran). Links followed inside the golden, as at runtime.
 for g in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
     case " $ONLY " in *" $g "*)
-        python3 - "$OUT/$g" << 'PY' || fail "$g: a stormd process names a program the golden does not have (#875)"
+        python3 - "$OUT/$g" << 'PY' || fail "$g: a stormd process or static pod names a program the golden does not have (#579, #559)"
 import os, sys, tomllib
 root = sys.argv[1]
 def resolve(path, depth=0):
@@ -1506,10 +1506,64 @@ def resolve(path, depth=0):
         if not os.path.lexists(full): return None
         cur += "/" + p
     return root + cur
-cfg = tomllib.load(open(f"{root}/etc/stormd/config.toml", "rb"))
-bad = [(p["name"], p["command"]) for p in cfg["process"] if not (lambda r: r and os.access(r, os.X_OK))(resolve(p["command"]))]
+import glob, json
+progs = []
+for c in ("config.toml", "stormcert.toml"):
+    f = f"{root}/etc/stormd/{c}"
+    if os.path.exists(f):
+        progs += [(f"{c}:{p['name']}", p["command"]) for p in tomllib.load(open(f, "rb"))["process"]]
+# And every static pod's container command (#559): the kubelet runs it in a
+# clone of this golden.
+for f in glob.glob(f"{root}/etc/kubernetes/static/*.json"):
+    for k in ("initContainers", "containers"):
+        for ct in json.load(open(f))["spec"].get(k, []):
+            progs.append((f"{os.path.basename(f)}:{ct['name']}", ct["command"][0]))
+bad = [(n, c) for n, c in progs if not (lambda r: r and os.access(r, os.X_OK))(resolve(c))]
 assert not bad, bad
-print(f"   {os.path.basename(root)}: every stormd process's program is in the golden ({len(cfg['process'])})")
+print(f"   {os.path.basename(root)}: every stormd process's and static pod's program is in the golden ({len(progs)})")
+PY
+    esac
+done
+# The control plane's static pods (#559): each golden carries its own,
+# generated from its stormd config, with the program and args of that process
+# exactly (stormd ${VAR} as $(VAR), env_default as @@VAR@@ listed in .env), an
+# image that is its own pallet, and hostPaths that already exist (#470).
+for gp in fastetcd:fastetcd:fastetcd rustkube-apiserver:apiserver:kube-apiserver \
+          rustkube-controller-manager:controller-manager:kube-controller-manager \
+          rustkube-scheduler:scheduler:kube-scheduler; do
+    IFS=: read -r g proc pod <<< "$gp"
+    case " $ONLY " in *" $g "*)
+        python3 - "$OUT/$g" "$g" "$proc" "$pod" << 'PY' || fail "$g: its static pod does not match its stormd config (#559)"
+import json, re, sys, tomllib
+root, g, proc, pod = sys.argv[1:5]
+cfg = tomllib.load(open(f"{root}/etc/stormd/config.toml", "rb"))
+pr = next(p for p in cfg["process"] if p["name"] == proc)
+m = json.load(open(f"{root}/etc/kubernetes/static/{pod}.json"))
+env_keys = [l.split("=", 1)[0] for l in open(f"{root}/etc/kubernetes/static/{pod}.env").read().split()]
+assert m["kind"] == "Pod" and m["metadata"]["name"] == pod and m["metadata"]["namespace"] == "kube-system"
+s = m["spec"]; c = s["containers"][0]
+assert s["hostNetwork"] is True
+assert c["image"] == f"/pallets/{g}", c["image"]
+assert c["command"] == [pr["command"]], c["command"]
+want = [re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", r"$(\1)", a) for a in pr.get("args", [])]
+assert c["args"] == want, (c["args"], want)
+assert sorted(env_keys) == sorted(pr.get("env_default", {})), (env_keys, pr.get("env_default"))
+envs = {e["name"]: e for e in c.get("env", [])}
+for k in env_keys:
+    assert envs[k]["value"] == f"@@{k}@@", envs[k]
+for v in re.findall(r"\$\(([A-Za-z_][A-Za-z0-9_]*)\)", " ".join(c["args"])):
+    assert v in envs, f"$({v}) has no env entry"
+for v in s.get("volumes", []):
+    assert v["hostPath"]["type"] == "Directory", v
+sp = c["startupProbe"]; assert sp["periodSeconds"] * sp["failureThreshold"] >= 600, sp
+if g == "fastetcd":
+    # Its backups (#132): the backup volume inside /data, and the variable.
+    assert envs["FASTETCD_BACKUP_DIR"]["value"] == "/data/backup"
+    mounts = {x["mountPath"]: x["name"] for x in c["volumeMounts"]}
+    vols = {v["name"]: v["hostPath"]["path"] for v in s["volumes"]}
+    assert vols[mounts["/data"]] == "/data/fastetcd" and vols[mounts["/data/backup"]] == "/data/fe-backup", (mounts, vols)
+    assert mounts["/etc/stormcert"] == "stormcert" and next(x for x in c["volumeMounts"] if x["mountPath"] == "/etc/stormcert")["readOnly"]
+print(f"   {g}: static pod {pod} = [[process]] {proc} ({len(want)} args" + (f", env.d: {' '.join(env_keys)}" if env_keys else "") + ")")
 PY
     esac
 done
@@ -1519,7 +1573,7 @@ done
 for g in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
     case " $ONLY " in *" $g "*)
         if [ "$g" = rustkube-node ]; then
-            golden_cat "$g" ./etc/stormd/config.toml | grep -q '"--pod-manifest-path", "/etc/kubernetes/manifests"' \
+            golden_cat "$g" ./etc/stormd/config.toml | grep -q '"--pod-manifest-path", "/run/kubernetes/manifests"' \
                 || fail "rustkube-node: no --pod-manifest-path (#559)"
         fi
         # And stormd writes the states where PID 1 merges them (stormd#52):

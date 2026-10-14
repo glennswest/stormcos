@@ -3,12 +3,15 @@
 #
 #   sc-build deploy/test/static-pods.sh
 #
-# Every manifest under deploy/static-pods/ is one kube-system Pod on the host
-# network whose image is a stormpump:// golden the image spec carries, whose
-# hostPaths are directories (never created on the read-only root, #470), and
-# whose container has a startupProbe long enough for a large store to open
-# (>= 10 min, #186) ahead of its liveness and readiness probes, all on
-# loopback. root-writes.sh is run over them too.
+# Every template under deploy/static-pods/ is one kube-system Pod on the host
+# network whose image is /pallets/<golden> for a golden the image spec carries
+# (never stormpump://, which the kubelet refuses to run, rustkube-node#249),
+# with no command or args of its own (the golden's build fills them from its
+# stormd config, gen-static-pod.py), whose hostPaths are directories (never
+# created on the read-only root, #470), and whose container has a
+# startupProbe long enough for a large store to open (>= 10 min, #186) ahead
+# of its liveness and readiness probes, all on loopback. root-writes.sh is run
+# over them too.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 python3 - << 'PY'
@@ -32,8 +35,10 @@ for f in files:
             bad(f"{n}: hostPath {hp['path']} is not type Directory (nothing may be created on the read-only root, #470)")
     for c in s["containers"]:
         img = c["image"]
-        if not img.startswith("stormpump://") or img.split("://", 1)[1] not in goldens:
-            bad(f"{n}/{c['name']}: image {img} is not a stormpump:// golden the image spec carries")
+        if not img.startswith("/pallets/") or img.split("/pallets/", 1)[1] not in goldens:
+            bad(f"{n}/{c['name']}: image {img} is not /pallets/<a golden the image spec carries>")
+        for k in ("command", "args"):
+            if k in c: bad(f"{n}/{c['name']}: the template sets {k}; the golden's stormd config is its only source")
         sp = c.get("startupProbe")
         if not sp or sp.get("periodSeconds", 10) * sp.get("failureThreshold", 3) < 600:
             bad(f"{n}/{c['name']}: no startupProbe of at least 10 minutes (#186)")

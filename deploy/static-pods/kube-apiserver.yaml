@@ -1,0 +1,49 @@
+# kube-apiserver as a kubelet static pod (#559, owner #556 (C)). A template:
+# the rustkube-apiserver golden's build (gen-static-pod.py) fills command and
+# args from the `apiserver` process of its own stormd config, and the
+# rustkube-apiserver task in boot.d 30-kube places it on sno and master nodes.
+# The rest of that golden (every stormcert mint, the stormcert server, renew,
+# the Cilium Secret writers) stays a stormd unit, `stormcert`: the kubelet
+# waits for its own credentials before it runs any pod, so they cannot be a
+# pod it starts.
+#
+# No wait for tier-0 or fastetcd: the kubelet starts only once its own pairs
+# exist, which are minted in the same pass as the apiserver's, and an
+# apiserver that cannot reach fastetcd yet exits and is restarted.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-apiserver
+  namespace: kube-system
+  labels:
+    component: kube-apiserver
+    tier: control-plane
+spec:
+  hostNetwork: true
+  priorityClassName: system-node-critical
+  containers:
+    - name: kube-apiserver
+      image: /pallets/rustkube-apiserver
+      volumeMounts:
+        - { name: stormcert, mountPath: /data/stormcert, readOnly: true }
+        # The node's images, so manifests.d's network links resolve only for
+        # the network this flavor mounts (#261).
+        - { name: pallets, mountPath: /pallets, readOnly: true }
+        # install-config's apiToken, /state/config/token-auth.csv (#256).
+        - { name: state, mountPath: /state, readOnly: true }
+      startupProbe:
+        httpGet: { host: 127.0.0.1, port: 6443, path: /healthz, scheme: HTTPS }
+        periodSeconds: 10
+        failureThreshold: 60
+      livenessProbe:
+        httpGet: { host: 127.0.0.1, port: 6443, path: /healthz, scheme: HTTPS }
+        periodSeconds: 10
+        failureThreshold: 3
+      readinessProbe:
+        httpGet: { host: 127.0.0.1, port: 6443, path: /healthz, scheme: HTTPS }
+        periodSeconds: 5
+        failureThreshold: 3
+  volumes:
+    - { name: stormcert, hostPath: { path: /data/stormcert, type: Directory } }
+    - { name: pallets, hostPath: { path: /pallets, type: Directory } }
+    - { name: state, hostPath: { path: /state, type: Directory } }

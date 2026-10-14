@@ -2112,9 +2112,6 @@ ln -sfn ../run "$MNT/var/run"
 # matters because that is exactly how a container will follow it.
 mkdir -p "$MNT/lib"
 ln -sfn ../usr/lib/kernel/lib/modules "$MNT/lib/modules"
-# The kubelet's static pods (#559): the control plane's manifests, shipped
-# with the boot units that start the kubelet. Empty until they land.
-mkdir -p "$MNT/etc/kubernetes/manifests"
 mkdir -p "$MNT"/etc/stormpump/boot.d
 cp "$STORMPUMP_BIN" "$MNT/sbin/init"
 # The kernel's module auto-loader.
@@ -2183,6 +2180,9 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/stormraid.sh" "$MNT/usr/libe
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/ssh-keys-report.sh" "$MNT/usr/libexec/stormcos/ssh-keys-report"
 # sshd's unit wrapper (#547): one sshd, PID 1's; waits while :22 is held.
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/sshd-unit.sh" "$MNT/usr/libexec/stormcos/sshd-unit"
+# The control plane's static pods (#559): each boot.d task (30-kube) places
+# its pod's manifest, from that golden, in the kubelet's manifest dir.
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/static-pod.sh" "$MNT/usr/libexec/stormcos/static-pod"
 cat > "$MNT/etc/stormpump/boot.d/60-stormraid" << 'UNIT'
 spec    stormraid
   domain    task
@@ -2697,92 +2697,66 @@ UNIT
 # image with the day-2 role `storage` (stormcluster#25, #77), and what it does
 # not run is *user* workloads, which is a taint, not a control plane left out.
 cat > "$MNT/etc/stormpump/boot.d/30-kube" << 'UNIT'
-# The control plane: fastetcd and the three rustkube components.
+# The control plane: fastetcd and the three rustkube components, as kubelet
+# static pods (#559, owner #556 (C): "static pods please"), so their startup,
+# liveness and readiness are Kubernetes probes, as for every other workload.
 #
-# Defined here; whether they are *started* is the profile's decision, and the
-# start lines at the foot of this file are written only for `sno`.
+# Each of the four specs below is a task, not the component: it places that
+# component's pod manifest, generated into its own golden from the golden's
+# stormd config (etc/kubernetes/static/<pod>.json), in the kubelet's manifest
+# dir /run/kubernetes/manifests, and removes it when stopped. So the spec
+# keeps what the stormd unit had: `roles=` on the start lines (a worker runs
+# none of them; stormcluster's role change starts or stops them, stormpump#88)
+# and env.d/<spec> overrides (#282), filled in as the manifest is placed.
 #
-# On a `node` image every one of these goldens is carried and none of them
-# runs. A CoW clone costs nothing until it is written, so a worker pays the
-# bytes and nothing else — and promoting it to a master is four container
-# starts against the running PID 1, not an install and not a reboot
-# (stormcos/docs/CLUSTER.md).
-#
-# Each is a stormdbase golden: PID 1 of the container is stormd, which
-# supervises the binary, restarts it on the policy in its config, probes it,
-# and keeps its output in a rotated file on its own log volume and on the
-# fleet's multicast group. So `argv` here is /stormd in every case — the
-# component it runs is the config inside the golden, not something this
-# manifest repeats.
+# What stays a stormd container is `stormcert`: tier-0, every pair and token,
+# the stormcert server, renew and the Cilium Secret writers. The kubelet waits
+# for its own credentials before it runs any pod (60 s, then it exits), so
+# those mints cannot be a pod it starts. It runs from the apiserver's golden
+# with that golden's stormcert-only config.
 #
 # `share uts` so the syslog HOSTNAME is the node rather than the container: a
-# viewer groups by that field, and four nodes' apiservers must not collapse
+# viewer groups by that field, and four nodes' stormcerts must not collapse
 # into one row.
 
-volume  fe      /pallets/fastetcd
-volume  fedata  /data/fastetcd
-volume  felogs  /logs/fastetcd
-# Its backups, on a volume of their own (#132): fastetcd restores a corrupt
-# data file from the newest good one instead of exiting 1 forever (fastetcd#37),
-# and a backup on the data volume would go with the data when that volume loses
-# writes (stormblock#171). Mounted inside /data, after it, so the mount point is
-# made on the data volume and needs nothing in the fastetcd golden. The
-# directory is named here, in the same unit as the mount, so a stormpump and a
-# fastetcd golden can't disagree about whether it exists.
-volume  febackup /data/fe-backup
 spec    fastetcd
-  domain    container
-  root      fe
-  mount     sphealth /run/stormpump/health.d
-  profile   host
-  share     uts
-  mount     fedata /data
-  mount     febackup /data/backup
-  mount     felogs /var/log/stormd
-  # Every 900 s or 10000 revisions, 4 kept (fastetcd's defaults). stormd hands
-  # its environment to fastetcd, which reads FASTETCD_BACKUP_DIR.
-  env       FASTETCD_BACKUP_DIR=/data/backup
-  # Its serving pair and the node CA, for mutual TLS on :2379 (#146).
-  # Read-only, and not under /data: that is fastetcd's own data volume.
-  mount     stormcertdata /etc/stormcert ro
-  logs      combined
-  argv      /stormd
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/static-pod fastetcd fastetcd
+
+spec    rustkube-apiserver
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/static-pod rustkube-apiserver kube-apiserver
+
+spec    rustkube-controller-manager
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/static-pod rustkube-controller-manager kube-controller-manager
+
+spec    rustkube-scheduler
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/static-pod rustkube-scheduler kube-scheduler
 
 # Tier-0 (`stormcertdata`) is declared in 15-stormcert, above: the login
 # container in 20-fedora reads it too, and units are read in lexical order.
+# `kapi` is also stormcluster's (stormcert-agent, 40-services).
 volume  kapi      /pallets/rustkube-apiserver
 volume  apipallets /pallets
 volume  kapilogs  /logs/rustkube-apiserver
-spec    rustkube-apiserver
+spec    stormcert
   domain    container
   root      kapi
   mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     kapilogs /var/log/stormd
-  # The node's images, read-only, so the manifest links for the pod network
-  # resolve only for the network this flavor mounts (#261).
+  # The node's images, read-only: the Cilium Secret writers run only where
+  # /pallets/cilium/usr exists (--only-if-exists, #327).
   mount     apipallets /pallets ro
   # Writable: this is the container that mints. Everyone else reads.
   mount     stormcertdata /data/stormcert
-  # install-config's apiToken as /state/config/token-auth.csv (#256), read by
-  # the apiserver's --token-auth-file.
-  mount     nodestate /state ro
   logs      combined
-  argv      /stormd
-
-volume  kcm      /pallets/rustkube-controller-manager
-volume  kcmlogs  /logs/rustkube-controller-manager
-spec    rustkube-controller-manager
-  domain    container
-  root      kcm
-  mount     sphealth /run/stormpump/health.d
-  profile   host
-  share     uts
-  mount     kcmlogs /var/log/stormd
-  mount     stormcertdata /data/stormcert ro
-  logs      combined
-  argv      /stormd
+  # The golden's stormcert-only config: config.toml less the apiserver, which
+  # is a static pod (gen-stormcert-config.py).
+  argv      /stormd --config /etc/stormd/stormcert.toml
 
 # The node agent: the kubelet and kube-proxy.
 #
@@ -2871,8 +2845,6 @@ volume  hostcnibin  /opt/cni/bin
 # A node agent having the node's filesystem is what a kubelet is — upstream
 # runs on the host and has it by default.
 volume  hostroot   /
-# The kubelet's static pods (#559), from this golden, read-only.
-volume  staticpods /etc/kubernetes/manifests
 spec    rustkube-node
   domain    container
   root      nodeagent
@@ -2884,7 +2856,6 @@ spec    rustkube-node
   mount     hostrun /hostrun
   mount     hostpallets /pallets ro
   mount     podlogs /var/log/pods
-  mount     staticpods /etc/kubernetes/manifests ro
   mount     kubeletdir /var/lib/kubelet
   mount     hostroot /hostroot
   mount     hostcni /etc/cni/net.d
@@ -2912,29 +2883,14 @@ spec    rustkube-node
   logs      combined
   argv      /stormd
 
-volume  ksch      /pallets/rustkube-scheduler
-volume  kschlogs  /logs/rustkube-scheduler
-spec    rustkube-scheduler
-  domain    container
-  root      ksch
-  mount     sphealth /run/stormpump/health.d
-  profile   host
-  share     uts
-  mount     kschlogs /var/log/stormd
-  mount     stormcertdata /data/stormcert ro
-  logs      combined
-  argv      /stormd
 UNIT
 
-# sno: start them, in dependency order.
-#
-# The order is the manifest's, and it is the only ordering there is here —
-# stormpump starts what it is told in the order it is told. What makes it safe
-# is inside each golden: the apiserver has a ready probe against fastetcd's
-# client port, and the other two have one against the apiserver's /healthz, so
-# each waits for what it needs rather than racing it. Without those a boot
-# would be three crash loops that eventually settle, which works and is
-# unreadable.
+# Start them: stormcert first (it mints what everything else reads), the four
+# placing tasks, then the kubelet, which waits for its own pairs and then runs
+# whatever pods are placed. Nothing here waits on anything else: the kubelet
+# watches the manifest dir, even before it exists, and its probes hold
+# liveness until a startup probe passes, so a pod that comes up before what it
+# needs (the apiserver before fastetcd) is restarted, not judged dead.
 #
 # **By role, on every profile (#38, #282).** The node's role is no longer
 # baked into the image: stormpump reads `[cluster] role` from
@@ -2944,6 +2900,7 @@ UNIT
 # runs the kubelet alone and reaches the cluster through its endpoint.
 cat >> "$MNT/etc/stormpump/boot.d/30-kube" << 'UNIT'
 
+start   stormcert                    roles=sno,master
 start   fastetcd                     roles=sno,master
 start   rustkube-apiserver           roles=sno,master
 start   rustkube-controller-manager  roles=sno,master
@@ -5623,6 +5580,9 @@ CONF
 # The data dir from env, so a node that joins or is promoted starts on a fresh
 # one that stormcluster writes into env.d/fastetcd (#282, stormcluster#21).
 env_default_flag "$FE_STAGE/etc/stormd/config.toml" fastetcd --data-dir FASTETCD_DATA_DIR || exit 1
+# Its static pod (#559), from the config above: the kubelet runs it, boot.d's
+# fastetcd task places it. The config stays for a stormpump from before.
+python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-static-pod.py" "$FE_STAGE" fastetcd "$(cd "$(dirname "$0")" && pwd)/static-pods/fastetcd.yaml" || exit 1
 golden_stormd fastetcd 64M "$FE_STAGE" "fastetcd@$(src_commit fastetcd)"
 fi   # wanted fastetcd
 
@@ -6794,11 +6754,13 @@ STRICT
             echo "   apiserver: $n cluster manifest file(s) baked in"
         fi
 
-        # Its static pods (#559), generated from the config above so they carry
-        # exactly its processes, flags and order: etc/kubernetes/static/
-        # {stormcert,kube-apiserver}.yaml and the stormcert-mint script. Not used
-        # until the switch release links them into the kubelet's manifest dir.
-        python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-apiserver-pods.py" "$stage" || exit 1
+        # Its static pod (#559): the apiserver, from the config above. The rest
+        # of the config (every mint, the stormcert server, renew, the Cilium
+        # writers) runs as boot.d's `stormcert` unit from stormcert.toml, the
+        # same config less the apiserver. config.toml stays whole for a
+        # stormpump from before the switch.
+        python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-static-pod.py" "$stage" apiserver "$(cd "$(dirname "$0")" && pwd)/static-pods/kube-apiserver.yaml" || exit 1
+        python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-stormcert-config.py" "$stage" || exit 1
 
         # 46.5 MB of content (with the stormcert binaries): 48M left no room
         # and the first write at attach hit ENOSPC (#75). 80M is stormcentral's
@@ -6882,6 +6844,8 @@ p99_ms = 100
 timeout_secs = 5
 restart_after_stalled_secs = 600
 CONF
+        # Its static pod (#559), from the config above.
+        python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-static-pod.py" "$stage" "$comp" "$(cd "$(dirname "$0")" && pwd)/static-pods/kube-$comp.yaml" || exit 1
         golden_stormd "rustkube-$comp" 64M "$stage" "rustkube@$(src_commit rustkube)"
     done
 else
@@ -7435,11 +7399,11 @@ args = [
   # 110. The kubelet writes it to the Node's capacity and allocatable pods
   # (rustkube-node#165); the pod range per node follows (stormcos-cilium, /23).
   "--max-pods", "250",
-  # Static pods (#559, owner #556 (C)): the control plane moves here, so its
-  # probes are the kubelet's. The directory is the stormpump golden's
-  # /etc/kubernetes/manifests, bound in read-only by the boot unit; empty until
-  # the control plane's manifests land, so this changes nothing yet.
-  "--pod-manifest-path", "/etc/kubernetes/manifests",
+  # Static pods (#559, owner #556 (C)): the control plane runs here, so its
+  # probes are the kubelet's. boot.d 30-kube's tasks place each pod's manifest
+  # on the host's /run (bound in at /run), only on sno and master nodes; the
+  # kubelet watches the directory, before it exists too.
+  "--pod-manifest-path", "/run/kubernetes/manifests",
 ]
 on_failure = "restart"
 on_exit = "restart"
