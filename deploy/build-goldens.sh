@@ -4948,6 +4948,9 @@ else
     echo "== kernel — $KVER, the build host's own (nothing fetched yet) =="
 fi
 
+# `ONLY=kernel-rpms` alone keeps the RPMs and stops here (#578): the module
+# goldens are built together, and only when one of them is asked for.
+if wanted_any modules gpu misc; then
 # Everything that names a kernel must name the same one.
 #
 # Never a download — the tree is what it is — but the four things that have to
@@ -5285,7 +5288,8 @@ opt_golden() {
 }
 opt_golden gpu gpu "$FW_GPU" "GPU and compute drivers with their firmware (optional, /usr/lib/kernel-gpu)"
 opt_golden misc wireless "$FW_MISC" "wireless, bluetooth, sound and media drivers with their firmware (optional, /usr/lib/kernel-wireless)"
-fi   # wanted modules, gpu or misc
+fi   # wanted modules, gpu or misc (the module goldens)
+fi   # wanted modules, gpu, misc or kernel-rpms
 
 # ----------------------------------------------------------- control plane
 #
