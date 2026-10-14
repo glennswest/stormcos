@@ -141,6 +141,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   **10-13:** phase 1 VM PASS a64bfb0 (ready_probe gates only dependents: kubelet already starts first; comment fixed). Phase 2 drafted:
   deploy/static-pods/fastetcd.yaml (downward status.hostIP, startupProbe 60x10s :2381/livez, liveness/readiness :2381) +
   deploy/test/static-pods.sh; not installed until phase 5. Next: phase 3 (stormcert mints) and 4 (apiserver/cm/scheduler).
+  cm/scheduler manifests drafted; docs/STATIC-PODS.md (apiserver golden split: stormcert pod = init (generated one-shots) +
+  server + renew + cilium-secrets; kube-apiserver pod with an init wait). Next: the generator + those two manifests.
 
 ### 2026-10-13 — #556: decided (owner: C, static pods) → #559
 

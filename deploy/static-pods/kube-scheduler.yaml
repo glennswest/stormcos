@@ -1,0 +1,49 @@
+# kube-scheduler as a kubelet static pod (#559, owner #556 (C)). The same program
+# and flags as boot.d 30-kube's rustkube-scheduler unit, which this replaces in
+# the switch release (phase 5); not installed until then. Its /healthz on
+# :10259 is HTTPS from the node-CA serving pair (#384) and answers while it
+# waits for the apiserver, so the probes are on it; a probe does not verify
+# the certificate, as upstream's kubelet does not.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-scheduler
+  namespace: kube-system
+  labels:
+    component: kube-scheduler
+    tier: control-plane
+spec:
+  hostNetwork: true
+  priorityClassName: system-node-critical
+  containers:
+    - name: kube-scheduler
+      image: stormpump://rustkube-scheduler
+      command: ["/usr/bin/kube-scheduler"]
+      args:
+        - --apiserver=https://$(NODE_IP):6443
+        - --certificate-authority=/data/stormcert/ca.crt
+        - --client-certificate=/data/stormcert/kube-scheduler.crt
+        - --client-key=/data/stormcert/kube-scheduler.key
+        - --tls-cert-file=/data/stormcert/kube-scheduler-serving.crt
+        - --tls-private-key-file=/data/stormcert/kube-scheduler-serving.key
+      env:
+        - name: NODE_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.hostIP
+      volumeMounts:
+        - { name: stormcert, mountPath: /data/stormcert, readOnly: true }
+      startupProbe:
+        httpGet: { host: 127.0.0.1, port: 10259, path: /healthz, scheme: HTTPS }
+        periodSeconds: 10
+        failureThreshold: 60
+      livenessProbe:
+        httpGet: { host: 127.0.0.1, port: 10259, path: /healthz, scheme: HTTPS }
+        periodSeconds: 10
+        failureThreshold: 3
+      readinessProbe:
+        httpGet: { host: 127.0.0.1, port: 10259, path: /healthz, scheme: HTTPS }
+        periodSeconds: 10
+        failureThreshold: 3
+  volumes:
+    - { name: stormcert, hostPath: { path: /data/stormcert, type: Directory } }

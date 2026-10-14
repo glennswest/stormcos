@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-13
+- **docs:** #559 docs/STATIC-PODS.md (the control plane as kubelet static pods: what exists, the manifests, the apiserver golden's split, the switch); kube-controller-manager and kube-scheduler static pod manifests drafted beside fastetcd's.
 - **fix:** #560 timesync: no duplicate NTP peer (time.cloudflare.com is 162.159.200.1), and busybox ntpd's per-reply "timed out waiting for" lines are dropped unless a server never answered (reach 0x00).
 - **feat:** #327 Cilium's TLS Secrets: the apiserver golden writes hubble-server-certs, hubble-metrics-server-certs, cilium-operator-metrics-certs and hubble-relay-client-certs from the node CA's pairs (stormcert-agent k8s-secret, refreshed on renew), as kube-system/cilium-certs (59-cilium-certs.yaml), cilium only. The 4240/9964 firewall moves to the eBPF host firewall, #558.
 - **feat:** #559 phase 2 drafted: deploy/static-pods/fastetcd.yaml (the same program and flags, NODE_IP from the downward API, a 10-minute startupProbe ahead of liveness/readiness on :2381) and deploy/test/static-pods.sh; not installed until the switch release.
