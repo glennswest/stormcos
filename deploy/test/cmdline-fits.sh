@@ -27,6 +27,14 @@ spec = tomllib.load(open("deploy/image.toml", "rb"))
 raw = re.search(r'text = "(console[^"]*)"', open("deploy/image.toml").read()).group(1)
 build = open("deploy/build-goldens.sh").read()
 used = set(re.findall(r"^volume\s+\S+\s+(\S+)", build, re.M))
+# The control plane's static pods (#559) reach their volumes as hostPaths.
+import glob
+for f in glob.glob("deploy/static-pods/*.yaml"):
+    used |= set(re.findall(r"hostPath:\s*\{\s*path:\s*([^,\s}]+)", open(f).read()))
+# Kept on purpose until no release carries a stormpump from before #559, whose
+# units still mount them (#592): the static pods log to /var/log/pods.
+RETAINED = {"/logs/fastetcd", "/logs/rustkube-controller-manager", "/logs/rustkube-scheduler"}
+used |= RETAINED
 SYSTEM = {"/opt/cni/bin", "/etc/cni/net.d", "/var/lib/flowsdn", "/var/lib/kubelet", "/var/log/pods", "/usr/lib/kernel",
           "/state", "/etc/stormcos/release"}
 LINK = {"/p/": "/pallets/", "/d/": "/data/", "/l/": "/logs/"}
