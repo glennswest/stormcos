@@ -133,6 +133,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Mine (#327): cilium-secret writers ran /bin/sh; the apiserver golden has none → stormd's start failed, later processes (peer
   mint) never ran. a245904: stormcert-agent directly, last in the config, wait_for_files /pallets/cilium/usr; stage check: every
   stormd process's program in its golden. Master restaging for 12.26. #559 generator has the same /bin/sh issue (noted on #559).
+  a5ae20a (--only-if-exists, stormcert 3a6fc7a), 753f2ee (writers before renew, #119); VM PASS 753f2ee; 12.26 = apiserver
+  4c3d2e7b8b70; `shipped`.
 
 ### 2026-10-13 — #561 (P0): 12.21 hangs on the Dell before PID 1
 
