@@ -6568,14 +6568,52 @@ timeout_secs = 10
 token_file = "/data/stormcert/node-admin.token"
 restart_after_stalled_secs = 600
 
+# Renewal (#119, stormcert#14): every pair the one-shots above issued is in
+# /data/stormcert/issued.json, and `renew` re-runs those records hourly,
+# re-issuing what is past 80% of its life, no longer chains to the node CA, or
+# no longer matches its key. The apiserver re-reads its serving pair every
+# 30 s, and the controller-manager and scheduler their client pairs
+# (rustkube#105); the kubelet picks up a renewed pair at its next restart
+# (rustkube-node#77). The node CA itself is not renewed (ten years, stormcert#16);
+# renew warns when it is past 80%.
+#
+# After every mint, waiting only on the two one-shots that `fail` the
+# golden (only the Cilium Secret writers follow it, #582): a one-shot that failed under `ignore` never satisfies a dependency,
+# and every later process would wait behind it (stormd README). renew running
+# beside a one-shot that is still minting is safe (stormcert concurrent_boot).
+[[process]]
+name = "stormcert-renew"
+command = "/usr/bin/stormcert-agent"
+args = ["--tier0", "/data/stormcert", "renew"]
+on_failure = "restart"
+on_exit = "restart"
+depends_on = ["stormcert-init", "stormcert-sa"]
+
 # Cilium's four TLS Secrets (#327), written by stormcert-agent k8s-secret as
-# kube-system/cilium-certs. **No shell** (#579): they first used /bin/sh, which this golden does not have, and stormd's start
-# failed there (os error 2), so every process after them never ran, the
-# etcd peer pair among them, and fastetcd crash-looped (12.25). Only where
-# Cilium is the network: --only-if-exists /pallets/cilium/usr (stormcert
-# 3a6fc7a; the gate its manifests use) exits 0 with nothing written where
-# Cilium's golden is not mounted, and renew keeps that condition. Retried
-# (on_failure restart) until the apiserver answers.
+# kube-system/cilium-certs. **No shell** (#579): they first used /bin/sh,
+# which this golden does not have, and stormd's start failed there (os error
+# 2), so every process after them never ran. Only where Cilium is the network:
+# --only-if-exists /pallets/cilium/usr (stormcert 3a6fc7a; the gate its
+# manifests use) exits 0 with nothing written where Cilium's golden is not
+# mounted, and renew keeps that condition.
+#
+# **After renew, and after the apiserver listens** (#582): started at once,
+# each failed three to six times on every boot ("Connection refused" on
+# :6443, 12.27, up to 172 console lines on server1) before the apiserver was
+# up. stormd starts this list in order and a process waiting on `depends_on`
+# holds back every one after it, so they come last, where waiting holds back
+# nothing, and wait on `apiserver-listening`: stormd's own `sleep` applet,
+# whose ready_probe is the apiserver's port. Waiting there also keeps a
+# writer whose pair failed to mint (an ignored one-shot never satisfies a
+# dependency) from ever holding back renew.
+[[process]]
+name = "apiserver-listening"
+command = "/usr/bin/sleep"
+args = ["2147483647"]
+on_failure = "restart"
+on_exit = "restart"
+ready_probe = { type = "tcp", port = 6443, interval_secs = 2 }
+
 [[process]]
 name = "cilium-secret-hubble-server"
 command = "/usr/bin/stormcert-agent"
@@ -6590,7 +6628,7 @@ args = [
 ]
 on_failure = "restart"
 on_exit = "stop"
-depends_on = ["stormcert-serving-hubble-server", "stormcert-sa-cilium-certs"]
+depends_on = ["stormcert-serving-hubble-server", "stormcert-sa-cilium-certs", "apiserver-listening"]
 
 [[process]]
 name = "cilium-secret-hubble-metrics"
@@ -6606,7 +6644,7 @@ args = [
 ]
 on_failure = "restart"
 on_exit = "stop"
-depends_on = ["stormcert-serving-hubble-metrics", "stormcert-sa-cilium-certs"]
+depends_on = ["stormcert-serving-hubble-metrics", "stormcert-sa-cilium-certs", "apiserver-listening"]
 
 [[process]]
 name = "cilium-secret-cilium-operator-metrics"
@@ -6622,7 +6660,7 @@ args = [
 ]
 on_failure = "restart"
 on_exit = "stop"
-depends_on = ["stormcert-serving-cilium-operator-metrics", "stormcert-sa-cilium-certs"]
+depends_on = ["stormcert-serving-cilium-operator-metrics", "stormcert-sa-cilium-certs", "apiserver-listening"]
 
 [[process]]
 name = "cilium-secret-hubble-relay-client"
@@ -6638,29 +6676,7 @@ args = [
 ]
 on_failure = "restart"
 on_exit = "stop"
-depends_on = ["stormcert-client-hubble-relay", "stormcert-sa-cilium-certs"]
-
-
-# Renewal (#119, stormcert#14): every pair the one-shots above issued is in
-# /data/stormcert/issued.json, and `renew` re-runs those records hourly,
-# re-issuing what is past 80% of its life, no longer chains to the node CA, or
-# no longer matches its key. The apiserver re-reads its serving pair every
-# 30 s, and the controller-manager and scheduler their client pairs
-# (rustkube#105); the kubelet picks up a renewed pair at its next restart
-# (rustkube-node#77). The node CA itself is not renewed (ten years, stormcert#16);
-# renew warns when it is past 80%.
-#
-# Last in the file and waiting only on the two one-shots that `fail` the
-# golden: a one-shot that failed under `ignore` never satisfies a dependency,
-# and every later process would wait behind it (stormd README). renew running
-# beside a one-shot that is still minting is safe (stormcert concurrent_boot).
-[[process]]
-name = "stormcert-renew"
-command = "/usr/bin/stormcert-agent"
-args = ["--tier0", "/data/stormcert", "renew"]
-on_failure = "restart"
-on_exit = "restart"
-depends_on = ["stormcert-init", "stormcert-sa"]
+depends_on = ["stormcert-client-hubble-relay", "stormcert-sa-cilium-certs", "apiserver-listening"]
 CONF
         # sno is a test rig, and a test rig nobody can point kubectl at is not
         # one. The flag says DEV ONLY in rustkube's own help and it means it:

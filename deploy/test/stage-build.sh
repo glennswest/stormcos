@@ -1185,14 +1185,18 @@ PY
         [ "$(stat -c %a "$T/$n.key")" = 600 ] || fail "$n.key is not 0600"
         echo "   $n: $subj"
     done
-    # Renewal runs in the golden (#119): the last process, waiting only on the
-    # two one-shots that fail the golden, restarting, and its pass keeps every
+    # Renewal runs in the golden (#119): after every mint, followed only by the
+    # Cilium Secret writers and their gate (#582), waiting only on the two
+    # one-shots that fail the golden, restarting, and its pass keeps every
     # pair that is not due (here: all of them, just minted).
-    python3 - "$B" << 'PY' || fail "apiserver: no stormcert-renew as the last process, after init and sa only (#119)"
+    python3 - "$B" << 'PY' || fail "apiserver: stormcert-renew is not after every mint, after init and sa only (#119, #582)"
 import sys, tomllib
 c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
-p = c["process"][-1]
-assert p["name"] == "stormcert-renew", p["name"]
+names = [x["name"] for x in c["process"]]
+i = names.index("stormcert-renew")
+after = names[i + 1:]
+assert all(n == "apiserver-listening" or n.startswith("cilium-secret-") for n in after), after
+p = c["process"][i]
 assert p["args"] == ["--tier0", "/data/stormcert", "renew"], p["args"]
 assert p["on_failure"] == "restart" and p["on_exit"] == "restart", p
 assert sorted(p["depends_on"]) == ["stormcert-init", "stormcert-sa"], p["depends_on"]
@@ -1208,7 +1212,7 @@ PY
         tail -20 "$WORK/renew.log" | sed 's/^/     renew: /'
         fail "renew --once re-issued pairs that were not due (#119)"
     fi
-    echo "   stormcert-renew: last process, renew --once exit 0, $(wc -l <<< "$before") pairs kept"
+    echo "   stormcert-renew: after every mint (only the Cilium writers follow), renew --once exit 0, $(wc -l <<< "$before") pairs kept"
     # The RDP gateway's token (#69): minted for kube-system/stormrdp, 0600.
     [ -s "$T/stormrdp.token" ] || fail "no stormrdp.token (#69)"
     [ "$(stat -c %a "$T/stormrdp.token")" = 600 ] || fail "stormrdp.token is not 0600"
@@ -1393,7 +1397,7 @@ PY
     openssl x509 -in "$T/hubble-relay-client.crt" -noout -ext extendedKeyUsage | grep -q 'TLS Web Client' \
         || fail "hubble-relay-client.crt is not a client certificate (#327)"
     # #559: stormcert.toml is config.toml less the apiserver (a static pod),
-    # renew still last, every depends_on inside it, the control plane reported.
+    # renew after every mint, every depends_on inside it, the control plane reported.
     python3 - "$OUT/rustkube-apiserver" << 'PY' || fail "rustkube-apiserver: stormcert.toml is not config.toml less the apiserver (#559)"
 import sys, tomllib
 a = sys.argv[1]
@@ -1406,7 +1410,7 @@ st = next(p for p in sc["process"] if p["name"] == "stormcert")
 rep = {x["name"]: x for x in st.get("api", [])}
 for n in ("fastetcd-readyz", "apiserver-namespace-default", "controller-manager-healthz", "scheduler-healthz"):
     assert n in rep and "restart_after_stalled_secs" not in rep[n], f"{n}: not reported, or acted on"
-print(f"   stormcert.toml: {len(sn)} processes, no apiserver, renew last; 4 control-plane APIs reported, never restarted")
+print(f"   stormcert.toml: {len(sn)} processes, no apiserver, renew after every mint; 4 control-plane APIs reported, never restarted")
 PY
     # #327: the four pairs become kube-system Secrets, cilium only, as cilium-certs;
     # no shell (the golden has none, #579); --only-if-exists exits 0 off cilium.
@@ -1426,7 +1430,13 @@ for pair, secret in want.items():
     assert p["args"][p["args"].index("--name") + 1] == secret
     a = p["args"]; assert a[a.index("--only-if-exists") + 1] == "/pallets/cilium/usr", p
     assert p["on_failure"] == "restart" and "stormcert-sa-cilium-certs" in p["depends_on"], p
-print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/usr + cilium-certs token")
+    # #582: they start only once the apiserver listens, after renew.
+    assert "apiserver-listening" in p["depends_on"], p["depends_on"]
+    assert names.index(p["name"]) > names.index("stormcert-renew"), "a writer before renew holds it back (#582)"
+g = by["apiserver-listening"]
+assert g["command"] == "/usr/bin/sleep" and g["ready_probe"] == {"type": "tcp", "port": 6443, "interval_secs": 2}, g
+assert names.index("apiserver-listening") > names.index("stormcert-renew"), "the gate before renew (#582)"
+print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/usr + cilium-certs token; after renew, once :6443 listens (#582)")
 ' || fail "rustkube-apiserver: Cilium's TLS Secrets are not written (#327, #579)"
     [ "$(readlink "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/59-cilium-certs.yaml")" = /pallets/cilium/usr/../../../etc/kubernetes/network/cilium/59-cilium-certs.yaml ] \
         || fail "rustkube-apiserver: 59-cilium-certs.yaml is not a cilium-only manifest (#327)"

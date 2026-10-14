@@ -128,6 +128,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-14 — #582: Cilium Secret writers before the apiserver listens
+
+- Writers moved after stormcert-renew (stormd starts in list order; a depends_on wait holds back later ones), depend on
+  apiserver-listening (/usr/bin/sleep applet, ready_probe tcp 6443). flowsdn half = misattribution (storm-003101 = pvetest1 lines in
+  pvetest2's journal section; pvetest2 console has none). #559 fix: stormcert.toml fastetcd-readyz → :2381 (client pair absent at
+  stormd start). Checks: #119 renew after every mint, writers after renew + gated. Doing: VM stage, goldens.
+
 ### 2026-10-14 — #497 (P1): second-forge engine admin for stormcentral (tls_admin_*)
 
 - Blocked: forge CA + CRL on the node = stormcert#118; tls_admin_names matches SAN DNS but forge client certs have no SAN

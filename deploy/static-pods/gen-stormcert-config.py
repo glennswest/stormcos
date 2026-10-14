@@ -44,11 +44,12 @@ REPORT = '''
 # PID 1's node summary still shows them (#458). No restart_after_stalled_secs.
 [[process.api]]
 name = "fastetcd-readyz"
-url = "https://127.0.0.1:2379/readyz"
+# The plain metrics port (fastetcd#133), as the kubelet's probe: a client
+# pair named here must exist when stormd starts, or the probe is never set up
+# (12.29: "API probe cannot be set up", the pair is minted after, #582).
+url = "http://127.0.0.1:2381/readyz"
 p99_ms = 50
 timeout_secs = 5
-client_cert_file = "/data/stormcert/apiserver-etcd-client.crt"
-client_key_file = "/data/stormcert/apiserver-etcd-client.key"
 
 [[process.api]]
 name = "apiserver-namespace-default"
@@ -88,6 +89,8 @@ for p in cfg["process"]:
     for d in p.get("depends_on", []):
         assert d in names, f"{p['name']} depends on {d}, which is not in stormcert.toml"
 assert cfg["general"]["name"] == "stormcert", cfg["general"]
-assert names[-1] == "stormcert-renew", f"stormcert-renew is not last (#119): {names[-1]}"
+tail = names[names.index("stormcert-renew") + 1:]
+assert all(n == "apiserver-listening" or n.startswith("cilium-secret-") for n in tail), \
+    f"only the Cilium writers and their gate may follow stormcert-renew (#119, #582): {tail}"
 open(os.path.join(stage, "etc/stormd/stormcert.toml"), "w").write(new)
 print(f"   stormcert.toml: {len(names)} processes (no apiserver), 4 control-plane APIs reported")
