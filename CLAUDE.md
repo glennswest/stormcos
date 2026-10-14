@@ -134,6 +134,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rpmkeys on all. ONLY=kernel-rpms stages the RPMs golden; harness check + KRPMS_KEEP. stormcentral#897 (register + input), #898
   (10-day policy, KEV exception; the 60 days are stormcentral's). Doing: VM run KERNEL=7.2.8-200.fc44 kernel-rpms+modules, then an
   offline second run from the kept golden.
+  **10-14:** VM: archive (mirrors lack it) PASS, offline from kernel-rpms PASS, Koji forced PASS (short key id fixed); platform stage
+  ENOSPC (intel/ copied then pruned) fixed e12f7fd; golden-modules/gpu/misc-55f580e5cf02 (7.2.8-200.fc44).
 
 ### 2026-10-14 — #587 (P0): 12.28 static-pod.sh `mkdir: not found` → no control plane (mine, #559)
 
