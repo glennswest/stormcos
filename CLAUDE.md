@@ -128,6 +128,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-14 — #558 (P2): node host firewall in eBPF (stormfw) — waiting on the owner
+
+- Design settled on the issue (HostFirewallPolicy CRDs → CCNP / FlowsdnClusterwideNetworkPolicy (flowsdn#379), boot-time eBPF
+  default, audit → enforce; default limits cilium :4240, envoy :9964 to the node network). glennswest/stormfw does not exist and
+  this session can't create repos. Asked (A owner creates private+MIT, rec. / B this session / C public); `wait-owner`.
+
 ### 2026-10-14 — #518: where must-gather lives — closed
 
 - Owner chose a separate repo, glennswest/stormgather (stormcos_qa#48; follow-ups stormgather#1–#4, release request #564).
