@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-13
+- **feat:** #559 the apiserver golden generates its static pods from its own stormd config (deploy/static-pods/gen-apiserver-pods.py): stormcert (init = every stormcert one-shot in order, then server, renew, cilium-secrets) and kube-apiserver (waits for its tier-0 files); not used until the switch release.
 - **docs:** #559 docs/STATIC-PODS.md (the control plane as kubelet static pods: what exists, the manifests, the apiserver golden's split, the switch); kube-controller-manager and kube-scheduler static pod manifests drafted beside fastetcd's.
 - **fix:** #560 timesync: no duplicate NTP peer (time.cloudflare.com is 162.159.200.1), and busybox ntpd's per-reply "timed out waiting for" lines are dropped unless a server never answered (reach 0x00).
 - **feat:** #327 Cilium's TLS Secrets: the apiserver golden writes hubble-server-certs, hubble-metrics-server-certs, cilium-operator-metrics-certs and hubble-relay-client-certs from the node CA's pairs (stormcert-agent k8s-secret, refreshed on renew), as kube-system/cilium-certs (59-cilium-certs.yaml), cilium only. The 4240/9964 firewall moves to the eBPF host firewall, #558.

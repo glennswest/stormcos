@@ -1307,6 +1307,29 @@ PY
     done
     openssl x509 -in "$T/hubble-relay-client.crt" -noout -ext extendedKeyUsage | grep -q 'TLS Web Client' \
         || fail "hubble-relay-client.crt is not a client certificate (#327)"
+    # #559: the apiserver golden's static pods, generated from its config.
+    A="$OUT/rustkube-apiserver"
+    sh -n "$A/usr/libexec/stormcos/stormcert-mint" || fail "stormcert-mint does not parse (#559)"
+    python3 - "$A" << 'PY' || fail "rustkube-apiserver: its static pods do not match its stormd config (#559)"
+import json, sys, tomllib
+a = sys.argv[1]
+cfg = tomllib.load(open(f"{a}/etc/stormd/config.toml", "rb"))
+mint = open(f"{a}/usr/libexec/stormcos/stormcert-mint").read()
+shots = [p["name"] for p in cfg["process"] if p.get("on_exit") == "stop" and not p["name"].startswith("cilium-secret-")]
+for n in shots:
+    assert f"\nrun {n} " in mint, f"{n} not in stormcert-mint"
+sc = json.load(open(f"{a}/etc/kubernetes/static/stormcert.yaml"))
+ka = json.load(open(f"{a}/etc/kubernetes/static/kube-apiserver.yaml"))
+assert [c["name"] for c in sc["spec"]["containers"]] == ["stormcert", "renew", "cilium-secrets"]
+api = next(p for p in cfg["process"] if p["name"] == "apiserver")
+c = ka["spec"]["containers"][0]
+assert c["command"] == [api["command"]] and len(c["args"]) == len(api["args"]), "apiserver args differ"
+assert all("${" not in x for x in c["args"]), "a stormd ${VAR} left in the apiserver args"
+for p in (sc, ka):
+    for v in p["spec"]["volumes"]:
+        assert v["hostPath"]["type"] == "Directory", v
+print(f"   static pods: stormcert-mint runs {len(shots)} one-shots; stormcert + kube-apiserver pods match the config")
+PY
     # #327: the four pairs become kube-system Secrets, cilium only, as cilium-certs.
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | python3 -c '
 import sys, tomllib

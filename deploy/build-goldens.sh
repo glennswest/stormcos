@@ -6753,6 +6753,12 @@ STRICT
             echo "   apiserver: $n cluster manifest file(s) baked in"
         fi
 
+        # Its static pods (#559), generated from the config above so they carry
+        # exactly its processes, flags and order: etc/kubernetes/static/
+        # {stormcert,kube-apiserver}.yaml and the stormcert-mint script. Not used
+        # until the switch release links them into the kubelet's manifest dir.
+        python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-apiserver-pods.py" "$stage" || exit 1
+
         # 46.5 MB of content (with the stormcert binaries): 48M left no room
         # and the first write at attach hit ENOSPC (#75). 80M is stormcentral's
         # 1.3x + 8 MiB, in 16 MiB steps.
