@@ -2721,7 +2721,7 @@ cat > "$MNT/etc/stormpump/boot.d/30-kube" << 'UNIT'
 
 spec    fastetcd
   domain    task
-  argv      /usr/bin/busybox sh /usr/libexec/stormcos/static-pod fastetcd fastetcd
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/static-pod fastetcd etcd
 
 spec    rustkube-apiserver
   domain    task
@@ -5582,7 +5582,7 @@ CONF
 env_default_flag "$FE_STAGE/etc/stormd/config.toml" fastetcd --data-dir FASTETCD_DATA_DIR || exit 1
 # Its static pod (#559), from the config above: the kubelet runs it, boot.d's
 # fastetcd task places it. The config stays for a stormpump from before.
-python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-static-pod.py" "$FE_STAGE" fastetcd "$(cd "$(dirname "$0")" && pwd)/static-pods/fastetcd.yaml" || exit 1
+python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-static-pod.py" "$FE_STAGE" fastetcd "$(cd "$(dirname "$0")" && pwd)/static-pods/etcd.yaml" || exit 1
 golden_stormd fastetcd 64M "$FE_STAGE" "fastetcd@$(src_commit fastetcd)"
 fi   # wanted fastetcd
 

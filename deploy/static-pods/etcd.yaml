@@ -2,9 +2,13 @@
 # kubelet's, with Kubernetes semantics; stormd only reports. A template: the
 # fastetcd golden's build (gen-static-pod.py) fills the container's command
 # and args from the golden's own stormd config, so they are exactly the
-# unit's, and writes etc/kubernetes/static/fastetcd.json. The fastetcd task
-# in boot.d 30-kube places it in the kubelet's manifest dir on sno and master
+# unit's, and writes etc/kubernetes/static/etcd.json. The fastetcd task in
+# boot.d 30-kube places it in the kubelet's manifest dir on sno and master
 # nodes.
+#
+# Named `etcd`, as kubeadm names it: a static pod's mirror is `<pod>-<node>`,
+# and PID 1's asset mirror already publishes the placing task as
+# `fastetcd-<node>`.
 #
 # - startupProbe: a large database opens before anything else is judged
 #   (#186: a 287 MB store was killed 20 s in by a liveness probe). 60 × 10 s =
@@ -15,10 +19,10 @@
 apiVersion: v1
 kind: Pod
 metadata:
-  name: fastetcd
+  name: etcd
   namespace: kube-system
   labels:
-    component: fastetcd
+    component: etcd
     tier: control-plane
 spec:
   hostNetwork: true

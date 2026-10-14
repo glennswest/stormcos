@@ -214,7 +214,7 @@ case " $ONLY " in *" stormpump "*)
     # its golden's manifest; stormcert runs the golden's stormcert-only config;
     # the kubelet reads the placed manifests and binds no manifest dir.
     kube=$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)
-    for sp in fastetcd:fastetcd:fastetcd rustkube-apiserver:rustkube-apiserver:kube-apiserver \
+    for sp in fastetcd:fastetcd:etcd rustkube-apiserver:rustkube-apiserver:kube-apiserver \
               rustkube-controller-manager:rustkube-controller-manager:kube-controller-manager \
               rustkube-scheduler:rustkube-scheduler:kube-scheduler; do
         IFS=: read -r spn pal pod <<< "$sp"
@@ -226,7 +226,7 @@ case " $ONLY " in *" stormpump "*)
     sh -n "$OUT/stormpump/usr/libexec/stormcos/static-pod" || fail "stormpump: static-pod does not parse (#559)"
     ! grep -q 'staticpods\|/etc/kubernetes/manifests' <<< "$kube" || fail "stormpump: the kubelet still binds a manifest dir (#559)"
     [ ! -e "$OUT/stormpump/etc/kubernetes/manifests" ] || fail "stormpump: /etc/kubernetes/manifests is still in the golden (#559)"
-    echo "   static pods (#559): 4 tasks place fastetcd, kube-apiserver, kube-controller-manager, kube-scheduler; stormcert runs stormcert.toml"
+    echo "   static pods (#559): 4 tasks place etcd (fastetcd), kube-apiserver, kube-controller-manager, kube-scheduler; stormcert runs stormcert.toml"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
     # has) is exactly image.toml's [mounts] for that edition (#259 phase 2).
@@ -1528,7 +1528,7 @@ done
 # generated from its stormd config, with the program and args of that process
 # exactly (stormd ${VAR} as $(VAR), env_default as @@VAR@@ listed in .env), an
 # image that is its own pallet, and hostPaths that already exist (#470).
-for gp in fastetcd:fastetcd:fastetcd rustkube-apiserver:apiserver:kube-apiserver \
+for gp in fastetcd:fastetcd:etcd rustkube-apiserver:apiserver:kube-apiserver \
           rustkube-controller-manager:controller-manager:kube-controller-manager \
           rustkube-scheduler:scheduler:kube-scheduler; do
     IFS=: read -r g proc pod <<< "$gp"

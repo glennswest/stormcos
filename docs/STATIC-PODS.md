@@ -51,9 +51,13 @@ stormpump (PID 1), boot.d 30-kube
 
 ## The pods
 
+Named as kubeadm names them. A static pod's mirror is `<pod>-<node>`, and PID
+1's asset mirror already publishes each placing task as `<spec>-<node>`
+(`fastetcd-<node>` is the task, `etcd-<node>` would be the pod).
+
 | pod | image | probes |
 |---|---|---|
-| `fastetcd` | `/pallets/fastetcd` | startup `:2381/livez` 60 × 10 s, liveness `:2381/livez`, readiness `:2381/readyz` |
+| `etcd` (fastetcd) | `/pallets/fastetcd` | startup `:2381/livez` 60 × 10 s, liveness `:2381/livez`, readiness `:2381/readyz` |
 | `kube-apiserver` | `/pallets/rustkube-apiserver` | HTTPS `:6443/healthz` (startup 10 min, liveness, readiness) |
 | `kube-controller-manager` | `/pallets/rustkube-controller-manager` | HTTPS `:10257/healthz` |
 | `kube-scheduler` | `/pallets/rustkube-scheduler` | HTTPS `:10259/healthz` |
