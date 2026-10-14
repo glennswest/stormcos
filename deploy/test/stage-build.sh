@@ -587,9 +587,15 @@ case " $ONLY " in *" passt "*)
     # libraries, and every file is traced to a signed Fedora package.
     P="$OUT/passt"
     [ -x "$P/usr/bin/passt" ] && [ -e "$P/lib64/ld-linux-x86-64.so.2" ] || fail "passt: no usr/bin/passt or lib64/ld-linux-x86-64.so.2 (#565)"
-    pv=$(env -i "$P/lib64/ld-linux-x86-64.so.2" --library-path "$P/lib64" "$P/usr/bin/passt" --version 2>&1 | head -1) \
-        || fail "passt: does not run through its own loader: $pv (#565)"
-    grep -q '^passt ' <<< "$pv" || fail "passt: --version said '$pv' (#565)"
+    # On an AVX2 CPU passt first says it can't re-exec <loader>.avx2 and runs
+    # the portable build: that line is expected, the version line is the test.
+    for b in passt passt.avx2; do
+        [ -x "$P/usr/bin/$b" ] || { [ "$b" = passt.avx2 ] && continue; }
+        out=$(env -i "$P/lib64/ld-linux-x86-64.so.2" --library-path "$P/lib64" "$P/usr/bin/$b" --version 2>&1) \
+            || fail "passt: $b does not run through its own loader: $out (#565)"
+        grep -q '^passt ' <<< "$out" || fail "passt: $b --version said '$out' (#565)"
+    done
+    pv=$(grep '^passt ' <<< "$out" | head -1)
     [ -s "$P/share/passt-rpms.tsv" ] && grep -q '^passt-' "$P/share/passt-rpms.tsv" || fail "passt: no share/passt-rpms.tsv trace (#447)"
     echo "   passt: $pv through /pallets/passt's own loader; $(ls "$P/lib64" | tr '\n' ' ')$(grep -vc '^#' "$P/share/passt-rpms.tsv") signed package(s)"
     ;;

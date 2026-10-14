@@ -5531,9 +5531,11 @@ fi
 # (stormvm_vmm::passt::argv). Fedora's build, from the build host's release, as
 # qemu is: the binary, its closure (libc and the loader) and a trace of every
 # file to a signed package (deploy/members/qemu-provenance.sh, PROV_MEMBER=passt).
-# passt.avx2 is left out: passt re-execs <its own path>.avx2, and under the
-# loader its own path is the loader's, so that copy would never be found; the
-# portable build runs.
+# passt.avx2 is carried too, beside it. passt re-execs <its own path>.avx2 on
+# an AVX2 CPU, and under the loader its own path is the loader's, so that finds
+# nothing: it says "Can't run AVX2 build, using non-AVX2 version" once and runs
+# the portable build. stormvm can start usr/bin/passt.avx2 itself where the CPU
+# has AVX2 (the X9 blades' may not, so the portable build stays the default).
 echo "== passt — pod:passt networking for VMs =="
 PASST_BIN="${PASST_BIN:-/usr/bin/passt}"
 if ! wanted passt; then
@@ -5544,6 +5546,7 @@ if ! golden_unchanged passt "$GOLDEN_KEY"; then
     PASST_MNT=$(mkfs_golden passt 16M ro)
     mkdir -p "$PASST_MNT/usr/bin" "$PASST_MNT/lib64"
     cp "$PASST_BIN" "$PASST_MNT/usr/bin/passt"
+    [ -x "$PASST_BIN.avx2" ] && cp "$PASST_BIN.avx2" "$PASST_MNT/usr/bin/passt.avx2"
     # Every library it names and the loader (tabs too: ldd's loader line is a
     # bare path, which qemu's golden once dropped).
     ldd "$PASST_BIN" | tr ' \t' '\n\n' | grep '^/' | sort -u \

@@ -34,6 +34,7 @@ files=$(
     {
         echo "$bin"
         if [ "$member" = passt ]; then
+            [ -x "$bin.avx2" ] && echo "$bin.avx2"
             ldd "$bin" | tr ' \t' '\n\n' | grep '^/'
             readelf -p .interp "$bin" 2>/dev/null | grep -o '/[^ ]*ld-[^ ]*' || true
         else
