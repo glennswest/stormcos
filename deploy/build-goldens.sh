@@ -2189,8 +2189,9 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/sshd-unit.sh" "$MNT/usr/libe
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/static-pod.sh" "$MNT/usr/libexec/stormcos/static-pod"
 # And so it ships with goldens that carry the manifests: stormcentral reads
 # this line from the build log and compose refuses a release that splits them
-# (stormcentral#668). The first goldens with them: stormcos@d89245f.
-echo "@@SHIPS_WITH stormpump fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66"
+# (stormcentral#668). The first goldens with them: stormcos@d89245f. And with
+# a passt golden, whose /p/passt this golden's mount list requires (#565).
+echo "@@SHIPS_WITH stormpump fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a"
 cat > "$MNT/etc/stormpump/boot.d/60-stormraid" << 'UNIT'
 spec    stormraid
   domain    task
