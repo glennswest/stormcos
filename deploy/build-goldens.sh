@@ -4726,7 +4726,14 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     rm -rf "$BUILD/kkeys" && mkdir -p "$BUILD/kkeys"
     rpmkeys --dbpath "$BUILD/kkeys" --import "$_kkey" || {
         echo "   ERROR: cannot import $_kkey" >&2; rm -rf "$KSTAGE" "$DL"; exit 1; }
-    _kkeyid=$(rpm --dbpath "$BUILD/kkeys" -q gpg-pubkey --qf '%{version}\n' 2>/dev/null | head -1)
+    # Koji files signed copies under the key's short id, the last 8 hex digits
+    # of its fingerprint, lowercase. rpm 6 reports the whole fingerprint as the
+    # pubkey's version, older rpm the short id; either way, the last 8.
+    _kkeyid=$(rpm --dbpath "$BUILD/kkeys" -q gpg-pubkey --qf '%{version}\n' 2>/dev/null | head -1 | tr 'A-F' 'a-f')
+    _kkeyid=${_kkeyid: -8}
+    # KERNEL_SKIP (a test hook): sources not to try, e.g. "mirrors archive" to
+    # show the Koji path works.
+    KERNEL_SKIP="${KERNEL_SKIP:-}"
     FWDL="$BUILD/firmware-rpms.new"; rm -rf "$FWDL"; mkdir -p "$FWDL"
     # Where the kernel's RPMs come from, in the owner's order (#578, 10-14):
     #   0. the kernel-rpms input golden, when the platform mounts one for this
@@ -4755,14 +4762,16 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
         # dnf's own words are kept: "cannot download" alone hid a log-file
         # permission error for four days (#199).
         # shellcheck disable=SC2086
-        if ( cd "$DL" && dnf $REL $KDNF download $SEL >"$BUILD/kdnf.out" 2>&1 ); then
+        if case " $KERNEL_SKIP " in *" mirrors "*) echo "skipped (KERNEL_SKIP)" > "$BUILD/kdnf.out"; false ;; esac \
+           && ( cd "$DL" && dnf $REL $KDNF download $SEL >"$BUILD/kdnf.out" 2>&1 ); then
             KSRC="the mirrors"
         else
             tail -3 "$BUILD/kdnf.out" | sed 's/^/     mirrors: /' >&2
             _karch="https://fedoraproject-updates-archive.fedoraproject.org/fedora/$_kfc/$(uname -m)/"
             rm -f "$DL"/*.rpm
             # shellcheck disable=SC2086
-            if ( cd "$DL" && dnf $REL $KDNF --repofrompath="updates-archive,$_karch" --repo=updates-archive \
+            if case " $KERNEL_SKIP " in *" archive "*) echo "skipped (KERNEL_SKIP)" > "$BUILD/kdnf-archive.out"; false ;; esac \
+               && ( cd "$DL" && dnf $REL $KDNF --repofrompath="updates-archive,$_karch" --repo=updates-archive \
                      download $SEL >"$BUILD/kdnf-archive.out" 2>&1 ); then
                 KSRC="Fedora's updates archive ($_karch)"
             else
