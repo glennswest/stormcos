@@ -1,0 +1,72 @@
+# stormcentral's checks (#572, stormcentral#252 option C): install checks,
+# probes, Performance samples, survival checks and the data gate reach each
+# node's apiserver with a forge-CA client certificate, CN `stormcentral`, group
+# `stormcentral:checks` (forge signs it, stormcert#117). The apiserver takes
+# the username from CN and groups from O, so this binds the group, not a
+# ServiceAccount: no token is minted or handed out.
+#
+# Exactly the rights stormcentral listed for its checks (perf::Api, on #76):
+# reads of nodes and pods everywhere, its own namespaces (perf-*,
+# perf-warm-*, the stress namespace, storm-data-gate) made and removed, and
+# in them pods, logs, claims and config maps, VMs, and the image catalogue.
+# Its namespaces are its own choice of name, so the rights are cluster-wide.
+# The test runner (bind, escalate, CSR approval) is broader by nature and is
+# not this role.
+#
+# Trusting forge's CA in the apiserver's --client-ca-file is the other half
+# of #572 (stormcert#118 keeps forge's CA and CRL on the node). Until then no
+# certificate holds this group, and the binding grants nothing.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcentral:checks
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - nonResourceURLs: ["/readyz"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["list", "create", "delete"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list", "get", "create", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "create", "delete"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["list", "get", "create", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["daemonsets", "deployments"]
+    verbs: ["list"]
+  - apiGroups: ["kubevirt.io"]
+    resources: ["virtualmachines"]
+    verbs: ["create", "delete"]
+  - apiGroups: ["kubevirt.io"]
+    resources: ["virtualmachineinstances"]
+    verbs: ["get"]
+  - apiGroups: ["storm.io"]
+    resources: ["cloudimages", "cloudimageplacements"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcentral:checks
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcentral:checks
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: stormcentral:checks

@@ -1248,6 +1248,37 @@ assert rb["subjects"] == [{"kind": "ServiceAccount", "name": "ssh-keys", "namesp
 print("   ssh-keys: token minted; config maps in kube-system only")
 PY
     for f in 99-stormupdate.yaml; do [ -f "$B/etc/kubernetes/manifests.d/$f" ] || fail "rustkube-apiserver: no $f (#208)"; done
+    # stormcentral's checks (#572): its forge-CA certificate's group bound to
+    # exactly the checks' rights, and nothing that grants or reads secrets.
+    python3 - "$B/etc/kubernetes/manifests.d/99-stormcentral-checks.yaml" << 'PY' || fail "99-stormcentral-checks.yaml: the stormcentral:checks group is not bound to exactly the checks' rights (#572)"
+import sys, yaml
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
+assert sorted(d["kind"] for d in docs) == ["ClusterRole", "ClusterRoleBinding"]
+cr = next(d for d in docs if d["kind"] == "ClusterRole")
+crb = next(d for d in docs if d["kind"] == "ClusterRoleBinding")
+assert crb["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "stormcentral:checks"}], crb["subjects"]
+assert crb["roleRef"]["name"] == cr["metadata"]["name"] == "stormcentral:checks"
+got = set()
+for r in cr["rules"]:
+    for v in r["verbs"]:
+        assert v in ("get", "list", "create", "delete"), f"verb {v} (#572: no update, watch, bind, escalate or *)"
+        for res in r.get("resources", []):
+            for g in r["apiGroups"]:
+                got.add((g, res, v))
+        for u in r.get("nonResourceURLs", []):
+            got.add(("url", u, v))
+want = {("url", "/readyz", "get"), ("", "nodes", "list"), ("", "pods/log", "get"),
+        ("apps", "daemonsets", "list"), ("apps", "deployments", "list"),
+        ("kubevirt.io", "virtualmachines", "create"), ("kubevirt.io", "virtualmachines", "delete"),
+        ("kubevirt.io", "virtualmachineinstances", "get"),
+        ("storm.io", "cloudimages", "list"), ("storm.io", "cloudimageplacements", "list")}
+want |= {("", "namespaces", v) for v in ("list", "create", "delete")}
+want |= {("", "pods", v) for v in ("list", "get", "create", "delete")}
+want |= {("", "persistentvolumeclaims", v) for v in ("get", "create", "delete")}
+want |= {("", "configmaps", v) for v in ("list", "get", "create", "delete")}
+assert got == want, (sorted(got - want), sorted(want - got))
+print(f"   stormcentral:checks: group bound, {len(got)} rights = stormcentral's list, no secrets or grants (#572)")
+PY
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: kube-system/sectionsystems cannot get nodes or create events in default (#227)"
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]

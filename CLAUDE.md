@@ -128,6 +128,14 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-14 — #572 (P1): node apiservers accept stormcentral's forge-CA client certificate
+
+- Authorization done now: 99-stormcentral-checks.yaml (ClusterRole = stormcentral's checks list on #76, bound to group
+  stormcentral:checks) + stage check. Trust: rustkube takes one --client-ca-file bundle and waits for every --client-crl-file
+  (absent = no start), and forge's CA is on a node only after a claim boot (/run/stormblock/forge, stormblock#381). Filed
+  stormcert#118 (P1: agent keeps forge CA + CRL in tier-0, writes client-ca.crt + an always-present client.crl). Then: the agent
+  process in the apiserver config + stormcert.toml, apiserver flags, stage check. #572 --after stormcert#118.
+
 ### 2026-10-14 — #584 (P0): 3 power cuts inside boot-ok's 300 s → tries=0, nothing to boot (12.27 pve)
 
 - Master: (1) loader boots the best pallet at 0 candidates = stormuefi#65 (P0, proposed); (2) boot-ok marks on engine health +
