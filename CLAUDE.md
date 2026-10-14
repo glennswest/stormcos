@@ -128,6 +128,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-14 — #579 (P0): 12.25 fastetcd crash-loop (no etcd peer pair)
+
+- Mine (#327): cilium-secret writers ran /bin/sh; the apiserver golden has none → stormd's start failed, later processes (peer
+  mint) never ran. a245904: stormcert-agent directly, last in the config, wait_for_files /pallets/cilium/usr; stage check: every
+  stormd process's program in its golden. Master restaging for 12.26. #559 generator has the same /bin/sh issue (noted on #559).
+
 ### 2026-10-13 — #561 (P0): 12.21 hangs on the Dell before PID 1
 
 - Diskless boot (no local drive taken): stormblock initramfs `mounts_from` returns no list without a slab → only root mounted, PID 1
