@@ -268,6 +268,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   ssh-keys publishes `port-22-holder` (share pid) for the next install. #545 closes on 2 releases with 0 unexplained lines.
   **10-13:** VM PASS 012cdc6; goldens stormpump/fedora-base/fedora-e4f9ff2b6ab5; #549/#551/#545 shipped; #548 --after stormcentral#798,
   #550 --after stormblock#417; #547 waits for port-22-holder on the next flowsdn install.
+  **10-14:** #550 closed: stormblock#417 (default-route address) in 12.27+, WARN absent on 12.27/12.29 pve consoles.
 
 ### 2026-10-13 — #458 (P0): API health — the last stormcos piece
 
