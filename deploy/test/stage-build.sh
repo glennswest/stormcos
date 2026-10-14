@@ -6,6 +6,7 @@
 #   ONLY="stormpump" deploy/test/stage-build.sh
 #   PIN="rustkube=eea726b sc=e269386" deploy/test/stage-build.sh
 #   ONLY="modules gpu misc" KERNEL=7.2.8-200.fc44 deploy/test/stage-build.sh   # kernel goldens (#199)
+#   ONLY=kernel-rpms KERNEL=<nvr> KRPMS_KEEP=<dir> …; STAGE_IN=<dir holding kernel-rpms/> ONLY=modules …   # (#578)
 #
 # Every component is fetched at one commit into a scratch tree (never /root),
 # built as the calling user, and written into goldens under $WORK/out; the
@@ -580,6 +581,24 @@ case " $ONLY " in *" stormblock "*)
         || echo "   (a release-profile stormblock also exists in the target dir; the golden does not carry it)"
     echo "   stormblock: the golden carries target/…/dist/stormblock ($(stat -c %s "$dist") bytes)"
 ;; esac
+case " $ONLY " in *" kernel-rpms "*)
+    # The kernel's signed RPMs, kept (#578): <nvr>/kernel the three kernel
+    # packages, <nvr>/firmware the release's firmware, SHA256SUMS true, every
+    # RPM signed by its release's Fedora key. KRPMS_KEEP=<dir> copies it out,
+    # so a second run can take it as $STAGE_IN/kernel-rpms (no network).
+    K="$OUT/kernel-rpms"; nvr=$(cd "$K" 2>/dev/null && ls | head -1)
+    [ -n "$nvr" ] && [ "$(ls "$K/$nvr/kernel"/*.rpm 2>/dev/null | wc -l)" = 3 ] || fail "kernel-rpms: not exactly 3 kernel RPMs (#578)"
+    [ -n "$(ls "$K/$nvr/firmware"/*.rpm 2>/dev/null)" ] || fail "kernel-rpms: no firmware RPMs (#578)"
+    ( cd "$K/$nvr" && sha256sum -c --quiet SHA256SUMS ) || fail "kernel-rpms: SHA256SUMS does not match (#578)"
+    _fc=$(sed -n 's/.*\.fc\([0-9][0-9]*\).*/\1/p' <<< "$nvr")
+    _kd=$(mktemp -d); rpmkeys --dbpath "$_kd" --import "/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$_fc-$(uname -m)"
+    ! rpmkeys --dbpath "$_kd" -K "$K/$nvr"/kernel/*.rpm "$K/$nvr"/firmware/*.rpm | grep -v "digests signatures OK" | grep . \
+        || fail "kernel-rpms: an RPM is not signed by fedora $_fc's key (#578)"
+    rm -rf "$_kd"
+    echo "   kernel-rpms: $nvr, $(ls "$K/$nvr/kernel" | wc -l) kernel + $(ls "$K/$nvr/firmware" | wc -l) firmware RPMs, all signed; $(sed -n 2p "$K/$nvr/SOURCE")"
+    if [ -n "${KRPMS_KEEP:-}" ]; then rm -rf "$KRPMS_KEEP"; mkdir -p "$KRPMS_KEEP"; cp -a "$K/." "$KRPMS_KEEP/"; fi
+    ;;
+esac
 case " $ONLY " in *" modules "*)
     # The kernel's modules (#199): depmod's tables, and the drivers the fleet
     # needs by name, e.g. the ConnectX-3's mlx4_en (#211).

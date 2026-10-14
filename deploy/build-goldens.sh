@@ -4654,7 +4654,10 @@ KERNEL="${KERNEL:-keep}"
 # The kernel, the initramfs and the three module goldens, together: under
 # ONLY they are built when one of the goldens is named, and otherwise not
 # looked at — a staged stormpump has no business resolving a kernel.
-if wanted_any modules gpu misc; then
+if wanted_any modules gpu misc kernel-rpms; then
+if wanted kernel-rpms && { [ "$KERNEL" = keep ] || [ "$KERNEL" = running ]; }; then
+    echo "   ERROR: kernel-rpms keeps a fetched kernel's RPMs: name it, KERNEL=<n-v-r> (#578)" >&2; exit 1
+fi
 if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     echo "== kernel — fetching $KERNEL =="
     # **Nothing is removed until its replacement is in hand.** This cleared the
@@ -4704,27 +4707,6 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
                echo "   $KERNEL resolves to $NVR" ;;
     esac
     SEL="kernel-core-$NVR kernel-modules-core-$NVR kernel-modules-$NVR"
-    # The cache first: a kernel a release shipped has to stay buildable after
-    # the mirrors drop it, and /build/cache is where fetched assets live.
-    # Koji keeps every build (data/signed/<key>/) when the mirrors do not.
-    # Staged, there is no cache: the kernel goldens are what is kept.
-    KCACHE="/build/cache/kernel/$NVR"
-    [ -n "$STAGE_DIR" ] && KCACHE="$BUILD/tmp/no-kernel-cache"
-    if [ -f "$KCACHE/kernel-core-$NVR.x86_64.rpm" ]; then
-        cp "$KCACHE"/kernel-core-"$NVR".x86_64.rpm "$KCACHE"/kernel-modules-core-"$NVR".x86_64.rpm \
-           "$KCACHE"/kernel-modules-"$NVR".x86_64.rpm "$DL"/ \
-            || { echo "   ERROR: $KCACHE is incomplete for $NVR" >&2; exit 1; }
-        echo "   from $KCACHE"
-    else
-        # dnf's own words are kept: "cannot download" alone hid a log-file
-        # permission error for four days (#199).
-        # shellcheck disable=SC2086
-        ( cd "$DL" && dnf $REL $KDNF download $SEL >"$BUILD/kdnf.out" 2>&1 ) || {
-            tail -15 "$BUILD/kdnf.out" | sed 's/^/     dnf: /' >&2
-            echo "   ERROR: cannot download $SEL — if the mirrors have dropped it, put the" >&2
-            echo "          signed RPMs from kojipkgs .../data/signed/<key>/x86_64/ in $KCACHE" >&2
-            rm -rf "$KSTAGE" "$DL"; exit 1; }
-    fi
     # Signed by a key this host trusts, or not used. A kernel is the one
     # artefact every other byte of the image runs under.
     #
@@ -4734,6 +4716,8 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # OK" however it was fetched. The key file comes from the host's
     # fedora-gpg-keys, which carries the next releases' keys too. rpmkeys with
     # a private --dbpath works as the build user and in stage mode's namespace.
+    # Set up before anything is fetched: Koji's signed copies are filed under
+    # the key's id (#578).
     _kfc=$(printf '%s' "$NVR" | sed -n 's/.*\.fc\([0-9][0-9]*\).*/\1/p')
     _kkey="/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-${_kfc}-$(uname -m)"
     [ -n "$_kfc" ] && [ -r "$_kkey" ] || {
@@ -4742,8 +4726,63 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     rm -rf "$BUILD/kkeys" && mkdir -p "$BUILD/kkeys"
     rpmkeys --dbpath "$BUILD/kkeys" --import "$_kkey" || {
         echo "   ERROR: cannot import $_kkey" >&2; rm -rf "$KSTAGE" "$DL"; exit 1; }
+    _kkeyid=$(rpm --dbpath "$BUILD/kkeys" -q gpg-pubkey --qf '%{version}\n' 2>/dev/null | head -1)
+    FWDL="$BUILD/firmware-rpms.new"; rm -rf "$FWDL"; mkdir -p "$FWDL"
+    # Where the kernel's RPMs come from, in the owner's order (#578, 10-14):
+    #   0. the kernel-rpms input golden, when the platform mounts one for this
+    #      n-v-r ($STAGE_IN/kernel-rpms/<nvr>/): no network at all;
+    #   1. the configured mirrors (they keep only the newest kernel);
+    #   2. Fedora's updates archive, every past update of a supported release;
+    #   3. Koji's signed copies, for anything older or end-of-life.
+    # Whatever the source, every RPM is checked against the release's key
+    # below. 7.2.8-200.fc44 left the mirrors on 10-14 while releases still ran
+    # it, and the stage stopped there.
+    KRPMS_IN="${STAGE_IN:+$STAGE_IN/kernel-rpms/$NVR}"
+    KCACHE="/build/cache/kernel/$NVR"
+    [ -n "$STAGE_DIR" ] && KCACHE="$BUILD/tmp/no-kernel-cache"
+    KSRC=""
+    if [ -n "$KRPMS_IN" ] && [ -f "$KRPMS_IN/kernel/kernel-core-$NVR.x86_64.rpm" ]; then
+        cp "$KRPMS_IN"/kernel/*.rpm "$DL"/ && cp "$KRPMS_IN"/firmware/*.rpm "$FWDL"/ \
+            || { echo "   ERROR: the kernel-rpms input for $NVR is incomplete" >&2; exit 1; }
+        KSRC="the kernel-rpms input golden"
+    elif [ -f "$KCACHE/kernel-core-$NVR.x86_64.rpm" ]; then
+        # The cache (an unstaged build's /build/cache); staged, there is none.
+        cp "$KCACHE"/kernel-core-"$NVR".x86_64.rpm "$KCACHE"/kernel-modules-core-"$NVR".x86_64.rpm \
+           "$KCACHE"/kernel-modules-"$NVR".x86_64.rpm "$DL"/ \
+            || { echo "   ERROR: $KCACHE is incomplete for $NVR" >&2; exit 1; }
+        KSRC="$KCACHE"
+    else
+        # dnf's own words are kept: "cannot download" alone hid a log-file
+        # permission error for four days (#199).
+        # shellcheck disable=SC2086
+        if ( cd "$DL" && dnf $REL $KDNF download $SEL >"$BUILD/kdnf.out" 2>&1 ); then
+            KSRC="the mirrors"
+        else
+            tail -3 "$BUILD/kdnf.out" | sed 's/^/     mirrors: /' >&2
+            _karch="https://fedoraproject-updates-archive.fedoraproject.org/fedora/$_kfc/$(uname -m)/"
+            rm -f "$DL"/*.rpm
+            # shellcheck disable=SC2086
+            if ( cd "$DL" && dnf $REL $KDNF --repofrompath="updates-archive,$_karch" --repo=updates-archive \
+                     download $SEL >"$BUILD/kdnf-archive.out" 2>&1 ); then
+                KSRC="Fedora's updates archive ($_karch)"
+            else
+                tail -3 "$BUILD/kdnf-archive.out" | sed 's/^/     archive: /' >&2
+                rm -f "$DL"/*.rpm
+                _kv=${NVR%-*}; _kr=${NVR##*-}
+                _koji="https://kojipkgs.fedoraproject.org/packages/kernel/$_kv/$_kr/data/signed/$_kkeyid/$(uname -m)"
+                for _p in kernel-core kernel-modules-core kernel-modules; do
+                    curl -fsSL --retry 3 -o "$DL/$_p-$NVR.$(uname -m).rpm" "$_koji/$_p-$NVR.$(uname -m).rpm" || {
+                        echo "   ERROR: $NVR is on none of: the mirrors, $_karch, $_koji/ ($_p)" >&2
+                        rm -rf "$KSTAGE" "$DL"; exit 1; }
+                done
+                KSRC="Koji's signed copies ($_koji)"
+            fi
+        fi
+    fi
+    echo "   $NVR from $KSRC"
     rpmkeys --dbpath "$BUILD/kkeys" -K "$DL"/*.rpm | grep -v "digests signatures OK" | grep . && {
         echo "   ERROR: kernel RPMs failed signature verification against $_kkey" >&2; rm -rf "$KSTAGE" "$DL"; exit 1; }
+    [ "$(ls "$DL"/*.rpm | wc -l)" -eq 3 ] || { echo "   ERROR: want exactly the 3 kernel RPMs of $NVR, have: $(ls "$DL")" >&2; exit 1; }
     for r in "$DL"/*.rpm; do ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ); done
     # The firmware, from the same release's signed packages (#465), never from
     # the build host: a build VM has no /usr/lib/firmware at all, and a host's
@@ -4751,7 +4790,9 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # package (linux-firmware itself and its per-vendor splits: amd-gpu-firmware,
     # intel-gpu-firmware, iwlwifi-*-firmware, …). Verified against the kernel's own release key, extracted into
     # the same tree, and listed in usr/lib/firmware/.fedora-packages.tsv.
-    FWDL="$BUILD/firmware-rpms.new"; rm -rf "$FWDL"; mkdir -p "$FWDL"
+    # From the kernel-rpms input when there is one (copied above), else the
+    # release's repos.
+    if [ -z "$(ls "$FWDL")" ]; then
     # shellcheck disable=SC2086
     # Every package built from the linux-firmware source package: the
     # per-vendor splits are weak dependencies (Recommends) of linux-firmware in
@@ -4763,8 +4804,34 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     ( cd "$FWDL" && dnf $REL $KDNF download $FWPKGS >"$BUILD/fwdnf.out" 2>&1 ) || {
         tail -15 "$BUILD/fwdnf.out" | sed 's/^/     dnf: /' >&2
         echo "   ERROR: cannot download the firmware packages: $FWPKGS (#465)" >&2; exit 1; }
+    fi
     rpmkeys --dbpath "$BUILD/kkeys" -K "$FWDL"/*.rpm | grep -v "digests signatures OK" | grep . && {
         echo "   ERROR: firmware RPMs failed signature verification against $_kkey (#465)" >&2; exit 1; }
+    # The RPMs themselves, kept (#578): an input golden `kernel-rpms` holding
+    # <nvr>/kernel/*.rpm and <nvr>/firmware/*.rpm exactly as verified above, so
+    # a later stage of modules/gpu/misc for this n-v-r, given it as input at
+    # $STAGE_IN/kernel-rpms, needs no mirror, archive or Koji at all.
+    if wanted kernel-rpms; then
+        _kb=$(du -sm "$DL" "$FWDL" | awk '{ s += $1 } END { print s }')
+        _ksz=$(( (_kb * 12 / 10 + 32 + 15) / 16 * 16 ))M
+        GOLDEN_KEY="kernel-rpms $NVR $(sha256sum "$DL"/*.rpm "$FWDL"/*.rpm | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
+        if ! golden_unchanged kernel-rpms "$GOLDEN_KEY"; then
+            KRPMS_MNT=$(mkfs_golden kernel-rpms "$_ksz" ro)
+            mkdir -p "$KRPMS_MNT/$NVR/kernel" "$KRPMS_MNT/$NVR/firmware"
+            cp "$DL"/*.rpm "$KRPMS_MNT/$NVR/kernel/"
+            cp "$FWDL"/*.rpm "$KRPMS_MNT/$NVR/firmware/"
+            ( cd "$KRPMS_MNT/$NVR" && sha256sum kernel/*.rpm firmware/*.rpm > SHA256SUMS )
+            printf '%s\nfedora %s, key %s, kernel from %s\n' "$NVR" "$_kfc" "$_kkeyid" "$KSRC" > "$KRPMS_MNT/$NVR/SOURCE"
+            seal "$KRPMS_MNT"
+            golden_source kernel-rpms "kernel@$NVR"
+            for r in "$DL"/*.rpm "$FWDL"/*.rpm; do
+                golden_origin kernel-rpms fedora "package=$(rpm -qp --qf '%{NEVRA}' "$r" 2>/dev/null);key=$_kkeyid;sha256=$(sha256sum "$r" | cut -d' ' -f1)"
+            done
+            stamp_golden kernel-rpms "$GOLDEN_KEY" "kernel@$NVR"
+            report kernel-rpms
+            echo "   kernel-rpms: $NVR, $(ls "$DL" | wc -l) kernel + $(ls "$FWDL" | wc -l) firmware RPMs, $_ksz"
+        fi
+    fi
     for r in "$FWDL"/*.rpm; do ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ); done
     mkdir -p "$KSTAGE/usr/lib/firmware"
     # Every signed package this kernel set is made of, the kernel's own and the

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-14
+- **fix:** #578 (P0) a pinned kernel's RPMs come from, in order: the `kernel-rpms` input golden (`$STAGE_IN/kernel-rpms/<nvr>`), the mirrors, Fedora's updates archive, Koji's signed copies; every RPM checked against the release key, the source said in the log. `ONLY=kernel-rpms KERNEL=<nvr>` stages the verified kernel and firmware RPMs as their own golden. Input wiring and the 10-day kernel policy are stormcentral#897/#898.
 - **fix:** #587 (P0, 12.28: `static-pod: mkdir: not found`, no control plane on either pve machine) deploy/node/static-pod.sh calls every tool as `$bb <tool>`: PID 1's root has busybox and no applet links. The stormpump stage now runs the static-pod and boot-ok tests with the golden's own busybox and a PATH of only what the golden carries, failing on any "not found" (the #579 check saw argv[0] only).
 - **feat:** #572 ClusterRole and binding `stormcentral:checks` (99-stormcentral-checks.yaml): stormcentral's forge-CA client certificate's group gets exactly its checks' rights (stormcentral's list on #76), nothing that grants or reads secrets; stage check. The apiserver's trust of forge's CA (client-CA bundle and CRL) waits on stormcert#118.
 - **build:** #559 the stormpump recipe prints `@@SHIPS_WITH stormpump …` (the four control-plane goldens and rustkube-node at >= their -1b0d074fdf66), and `component ships-with` records the same on golden-stormpump-ec92e3a5ee7f and -1b0d074fdf66: compose refuses a release that splits them.

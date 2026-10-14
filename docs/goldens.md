@@ -244,6 +244,24 @@ storage) at about 63 MB; GPU firmware goes to `gpu`, and wireless, audio,
 media, Qualcomm SoC and Mellanox switch-ASIC firmware to `misc` (`FW_GPU`,
 `FW_MISC`, which may name a subdirectory such as `intel/iwlwifi`).
 
+**Where a pinned kernel's RPMs come from** (#578, owner 10-14). The mirrors
+keep only the newest kernel, and 7.2.8-200.fc44 left them while releases still
+ran it. For `KERNEL=<n-v-r>` the stage takes, in order:
+1. the `kernel-rpms` input golden for that n-v-r, when the platform mounts one
+   at `$STAGE_IN/kernel-rpms/<nvr>/` (`kernel/` and `firmware/`): no network;
+2. the configured mirrors;
+3. Fedora's updates archive,
+   `https://fedoraproject-updates-archive.fedoraproject.org/fedora/<releasever>/<arch>/`,
+   every past update of a supported release;
+4. Koji's signed copies, `kojipkgs…/packages/kernel/<v>/<r>/data/signed/<key id>/<arch>/`.
+
+Every RPM, whatever the source, is checked against the release's Fedora key,
+and the build log says which source it came from. `ONLY=kernel-rpms` stages the
+verified kernel and firmware RPMs as their own golden (`<nvr>/kernel`,
+`<nvr>/firmware`, `SHA256SUMS`, `SOURCE`, a fedora origin row per package), so
+a rebuild of that kernel never depends on a mirror again. Giving it to later
+stages as an input is stormcentral's (stormcentral#897).
+
 **One kernel, three module images** (#254). `deploy/kernel/modsplit.py` moves
 the GPU drivers to `extra/gpu` and the wireless, sound and media drivers to
 `extra/wireless`, keeps in the core anything a core module depends on, and
