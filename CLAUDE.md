@@ -141,6 +141,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Design settled on the issue (HostFirewallPolicy CRDs → CCNP / FlowsdnClusterwideNetworkPolicy (flowsdn#379), boot-time eBPF
   default, audit → enforce; default limits cilium :4240, envoy :9964 to the node network). glennswest/stormfw does not exist and
   this session can't create repos. Asked (A owner creates private+MIT, rec. / B this session / C public); `wait-owner`.
+  **10-14:** master did (A): glennswest/stormfw private, MIT, registered paused. Filed stormfw#1 (P2, steps 1–5); #558 --after it.
 
 ### 2026-10-14 — #518: where must-gather lives — closed
 
