@@ -133,6 +133,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - build-goldens passt section (copy + ldd closure + loader, PROV_MEMBER=passt trace), image.toml member + slab + mount, stage check
   (runs via its own loader). Doing: VM stage passt+stormpump (+slab/cmdline fits), register component (special, repo stormcos),
   stage goldens passt then stormpump.
+  **10-14:** VM PASS 09a713a (fits, passt + passt.avx2 via own loader, 2 signed pkgs); registered (special); golden-passt-9e2de31d398a,
+  golden-stormpump-0f778f244857 (ships-with passt + #559 set). cmdline-fits learnt static-pod hostPaths; 3 unused logs volumes = #592.
 
 ### 2026-10-14 — #558 (P2): node host firewall in eBPF (stormfw) — waiting on the owner
 

@@ -225,6 +225,11 @@ gate reads, `source <TAB> <golden> <TAB> fedora|upstream|ours <TAB> k=v;…`
   package, refuses an unowned file, and records one row per package (release,
   NVR, key, Koji build, the .rpm's sha256, fetched from Koji when the repos have
   moved on), with the list in the golden as `share/qemu-rpms.tsv`.
+- **passt** (#565), the same way (`PROV_MEMBER=passt`): Fedora's `passt` and
+  `passt.avx2` with their libc closure and the loader, mounted at
+  `/pallets/passt` for stormvm's `pod:passt` NICs, which start it through the
+  pallet's own loader (stormvm#7). The list is `share/passt-rpms.tsv`. A
+  stormpump that mounts `/p/passt` ships with a passt golden (`@@SHIPS_WITH`).
 - **Upstream images:** busybox and the cilium images are pinned by digest in
   `deploy/pinned-images.txt`, whose `upstream= commit= built-by= notes=` columns
   the gate reads (`deploy/test/image-pins.sh` refuses a pin without them).
