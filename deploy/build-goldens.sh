@@ -4823,11 +4823,11 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
             ( cd "$KRPMS_MNT/$NVR" && sha256sum kernel/*.rpm firmware/*.rpm > SHA256SUMS )
             printf '%s\nfedora %s, key %s, kernel from %s\n' "$NVR" "$_kfc" "$_kkeyid" "$KSRC" > "$KRPMS_MNT/$NVR/SOURCE"
             seal "$KRPMS_MNT"
-            golden_source kernel-rpms "kernel@$NVR"
+            golden_source kernel-rpms "kernel $NVR rpms"
             for r in "$DL"/*.rpm "$FWDL"/*.rpm; do
                 golden_origin kernel-rpms fedora "package=$(rpm -qp --qf '%{NEVRA}' "$r" 2>/dev/null);key=$_kkeyid;sha256=$(sha256sum "$r" | cut -d' ' -f1)"
             done
-            stamp_golden kernel-rpms "$GOLDEN_KEY" "kernel@$NVR"
+            stamp_golden kernel-rpms "$GOLDEN_KEY" "kernel $NVR rpms"
             report kernel-rpms
             echo "   kernel-rpms: $NVR, $(ls "$DL" | wc -l) kernel + $(ls "$FWDL" | wc -l) firmware RPMs, $_ksz"
         fi
