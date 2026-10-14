@@ -153,6 +153,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   server + renew + cilium-secrets; kube-apiserver pod with an init wait). Next: the generator + those two manifests.
   **10-13:** generator gen-apiserver-pods.py in the apiserver build (41 one-shots, 4 writers, 7 tier-0 waits); VM PASS 3f9863c.
   Next: env.d overrides for static pods (#282 gap), then the switch (phase 5) + live (phase 6).
+  **10-14 phase 5 design:** rkn 01b4c1c (#249) never runs a `stormpump://` image, so pods use `image: /pallets/<golden>` (own
+  clone each). The kubelet exits if tier-0 creds are missing after 60 s, so the mints can't be a kubelet pod: stormcert stays a stormd
+  unit (`stormcert`, apiserver golden, `/stormd --config /etc/stormd/stormcert.toml` = config minus `apiserver`; the old config stays
+  so old stormpump + new goldens still work). Each of the 4 goldens generates etc/kubernetes/static/<pod>.json from its own stormd
+  config + deploy/static-pods/<pod>.yaml (probes/volumes); env_default vars become @@VAR@@ + <pod>.env. The 4 specs keep their
+  names (roles=, env.d, stormcluster#21) as busybox tasks (deploy/node/static-pod.sh): place the manifest in /run/kubernetes/manifests
+  with env.d values, remove it on stop. Kubelet --pod-manifest-path /run/kubernetes/manifests. Report-only API probes in stormcert.toml.
 
 ### 2026-10-13 — #556: decided (owner: C, static pods) → #559
 
