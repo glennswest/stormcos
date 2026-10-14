@@ -132,7 +132,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - PID 1's root has busybox, no applet links. static-pod.sh: every tool via $bb. Harness: stormpump stage runs static-pod-placer +
   boot-ok tests with the golden's busybox and a PATH of only the golden's bin dirs (links resolved inside it), fails on
-  "not found"; scripts cmp'd to the golden's copies. Doing: VM ONLY=stormpump, golden, master.
+  "not found"; scripts cmp'd to the golden's copies. **10-14:** VM PASS a96d4c2 (PATH = busybox init modprobe). Golden blocked:
+  stormpump main broken since 5cd960b (stormpump#161, P0 filed + proposed; failure #588). #587 --after it; then stage stormpump,
+  negative control (d89245f's script must fail the harness), master.
 
 ### 2026-10-14 — #572 (P1): node apiservers accept stormcentral's forge-CA client certificate
 
