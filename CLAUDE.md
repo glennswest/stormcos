@@ -128,6 +128,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-14 — #497 (P1): second-forge engine admin for stormcentral (tls_admin_*)
+
+- Blocked: forge CA + CRL on the node = stormcert#118; tls_admin_names matches SAN DNS but forge client certs have no SAN
+  (stormcert#117) → filed stormblock#453 (P1, match CN). #497 --after both. Then engine [management] config + stage check.
+
 ### 2026-10-14 — #578 (P0): kernel stage can't rebuild 7.2.8-200.fc44 (mirrors dropped it)
 
 - Sources in order: kernel-rpms input ($STAGE_IN/kernel-rpms/<nvr>), mirrors, updates archive (--repofrompath), Koji signed/<keyid>;
