@@ -2146,12 +2146,16 @@ for cand in /usr/bin/busybox /bin/busybox /usr/sbin/busybox; do
     [ -x "$cand" ] && { cp "$cand" "$MNT/usr/bin/busybox"; chmod 755 "$MNT/usr/bin/busybox"; break; }
 done
 
-# boot-ok (#130): once the node has been healthy for a while, mark the boot
-# pallet it booted from successful, so stormuefi's attempt counter (0.7.0 on)
-# never runs an installed disk out of candidates. It runs in PID 1's own root,
-# with busybox, because what it needs is the host's: /proc/cmdline, where
-# stormuefi 0.8.0 names the pallet, and /run/stormblock/engine/api_token.
-# The script says what it does and why: deploy/node/boot-ok.sh.
+# boot-ok (#130): once the engine is healthy and the apiserver answers (#584;
+# it was 300 s of engine health, and three power cuts inside them left a node
+# with nothing to boot), mark the boot pallet it booted from successful, so
+# stormuefi's attempt counter (0.7.0 on) never runs an installed disk out of
+# candidates. It runs in PID 1's own root, with busybox, because what it needs
+# is the host's: /proc/cmdline, where stormuefi 0.8.0 names the pallet,
+# /run/stormblock/engine/api_token and stormd's states in
+# /run/stormpump/health.d. The script says what it does and why:
+# deploy/node/boot-ok.sh. (stormcentral's stage key sees only this file, not
+# deploy/node/, stormcentral#515: a change to the script is said here too.)
 mkdir -p "$MNT/usr/libexec/stormcos"
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/boot-ok.sh" "$MNT/usr/libexec/stormcos/boot-ok"
 # The node status panel on tty8, Alt-F8 (#229, stormpanel#1, stormpump#81's
