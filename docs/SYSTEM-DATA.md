@@ -67,3 +67,28 @@ phases with ms, service starts and exits) and `logs/kernel/<boot_id>.log` (every
 kmsg record; the last 32 boots kept). And
 stormcentral pulls it into its asset and performance history for regression
 across installs (stormcentral#566).
+
+## Getting it off the node: must-gather (stormgather)
+
+Debug data leaves a node only through **must-gather**, which is its own
+component, [glennswest/stormgather](https://github.com/glennswest/stormgather)
+(public, MIT; owner's choice on stormcos_qa#48, #518). The owner's design (#461):
+
+- **At the next boot after a crash**, PID 1 seals the crash record and its
+  debug data as a read-only `debug-crash-<boot-id>` image in the data area,
+  with a manifest (kernel n-v-r, release, boot id, panic line) and its digest
+  recorded (stormpump#128).
+- **must-gather** collects the node's debug data: crash records, logs, kernel
+  logs, boot history and earlier installs' service state. Once it is safely
+  collected, `--delete-after` removes the node copies, and the deletion is
+  recorded in the machine's history (stormgather#1). Anything never collected
+  ages out on its own.
+- **At a customer site the forge collects** every node's sealed crash and debug
+  images (stormgather#2), and **the customer submits the bundle** (an archive
+  with a manifest and digests) to support, by upload or as a file. Nothing
+  leaves the site unless they send it, and the forge's copy ages out under the
+  site's retention.
+- stormcentral, where it is present, pulls summaries into the machine's history.
+  It is never required.
+
+`sc must-gather` is a thin front end to it, with no logic of its own.
