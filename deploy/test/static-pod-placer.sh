@@ -51,7 +51,9 @@ grep -q 'predates static pods' "$T/out" || bad "no reason for the missing manife
 
 # As a task: placed, stays, and gone after SIGTERM.
 rm -f "$D/fastetcd.json"
-run "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/task" 2>&1 &
+# Not through run(): a backgrounded function is a subshell, and $! would be
+# its pid rather than the task's. env execs sh, so $! is the task.
+env STATIC_POD_PALLETS="$P" STATIC_POD_DIR="$D" "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/task" 2>&1 &
 pid=$!
 for _ in $(seq 50); do [ -f "$D/fastetcd.json" ] && break; sleep 0.1; done
 [ -f "$D/fastetcd.json" ] || bad "the task did not place the manifest"
