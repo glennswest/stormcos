@@ -160,6 +160,10 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   config + deploy/static-pods/<pod>.yaml (probes/volumes); env_default vars become @@VAR@@ + <pod>.env. The 4 specs keep their
   names (roles=, env.d, stormcluster#21) as busybox tasks (deploy/node/static-pod.sh): place the manifest in /run/kubernetes/manifests
   with env.d values, remove it on stop. Kubelet --pod-manifest-path /run/kubernetes/manifests. Report-only API probes in stormcert.toml.
+  **10-14:** done in fc953f4 (+ 5823e5b: pod `etcd`, as kubeadm, so its mirror never collides with the `fastetcd` task's asset mirror;
+  ce4c670 test fix). docs/STATIC-PODS.md. Filed rustkube-node#258 (P1: static pods get no mirror pod; the API shows only the tasks)
+  and stormcentral#889 (P2: boot-phase apiserver_ready line gone). Doing: VM run tests + stage of the 6 goldens (tmp/559/sc2.log),
+  then goldens (stormpump + fastetcd + rustkube-apiserver/-cm/-scheduler + rustkube-node, ship together), master for phase 6.
 
 ### 2026-10-13 — #556: decided (owner: C, static pods) → #559
 
