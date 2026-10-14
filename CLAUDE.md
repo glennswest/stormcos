@@ -143,6 +143,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   deploy/test/static-pods.sh; not installed until phase 5. Next: phase 3 (stormcert mints) and 4 (apiserver/cm/scheduler).
   cm/scheduler manifests drafted; docs/STATIC-PODS.md (apiserver golden split: stormcert pod = init (generated one-shots) +
   server + renew + cilium-secrets; kube-apiserver pod with an init wait). Next: the generator + those two manifests.
+  **10-13:** generator gen-apiserver-pods.py in the apiserver build (41 one-shots, 4 writers, 7 tier-0 waits); VM PASS 3f9863c.
+  Next: env.d overrides for static pods (#282 gap), then the switch (phase 5) + live (phase 6).
 
 ### 2026-10-13 — #556: decided (owner: C, static pods) → #559
 
