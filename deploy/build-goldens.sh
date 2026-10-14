@@ -5233,13 +5233,20 @@ if [ -n "$FWSRC" ]; then
             [ "$base" = "$d" ] && { ln -s "$OPT_WIRELESS/firmware/$d" "$MNT/lib/firmware/$d"; skip=yes; break; }
         done
         [ -n "$skip" ] && continue
-        cp -a "$entry" "$MNT/lib/firmware/"
         # Listed subdirectories of this one (intel/iwlwifi) go to their
-        # optional image; the core keeps a link to where it mounts.
+        # optional image; the core keeps a link to where it mounts. Left out
+        # while copying, never copied then pruned (#578): the golden is sized
+        # for what it keeps, and intel/ with iwlwifi in it ran 7.2.8's out of
+        # space on the platform.
+        _ex=()
+        for d in $FW_GPU $FW_MISC; do
+            case "$d" in "$base"/*) _ex+=(--exclude="$d") ;; esac
+        done
+        ( cd "$FWSRC" && tar "${_ex[@]}" -cf - "$base" ) | ( cd "$MNT/lib/firmware" && tar -xf - ) \
+            || { echo "   ERROR: copying firmware $base into modules" >&2; exit 1; }
         for d in $FW_GPU $FW_MISC; do
             case "$d" in "$base"/*) ;; *) continue ;; esac
-            [ -e "$MNT/lib/firmware/$d" ] || continue
-            rm -rf "${MNT:?}/lib/firmware/$d"
+            [ -e "$FWSRC/$d" ] || continue
             case " $FW_GPU " in *" $d "*) opt="$OPT_GPU" ;; *) opt="$OPT_WIRELESS" ;; esac
             ln -s "$opt/firmware/$d" "$MNT/lib/firmware/$d"
         done
