@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-14
+- **fix:** #579 (P0, 12.25: fastetcd crash-looped, no etcd peer pair) #327's Cilium Secret writers ran /bin/sh, which the apiserver golden does not have: stormd's start failed there and every later process never ran. They now run stormcert-agent directly, last in the config, held by wait_for_files until /pallets/cilium/usr; a new stage check requires every stormd process's program to be in its golden.
+
 ### 2026-10-13
 - **feat:** #559 the apiserver golden generates its static pods from its own stormd config (deploy/static-pods/gen-apiserver-pods.py): stormcert (init = every stormcert one-shot in order, then server, renew, cilium-secrets) and kube-apiserver (waits for its tier-0 files); not used until the switch release.
 - **docs:** #559 docs/STATIC-PODS.md (the control plane as kubelet static pods: what exists, the manifests, the apiserver golden's split, the switch); kube-controller-manager and kube-scheduler static pod manifests drafted beside fastetcd's.

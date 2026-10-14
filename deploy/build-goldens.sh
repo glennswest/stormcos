@@ -6276,38 +6276,6 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
-[[process]]
-name = "cilium-secret-hubble-server"
-command = "/bin/sh"
-args = ["-c", "[ -d /pallets/cilium/usr ] || exit 0; exec /usr/bin/stormcert-agent --tier0 /data/stormcert k8s-secret --name hubble-server-certs --namespace kube-system --cert /data/stormcert/hubble-server.crt --key /data/stormcert/hubble-server.key --ca /data/stormcert/ca.crt --kube-api https://127.0.0.1:6443 --kube-ca /data/stormcert/ca.crt --token-file /data/stormcert/cilium-certs.token"]
-on_failure = "restart"
-on_exit = "stop"
-depends_on = ["stormcert-serving-hubble-server", "stormcert-sa-cilium-certs"]
-
-[[process]]
-name = "cilium-secret-hubble-metrics"
-command = "/bin/sh"
-args = ["-c", "[ -d /pallets/cilium/usr ] || exit 0; exec /usr/bin/stormcert-agent --tier0 /data/stormcert k8s-secret --name hubble-metrics-server-certs --namespace kube-system --cert /data/stormcert/hubble-metrics.crt --key /data/stormcert/hubble-metrics.key --ca /data/stormcert/ca.crt --kube-api https://127.0.0.1:6443 --kube-ca /data/stormcert/ca.crt --token-file /data/stormcert/cilium-certs.token"]
-on_failure = "restart"
-on_exit = "stop"
-depends_on = ["stormcert-serving-hubble-metrics", "stormcert-sa-cilium-certs"]
-
-[[process]]
-name = "cilium-secret-cilium-operator-metrics"
-command = "/bin/sh"
-args = ["-c", "[ -d /pallets/cilium/usr ] || exit 0; exec /usr/bin/stormcert-agent --tier0 /data/stormcert k8s-secret --name cilium-operator-metrics-certs --namespace kube-system --cert /data/stormcert/cilium-operator-metrics.crt --key /data/stormcert/cilium-operator-metrics.key --ca /data/stormcert/ca.crt --kube-api https://127.0.0.1:6443 --kube-ca /data/stormcert/ca.crt --token-file /data/stormcert/cilium-certs.token"]
-on_failure = "restart"
-on_exit = "stop"
-depends_on = ["stormcert-serving-cilium-operator-metrics", "stormcert-sa-cilium-certs"]
-
-[[process]]
-name = "cilium-secret-hubble-relay-client"
-command = "/bin/sh"
-args = ["-c", "[ -d /pallets/cilium/usr ] || exit 0; exec /usr/bin/stormcert-agent --tier0 /data/stormcert k8s-secret --name hubble-relay-client-certs --namespace kube-system --cert /data/stormcert/hubble-relay-client.crt --key /data/stormcert/hubble-relay-client.key --ca /data/stormcert/ca.crt --kube-api https://127.0.0.1:6443 --kube-ca /data/stormcert/ca.crt --token-file /data/stormcert/cilium-certs.token"]
-on_failure = "restart"
-on_exit = "stop"
-depends_on = ["stormcert-client-hubble-relay", "stormcert-sa-cilium-certs"]
-
 # Every stormd's process API (#371, stormd#32): one serving pair per node,
 # since every stormd on the node listens on the host network at the node's
 # address (9081-9085, port + 100). Each golden's [api] tls_cert_file /
@@ -6565,6 +6533,80 @@ args = ["--tier0", "/data/stormcert", "renew"]
 on_failure = "restart"
 on_exit = "restart"
 depends_on = ["stormcert-init", "stormcert-sa"]
+
+# Cilium's four TLS Secrets (#327), written by stormcert-agent k8s-secret as
+# kube-system/cilium-certs. **Last in this config, and no shell** (#875): they
+# first used /bin/sh, which this golden does not have, and stormd's start
+# failed there (os error 2), so every process after them never ran, the
+# etcd peer pair among them, and fastetcd crash-looped (12.25). Only where
+# Cilium is the network: wait_for_files holds each until its golden is at
+# /pallets/cilium (the gate its manifests use); on flowsdn they wait for
+# ever, which is why they are last, behind nothing. Retried (on_failure
+# restart) until the apiserver answers.
+[[process]]
+name = "cilium-secret-hubble-server"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "k8s-secret", "--name", "hubble-server-certs", "--namespace", "kube-system",
+  "--cert", "/data/stormcert/hubble-server.crt", "--key", "/data/stormcert/hubble-server.key",
+  "--ca", "/data/stormcert/ca.crt",
+  "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
+  "--token-file", "/data/stormcert/cilium-certs.token",
+]
+wait_for_files = ["/pallets/cilium/usr"]
+on_failure = "restart"
+on_exit = "stop"
+depends_on = ["stormcert-serving-hubble-server", "stormcert-sa-cilium-certs"]
+
+[[process]]
+name = "cilium-secret-hubble-metrics"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "k8s-secret", "--name", "hubble-metrics-server-certs", "--namespace", "kube-system",
+  "--cert", "/data/stormcert/hubble-metrics.crt", "--key", "/data/stormcert/hubble-metrics.key",
+  "--ca", "/data/stormcert/ca.crt",
+  "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
+  "--token-file", "/data/stormcert/cilium-certs.token",
+]
+wait_for_files = ["/pallets/cilium/usr"]
+on_failure = "restart"
+on_exit = "stop"
+depends_on = ["stormcert-serving-hubble-metrics", "stormcert-sa-cilium-certs"]
+
+[[process]]
+name = "cilium-secret-cilium-operator-metrics"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "k8s-secret", "--name", "cilium-operator-metrics-certs", "--namespace", "kube-system",
+  "--cert", "/data/stormcert/cilium-operator-metrics.crt", "--key", "/data/stormcert/cilium-operator-metrics.key",
+  "--ca", "/data/stormcert/ca.crt",
+  "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
+  "--token-file", "/data/stormcert/cilium-certs.token",
+]
+wait_for_files = ["/pallets/cilium/usr"]
+on_failure = "restart"
+on_exit = "stop"
+depends_on = ["stormcert-serving-cilium-operator-metrics", "stormcert-sa-cilium-certs"]
+
+[[process]]
+name = "cilium-secret-hubble-relay-client"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "k8s-secret", "--name", "hubble-relay-client-certs", "--namespace", "kube-system",
+  "--cert", "/data/stormcert/hubble-relay-client.crt", "--key", "/data/stormcert/hubble-relay-client.key",
+  "--ca", "/data/stormcert/ca.crt",
+  "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
+  "--token-file", "/data/stormcert/cilium-certs.token",
+]
+wait_for_files = ["/pallets/cilium/usr"]
+on_failure = "restart"
+on_exit = "stop"
+depends_on = ["stormcert-client-hubble-relay", "stormcert-sa-cilium-certs"]
+
 CONF
         # sno is a test rig, and a test rig nobody can point kubectl at is not
         # one. The flag says DEV ONLY in rustkube's own help and it means it:

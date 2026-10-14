@@ -80,8 +80,10 @@ def pod(name, spec):
 
 server = by["stormcert"]
 renew = by["stormcert-renew"]
-sec_script = " ; ".join(
-    "until " + p["args"][-1].replace("exit 0;", "true;") + "; do sleep 5; done"
+# NB (#875): this golden has no /bin/sh; these scripts need one added before
+# the static pods ship (#559).
+sec_script = "[ -d /pallets/cilium/usr ] || exec sleep infinity; " + " ; ".join(
+    "until " + " ".join(sh_word(w) for w in [p["command"]] + p.get("args", [])) + "; do sleep 5; done"
     for p in secrets) + " ; exec sleep infinity"
 stormcert = pod("stormcert", {
     "initContainers": [{"name": "mint", "image": "stormpump://rustkube-apiserver",

@@ -1330,22 +1330,27 @@ for p in (sc, ka):
         assert v["hostPath"]["type"] == "Directory", v
 print(f"   static pods: stormcert-mint runs {len(shots)} one-shots; stormcert + kube-apiserver pods match the config")
 PY
-    # #327: the four pairs become kube-system Secrets, cilium only, as cilium-certs.
+    # #327: the four pairs become kube-system Secrets, cilium only, as cilium-certs;
+    # no shell (the golden has none) and last in the list, so a writer waiting
+    # on flowsdn holds nothing behind it (#875).
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | python3 -c '
 import sys, tomllib
-procs = {p["name"]: p for p in tomllib.load(sys.stdin.buffer)["process"]}
+procs = tomllib.load(sys.stdin.buffer)["process"]
+names = [p["name"] for p in procs]
 want = {"hubble-server": "hubble-server-certs", "hubble-metrics": "hubble-metrics-server-certs",
         "cilium-operator-metrics": "cilium-operator-metrics-certs", "hubble-relay-client": "hubble-relay-client-certs"}
-assert "stormcert-sa-cilium-certs" in procs
+assert "stormcert-sa-cilium-certs" in names
+w = [f"cilium-secret-{p}" for p in want]
+assert names[-4:] == w, ("not last", names[-6:])
+by = {p["name"]: p for p in procs}
 for pair, secret in want.items():
-    p = procs[f"cilium-secret-{pair}"]
-    cmd = p["args"][-1]
-    assert cmd.startswith("[ -d /pallets/cilium/usr ] || exit 0;"), cmd
-    for w in (f"--name {secret} ", f"--cert /data/stormcert/{pair}.crt", "--token-file /data/stormcert/cilium-certs.token", "--kube-ca /data/stormcert/ca.crt"):
-        assert w in cmd, (pair, w)
+    p = by[f"cilium-secret-{pair}"]
+    assert p["command"] == "/usr/bin/stormcert-agent", p["command"]
+    assert p["args"][p["args"].index("--name") + 1] == secret
+    assert p.get("wait_for_files") == ["/pallets/cilium/usr"], p
     assert p["on_failure"] == "restart" and "stormcert-sa-cilium-certs" in p["depends_on"], p
-print("   cilium Secrets: 4 writers (cilium only, retried until the apiserver answers) + cilium-certs token")
-' || fail "rustkube-apiserver: Cilium's TLS Secrets are not written (#327)"
+print("   cilium Secrets: 4 writers, last, no shell, held until /pallets/cilium/usr + cilium-certs token")
+' || fail "rustkube-apiserver: Cilium's TLS Secrets are not written (#327, #875)"
     [ "$(readlink "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/59-cilium-certs.yaml")" = /pallets/cilium/usr/../../../etc/kubernetes/network/cilium/59-cilium-certs.yaml ] \
         || fail "rustkube-apiserver: 59-cilium-certs.yaml is not a cilium-only manifest (#327)"
     echo "   cilium: hubble-server (*.default.hubble-grpc.cilium.io), hubble/operator metrics, relay client from the node CA"
@@ -1480,6 +1485,32 @@ procs = tomllib.loads(os.environ["CFG"])["process"]
 bad = [p["name"] for p in procs if "liveness" in p or "liveness_probe" in p or "livenessProbe" in p]
 assert not bad, bad
 print(f"   {sys.argv[1]}: no stormd liveness ({len(procs)} processes)")
+PY
+    esac
+done
+# Every process a stormd golden runs is in that golden (#875: a /bin/sh the
+# apiserver golden did not have failed stormd's start, and every process after
+# it never ran). Links followed inside the golden, as at runtime.
+for g in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
+    case " $ONLY " in *" $g "*)
+        python3 - "$OUT/$g" << 'PY' || fail "$g: a stormd process names a program the golden does not have (#875)"
+import os, sys, tomllib
+root = sys.argv[1]
+def resolve(path, depth=0):
+    parts = [p for p in path.split("/") if p]; cur = ""
+    for i, p in enumerate(parts):
+        full = root + cur + "/" + p
+        if os.path.islink(full):
+            t = os.readlink(full); rest = "/".join(parts[i + 1:])
+            base = t if t.startswith("/") else os.path.normpath(cur + "/" + t)
+            return resolve(base + ("/" + rest if rest else ""), depth + 1) if depth < 40 else None
+        if not os.path.lexists(full): return None
+        cur += "/" + p
+    return root + cur
+cfg = tomllib.load(open(f"{root}/etc/stormd/config.toml", "rb"))
+bad = [(p["name"], p["command"]) for p in cfg["process"] if not (lambda r: r and os.access(r, os.X_OK))(resolve(p["command"]))]
+assert not bad, bad
+print(f"   {os.path.basename(root)}: every stormd process's program is in the golden ({len(cfg['process'])})")
 PY
     esac
 done
