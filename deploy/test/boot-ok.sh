@@ -71,7 +71,8 @@ run() {
     echo "$2" > "$WORK/cmdline"
     set +e
     OUT=$(BOOT_OK_ONESHOT=1 BOOT_OK_CMDLINE="$WORK/cmdline" BOOT_OK_ENGINE="http://127.0.0.1:$PORT" \
-        BOOT_OK_TOKEN="$WORK/token.client" BOOT_OK_RUNDIR="$WORK/run" BOOT_OK_SETTLE=2 BOOT_OK_STEP=1 \
+        BOOT_OK_TOKEN="$WORK/token.client" BOOT_OK_RUNDIR="$WORK/run" BOOT_OK_SETTLE="${SETTLE:-2}" BOOT_OK_STEP=1 \
+        BOOT_OK_HEALTHD="$WORK/healthd" \
         "$BB" sh deploy/node/boot-ok.sh 2>&1)
     RC=$?
     set -e
@@ -121,6 +122,45 @@ h=$(sed -n '/^POST /q;p' "$WORK/requests" | grep -c '^GET /api/v1/health')
 [ "$h" = 6 ] || fail "health: marked after $h health checks; want 6 (the count restarts at every bad answer)"
 rm -rf "$WORK/run"
 
+# #584: marked as soon as the engine is healthy and the apiserver answers, as
+# stormd's state files say (keys in serde's order, not ours), whatever the
+# fallback settle; a stalled apiserver is not an answer.
+mkdir -p "$WORK/healthd"
+SETTLE=100
+api_state() {  # <file> <process> <api> <state>
+    printf '{"updated":"2026-10-14T19:00:00Z","items":[{"api":"readyz","process":"stormcert","state":"healthy","url":"https://127.0.0.1:9098/readyz"},{"api":"%s","last_error":null,"process":"%s","state":"%s","url":"https://127.0.0.1:6443/x"}]}' \
+        "$3" "$2" "$4" > "$WORK/healthd/$1"
+}
+for c in "rustkube-apiserver.json apiserver namespace-default healthy" \
+         "stormcert.json stormcert apiserver-namespace-default slow" \
+         "rustkube-node.json kubelet pods healthy"; do
+    set -- $c
+    rm -f "$WORK/healthd"/*; api_state "$@"
+    echo "bad ok" > "$WORK/health"; echo 200 > "$WORK/mode"
+    run "apiserver answers ($1 $3 $4)" "$CMD"
+    [ "$RC" = 0 ] || fail "$1: want rc 0"
+    h=$(sed -n '/^POST /q;p' "$WORK/requests" | grep -c '^GET /api/v1/health')
+    [ "$h" = 2 ] && [ "$(posts)" = 1 ] || fail "$1 $3 $4: marked after $h health checks, $(posts) POST(s); want 2 and 1 (at the first healthy engine with the apiserver answering)"
+    grep -q 'the engine is healthy and the apiserver answers' <<< "$OUT" || fail "$1: the reason not said: $OUT"
+    rm -rf "$WORK/run"
+done
+# Stalled, or the kubelet's process name on another API: not an answer.
+rm -f "$WORK/healthd"/*; api_state rustkube-apiserver.json apiserver namespace-default stalled
+api_state other.json stormcert pods healthy
+SETTLE=3; echo "" > "$WORK/health"
+run "apiserver stalled: the fallback" "$CMD"
+h=$(sed -n '/^POST /q;p' "$WORK/requests" | grep -c '^GET /api/v1/health')
+[ "$h" = 3 ] || fail "stalled apiserver: marked after $h health checks; want 3 (the engine-health fallback)"
+grep -q '3s of engine health, no apiserver answer seen' <<< "$OUT" || fail "stalled: the fallback not said: $OUT"
+rm -rf "$WORK/run"
+# The engine down: never marked on the apiserver alone.
+rm -f "$WORK/healthd"/*; api_state rustkube-apiserver.json apiserver namespace-default healthy
+SETTLE=2; echo "bad bad bad ok" > "$WORK/health"
+run "engine down first" "$CMD"
+h=$(sed -n '/^POST /q;p' "$WORK/requests" | grep -c '^GET /api/v1/health')
+[ "$h" = 4 ] || fail "engine down: marked after $h health checks; want 4 (not before the engine answers)"
+rm -rf "$WORK/run" "$WORK/healthd"; SETTLE=2
+
 echo 404 > "$WORK/mode"
 run "network boot" "$CMD"
 [ "$RC" = 0 ] || fail "404: want rc 0"
@@ -134,4 +174,4 @@ run "refused" "$CMD"
 grep -q 'could not mark' <<< "$OUT" || fail "401: not said"
 [ ! -e "$WORK/run/boot-ok.$GUID" ] || fail "401: left a marker, so it would never retry"
 
-echo "PASS: boot-ok (8 cases)"
+echo "PASS: boot-ok (13 cases)"

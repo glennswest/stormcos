@@ -77,9 +77,17 @@ pallets, stormblock#123) needs the running node to say "this one works", or its
 fourth boot has nothing to start. From stormuefi 0.8.0 the loader ends every
 command line with `stormuefi.pallet=<partition GUID> stormuefi.disk=<disk GUID>`.
 The stormpump golden's `boot-ok` unit (`boot.d/90-boot-ok`, script
-`deploy/node/boot-ok.sh`) reads that GUID, waits until the engine has answered
-`/api/v1/health` for 5 minutes without a break, and then calls
-`POST /api/v1/pallets/<GUID>/successful` with the engine's token.
+`deploy/node/boot-ok.sh`) reads that GUID, waits until the engine answers
+`/api/v1/health` **and the apiserver answers**, and then calls
+`POST /api/v1/pallets/<GUID>/successful` with the engine's token. A pallet
+marked successful stays a candidate whatever its tries. "The apiserver
+answers" is read from stormd's API-health states in `/run/stormpump/health.d`
+(#458): a healthy or slow `namespace-default` read, or the kubelet's `pods`.
+It used to wait for 5 minutes of engine health, and three power cuts inside
+those minutes left a node with `tries=0 ok=0`, "nothing eligible to boot"
+(#584, 12.27 on pve). A node whose apiserver never answers is still marked
+after 5 minutes of unbroken engine health. The loader's half, booting the best
+pallet anyway when nothing is eligible, is stormuefi#65.
 
 - An older loader puts no GUID on the command line, and doesn't count either:
   nothing to mark.
@@ -326,7 +334,7 @@ an earlier unit to be up, so each waits for what it needs with its own probe:
 | `30-kube` | fastetcd, apiserver, controller-manager, scheduler with `roles=sno,master`, and the kubelet, on every profile: stormpump reads `[cluster] role` from `/state/config/stormcos.toml` (absent means sno) and starts only the lines whose `roles=` hold (#38, #282, stormpump#88) |
 | `40-services` | stormimds, stormdrive, stormcluster everywhere; on `sno` also stormstorage, stormconsole, cadvisor, stormlb, vmimages, stormvm, stormrdp and stormipmi (`roles=sno`, #269, docs/BASTION.md); stormupdate on every node (#208) |
 | `50-stormpanel` | the node status panel on tty8 (Alt-F8), a host task from the stormpanel image at `/pallets/stormpanel` (#229) |
-| `90-boot-ok` | marks the booted pallet successful after 5 healthy minutes (#130) |
+| `90-boot-ok` | marks the booted pallet successful once the engine and the apiserver answer (#130, #584) |
 
 ## Kernel modules loaded by name
 

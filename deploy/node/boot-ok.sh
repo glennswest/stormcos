@@ -15,10 +15,19 @@
 # command line is the same in every release, so a node on the old kernel would
 # mark the new, unproven pallet and defeat the fallback.
 #
-# Healthy: the engine answers /api/v1/health for SETTLE seconds without a
-# break. A kernel that panics, a slab that does not come up, or an engine that
-# crash-loops never gets there, and its pallet keeps counting down to the
-# fallback. What runs above the engine is not the boot pallet's to prove.
+# Healthy (#584): the engine answers /api/v1/health and the apiserver answers,
+# and it is marked at once. Every boot the loader counts before that is a
+# spent try, and three power cuts inside the old fixed 300 s left a node with
+# nothing to boot (12.27 on pve: tries=0 ok=0, "nothing eligible to boot"), so
+# the wait is as short as the proof. "The apiserver answers" is read from the
+# states stormd writes for PID 1 (/run/stormpump/health.d, #458): a
+# `namespace-default` read (the apiserver's own stormd before #559,
+# stormcert's report after it) or the kubelet's `pods`, healthy or slow. No
+# TLS here: busybox cannot verify the node CA, and stormd already asks.
+# A node whose apiserver never answers (a worker whose cluster is away) is
+# still marked after SETTLE seconds of unbroken engine health, as before. A
+# kernel that panics, a slab that does not come up, or an engine that
+# crash-loops gets neither, and its pallet keeps counting down.
 #
 # Outcomes, each logged once:
 #   - no stormuefi.pallet= from a loader older than 0.8.0 (which does not
@@ -47,7 +56,8 @@ ENGINE="${BOOT_OK_ENGINE:-http://127.0.0.1:9090}"
 TOKEN="${BOOT_OK_TOKEN:-/run/stormblock/engine/api_token}"
 RUNDIR="${BOOT_OK_RUNDIR:-/run/stormcos}"
 SETTLE="${BOOT_OK_SETTLE:-300}"
-STEP="${BOOT_OK_STEP:-10}"
+STEP="${BOOT_OK_STEP:-5}"
+HEALTHD="${BOOT_OK_HEALTHD:-/run/stormpump/health.d}"
 
 log() { echo "boot-ok: $*"; }
 # The end of every path. BOOT_OK_ONESHOT=1 (the test) returns the status instead.
@@ -85,16 +95,33 @@ if [ -e "$marker" ]; then
     finish 0
 fi
 
-log "booted pallet $pallet (disk ${disk:-?}); waiting for ${SETTLE}s of engine health"
+# Does stormd say the apiserver answers? One item per object in its state
+# files ({"updated", "items": [{"process", "api", …, "state"}, …]}).
+api_answers() {
+    for f in "$HEALTHD"/*.json; do
+        [ -r "$f" ] || continue
+        # Fields matched apart: their order in the file is serde's, not ours.
+        $bb tr '}' '\n' < "$f" | $bb awk '/"state":"(healthy|slow)"/ &&
+            (/"api":"(apiserver-)?namespace-default"/ || (/"api":"pods"/ && /"process":"kubelet"/)) { f = 1 }
+            END { exit !f }' && return 0
+    done
+    return 1
+}
+
+log "booted pallet $pallet (disk ${disk:-?}); waiting for the engine and the apiserver (or ${SETTLE}s of engine health)"
 up=0
-while [ "$up" -lt "$SETTLE" ]; do
+why=
+while :; do
     if $bb wget -q -T 5 -O /dev/null "$ENGINE/api/v1/health" 2>/dev/null; then
+        if api_answers; then why="the engine is healthy and the apiserver answers"; break; fi
         up=$((up + STEP))
+        [ "$up" -ge "$SETTLE" ] && { why="${SETTLE}s of engine health, no apiserver answer seen"; break; }
     else
         up=0
     fi
     $bb sleep "$STEP"
 done
+log "$why"
 
 # The token appears once the engine has started, which it has by now.
 auth=
