@@ -3,80 +3,97 @@
 **Owner, 2026-10-13 (#556):** "static pods please". fastetcd, kube-apiserver,
 kube-controller-manager and kube-scheduler run under the kubelet as static
 pods, so startup, liveness and readiness are Kubernetes probes, as for every
-other workload ("liveness from stormd is obsolete", 10-10). In the release
-that switches, their boot.d units and stormd's stalled-API restarts
-(`[[process.api]] restart_after_stalled_secs`) go.
+other workload ("liveness from stormd is obsolete", 10-10). stormd's
+stalled-API restarts (`[[process.api]] restart_after_stalled_secs`) no longer
+apply to them: stormd only reports.
 
-## What exists
+## How a node runs them
 
-- The kubelet (rustkube-node) runs static pods from `--pod-manifest-path`
-  with no apiserver. stormcos passes `/etc/kubernetes/manifests`, the
-  stormpump golden's, bound in read-only (phase 1, a64bfb0; empty so far).
-- `stormpump://<golden>` images run in static pods (rustkube-node#124), each
-  in its own clone of the golden. The downward API (`status.hostIP`) and
-  `startupProbe` (which holds liveness and readiness until it passes) are
-  supported.
-- The kubelet already starts before the apiserver: its `ready_probe` only
-  gates its stormd's dependents.
+```
+stormpump (PID 1), boot.d 30-kube
+├── stormcert              stormd container, apiserver golden, stormcert.toml:
+│                          tier-0, every pair and token, the stormcert server,
+│                          renew, the Cilium Secret writers; reports the four
+│                          APIs below (never acts on them)
+├── fastetcd               ┐ busybox tasks (deploy/node/static-pod.sh): each
+├── rustkube-apiserver     │ places its golden's manifest in
+├── rustkube-controller-   │ /run/kubernetes/manifests and removes it on stop
+│   manager                │
+├── rustkube-scheduler     ┘
+└── rustkube-node          the kubelet: --pod-manifest-path /run/kubernetes/manifests
+                           (the host's /run, bound in); runs the four pods
+```
 
-## The manifests (`deploy/static-pods/`, checked by `deploy/test/static-pods.sh`)
+- **Images are the node's own pallets**, `image: /pallets/<golden>`: the
+  kubelet clones the golden per container (rustkube-node container_roots).
+  Never `stormpump://`, which the kubelet refuses to run since
+  rustkube-node#249 (a node service is PID 1's, never a pod).
+- **Generated, not copied.** Each of the four goldens carries its pod,
+  `etc/kubernetes/static/<pod>.json`, written at build by
+  `deploy/static-pods/gen-static-pod.py` from the golden's own stormd config
+  (the process's program and args, `${NODE_IP}` as `$(NODE_IP)` from the
+  downward API) and a template, `deploy/static-pods/<pod>.yaml` (image,
+  probes, volumes, extra env). So a pod's flags are exactly what the stormd
+  unit ran.
+- **stormcert stays a stormd container.** The kubelet waits for its own
+  credentials (CA, client pair, serving pair) for 60 s and then exits, before
+  it runs any pod, so the mints cannot be a pod it starts. The apiserver
+  golden carries `etc/stormd/stormcert.toml`, its config.toml less the
+  `apiserver` process (`gen-stormcert-config.py`); config.toml stays whole.
+- **Roles and env.d keep working.** The four specs keep their names and their
+  `roles=sno,master` start lines: on a worker none runs, and when stormcluster
+  changes the role, stormpump stops or starts the task, which removes or
+  places the manifest, and the kubelet follows (stormpump#88). An
+  `env_default` in the config (fastetcd's `FASTETCD_DATA_DIR`, #282) is
+  `@@VAR@@` in the manifest, listed with its default in `<pod>.env`; the task
+  fills it from env.d/<spec> or the default, and a change to env.d restarts
+  the task, so the pod is placed again with the new value.
 
-| pod | image | probes | status |
-|---|---|---|---|
-| `fastetcd` | `stormpump://fastetcd` | startup `:2381/livez` 60 × 10 s, liveness `:2381/livez`, readiness `:2381/readyz` | drafted |
-| `kube-controller-manager` | `stormpump://rustkube-controller-manager` | HTTPS `:10257/healthz` (startup 10 min, liveness, readiness) | drafted |
-| `kube-scheduler` | `stormpump://rustkube-scheduler` | HTTPS `:10259/healthz` | drafted |
-| `stormcert` | `stormpump://rustkube-apiserver` | the server's `:9098/readyz` | generated in the apiserver golden |
-| `kube-apiserver` | `stormpump://rustkube-apiserver` | HTTPS `:6443/healthz` | generated in the apiserver golden |
+## The pods
 
-Every hostPath is `type: Directory`: nothing is created on the read-only
-root (#470). Every probe is on loopback.
+| pod | image | probes |
+|---|---|---|
+| `fastetcd` | `/pallets/fastetcd` | startup `:2381/livez` 60 × 10 s, liveness `:2381/livez`, readiness `:2381/readyz` |
+| `kube-apiserver` | `/pallets/rustkube-apiserver` | HTTPS `:6443/healthz` (startup 10 min, liveness, readiness) |
+| `kube-controller-manager` | `/pallets/rustkube-controller-manager` | HTTPS `:10257/healthz` |
+| `kube-scheduler` | `/pallets/rustkube-scheduler` | HTTPS `:10259/healthz` |
 
-## The apiserver golden, split (phases 3 and 4)
+The startup probe holds liveness and readiness until a large store has opened
+(#186: a 287 MB store was killed 20 s in). Every hostPath is `type:
+Directory`, nothing is created on the read-only root (#470), and every probe
+is on loopback. Nothing waits on anything else: an apiserver that starts
+before fastetcd answers exits and is restarted.
 
-Today one stormd in the apiserver golden runs about 50 processes: about 45
-stormcert one-shots (init, the SA key, every serving/client/peer pair,
-every ServiceAccount token, the four Cilium Secret writers), the stormcert
-server (:9098), the renew loop and the apiserver. As pods:
+## Pairing
 
-- **`stormcert` pod:**
-  - an **init container** runs every one-shot, in the order stormd runs them
-    today. The script is generated at build time from the same config, so the
-    list can't drift;
-  - a **`stormcert` container** runs the server, with probes on `:9098/readyz`;
-  - a **`renew` container** runs `stormcert-agent renew` in a loop;
-  - a **`cilium-secrets` container** writes the four Secrets once the apiserver
-    answers. It is cilium-gated as now, and then sleeps; renew refreshes them.
-- **`kube-apiserver` pod:** an init container waits for its tier-0 files (CA,
-  SA key, serving pair, etcd client pair), then the apiserver runs with the
-  same args. Probes: `/livez`, `/readyz` on `:6443` over HTTPS.
+The release that switches carries **stormpump with all four goldens built
+from the same stormcos** (or later). A stormpump from before runs the goldens'
+stormd configs as it always did (config.toml is unchanged), so new goldens
+with an old stormpump still boot the old way. New stormpump with a golden from
+before has no manifest to place: its task fails with "the <pallet> image
+predates static pods", and that control-plane component does not run.
 
-**Generated, not copied** (`deploy/static-pods/gen-apiserver-pods.py`, run as
-the apiserver golden is built): it reads the golden's own stormd config and
-writes `etc/kubernetes/static/{stormcert,kube-apiserver}.yaml` and
-`usr/libexec/stormcos/stormcert-mint`, so the pods carry exactly the
-processes, flags and order the units do. The kubelet already mounts
-`/pallets`, so at the switch the stormpump golden's manifest dir links to
-`/pallets/rustkube-apiserver/etc/kubernetes/static/*.yaml`, as manifests.d
-links the network's manifests.
+## Checks
 
-## The switch (phase 5)
+- `deploy/test/static-pods.sh`: every template is a kube-system Pod on the
+  host network, image a carried pallet, no command or args of its own,
+  Directory hostPaths, a startup probe of at least 10 minutes, loopback probes.
+- `deploy/test/static-pod-placer.sh`: the task places a manifest with its
+  default and with an env.d value, refuses a value that could break the JSON,
+  an unlisted placeholder and a golden from before the switch, and removes the
+  manifest when stopped.
+- The stage (`deploy/test/stage-build.sh`): each golden's pod is its stormd
+  process exactly; stormcert.toml is config.toml less the apiserver, renew
+  last, the four APIs reported and never restarted; the 30-kube tasks and the
+  kubelet's manifest dir; every program a pod or a stormd process names is in
+  its golden.
+- Live (phase 6, the master's install): the four pods Running from the
+  kubelet, a reboot with a fastetcd database of at least 300 MB that the
+  startup probe lets open (#186), every workload ready, and a power cut.
 
-One release: the manifests go into the stormpump golden's
-`/etc/kubernetes/manifests`, the four boot.d units go, and the goldens' stormd
-configs lose the processes that moved. Rolled back as a release, like any
-other. The live check (phase 6): an install, then a reboot with a fastetcd
-database of at least 300 MB that the startup probe lets open (#186), every
-workload ready, and a power cut.
+## Open
 
-## Open, decided in the work
-
-stormcluster's per-node overrides (`env.d/<spec>`, #282: fastetcd's data dir,
-the kubelet's apiserver) apply to boot.d specs; a static pod's args are its
-manifest's. They need a home before the switch, for example a manifest
-variant chosen per role.
-
-
-Whether the goldens keep stormd at all once nothing in them needs it. How
-stormupdate replaces static manifests on an update (it swaps the stormpump
-golden, which carries them).
+How stormupdate replaces the manifests on an update: it swaps the goldens,
+and a task places the new golden's manifest when it starts again. Whether the
+three goldens other than the apiserver's still need stormd at all once no
+stormpump from before is carried.

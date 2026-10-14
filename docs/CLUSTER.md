@@ -25,7 +25,10 @@ into `/state/config/stormcos.toml` (mounted read-write, with tier-0 and
 `stormcert-agent` in reach; #282). It overrides a unit's settings through
 `/state/config/env.d/<spec>` (`KEY=VALUE`, and a change restarts the unit).
 fastetcd's data dir (`FASTETCD_DATA_DIR`) and the kubelet's apiserver
-(`APISERVER_URL`) are set by stormd's `env_default`, which env.d overrides. A
+(`APISERVER_URL`) are set by stormd's `env_default`, which env.d overrides.
+fastetcd is a kubelet static pod since #559: its `fastetcd` task fills
+`FASTETCD_DATA_DIR` into the pod's manifest from env.d, or the default, and
+places it again when env.d changes (docs/STATIC-PODS.md). A
 node that joins or is promoted then starts fastetcd on a fresh data dir, and a
 worker's kubelet points at the cluster. This needs a stormd with `env_default`
 in the images (stormd#43). With an older one, both stay as flags and the build

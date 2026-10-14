@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-14
+- **feat:** #559 (owner #556 (C)) the control plane runs as kubelet static pods: fastetcd, kube-apiserver, kube-controller-manager and kube-scheduler, with Kubernetes startup/liveness/readiness probes and no stormd restarts. Each golden generates its pod from its own stormd config (`deploy/static-pods/gen-static-pod.py`, image `/pallets/<golden>`); boot.d's four specs become tasks (`deploy/node/static-pod.sh`) that place the manifest in `/run/kubernetes/manifests` with env.d values and remove it on stop, so `roles=` and env.d keep working. stormcert (every mint, its server, renew, the Cilium writers) stays a stormd unit, `stormcert` (the kubelet needs its pairs before it runs any pod), from the apiserver golden's `stormcert.toml`, and reports the four APIs without acting on them. Ship stormpump with all four goldens; docs/STATIC-PODS.md.
 - **fix:** #579 (P0, 12.25: fastetcd crash-looped, no etcd peer pair) #327's Cilium Secret writers ran /bin/sh, which the apiserver golden does not have: stormd's start failed there and every later process never ran. They now run stormcert-agent directly with `k8s-secret --only-if-exists /pallets/cilium/usr` (stormcert 3a6fc7a), just before stormcert-renew; a new stage check requires every stormd process's program to be in its golden.
 
 ### 2026-10-13

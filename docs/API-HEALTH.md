@@ -16,8 +16,10 @@ summary the same way:
 - its boot.d unit binds `/run/stormpump/health.d` read-write (volume
   `sphealth`).
 
-The 19 stormd containers are: fastetcd, the apiserver, controller-manager,
-scheduler, the kubelet, and the 14 node services. The console's node view
+The 16 stormd containers are: stormcert, the kubelet, and the 14 node
+services. fastetcd, the apiserver, controller-manager and scheduler are
+kubelet static pods since #559: their probes are the kubelet's, and stormcert's
+stormd reports their APIs without acting on them. The console's node view
 reads the summary (stormconsole#123).
 
 ## The mechanism
@@ -49,10 +51,15 @@ by `deploy/test/stage-build.sh`):
 |---|---|---|---|---|---|---|
 | stormpump `00-stormblock` | PID 1 | `volumes` | `GET http://127.0.0.1:9090/api/v1/volumes?limit=1`, engine token | 200 ms | 10 s | never |
 | stormpump `10-registry` | PID 1 | `catalog` | `GET http://127.0.0.1:5100/v2/_catalog?n=1`, engine token | 200 ms | 10 s | never (PID 1 does not restart) |
-| fastetcd | stormd | `readyz` | `GET https://127.0.0.1:2379/readyz`, the apiserver's etcd client pair | 50 ms | 5 s | never |
-| rustkube-apiserver | stormd | `namespace-default` | `GET https://127.0.0.1:6443/api/v1/namespaces/default`, node-admin token | 200 ms | 10 s | 600 s |
-| rustkube-apiserver (stormcert) | stormd | `readyz` | `GET https://127.0.0.1:9098/readyz` (its store) | 200 ms | 10 s | 600 s |
-| rustkube-controller-manager, -scheduler | stormd | `healthz` | `GET https://127.0.0.1:10257` / `10259` `/healthz` | 100 ms | 5 s | 600 s |
+| stormcert (apiserver golden, stormcert.toml) | stormd | `readyz` | `GET https://127.0.0.1:9098/readyz` (its store) | 200 ms | 10 s | 600 s |
+| stormcert, reporting fastetcd (#559) | stormd | `fastetcd-readyz` | `GET https://127.0.0.1:2379/readyz`, the apiserver's etcd client pair | 50 ms | 5 s | never (the kubelet's probes act) |
+| stormcert, reporting the apiserver | stormd | `apiserver-namespace-default` | `GET https://127.0.0.1:6443/api/v1/namespaces/default`, node-admin token | 200 ms | 10 s | never (the kubelet's probes act) |
+| stormcert, reporting controller-manager, scheduler | stormd | `controller-manager-healthz`, `scheduler-healthz` | `GET https://127.0.0.1:10257` / `10259` `/healthz` | 100 ms | 5 s | never (the kubelet's probes act) |
+
+A stormpump from before #559 runs the four goldens' own stormd configs, which
+still carry their old declarations (fastetcd `readyz` never restarted; the
+apiserver's `namespace-default` and the controller-manager's and scheduler's
+`healthz` restarted after 600 s).
 | rustkube-node (kubelet) | stormd | `pods` | `GET https://127.0.0.1:10250/pods`, node-admin token | 300 ms | 10 s | 600 s |
 
 The kubelet authorises the probe's bearer through the apiserver, so an
