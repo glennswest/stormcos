@@ -128,6 +128,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-14 — #518: where must-gather lives — closed
+
+- Owner chose a separate repo, glennswest/stormgather (stormcos_qa#48; follow-ups stormgather#1–#4, release request #564).
+  SYSTEM-DATA.md "Getting it off the node" (e411496); user-words PASS; closed.
+
 ### 2026-10-14 — #589 (P1): nodes keep their stormbootx stick current
 
 - stormbootx's self-update is a signed file manifest (Ed25519 keys compiled in, verdict: never backwards, failed serials,
