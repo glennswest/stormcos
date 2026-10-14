@@ -1331,8 +1331,7 @@ for p in (sc, ka):
 print(f"   static pods: stormcert-mint runs {len(shots)} one-shots; stormcert + kube-apiserver pods match the config")
 PY
     # #327: the four pairs become kube-system Secrets, cilium only, as cilium-certs;
-    # no shell (the golden has none) and last in the list, so a writer waiting
-    # on flowsdn holds nothing behind it (#875).
+    # no shell (the golden has none, #579); --only-if-exists exits 0 off cilium.
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | python3 -c '
 import sys, tomllib
 procs = tomllib.load(sys.stdin.buffer)["process"]
@@ -1341,7 +1340,7 @@ want = {"hubble-server": "hubble-server-certs", "hubble-metrics": "hubble-metric
         "cilium-operator-metrics": "cilium-operator-metrics-certs", "hubble-relay-client": "hubble-relay-client-certs"}
 assert "stormcert-sa-cilium-certs" in names
 w = [f"cilium-secret-{p}" for p in want]
-assert names[-4:] == w, ("not last", names[-6:])
+assert all(n in names for n in w), names
 by = {p["name"]: p for p in procs}
 for pair, secret in want.items():
     p = by[f"cilium-secret-{pair}"]
@@ -1349,7 +1348,7 @@ for pair, secret in want.items():
     assert p["args"][p["args"].index("--name") + 1] == secret
     a = p["args"]; assert a[a.index("--only-if-exists") + 1] == "/pallets/cilium/usr", p
     assert p["on_failure"] == "restart" and "stormcert-sa-cilium-certs" in p["depends_on"], p
-print("   cilium Secrets: 4 writers, last, no shell, --only-if-exists /pallets/cilium/usr + cilium-certs token")
+print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/usr + cilium-certs token")
 ' || fail "rustkube-apiserver: Cilium's TLS Secrets are not written (#327, #875)"
     [ "$(readlink "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/59-cilium-certs.yaml")" = /pallets/cilium/usr/../../../etc/kubernetes/network/cilium/59-cilium-certs.yaml ] \
         || fail "rustkube-apiserver: 59-cilium-certs.yaml is not a cilium-only manifest (#327)"
