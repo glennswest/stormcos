@@ -581,6 +581,19 @@ case " $ONLY " in *" stormblock "*)
         || echo "   (a release-profile stormblock also exists in the target dir; the golden does not carry it)"
     echo "   stormblock: the golden carries target/…/dist/stormblock ($(stat -c %s "$dist") bytes)"
 ;; esac
+case " $ONLY " in *" passt "*)
+    # pod:passt VMs (#565, stormvm#7): passt runs exactly as stormvm's helper
+    # argv starts it, through the golden's own loader with only the golden's
+    # libraries, and every file is traced to a signed Fedora package.
+    P="$OUT/passt"
+    [ -x "$P/usr/bin/passt" ] && [ -e "$P/lib64/ld-linux-x86-64.so.2" ] || fail "passt: no usr/bin/passt or lib64/ld-linux-x86-64.so.2 (#565)"
+    pv=$(env -i "$P/lib64/ld-linux-x86-64.so.2" --library-path "$P/lib64" "$P/usr/bin/passt" --version 2>&1 | head -1) \
+        || fail "passt: does not run through its own loader: $pv (#565)"
+    grep -q '^passt ' <<< "$pv" || fail "passt: --version said '$pv' (#565)"
+    [ -s "$P/share/passt-rpms.tsv" ] && grep -q '^passt-' "$P/share/passt-rpms.tsv" || fail "passt: no share/passt-rpms.tsv trace (#447)"
+    echo "   passt: $pv through /pallets/passt's own loader; $(ls "$P/lib64" | tr '\n' ' ')$(grep -vc '^#' "$P/share/passt-rpms.tsv") signed package(s)"
+    ;;
+esac
 case " $ONLY " in *" kernel-rpms "*)
     # The kernel's signed RPMs, kept (#578): <nvr>/kernel the three kernel
     # packages, <nvr>/firmware the release's firmware, SHA256SUMS true, every

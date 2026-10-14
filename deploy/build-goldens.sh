@@ -5522,6 +5522,55 @@ else
     drop_stale_golden qemu
 fi
 
+# passt, for a VM whose NIC is `pod:passt` (#565, stormvm#7): stormvm puts one
+# passt per such NIC on the hypervisor's stormpump spec as a helper, which the
+# engine starts in the hypervisor's namespaces before it. Like qemu it runs in
+# the node's mount view, so it is started through the pallet's own loader:
+#   /pallets/passt/lib64/ld-linux-x86-64.so.2 --library-path /pallets/passt/lib64 \
+#       /pallets/passt/usr/bin/passt --foreground --socket … --tcp-ports … --udp-ports …
+# (stormvm_vmm::passt::argv). Fedora's build, from the build host's release, as
+# qemu is: the binary, its closure (libc and the loader) and a trace of every
+# file to a signed package (deploy/members/qemu-provenance.sh, PROV_MEMBER=passt).
+# passt.avx2 is left out: passt re-execs <its own path>.avx2, and under the
+# loader its own path is the loader's, so that copy would never be found; the
+# portable build runs.
+echo "== passt — pod:passt networking for VMs =="
+PASST_BIN="${PASST_BIN:-/usr/bin/passt}"
+if ! wanted passt; then
+    :
+elif [ -x "$PASST_BIN" ]; then
+GOLDEN_KEY="passt $(sha256sum "$PASST_BIN" | cut -c1-16) libs $(ldd "$PASST_BIN" | tr ' \t' '\n\n' | grep '^/' | sort -u | xargs -r cat | sha256sum | cut -c1-16) fedora $(. /etc/os-release && echo "$VERSION_ID")@$(recipe_at $LINENO)"
+if ! golden_unchanged passt "$GOLDEN_KEY"; then
+    PASST_MNT=$(mkfs_golden passt 16M ro)
+    mkdir -p "$PASST_MNT/usr/bin" "$PASST_MNT/lib64"
+    cp "$PASST_BIN" "$PASST_MNT/usr/bin/passt"
+    # Every library it names and the loader (tabs too: ldd's loader line is a
+    # bare path, which qemu's golden once dropped).
+    ldd "$PASST_BIN" | tr ' \t' '\n\n' | grep '^/' | sort -u \
+        | while read -r lib; do cp -L "$lib" "$PASST_MNT/lib64/"; done
+    PASST_INTERP=$(readelf -p .interp "$PASST_BIN" 2>/dev/null | grep -o '/[^ ]*ld-[^ ]*')
+    [ -n "$PASST_INTERP" ] && [ -e "$PASST_MNT/lib64/$(basename "$PASST_INTERP")" ] \
+        || cp -L "${PASST_INTERP:-/lib64/ld-linux-x86-64.so.2}" "$PASST_MNT/lib64/" 2>/dev/null || true
+    [ -e "$PASST_MNT/lib64/ld-linux-x86-64.so.2" ] || {
+        echo "   MISSING: the dynamic loader is not in the passt golden — a pod:passt VM could not start" >&2
+        umount "$PASST_MNT" 2>/dev/null; drop_stale_golden passt; exit 1; }
+    PASST_PROV=$(PROV_MEMBER=passt "$(dirname "$0")/members/qemu-provenance.sh" "$PASST_MNT" "$PASST_BIN" 2> "$BUILD/passt-prov.err") || {
+        sed 's/^/   passt-provenance: /' "$BUILD/passt-prov.err" >&2
+        echo "   MISSING: passt has files with no package trace (#447)"; umount "$PASST_MNT" 2>/dev/null; drop_stale_golden passt; exit 1; }
+    echo "   passt: $PASST_PROV; $(ls "$PASST_MNT/lib64" | tr '\n' ' ')"
+    cp "$PASST_MNT/share/passt-origins.tsv" "$BUILD/passt-origins.tsv" 2>/dev/null || true
+    seal "$PASST_MNT"
+    golden_source passt "$PASST_PROV"
+    [ -s "$BUILD/passt-origins.tsv" ] || { echo "   ERROR: passt: no origins (#447)" >&2; exit 1; }
+    while IFS= read -r _o; do golden_origin passt fedora "$_o"; done < "$BUILD/passt-origins.tsv"
+stamp_golden passt "$GOLDEN_KEY" "$PASST_PROV"
+report passt
+fi
+else
+    echo "   MISSING: no passt at $PASST_BIN — a pod:passt VM cannot start (#565)"
+    drop_stale_golden passt
+fi
+
 # The hypervisor a virtual machine on this node is actually started with.
 #
 # **Not qemu**, and the reason is what a machine domain is. stormpump runs a

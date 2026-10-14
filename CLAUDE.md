@@ -128,6 +128,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-14 — #565 (P3): passt golden for pod:passt VMs
+
+- build-goldens passt section (copy + ldd closure + loader, PROV_MEMBER=passt trace), image.toml member + slab + mount, stage check
+  (runs via its own loader). Doing: VM stage passt+stormpump (+slab/cmdline fits), register component (special, repo stormcos),
+  stage goldens passt then stormpump.
+
 ### 2026-10-14 — #558 (P2): node host firewall in eBPF (stormfw) — waiting on the owner
 
 - Design settled on the issue (HostFirewallPolicy CRDs → CCNP / FlowsdnClusterwideNetworkPolicy (flowsdn#379), boot-time eBPF

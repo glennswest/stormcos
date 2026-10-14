@@ -233,6 +233,9 @@ members = [
   # libraries; it is started through the pallet's own loader because a machine
   # domain runs in the node's mount view rather than a chroot.
   { name = "qemu", role = "service", kind = "raw", file = "build/goldens/qemu.img" },
+  # passt, for a VM whose NIC is pod:passt (#565, stormvm#7): Fedora's build and
+  # its libc closure, started through the pallet's own loader like qemu.
+  { name = "passt", role = "service", kind = "raw", file = "build/goldens/passt.img" },
   { name = "cadvisor", role = "service", kind = "raw", file = "build/goldens/cadvisor.img" },
   { name = "cadvisor-logs", role = "logs", kind = "raw", file = "build/goldens/cadvisor-logs.img" },
   # stormlb — the router: the L7 Host-header demux over HTTPRoutes that
@@ -691,6 +694,10 @@ tier = "hot"
   from = "pallet:system1/qemu"
 
   [[slab.golden]]
+  name = "passt"
+  from = "pallet:system1/passt"
+
+  [[slab.golden]]
   name = "cadvisor-logs"
   from = "pallet:system1/cadvisor-logs"
 
@@ -897,6 +904,7 @@ list = [
   "stormlb-logs:/l/stormlb",
   "cloud-hypervisor:/p/cloud-hypervisor",
   "qemu:/p/qemu",
+  "passt:/p/passt",
   "vmimages:/p/vmimages",
   "vmimages-data:/d/vmimages",
   "vmimages-logs:/l/vmimages",
