@@ -128,6 +128,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-14 — #589 (P1): nodes keep their stormbootx stick current
+
+- stormbootx's self-update is a signed file manifest (Ed25519 keys compiled in, verdict: never backwards, failed serials,
+  update=off; *.new/*.prev + trial; local.conf kept): the Linux updater must share that code → filed stormbootx#151 (P1, proposed).
+  #589 --after it; then image member + boot.d task (host /dev, /sys ro, vfat) at boot + daily, health.d status, stage check, docs.
+
 ### 2026-10-14 — #582: Cilium Secret writers before the apiserver listens
 
 - Writers moved after stormcert-renew (stormd starts in list order; a depends_on wait holds back later ones), depend on
