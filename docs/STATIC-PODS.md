@@ -76,6 +76,9 @@ stormd configs as it always did (config.toml is unchanged), so new goldens
 with an old stormpump still boot the old way. New stormpump with a golden from
 before has no manifest to place: its task fails with "the <pallet> image
 predates static pods", and that control-plane component does not run.
+stormcentral enforces it: the stormpump recipe prints `@@SHIPS_WITH
+stormpump fastetcd@>=golden-fastetcd-1b0d074fdf66 …` (all four and
+rustkube-node), and compose refuses a release that splits them.
 
 ## Checks
 
