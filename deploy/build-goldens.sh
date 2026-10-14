@@ -6539,22 +6539,22 @@ depends_on = ["stormcert-init", "stormcert-sa"]
 # first used /bin/sh, which this golden does not have, and stormd's start
 # failed there (os error 2), so every process after them never ran, the
 # etcd peer pair among them, and fastetcd crash-looped (12.25). Only where
-# Cilium is the network: wait_for_files holds each until its golden is at
-# /pallets/cilium (the gate its manifests use); on flowsdn they wait for
-# ever, which is why they are last, behind nothing. Retried (on_failure
-# restart) until the apiserver answers.
+# Cilium is the network: --only-if-exists /pallets/cilium/usr (stormcert
+# 3a6fc7a; the gate its manifests use) exits 0 with nothing written where
+# Cilium's golden is not mounted, and renew keeps that condition. Retried
+# (on_failure restart) until the apiserver answers.
 [[process]]
 name = "cilium-secret-hubble-server"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "k8s-secret", "--name", "hubble-server-certs", "--namespace", "kube-system",
+  "k8s-secret", "--only-if-exists", "/pallets/cilium/usr",
+  "--name", "hubble-server-certs", "--namespace", "kube-system",
   "--cert", "/data/stormcert/hubble-server.crt", "--key", "/data/stormcert/hubble-server.key",
   "--ca", "/data/stormcert/ca.crt",
   "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
   "--token-file", "/data/stormcert/cilium-certs.token",
 ]
-wait_for_files = ["/pallets/cilium/usr"]
 on_failure = "restart"
 on_exit = "stop"
 depends_on = ["stormcert-serving-hubble-server", "stormcert-sa-cilium-certs"]
@@ -6564,13 +6564,13 @@ name = "cilium-secret-hubble-metrics"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "k8s-secret", "--name", "hubble-metrics-server-certs", "--namespace", "kube-system",
+  "k8s-secret", "--only-if-exists", "/pallets/cilium/usr",
+  "--name", "hubble-metrics-server-certs", "--namespace", "kube-system",
   "--cert", "/data/stormcert/hubble-metrics.crt", "--key", "/data/stormcert/hubble-metrics.key",
   "--ca", "/data/stormcert/ca.crt",
   "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
   "--token-file", "/data/stormcert/cilium-certs.token",
 ]
-wait_for_files = ["/pallets/cilium/usr"]
 on_failure = "restart"
 on_exit = "stop"
 depends_on = ["stormcert-serving-hubble-metrics", "stormcert-sa-cilium-certs"]
@@ -6580,13 +6580,13 @@ name = "cilium-secret-cilium-operator-metrics"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "k8s-secret", "--name", "cilium-operator-metrics-certs", "--namespace", "kube-system",
+  "k8s-secret", "--only-if-exists", "/pallets/cilium/usr",
+  "--name", "cilium-operator-metrics-certs", "--namespace", "kube-system",
   "--cert", "/data/stormcert/cilium-operator-metrics.crt", "--key", "/data/stormcert/cilium-operator-metrics.key",
   "--ca", "/data/stormcert/ca.crt",
   "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
   "--token-file", "/data/stormcert/cilium-certs.token",
 ]
-wait_for_files = ["/pallets/cilium/usr"]
 on_failure = "restart"
 on_exit = "stop"
 depends_on = ["stormcert-serving-cilium-operator-metrics", "stormcert-sa-cilium-certs"]
@@ -6596,13 +6596,13 @@ name = "cilium-secret-hubble-relay-client"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "k8s-secret", "--name", "hubble-relay-client-certs", "--namespace", "kube-system",
+  "k8s-secret", "--only-if-exists", "/pallets/cilium/usr",
+  "--name", "hubble-relay-client-certs", "--namespace", "kube-system",
   "--cert", "/data/stormcert/hubble-relay-client.crt", "--key", "/data/stormcert/hubble-relay-client.key",
   "--ca", "/data/stormcert/ca.crt",
   "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
   "--token-file", "/data/stormcert/cilium-certs.token",
 ]
-wait_for_files = ["/pallets/cilium/usr"]
 on_failure = "restart"
 on_exit = "stop"
 depends_on = ["stormcert-client-hubble-relay", "stormcert-sa-cilium-certs"]

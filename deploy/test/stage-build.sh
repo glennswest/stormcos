@@ -1347,9 +1347,9 @@ for pair, secret in want.items():
     p = by[f"cilium-secret-{pair}"]
     assert p["command"] == "/usr/bin/stormcert-agent", p["command"]
     assert p["args"][p["args"].index("--name") + 1] == secret
-    assert p.get("wait_for_files") == ["/pallets/cilium/usr"], p
+    a = p["args"]; assert a[a.index("--only-if-exists") + 1] == "/pallets/cilium/usr", p
     assert p["on_failure"] == "restart" and "stormcert-sa-cilium-certs" in p["depends_on"], p
-print("   cilium Secrets: 4 writers, last, no shell, held until /pallets/cilium/usr + cilium-certs token")
+print("   cilium Secrets: 4 writers, last, no shell, --only-if-exists /pallets/cilium/usr + cilium-certs token")
 ' || fail "rustkube-apiserver: Cilium's TLS Secrets are not written (#327, #875)"
     [ "$(readlink "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/59-cilium-certs.yaml")" = /pallets/cilium/usr/../../../etc/kubernetes/network/cilium/59-cilium-certs.yaml ] \
         || fail "rustkube-apiserver: 59-cilium-certs.yaml is not a cilium-only manifest (#327)"
