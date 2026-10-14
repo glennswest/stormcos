@@ -135,6 +135,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (absent = no start), and forge's CA is on a node only after a claim boot (/run/stormblock/forge, stormblock#381). Filed
   stormcert#118 (P1: agent keeps forge CA + CRL in tier-0, writes client-ca.crt + an always-present client.crl). Then: the agent
   process in the apiserver config + stormcert.toml, apiserver flags, stage check. #572 --after stormcert#118.
+  **10-14:** RBAC VM PASS 8300945; parked after stormcert#118 (P1, proposed).
 
 ### 2026-10-14 — #584 (P0): 3 power cuts inside boot-ok's 300 s → tries=0, nothing to boot (12.27 pve)
 
@@ -155,6 +156,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Diskless boot (no local drive taken): stormblock initramfs `mounts_from` returns no list without a slab → only root mounted, PID 1
   never up. Filed stormblock#427 (P0, approved); #561 --after it. Then initramfs + reinstall the Dell (master).
+  **10-14:** 12.27 (stormblock#427's fix, blob-e3e43639060524be) passed a full install on the Dell; `shipped`.
 
 ### 2026-10-13 — #559 (P1): control plane as kubelet static pods
 
