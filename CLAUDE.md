@@ -133,7 +133,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Writers moved after stormcert-renew (stormd starts in list order; a depends_on wait holds back later ones), depend on
   apiserver-listening (/usr/bin/sleep applet, ready_probe tcp 6443). flowsdn half = misattribution (storm-003101 = pvetest1 lines in
   pvetest2's journal section; pvetest2 console has none). #559 fix: stormcert.toml fastetcd-readyz → :2381 (client pair absent at
-  stormd start). Checks: #119 renew after every mint, writers after renew + gated. Doing: VM stage, goldens.
+  stormd start). Checks: #119 renew after every mint, writers after renew + gated. **10-14:** VM PASS f61a3a0;
+  golden-rustkube-apiserver-16c18c6f1122; `shipped`; master told.
 
 ### 2026-10-14 — #497 (P1): second-forge engine admin for stormcentral (tls_admin_*)
 
