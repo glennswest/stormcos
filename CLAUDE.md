@@ -128,6 +128,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-14 — #584 (P0): 3 power cuts inside boot-ok's 300 s → tries=0, nothing to boot (12.27 pve)
+
+- Master: (1) loader boots the best pallet at 0 candidates = stormuefi#65 (P0, proposed); (2) boot-ok marks on engine health +
+  apiserver answering (stormd health.d: namespace-default / kubelet pods, healthy|slow), 300 s engine health = fallback. b9bf54e;
+  VM PASS (boot-ok 13 cases, ONLY=stormpump). stormcentral#515 (stage key ignores deploy/node) → recipe note 88e206b;
+  golden-stormpump-ec92e3a5ee7f (also carries #559: pair with the 1b0d074fdf66 control-plane set). `shipped`; master told.
+
 ### 2026-10-14 — #579 (P0): 12.25 fastetcd crash-loop (no etcd peer pair)
 
 - Mine (#327): cilium-secret writers ran /bin/sh; the apiserver golden has none → stormd's start failed, later processes (peer
@@ -164,6 +171,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   ce4c670 test fix). docs/STATIC-PODS.md. Filed rustkube-node#258 (P1: static pods get no mirror pod; the API shows only the tasks)
   and stormcentral#889 (P2: boot-phase apiserver_ready line gone). Doing: VM run tests + stage of the 6 goldens (tmp/559/sc2.log),
   then goldens (stormpump + fastetcd + rustkube-apiserver/-cm/-scheduler + rustkube-node, ship together), master for phase 6.
+  **10-14:** VM PASS ce4c670 (6 goldens staged); goldens *-1b0d074fdf66 (stormcos@d89245f), stormpump superseded by ec92e3a5ee7f (#584);
+  `shipped`; master told. Phase 6 (live, large-DB reboot, power cut) = master. rustkube-node#258 (mirror pods) P1.
 
 ### 2026-10-13 — #556: decided (owner: C, static pods) → #559
 
