@@ -128,6 +128,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-14 — #587 (P0): 12.28 static-pod.sh `mkdir: not found` → no control plane (mine, #559)
+
+- PID 1's root has busybox, no applet links. static-pod.sh: every tool via $bb. Harness: stormpump stage runs static-pod-placer +
+  boot-ok tests with the golden's busybox and a PATH of only the golden's bin dirs (links resolved inside it), fails on
+  "not found"; scripts cmp'd to the golden's copies. Doing: VM ONLY=stormpump, golden, master.
+
 ### 2026-10-14 — #572 (P1): node apiservers accept stormcentral's forge-CA client certificate
 
 - Authorization done now: 99-stormcentral-checks.yaml (ClusterRole = stormcentral's checks list on #76, bound to group

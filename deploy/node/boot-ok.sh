@@ -49,7 +49,8 @@
 # The paths are variables so deploy/test/boot-ok.sh can run it against a
 # stand-in engine.
 
-bb=/usr/bin/busybox
+# busybox by name for every tool: PID 1's root has no applet links (#587).
+bb=${BOOT_OK_BUSYBOX:-/usr/bin/busybox}
 [ -x "$bb" ] || bb=busybox
 CMDLINE="${BOOT_OK_CMDLINE:-/proc/cmdline}"
 ENGINE="${BOOT_OK_ENGINE:-http://127.0.0.1:9090}"

@@ -25,6 +25,12 @@
 # Test hooks: STATIC_POD_PALLETS, STATIC_POD_DIR, STATIC_POD_ONCE=1 (place,
 # then exit without waiting).
 set -u
+# Every tool through busybox by name (#587): PID 1's root has busybox and no
+# applet links, so a bare `mkdir` is "not found" there (12.28), as it was for
+# boot-ok and timesync before. Shell builtins (echo, read, eval, kill, wait,
+# trap, [) need none.
+bb=${STATIC_POD_BUSYBOX:-/usr/bin/busybox}
+[ -x "$bb" ] || bb=busybox
 pallet=${1:?usage: static-pod <pallet> <pod>}
 pod=${2:?usage: static-pod <pallet> <pod>}
 pallets=${STATIC_POD_PALLETS:-/pallets}
@@ -39,7 +45,7 @@ if [ ! -s "$src" ]; then
     say "ERROR: $src is missing: the $pallet image predates static pods (stormcos#559); the release must carry its golden with this stormpump"
     exit 1
 fi
-mkdir -p "$dir" || { say "ERROR: cannot make $dir"; exit 1; }
+$bb mkdir -p "$dir" || { say "ERROR: cannot make $dir"; exit 1; }
 
 script=""
 if [ -f "$defaults" ]; then
@@ -59,24 +65,24 @@ fi
 
 tmp=$dir/.$pod.json.tmp
 if [ -n "$script" ]; then
-    sed "$script" "$src" > "$tmp" || { say "ERROR: cannot write $tmp"; exit 1; }
+    $bb sed "$script" "$src" > "$tmp" || { say "ERROR: cannot write $tmp"; exit 1; }
 else
-    cat "$src" > "$tmp" || { say "ERROR: cannot write $tmp"; exit 1; }
+    $bb cat "$src" > "$tmp" || { say "ERROR: cannot write $tmp"; exit 1; }
 fi
-if grep -q '@@[A-Z0-9_]*@@' "$tmp"; then
-    say "ERROR: $(grep -o '@@[A-Z0-9_]*@@' "$tmp" | sort -u | tr '\n' ' ')left in the manifest: not listed in $defaults"
-    rm -f "$tmp"; exit 1
+if $bb grep -q '@@[A-Z0-9_]*@@' "$tmp"; then
+    say "ERROR: $($bb grep -o '@@[A-Z0-9_]*@@' "$tmp" | $bb sort -u | $bb tr '\n' ' ')left in the manifest: not listed in $defaults"
+    $bb rm -f "$tmp"; exit 1
 fi
 # The kubelet reads .json/.yaml/.yml only, so the temporary name is never a
 # half-written pod; the rename is atomic.
-mv -f "$tmp" "$dst" || { say "ERROR: cannot place $dst"; rm -f "$tmp"; exit 1; }
+$bb mv -f "$tmp" "$dst" || { say "ERROR: cannot place $dst"; $bb rm -f "$tmp"; exit 1; }
 say "placed $dst from $pallet"
 
 [ "${STATIC_POD_ONCE:-}" = 1 ] && exit 0
 
 # Stopped (a role change, a stormpump stop): the pod goes with the task.
-trap 'kill $! 2>/dev/null; rm -f "$dst"; say "removed $dst"; exit 0' TERM INT HUP
+trap 'kill $! 2>/dev/null; $bb rm -f "$dst"; say "removed $dst"; exit 0' TERM INT HUP
 while :; do
-    sleep 3600 &
+    $bb sleep 3600 &
     wait $!
 done

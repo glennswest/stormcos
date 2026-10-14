@@ -8,8 +8,12 @@
 # the script asked for and not only what it printed. busybox as on the node.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-BB=$(command -v busybox || true)
+# BB and SCRIPT_PATH (#587): the stormpump stage runs this with the golden's
+# own busybox and a PATH of only what the golden carries, so a tool the script
+# calls bare, which PID 1's root does not have, is "not found" here too.
+BB=${BB:-$(command -v busybox || true)}
 [ -n "$BB" ] || { echo "SKIP: no busybox on this host"; exit 0; }
+SCRIPT_PATH=${SCRIPT_PATH:-$PATH}
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/boot-ok.XXXXXX")
 trap 'kill $ENGINE_PID 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
@@ -70,13 +74,14 @@ run() {
     : > "$WORK/requests"
     echo "$2" > "$WORK/cmdline"
     set +e
-    OUT=$(BOOT_OK_ONESHOT=1 BOOT_OK_CMDLINE="$WORK/cmdline" BOOT_OK_ENGINE="http://127.0.0.1:$PORT" \
+    OUT=$(PATH="$SCRIPT_PATH" BOOT_OK_BUSYBOX="$BB" BOOT_OK_ONESHOT=1 BOOT_OK_CMDLINE="$WORK/cmdline" BOOT_OK_ENGINE="http://127.0.0.1:$PORT" \
         BOOT_OK_TOKEN="$WORK/token.client" BOOT_OK_RUNDIR="$WORK/run" BOOT_OK_SETTLE="${SETTLE:-2}" BOOT_OK_STEP=1 \
         BOOT_OK_HEALTHD="$WORK/healthd" \
         "$BB" sh deploy/node/boot-ok.sh 2>&1)
     RC=$?
     set -e
     echo "   [$1] rc=$RC: $(tail -1 <<< "$OUT")"
+    ! grep -q 'not found' <<< "$OUT" || fail "$1: a tool the script calls is not there (#587): $(grep 'not found' <<< "$OUT")"
 }
 posts() { grep -c '^POST ' "$WORK/requests" || true; }
 CMD="console=ttyS0 root=/dev/ublkb0 rw stormuefi.pallet=$GUID stormuefi.disk=$DISK"

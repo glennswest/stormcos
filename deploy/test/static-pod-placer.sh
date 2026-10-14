@@ -11,7 +11,13 @@
 # fails with the reason, and stopping the task removes the manifest.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-SH=(sh); command -v busybox >/dev/null && SH=(busybox sh)
+# BB and SCRIPT_PATH (#587): the stormpump stage runs this with the golden's
+# own busybox and a PATH of only what the golden carries; a bare tool PID 1's
+# root lacks is then "not found" here as on the node (12.28: mkdir).
+if [ -n "${BB:-}" ]; then SH=("$BB" sh)
+elif command -v busybox >/dev/null; then BB=$(command -v busybox); SH=("$BB" sh)
+else SH=(sh); fi
+SCRIPT_PATH=${SCRIPT_PATH:-$PATH}
 T=$(mktemp -d "${TMPDIR:-/tmp}/placer.XXXXXX"); trap 'rm -rf "$T"' EXIT
 P=$T/pallets; D=$T/run/kubernetes/manifests
 mkdir -p "$P/fastetcd/etc/kubernetes/static" "$P/old/etc/kubernetes/static" "$P/bad/etc/kubernetes/static"
@@ -22,7 +28,11 @@ J
 echo 'FASTETCD_DATA_DIR=/data/fastetcd' > "$P/fastetcd/etc/kubernetes/static/fastetcd.env"
 cp "$P/fastetcd/etc/kubernetes/static/fastetcd.json" "$P/bad/etc/kubernetes/static/fastetcd.json"
 : > "$P/bad/etc/kubernetes/static/fastetcd.env"
-run() { env STATIC_POD_PALLETS="$P" STATIC_POD_DIR="$D" "$@"; }
+# Every case's output also goes to $T/all, checked for "not found" at the end.
+run() {
+    env PATH="$SCRIPT_PATH" ${BB:+STATIC_POD_BUSYBOX="$BB"} STATIC_POD_PALLETS="$P" STATIC_POD_DIR="$D" "$@" 2>&1 | tee -a "$T/all"
+    return "${PIPESTATUS[0]}"
+}
 fails=0; bad() { echo "   [FAIL] $*"; fails=$((fails + 1)); }
 
 run STATIC_POD_ONCE=1 "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/out" 2>&1 || bad "default: exit $?: $(cat "$T/out")"
@@ -53,7 +63,7 @@ grep -q 'predates static pods' "$T/out" || bad "no reason for the missing manife
 rm -f "$D/fastetcd.json"
 # Not through run(): a backgrounded function is a subshell, and $! would be
 # its pid rather than the task's. env execs sh, so $! is the task.
-env STATIC_POD_PALLETS="$P" STATIC_POD_DIR="$D" "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/task" 2>&1 &
+env PATH="$SCRIPT_PATH" ${BB:+STATIC_POD_BUSYBOX="$BB"} STATIC_POD_PALLETS="$P" STATIC_POD_DIR="$D" "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/task" 2>&1 &
 pid=$!
 for _ in $(seq 50); do [ -f "$D/fastetcd.json" ] && break; sleep 0.1; done
 [ -f "$D/fastetcd.json" ] || bad "the task did not place the manifest"
@@ -62,5 +72,7 @@ kill -TERM "$pid"; wait "$pid" || bad "the task's stop exited $?"
 [ ! -e "$D/fastetcd.json" ] || bad "stopping the task left the manifest"
 grep -q 'removed' "$T/task" || bad "the stop was not said: $(cat "$T/task")"
 
+# Every output, any case: a tool the script calls that is not there (#587).
+if grep -h 'not found' "$T/all" "$T/task" 2>/dev/null; then bad "a tool the script calls is not there (#587)"; fi
 [ "$fails" = 0 ] || { echo "FAIL: static-pod placer ($fails)"; exit 1; }
 echo "PASS: static-pod placer (${SH[*]}): default, env.d, refused value, unlisted placeholder, pre-switch golden, stop removes"

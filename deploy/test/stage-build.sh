@@ -227,6 +227,34 @@ case " $ONLY " in *" stormpump "*)
     ! grep -q 'staticpods\|/etc/kubernetes/manifests' <<< "$kube" || fail "stormpump: the kubelet still binds a manifest dir (#559)"
     [ ! -e "$OUT/stormpump/etc/kubernetes/manifests" ] || fail "stormpump: /etc/kubernetes/manifests is still in the golden (#559)"
     echo "   static pods (#559): 4 tasks place etcd (fastetcd), kube-apiserver, kube-controller-manager, kube-scheduler; stormcert runs stormcert.toml"
+    # The scripts PID 1 runs with `busybox sh` (#587: 12.28's static-pod
+    # called a bare mkdir, "not found" on the node), run by the golden's own
+    # busybox with a PATH of only what the golden carries in its bin dirs. A
+    # link is followed inside the golden, never into this host. The tests
+    # fail on any "not found"; the scripts tested are the golden's copies.
+    GBB="$OUT/stormpump/usr/bin/busybox"
+    [ -x "$GBB" ] || fail "stormpump: no /usr/bin/busybox in the golden"
+    RP=$(mktemp -d "${TMPDIR:-/tmp}/gpath.XXXXXX")
+    for d in usr/bin bin usr/sbin sbin; do
+        [ -d "$OUT/stormpump/$d" ] && [ ! -L "$OUT/stormpump/$d" ] || continue
+        for f in "$OUT/stormpump/$d"/*; do
+            [ -e "$f" ] || [ -L "$f" ] || continue
+            t=$f
+            if [ -L "$f" ]; then
+                l=$(readlink "$f")
+                case "$l" in /*) t="$OUT/stormpump$l" ;; *) t="$(dirname "$f")/$l" ;; esac
+            fi
+            [ -e "$t" ] && [ ! -e "$RP/$(basename "$f")" ] && ln -s "$t" "$RP/$(basename "$f")"
+        done
+    done
+    echo "   PID 1's PATH (#587): $(ls "$RP" | wc -l) program(s): $(ls "$RP" | head -12 | tr '\n' ' ')"
+    for sc in static-pod:static-pod.sh boot-ok:boot-ok.sh; do
+        cmp -s "$OUT/stormpump/usr/libexec/stormcos/${sc%%:*}" "deploy/node/${sc#*:}" \
+            || fail "stormpump: usr/libexec/stormcos/${sc%%:*} is not deploy/node/${sc#*:}"
+    done
+    BB="$GBB" SCRIPT_PATH="$RP" deploy/test/static-pod-placer.sh || fail "static-pod under the golden's own busybox and PATH (#587)"
+    BB="$GBB" SCRIPT_PATH="$RP" deploy/test/boot-ok.sh || fail "boot-ok under the golden's own busybox and PATH (#587)"
+    rm -rf "$RP"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
     # has) is exactly image.toml's [mounts] for that edition (#259 phase 2).
