@@ -128,6 +128,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-14 — HOLD: no new goldens until 12.30's pve result (master-a2)
+
+- 12.30 is composed and installing on pve; stage no new goldens until its result is in. 0f7069d60cef goes in the next wave.
+  Everything pauses Thursday and Friday. Code + sc-build tests are fine meanwhile; `component stage` waits.
+
 ### 2026-10-14 — #557: storage-user may delete what it created
 
 - stormblock#422 (creator review; in engines since 12891c0025b2) landed. 47-storage-rbac.yaml + delete, storage-rbac.sh (no destroy/*),
