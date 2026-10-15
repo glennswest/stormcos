@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-15
+- **feat:** #589 every node keeps its stormbootx boot stick current: the `stormbootx-stick` image member (stormbootx#151) run by host task `65-stormbootx-stick` (`deploy/node/stormbootx-stick.sh`) once the network is up and then daily; `usb_storage`, `uas`, `vfat` and charsets loaded at boot; kernel requirements for them; stormpump ships with the member. Stage checks: the wrapper under the golden's busybox and PATH, every modules-load name a module or built in.
 - **perf:** #596 the control plane's static pods probe startup every 1 s × 600 (was 10 s × 60; the same 10-minute ceiling) and readiness every 2 s: on 12.30 every probe passed one full period (~10 s) after its component was answering.
 
 ### 2026-10-14

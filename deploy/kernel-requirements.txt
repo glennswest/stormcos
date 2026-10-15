@@ -39,3 +39,11 @@ CONFIG_NFS_V4              y|m  NFSv4 client, with 4.1 (sessions): what nextnfs 
 CONFIG_SUNRPC              y|m  the RPC transport under NFS
 CONFIG_NET_HANDSHAKE       y    the TLS handshake upcall to tlshd (xprtsec=tls)
 CONFIG_TLS                 y|m  kernel TLS records for RPC-over-TLS
+
+# The node updates its own stormbootx stick (#589, stormbootx#151): a USB
+# stick, its vfat ESP mounted with the default codepage and charset, and the
+# EFI variables stormbootx keeps its serial floor in.
+CONFIG_USB_STORAGE         y|m  a USB mass-storage stick
+CONFIG_VFAT_FS             y|m  the stick's ESP
+CONFIG_NLS_CODEPAGE_437    y|m  vfat's default codepage
+CONFIG_EFIVAR_FS           y|m  StormBootMinSerial, read by stormbootx-stick

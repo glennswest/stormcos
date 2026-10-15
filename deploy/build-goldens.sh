@@ -2075,6 +2075,18 @@ vfio_iommu_type1
 nfs
 nfsv4
 tls
+# The node's own boot stick (#589, stormbootx-stick): USB mass storage, so a
+# stick is a disk at all, and vfat with its default codepage, so its ESP can
+# be mounted (no modprobe here for the kernel to ask for them on mount). The
+# charsets cover CONFIG_FAT_DEFAULT_IOCHARSET whichever it is; a built-in one
+# counts as loaded.
+usb_storage
+uas
+vfat
+nls_cp437
+nls_ascii
+nls_iso8859_1
+nls_utf8
 MODULES
 
 # Mount points and hostPath targets the node is expected to already have.
@@ -2190,8 +2202,20 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/static-pod.sh" "$MNT/usr/lib
 # And so it ships with goldens that carry the manifests: stormcentral reads
 # this line from the build log and compose refuses a release that splits them
 # (stormcentral#668). The first goldens with them: stormcos@d89245f. And with
-# a passt golden, whose /p/passt this golden's mount list requires (#565).
-echo "@@SHIPS_WITH stormpump fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a"
+# a passt golden, whose /p/passt this golden's mount list requires (#565),
+# and a stormbootx-stick one (/p/stormbootx-stick, #589).
+echo "@@SHIPS_WITH stormpump fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196"
+# The node keeps its stormbootx boot stick current (#589, owner 2026-10-14):
+# a host task from the stormbootx-stick image member, once the network is up
+# and then daily. deploy/node/stormbootx-stick.sh says what it does and why;
+# the tool and its rules are stormbootx's (stormbootx#151).
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/stormbootx-stick.sh" "$MNT/usr/libexec/stormcos/stormbootx-stick"
+cat > "$MNT/etc/stormpump/boot.d/65-stormbootx-stick" << 'UNIT'
+spec    stormbootx-stick
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/stormbootx-stick
+start   stormbootx-stick
+UNIT
 cat > "$MNT/etc/stormpump/boot.d/60-stormraid" << 'UNIT'
 spec    stormraid
   domain    task

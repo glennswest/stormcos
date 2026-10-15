@@ -171,6 +171,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - stormbootx's self-update is a signed file manifest (Ed25519 keys compiled in, verdict: never backwards, failed serials,
   update=off; *.new/*.prev + trial; local.conf kept): the Linux updater must share that code → filed stormbootx#151 (P1, proposed).
   #589 --after it; then image member + boot.d task (host /dev, /sys ro, vfat) at boot + daily, health.d status, stage check, docs.
+  **10-15:** stormbootx#151 done (v0.29.0, golden-stormbootx-stick-6c4b7eb7a196, kind tree). Doing: member + 65-stormbootx-stick host task
+  (wrapper: default route then daily), modules usb_storage/uas/vfat/nls, kernel reqs, SHIPS_WITH, stage checks; VM test; stage stormpump.
+  status stays /run/stormbootx-stick/status.json (no health.d shape for a task yet).
 
 ### 2026-10-14 — #582: Cilium Secret writers before the apiserver listens
 

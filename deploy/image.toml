@@ -236,6 +236,9 @@ members = [
   # passt, for a VM whose NIC is pod:passt (#565, stormvm#7): Fedora's build and
   # its libc closure, started through the pallet's own loader like qemu.
   { name = "passt", role = "service", kind = "raw", file = "build/goldens/passt.img" },
+  # stormbootx-stick (#589, stormbootx#151): the node updates its own boot
+  # stick from stormcentral's signed release; a host task runs it.
+  { name = "stormbootx-stick", role = "service", kind = "raw", file = "build/goldens/stormbootx-stick.img" },
   { name = "cadvisor", role = "service", kind = "raw", file = "build/goldens/cadvisor.img" },
   { name = "cadvisor-logs", role = "logs", kind = "raw", file = "build/goldens/cadvisor-logs.img" },
   # stormlb — the router: the L7 Host-header demux over HTTPRoutes that
@@ -698,6 +701,10 @@ tier = "hot"
   from = "pallet:system1/passt"
 
   [[slab.golden]]
+  name = "stormbootx-stick"
+  from = "pallet:system1/stormbootx-stick"
+
+  [[slab.golden]]
   name = "cadvisor-logs"
   from = "pallet:system1/cadvisor-logs"
 
@@ -905,6 +912,7 @@ list = [
   "cloud-hypervisor:/p/cloud-hypervisor",
   "qemu:/p/qemu",
   "passt:/p/passt",
+  "stormbootx-stick:/p/stormbootx-stick",
   "vmimages:/p/vmimages",
   "vmimages-data:/d/vmimages",
   "vmimages-logs:/l/vmimages",

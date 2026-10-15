@@ -547,6 +547,31 @@ golden's `/etc/resolv.conf` unwritable on a read-only root. stormcos_qa's `root`
 `/dev/ublkb*`, read-only" (stormcos_qa#60). A writer the static check misses
 shows up on a node as EROFS, and stormcos_qa's checks fail on it.
 
+## The boot stick keeps itself current (#589)
+
+A machine that boots stormbootx from a USB stick (the X9 blades) has the stick
+updated by the running node, with nobody touching it. A stick's own
+self-update can't help when its updater is the broken part (stormbootx#148:
+no stick at v0.26 or older ever updated), but such a stick still boots the
+node into stormcos. So every node runs **stormbootx-stick** (stormbootx#151,
+the image member at `/pallets/stormbootx-stick`), as the host task
+`65-stormbootx-stick` (`deploy/node/stormbootx-stick.sh`): once the node has a
+default route, then daily.
+
+The tool shares the self-update's code and keys:
+- it finds the stick: a removable or USB disk whose ESP holds stormbootx, never
+  one that holds a slab, is mounted or is held, and neither of two sticks;
+- it fetches stormcentral's signed release and verifies the Ed25519 signature
+  before reading anything else;
+- it applies the medium's own rules: never backwards, a serial that failed its
+  trial is refused, `update = off` is left alone, `local.conf` is kept, and the
+  new set boots on trial.
+
+Its outcome is in `/run/stormbootx-stick/status.json` (`updated`, `current`,
+`declined`, `off`, `no-stick`, `refused`, `error`). PID 1 loads `usb_storage`,
+`uas`, `vfat` and its charsets at boot, so a stick is a disk and its ESP
+mounts. A node with no stick finds none and checks again the next day.
+
 ## Still open
 
 - **Signature verification.** Members are digest-checked against a manifest;

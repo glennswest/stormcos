@@ -255,6 +255,18 @@ case " $ONLY " in *" stormpump "*)
     done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/static-pod-placer.sh || fail "static-pod under the golden's own busybox and PATH (#587)"
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/boot-ok.sh || fail "boot-ok under the golden's own busybox and PATH (#587)"
+    # The node keeps its boot stick current (#589): the task, the script as the
+    # golden carries it, run the same way, and the modules a stick needs.
+    cmp -s "$OUT/stormpump/usr/libexec/stormcos/stormbootx-stick" deploy/node/stormbootx-stick.sh \
+        || fail "stormpump: usr/libexec/stormcos/stormbootx-stick is not deploy/node/stormbootx-stick.sh (#589)"
+    su=$(golden_cat stormpump ./etc/stormpump/boot.d/65-stormbootx-stick)
+    for want in "spec    stormbootx-stick" "  domain    task" "  argv      /usr/bin/busybox sh /usr/libexec/stormcos/stormbootx-stick" "start   stormbootx-stick"; do
+        grep -qxF "$want" <<< "$su" || fail "stormpump: 65-stormbootx-stick lacks '$want' (#589)"
+    done
+    for m in usb_storage uas vfat nls_cp437; do
+        golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx "$m" || fail "stormpump: $m not loaded at boot (#589)"
+    done
+    BB="$GBB" SCRIPT_PATH="$RP" deploy/test/stormbootx-stick.sh || fail "stormbootx-stick under the golden's own busybox and PATH (#589)"
     rm -rf "$RP"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
@@ -616,6 +628,20 @@ case " $ONLY " in *" kernel-rpms "*)
     rm -rf "$_kd"
     echo "   kernel-rpms: $nvr, $(ls "$K/$nvr/kernel" | wc -l) kernel + $(ls "$K/$nvr/firmware" | wc -l) firmware RPMs, all signed; $(sed -n 2p "$K/$nvr/SOURCE")"
     if [ -n "${KRPMS_KEEP:-}" ]; then rm -rf "$KRPMS_KEEP"; mkdir -p "$KRPMS_KEEP"; cp -a "$K/." "$KRPMS_KEEP/"; fi
+    ;;
+esac
+case " $ONLY " in *" modules "*" stormpump "*|*" stormpump "*" modules "*)
+    # Every name stormpump loads at boot is a module the release's kernel has,
+    # or built in (#589): an unknown one is a console line on every boot.
+    kv=$(cd "$OUT/modules/lib/modules" 2>/dev/null && ls | head -1)
+    md="$OUT/modules/lib/modules/$kv"
+    miss=$(golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -v '^#' | grep . | while read -r m; do
+        n=$(echo "$m" | tr '-' '_')
+        grep -qE "/$(echo "$n" | sed 's/_/[_-]/g')\.ko(\.xz|\.zst)?:" "$md/modules.dep" \
+            || grep -qE "/$(echo "$n" | sed 's/_/[_-]/g')\.ko$" "$md/modules.builtin" || echo "$m"
+    done)
+    [ -z "$miss" ] || fail "modules-load.d names modules the kernel neither has nor builds in: $miss (#589)"
+    echo "   modules-load.d: every name a module or built in for $kv"
     ;;
 esac
 case " $ONLY " in *" modules "*)
