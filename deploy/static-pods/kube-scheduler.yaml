@@ -23,15 +23,15 @@ spec:
         - { name: stormcert, mountPath: /data/stormcert, readOnly: true }
       startupProbe:
         httpGet: { host: 127.0.0.1, port: 10259, path: /healthz, scheme: HTTPS }
-        periodSeconds: 10
-        failureThreshold: 60
+        periodSeconds: 1
+        failureThreshold: 600
       livenessProbe:
         httpGet: { host: 127.0.0.1, port: 10259, path: /healthz, scheme: HTTPS }
         periodSeconds: 10
         failureThreshold: 3
       readinessProbe:
         httpGet: { host: 127.0.0.1, port: 10259, path: /healthz, scheme: HTTPS }
-        periodSeconds: 10
+        periodSeconds: 2
         failureThreshold: 3
   volumes:
     - { name: stormcert, hostPath: { path: /data/stormcert, type: Directory } }

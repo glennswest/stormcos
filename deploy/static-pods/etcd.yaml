@@ -11,8 +11,11 @@
 # `fastetcd-<node>`.
 #
 # - startupProbe: a large database opens before anything else is judged
-#   (#186: a 287 MB store was killed 20 s in by a liveness probe). 60 × 10 s =
-#   10 minutes; liveness and readiness are held until it passes.
+#   (#186: a 287 MB store was killed 20 s in by a liveness probe). Every second,
+#   600 times: still 10 minutes, but seen within a second of answering. It was
+#   every 10 s, and every boot waited out one period after the store was up
+#   (12.30, #596: probes passed ~10 s after each container started).
+#   Liveness and readiness are held until it passes; readiness every 2 s.
 # - liveness /livez and readiness /readyz on the plain metrics port :2381
 #   (fastetcd#133): the client port is mutual TLS, which a kubelet probe does
 #   not present.
@@ -44,15 +47,15 @@ spec:
         - { name: stormcert, mountPath: /etc/stormcert, readOnly: true }
       startupProbe:
         httpGet: { host: 127.0.0.1, port: 2381, path: /livez }
-        periodSeconds: 10
-        failureThreshold: 60
+        periodSeconds: 1
+        failureThreshold: 600
       livenessProbe:
         httpGet: { host: 127.0.0.1, port: 2381, path: /livez }
         periodSeconds: 10
         failureThreshold: 3
       readinessProbe:
         httpGet: { host: 127.0.0.1, port: 2381, path: /readyz }
-        periodSeconds: 5
+        periodSeconds: 2
         failureThreshold: 3
   volumes:
     # The host directories the old boot.d unit bound: fastetcd's data volume

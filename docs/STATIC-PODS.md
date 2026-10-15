@@ -57,13 +57,16 @@ Named as kubeadm names them. A static pod's mirror is `<pod>-<node>`, and PID
 
 | pod | image | probes |
 |---|---|---|
-| `etcd` (fastetcd) | `/pallets/fastetcd` | startup `:2381/livez` 60 × 10 s, liveness `:2381/livez`, readiness `:2381/readyz` |
-| `kube-apiserver` | `/pallets/rustkube-apiserver` | HTTPS `:6443/healthz` (startup 10 min, liveness, readiness) |
+| `etcd` (fastetcd) | `/pallets/fastetcd` | startup `:2381/livez` every 1 s × 600 (10 min), liveness `:2381/livez` every 10 s, readiness `:2381/readyz` every 2 s |
+| `kube-apiserver` | `/pallets/rustkube-apiserver` | HTTPS `:6443/healthz` (startup every 1 s up to 10 min, liveness every 10 s, readiness every 2 s) |
 | `kube-controller-manager` | `/pallets/rustkube-controller-manager` | HTTPS `:10257/healthz` |
 | `kube-scheduler` | `/pallets/rustkube-scheduler` | HTTPS `:10259/healthz` |
 
 The startup probe holds liveness and readiness until a large store has opened
-(#186: a 287 MB store was killed 20 s in). Every hostPath is `type:
+(#186: a 287 MB store was killed 20 s in). It probes every second, 600 times:
+the same 10-minute ceiling, but a component is seen within a second of
+answering. Every 10 s cost each boot one period after the component was up
+(12.30, #596). Every hostPath is `type:
 Directory`, nothing is created on the read-only root (#470), and every probe
 is on loopback. Nothing waits on anything else: an apiserver that starts
 before fastetcd answers exits and is restarted.

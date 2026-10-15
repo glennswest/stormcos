@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-15
+- **perf:** #596 the control plane's static pods probe startup every 1 s × 600 (was 10 s × 60; the same 10-minute ceiling) and readiness every 2 s: on 12.30 every probe passed one full period (~10 s) after its component was answering.
+
 ### 2026-10-14
 - **feat:** #557 `storage-user` gets `delete` (owner 2026-10-13: a storage-user may remove what it created): the engine reviews a delete as `delete` only on objects the caller created and as `destroy` otherwise (stormblock#422, in every engine since golden-stormblock-12891c0025b2). storage-rbac.sh: delete allowed, destroy and wildcards refused.
 - **fix:** #565 passt.avx2 carried beside passt; the stormpump recipe's `@@SHIPS_WITH` names passt (its mount list requires /p/passt). cmdline-fits counts static pods' hostPaths as registered (it failed since #559) and keeps the three unused control-plane logs volumes for pre-#559 stormpumps until #592. Goldens: passt-9e2de31d398a, stormpump-0f778f244857.
