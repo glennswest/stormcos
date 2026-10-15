@@ -21,7 +21,7 @@ stormblock and the console:
 - **Two roles ship in the release** (`deploy/manifests/47-storage-rbac.yaml`):
   - `storage-admin`: every verb on `storage.storm.io`;
   - `storage-viewer`: get, list and watch on it.
-  - `storage-user` (#241): get, list, watch, create and update, no delete: what a caller on another node needs on an engine (read, create, clone, attach) with its own ServiceAccount bearer, which that engine reviews (stormblock#382). No engine token is shared across nodes (owner, 2026-10-09). vmimages' ServiceAccount holds it.
+  - `storage-user` (#241, #557): get, list, watch, create, update and delete, no destroy: what a caller on another node needs on an engine (read, create, clone, attach, and remove what it created) with its own ServiceAccount bearer, which that engine reviews (stormblock#382). The engine reviews a delete as `delete` only on an object whose recorded creator is the caller, and as `destroy` (storage-admin only) on anything else, objects from before stormblock#422 included. No engine token is shared across nodes (owner, 2026-10-09). vmimages' ServiceAccount holds it.
   - Neither aggregates into admin, edit or view, so a namespace admin is not a
     storage admin. Grant them by name with a ClusterRoleBinding.
 - **Every storage kind lives in `storage.storm.io`:** drives and drive

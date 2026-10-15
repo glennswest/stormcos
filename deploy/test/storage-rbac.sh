@@ -40,8 +40,11 @@ else:
     bad(f"storage-viewer rules: {v}")
 
 u = rules("storage-user")
-if u == [{"apiGroups": ["storage.storm.io"], "resources": ["*"], "verbs": ["get", "list", "watch", "create", "update"]}]:
-    ok("storage-user: read, create, update on storage.storm.io; no delete (#241: destructive verbs are reviewed as one it lacks, stormblock#382)")
+# delete, for what it created (#557; the engine reviews anyone else's object
+# as destroy, stormblock#422), and never destroy or a wildcard.
+if u == [{"apiGroups": ["storage.storm.io"], "resources": ["*"], "verbs": ["get", "list", "watch", "create", "update", "delete"]}] \
+        and not any(v in ("destroy", "*") for r in u for v in r["verbs"]):
+    ok("storage-user: read, create, update, delete on storage.storm.io; no destroy (#557: delete only of what it created, stormblock#422)")
 else:
     bad(f"storage-user rules: {u}")
 

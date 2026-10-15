@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-14
+- **feat:** #557 `storage-user` gets `delete` (owner 2026-10-13: a storage-user may remove what it created): the engine reviews a delete as `delete` only on objects the caller created and as `destroy` otherwise (stormblock#422, in every engine since golden-stormblock-12891c0025b2). storage-rbac.sh: delete allowed, destroy and wildcards refused.
 - **fix:** #565 passt.avx2 carried beside passt; the stormpump recipe's `@@SHIPS_WITH` names passt (its mount list requires /p/passt). cmdline-fits counts static pods' hostPaths as registered (it failed since #559) and keeps the three unused control-plane logs volumes for pre-#559 stormpumps until #592. Goldens: passt-9e2de31d398a, stormpump-0f778f244857.
 - **feat:** #565 a `passt` image member at /pallets/passt (usr/bin/passt, its libc closure and loader in lib64), Fedora's build traced to signed packages like qemu (`qemu-provenance.sh` with `PROV_MEMBER=passt`), for stormvm's `pod:passt` helper; stage check runs it through its own loader.
 - **docs:** #518 decided (owner): must-gather is its own component, glennswest/stormgather; docs/SYSTEM-DATA.md says how debug data leaves a node (PID 1 seals a crash at the next boot, must-gather collects and may delete after, the forge collects at a site, the customer submits the bundle).
