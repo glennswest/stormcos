@@ -2019,7 +2019,9 @@ xt_socket
 nf_tables
 nft_compat
 nft_chain_nat
-nfnetlink
+# No `nfnetlink` (#589's check): it is nf_tables' own dependency when it is a
+# module, loaded with it, and nothing to load when it is built in. Named here it
+# printed "kernel module nfnetlink is not in modules.dep" on every boot.
 
 ip_tables
 ip6_tables
