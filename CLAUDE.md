@@ -174,6 +174,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   **10-15:** stormbootx#151 done (v0.29.0, golden-stormbootx-stick-6c4b7eb7a196, kind tree). Doing: member + 65-stormbootx-stick host task
   (wrapper: default route then daily), modules usb_storage/uas/vfat/nls, kernel reqs, SHIPS_WITH, stage checks; VM test; stage stormpump.
   status stays /run/stormbootx-stick/status.json (no health.d shape for a task yet).
+  **10-15:** VM PASS 7818cfa (wrapper under golden busybox, modules-load check; dropped nfnetlink); golden-stormpump-9dc45d154cfb; `shipped`.
 
 ### 2026-10-14 — #582: Cilium Secret writers before the apiserver listens
 
