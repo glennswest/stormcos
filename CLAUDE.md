@@ -128,7 +128,15 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
-### 2026-10-14 — HOLD: no new goldens until 12.30's pve result (master-a2)
+### 2026-10-15 — #596 (P1): 12.30 reboot timing regressions vs 12.27
+
+- Kubelet log (stormd /api/v1/logs/kubelet :9085): static pods' startup probes passed one full 10 s period after start; kubelet spends
+  3 s before the engine client + 1.1 s volumes before static pods. Fixed: probes startup 1 s × 600, readiness 2 s (d9d1c39, b7bd21e
+  recipe note for #515); goldens fastetcd/rustkube-{apiserver,cm,scheduler}-efab8dc99241. Filed rustkube-node#262 (P1), stormcentral#912
+  (P2, firmware = pve before stormbootx; #65 fallback not used), stormd#67 (P2, #582 gate restarts every 61 s: sleep capped at 60 s).
+  #596 --after rkn#262; re-measure on a release (flowsdn node +6.3 s unexplained).
+
+### 2026-10-14 — HOLD (lifted 10-15: 12.30 passed on pve): no new goldens until 12.30's pve result (master-a2)
 
 - 12.30 is composed and installing on pve; stage no new goldens until its result is in. 0f7069d60cef goes in the next wave.
   Everything pauses Thursday and Friday. Code + sc-build tests are fine meanwhile; `component stage` waits.
