@@ -630,7 +630,7 @@ case " $ONLY " in *" kernel-rpms "*)
     if [ -n "${KRPMS_KEEP:-}" ]; then rm -rf "$KRPMS_KEEP"; mkdir -p "$KRPMS_KEEP"; cp -a "$K/." "$KRPMS_KEEP/"; fi
     ;;
 esac
-case " $ONLY " in *" modules "*" stormpump "*|*" stormpump "*" modules "*)
+if [[ " $ONLY " == *" modules "* && " $ONLY " == *" stormpump "* ]]; then
     # Every name stormpump loads at boot is a module the release's kernel has,
     # or built in (#589): an unknown one is a console line on every boot.
     kv=$(cd "$OUT/modules/lib/modules" 2>/dev/null && ls | head -1)
@@ -642,8 +642,7 @@ case " $ONLY " in *" modules "*" stormpump "*|*" stormpump "*" modules "*)
     done)
     [ -z "$miss" ] || fail "modules-load.d names modules the kernel neither has nor builds in: $miss (#589)"
     echo "   modules-load.d: every name a module or built in for $kv"
-    ;;
-esac
+fi
 case " $ONLY " in *" modules "*)
     # The kernel's modules (#199): depmod's tables, and the drivers the fleet
     # needs by name, e.g. the ConnectX-3's mlx4_en (#211).
