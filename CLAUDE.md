@@ -111,6 +111,15 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-17 — #548: services wait for their stormcert files on first boot
+
+- stormcentral#798 done (ace725a, today 20:24Z): registry `wait_for_files` → the service golden's stormd process; stormcluster
+  (token) and stormdrive (CA + token) set by it, goldens not rebuilt yet (still failing on today's 14:29 pve consoles; vmimages too).
+  Doing: `component edit` wait_for_files = what each reads from tier-0 (ca.crt, own token, own serving .crt — stormcert writes the
+  .key first): stormdrive +stormdrive.crt, vmimages ca+vmimages.crt, stormlb ca, stormstorage ca+token, stormupdate ca+token. Not the
+  console (the log reader must start even if stormcert fails; its line is the engine token). stormd waits for ever, so only files the
+  apiserver golden mints on every node. Goldens after master-a2's pause (Sat 10-18); verify each golden's stormd config, then `shipped`.
+
 ### 2026-10-17 — #36 (P3): PVC blanks on the node's drive — the medium check
 
 - Blockers closed (rustkube-node#209 10-08, stormcentral#438 10-11, #537 10-17); no medium run since 10-08. Dell off (:6443 down,
