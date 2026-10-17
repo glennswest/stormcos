@@ -255,6 +255,15 @@ case " $ONLY " in *" stormpump "*)
     done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/static-pod-placer.sh || fail "static-pod under the golden's own busybox and PATH (#587)"
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/boot-ok.sh || fail "boot-ok under the golden's own busybox and PATH (#587)"
+    # install-config's pull secret reaches the registry, and nothing else of
+    # /state/config does (#256): its own directory, read-only, and the env.
+    allu=$(cat "$OUT"/stormpump/etc/stormpump/boot.d/*)
+    ru=$(awk '$1 == "spec" && $2 == "registry" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$allu")
+    grep -qx 'volume  regauth /state/config/registry' <<< "$allu" \
+        && grep -qx '  mount     regauth /etc/registry ro' <<< "$ru" \
+        && grep -qx '  env       SBREGISTRY_UPSTREAM_AUTH_FILE=/etc/registry/pull-secret.json' <<< "$ru" \
+        || fail "registry: install-config's pull secret is not bound read-only from /state/config/registry (#256)"
+    ! grep -qE '^  mount     nodestate' <<< "$ru" || fail "registry: binds all of /state, the apiserver's admin token with it (#256)"
     # The node keeps its boot stick current (#589): the task, the script as the
     # golden carries it, run the same way, and the modules a stick needs.
     cmp -s "$OUT/stormpump/usr/libexec/stormcos/stormbootx-stick" deploy/node/stormbootx-stick.sh \

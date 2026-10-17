@@ -2472,6 +2472,7 @@ cat > "$MNT/etc/stormpump/boot.d/10-registry" << 'UNIT'
 # loopback reaches it.
 volume  reg     /pallets/registry
 volume  regdata /data/registry
+volume  regauth /state/config/registry
 spec    registry
   domain    container
   root      reg
@@ -2493,6 +2494,15 @@ spec    registry
   mount     sbrun /run/stormblock ro
   env       SBREGISTRY_STORMBLOCK_TOKEN_PATH=/run/stormblock/engine/api_token
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
+  # install-config's pull secret for upstream pulls (#256, stormblock-registry#67):
+  # PID 1 writes it as /state/config/registry/pull-secret.json, alone in a
+  # directory it makes every boot (stormpump#98), so this binds that directory
+  # and nothing else of /state/config (the apiserver's admin token is there).
+  # sbregistry reads the file at every pull; absent, pulls are anonymous.
+  # At /etc/registry: an empty directory every registry golden already has, so
+  # no golden needs a new mount point and this stormpump pairs with any.
+  mount     regauth /etc/registry ro
+  env       SBREGISTRY_UPSTREAM_AUTH_FILE=/etc/registry/pull-secret.json
   # The size ladder the image actually cuts.
   #
   # sbregistry defaults to 1M,64M,256M,1G,5G,10G and reports every size it

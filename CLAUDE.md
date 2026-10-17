@@ -135,6 +135,13 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-17 — #256 (P1): install-config's files into the units — registry half
+
+- Registry: volume regauth /state/config/registry (stormpump#98 makes it every boot), mount at /etc/registry ro (exists empty in every
+  registry golden: no pairing), SBREGISTRY_UPSTREAM_AUTH_FILE; stage check. stormimds: needs /state/config/ssh made every boot →
+  stormpump#165 (P2). Console: install_token_file turns :9094 auth on → after stormcentral#807 (#200's no-blind-window rule).
+  Golden stages paused by master-a2 until Saturday 10-18 morning: VM test now, stage stormpump after.
+
 ### 2026-10-15 — #596 (P1): 12.30 reboot timing regressions vs 12.27
 
 - Kubelet log (stormd /api/v1/logs/kubelet :9085): static pods' startup probes passed one full 10 s period after start; kubelet spends

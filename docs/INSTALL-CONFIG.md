@@ -16,7 +16,9 @@ so the file never forms a cluster. **Owner, 2026-10-02:** it is written by
 | Apply it on first boot | stormpump | writes `/state/config/ssh/authorized_keys`, `pull-secret.json` (0600), `token-auth.csv` (0600), `install-node.toml` (hostname, static address), once per file, recorded in `install-config.applied` | stormpump#78 **done** (`golden-stormpump-3ddaf59e1c31`) |
 | The units see those files | stormcos | fedora and the apiserver mount `/state` read-only; sshd reads `/state/config/ssh/authorized_keys` beside the baked keys | done (#256) |
 | `apiToken` as an admin bearer | rustkube (apiserver) | `--token-auth-file /state/config/token-auth.csv`; `sc` and the console log in with it | rustkube#188 **done**; the apiserver image passes the flag (#256) |
-| `pullSecret` for upstream pulls | stormblock-registry | reads the docker config.json | stormblock-registry#67 **done**; the registry unit gets the file once stormpump writes it in its own directory (stormpump#98, #256) |
+| `pullSecret` for upstream pulls | stormblock-registry | reads the docker config.json | stormblock-registry#67 **done**; the registry unit binds `/state/config/registry/` (stormpump#98) read-only at `/etc/registry`, `SBREGISTRY_UPSTREAM_AUTH_FILE=/etc/registry/pull-secret.json`, and nothing else of `/state/config` (#256) |
+| `sshKey` as VMs' default key | stormimds | `server.default_authorized_keys` (stormimds#14) | waits on stormpump#165: `/state/config/ssh/` made every boot, so stormimds binds just that (#256) |
+| `apiToken` as a console sign-in | stormconsole | `[api] install_token_file`, from `/state/config/console/admin.token` (stormpump#142, its own directory) | stormconsole#66 **done**; wiring it turns :9094's authentication on, so it waits on stormcentral's own credential (stormcentral#807) like #200 |
 | `sshKey` as the VM default | stormimds | | stormimds#14 **done** |
 | `options` → `Option` resources enabled once | stormpump writes `/state/config/options`, stormoptions seeds from it (docs/OPTIONS.md) | stormpump#101, stormcos-options#9 | open |
 | Forge role, network type | storminstall#7 (**done**), #187; #245 | read from the same file | open |

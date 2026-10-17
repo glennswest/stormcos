@@ -6,6 +6,9 @@
 - **docs:** consistency pass #4 (#65): 483 docs in 58 repos since 10-09 checked against the other components' code; 31 issues filed and prioritised, 3 comments; ours are #598 (RaidSet CRD lacks `spec.pi`) and #599 (docs).
 - **docs:** refreshed from the code since 10-09: BOOT.md's boot.d table (sshd and ssh-keys units, console-tty1–4, static-pod tasks, 60-stormraid, 65-stormbootx-stick) and the `stormcos.console=shell` gate; SECURITY.md's :22 row; README status.
 
+### 2026-10-17
+- **feat:** #256 the registry gets install-config's pull secret: binds `/state/config/registry/` read-only at `/etc/registry` (an empty directory every registry image has, so no pairing) with `SBREGISTRY_UPSTREAM_AUTH_FILE`; nothing else of `/state/config`. stormimds' default keys wait on stormpump#165 (`ssh/` made every boot); the console's install-token sign-in waits on stormcentral#807 (it turns :9094's authentication on, #200).
+
 ### 2026-10-15
 - **fix:** #589's new check (every modules-load name is a module or built in) found `nfnetlink`, which printed "kernel module nfnetlink is not in modules.dep" on every boot: removed (nf_tables loads it as a dependency, or it is built in).
 - **feat:** #589 every node keeps its stormbootx boot stick current: the `stormbootx-stick` image member (stormbootx#151) run by host task `65-stormbootx-stick` (`deploy/node/stormbootx-stick.sh`) once the network is up and then daily; `usb_storage`, `uas`, `vfat` and charsets loaded at boot; kernel requirements for them; stormpump ships with the member. Stage checks: the wrapper under the golden's busybox and PATH, every modules-load name a module or built in.
