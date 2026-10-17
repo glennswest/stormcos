@@ -1179,6 +1179,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   machines get a pool); #215 --after them; live = a LoadBalancer Service gets an address and answers ARP.
   **10-07:** stage PASS; golden-rustkube-apiserver-2937b32bfb36 (#306); filed storminstall#15, stormpump#100, stormcentral#498
   (P1, proposed); #215 --after all three.
+  **10-17:** all three closed; address verified live by stormcentral#498 (server1 12.21, 17.4 s); pool on pvetest1 seen. ARP off the node
+  not seen (pvetest1 reinstalled under me, Dell off; test Service removed) → stormcentral#922 (P2, install check fetches it); #215 --after it.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #170 (P1): snapshot CRDs
 
