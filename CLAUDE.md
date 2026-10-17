@@ -111,6 +111,12 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-17 — #36 (P3): PVC blanks on the node's drive — the medium check
+
+- Blockers closed (rustkube-node#209 10-08, stormcentral#438 10-11, #537 10-17); no medium run since 10-08. Dell off (:6443 down,
+  power = master), so rustkube-node medium on pvetest1 (12.32), tmp/36/run.log. Close on a pass (classes the image doesn't ship
+  minted on the node's engine, bound, reclaimed); a failure → file on its owner, #36 --after it.
+
 ### 2026-10-17 — #604 (P1): per-node stormupdate update-token at install (stormcentral#710)
 
 - Path (as #256): forge per-host install-config, /init writes it on every install claim (stormblock#459); field
