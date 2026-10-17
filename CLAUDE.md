@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-17 — #603 (P0): publish gate "commit … is not a full git sha" on 4 pinned images
+
+- Not ours: the value is the image digest. stormcentral's pinned import records source `pin:digest`; `pin` is no source kind in the
+  gate's ops/config.toml, so it gets the git-sha check. pinned-images.txt had full commits at f77591d (the import) and image-pins.sh
+  refuses short ones since b9cca33. Filed stormcentral-compliance-operations#151 (P0, rec. `pin` as upstream kind); #603 --after it.
+  Close when gate.py golden passes the 4 fstemplate-img templates.
+
 ### 2026-10-17 — consistency pass #4 (#65)
 
 - 483 docs / 58 repos changed since 10-09 (nana-* excluded), 9 read-only audits (brief + slices + results in tmp/c65d,
