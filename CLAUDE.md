@@ -111,6 +111,15 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-17 — #604 (P1): per-node stormupdate update-token at install (stormcentral#710)
+
+- Path (as #256): forge per-host install-config, /init writes it on every install claim (stormblock#459); field
+  stormupdate.updateToken (storminstall#21); stormpump writes /state/config/stormupdate/update-token, dir made every boot,
+  replaced by each install (stormpump#168, --after storminstall#21). All P1, proposed. stormupdate reads update_token_file per call.
+  stormcos after stormpump#168: 40-services stormupdate `volume stucfg /state/config/stormupdate` + `mount stucfg
+  /etc/stormupdate/install ro`; registry `component edit stormupdate` [api] update_token_file = /etc/stormupdate/install/update-token;
+  stage check; INSTALL-CONFIG.md (rows done). Live: fresh test install, token = stormcentral's, testhost update past "update requested".
+
 ### 2026-10-17 — #603 (P0): publish gate "commit … is not a full git sha" on 4 pinned images
 
 - Not ours: the value is the image digest. stormcentral's pinned import records source `pin:digest`; `pin` is no source kind in the
