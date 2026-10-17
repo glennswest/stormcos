@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-17
+- **docs:** consistency pass #4 (#65): 483 docs in 58 repos since 10-09 checked against the other components' code; 31 issues filed and prioritised, 3 comments; ours are #598 (RaidSet CRD lacks `spec.pi`) and #599 (docs).
 - **docs:** refreshed from the code since 10-09: BOOT.md's boot.d table (sshd and ssh-keys units, console-tty1–4, static-pod tasks, 60-stormraid, 65-stormbootx-stick) and the `stormcos.console=shell` gate; SECURITY.md's :22 row; README status.
 
 ### 2026-10-15

@@ -115,6 +115,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - 483 docs / 58 repos changed since 10-09 (nana-* excluded), 9 read-only audits (brief + slices + results in tmp/c65d,
   filer issues.py → filed.json, as tmp/c65c). Then: file on the wrong repo, prioritise, summary comment on #65.
+  **Done 10-17:** 31 filed + prioritised (19 P2, 12 P3), 3 comments (stormcos-cilium#32, stormcert#118, stormpump#17); summary on #65.
+  Ours: #598 (RaidSet CRD lacks spec.pi, re-copy), #599 (docs + our unblocked ironprom member / regauth mount / console TLS).
 
 ### 2026-10-13 — test/performance crawl since 10-10 06:15Z
 
