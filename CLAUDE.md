@@ -111,6 +111,17 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-17 — #456 (P0): app-system-data — stormcos's binds
+
+- Children: stormblock#355 closed (/init mounts system-data at /run/stormblock/system-data, only with a local data half), stormpump#122
+  closed but writes /system-data (stormpump#138, P1 open: default → /run/stormblock/system-data), stormdrive#64/#76 closed ([history] dir
+  /system-data, never creates it), stormconsole#121 open (history API). Class split = stormblock#361 (owner's questions), not this issue.
+- stormcos: stormdrive needs system-data rw at /system-data. stormpump binds are recursive and ro is recursive (exec.rs open_tree +
+  mount_setattr AT_RECURSIVE), so the existing `sbrun /run/stormblock ro` shows it read-only only. A boot.d `mount` of a missing source
+  stops the container, and diskless boots have none → file stormpump: `mount … optional` (absent source: skipped, target not made).
+  Then: 40-services stormdrive `volume sysdata /run/stormblock/system-data` + `mount sysdata /system-data optional`, stage check,
+  SYSTEM-DATA.md (path confirmed). Console reads it through its sbrun bind (tell stormconsole#121). #456 --after stormpump#138 + new.
+
 ### 2026-10-17 — #548: services wait for their stormcert files on first boot
 
 - stormcentral#798 done (ace725a, today 20:24Z): registry `wait_for_files` → the service golden's stormd process; stormcluster
