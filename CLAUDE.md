@@ -117,6 +117,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (A stormblock capture-mode initramfs → data-half `kdump` volume, pallets.md §2 / B network to forge) and per-machine crashkernel=
   (a install-config → stormpump EFI var → stormuefi appends / b engineering release variant / c every release, rejected). Rec. A+a.
   Nothing built; `wait-owner`. Then file stormblock/stormuefi/stormpump/storminstall per the answer.
+  **Master 10-17 23:47Z: (A)+(a).** Build after the single-node pacing (P3); file then: stormblock (capture-mode initramfs → data-half
+  `kdump` volume, sized RAM+10 %, next boot moves it to system-data logs/kernel/crash/), stormuefi (EFI var → `crashkernel=<n>M
+  stormpump.kdump=on`), stormpump (install-config kdump → EFI var; #175 load), storminstall (field); stormcos: image member + docs.
 
 ### 2026-10-17 — #456 (P0): app-system-data — stormcos's binds
 
