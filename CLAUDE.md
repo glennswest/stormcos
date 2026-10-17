@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-17 — #610: kdump capture initramfs + crashkernel= (stormpump#175) — waiting on the owner
+
+- Kernel path answered: /lib/modules/$(uname -r)/vmlinuz (link into the modules volume at /usr/lib/kernel). Asked on #610: vmcore target
+  (A stormblock capture-mode initramfs → data-half `kdump` volume, pallets.md §2 / B network to forge) and per-machine crashkernel=
+  (a install-config → stormpump EFI var → stormuefi appends / b engineering release variant / c every release, rejected). Rec. A+a.
+  Nothing built; `wait-owner`. Then file stormblock/stormuefi/stormpump/storminstall per the answer.
+
 ### 2026-10-17 — #456 (P0): app-system-data — stormcos's binds
 
 - Children: stormblock#355 closed (/init mounts system-data at /run/stormblock/system-data, only with a local data half), stormpump#122
