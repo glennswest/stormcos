@@ -111,6 +111,11 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-17 — consistency pass #4 (#65)
+
+- 483 docs / 58 repos changed since 10-09 (nana-* excluded), 9 read-only audits (brief + slices + results in tmp/c65d,
+  filer issues.py → filed.json, as tmp/c65c). Then: file on the wrong repo, prioritise, summary comment on #65.
+
 ### 2026-10-13 — test/performance crawl since 10-10 06:15Z
 
 - New samples: Dell 12.11–12.14; pvetest1 12.11/12.12/12.14/12.16/12.18; pvetest2 12.12/12.13/12.16/12.18-flowsdn. Before 12.18
