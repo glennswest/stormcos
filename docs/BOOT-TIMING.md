@@ -167,6 +167,30 @@ after it, so the apiserver waits only for the longer of init and `stormcert-sa`
 (about 3–4 s off an install boot, stormcert#64). pvetest1's other phases cannot be put beside the Dell's yet. The
 pve installs have no serial capture (stormcentral#456, the first step).
 
+**Services wait for their tier-0 files instead of crash-looping (#548).** On a
+first boot the stormcert mints run while the services start, so a service that
+reads the node CA, its own ServiceAccount token or its serving pair from
+`/data/stormcert` used to exit on "No such file" and come back on stormd's
+restart, printing error lines on every install. Each now waits with stormd's
+`wait_for_files` (stormd#38), which holds only the first start, counts no
+restart and prints one line naming what it waits for. A service golden's
+comes from its registry entry (stormcentral#798, `component edit <c> --set
+wait_for_files=[…]`); stormraid, a host task, waits in its own wrapper:
+
+| service | waits for (in `/data/stormcert`) |
+|---|---|
+| stormcluster | `stormcluster.token` |
+| stormdrive | `ca.crt`, `stormdrive.token`, `stormdrive.crt` |
+| stormstorage | `ca.crt`, `stormstorage.token` |
+| stormupdate | `ca.crt`, `stormupdate.token` |
+| vmimages | `ca.crt`, `vmimages.crt` |
+| stormlb | `ca.crt` |
+
+A serving pair is waited for by its `.crt`: stormcert writes the `.key` first.
+stormd waits for ever, so a service waits only on files the apiserver golden
+mints on every node. stormconsole waits on nothing: it is how a node's logs are
+read, so it has to start even when stormcert does not.
+
 **Only on the Dell's reboot:** the flow-over was still moving 7068 extents
 onto the same HDD the boot read from (stormblock#278). Every unit waited on
 I/O, and fastetcd was not listening when its first liveness probe ran. stormd's

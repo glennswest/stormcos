@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-17
+- **fix:** #548 first-boot services wait for their stormcert files instead of exiting: registry `wait_for_files` (stormcentral#798) set for stormdrive (+ its serving `.crt`), stormstorage, stormupdate, vmimages and stormlb, beside stormcluster's and stormdrive's from #798; BOOT-TIMING.md lists them. Ships with each service's next golden.
 - **docs:** INSTALL-CONFIG.md: `stormupdate.updateToken`, the per-node update bearer delivered at every install, and test machines' install-config from forge (#604; storminstall#21, stormpump#168, stormblock#459).
 - **feat:** #536 the five CSI sidecars stormblock-csi runs by golden name are pinned by linux/amd64 child digest with their upstream records (csi-provisioner v5.1.0, csi-attacher v4.8.0, csi-resizer v1.13.2, csi-node-driver-registrar v2.13.0, csi-snapshotter v8.6.0) and registered as optional pinned components; docs/STORAGE-TIERS.md.
 - **feat:** #357 snapshot-controller v8.6.0 pinned by its linux/amd64 child digest (`sha256:d1ab1b09…`; the index is `81e79f20…`) with its upstream record, and registered as a pinned component (stormcentral#272). Its manifest (external-snapshotter's own RBAC and Deployment, image `/pallets/snapshot-controller`, control-plane and storage tolerations) waits in `deploy/pending/` until the golden is imported, then ships with the image member, mount and stormpump's ships-with in one commit.
