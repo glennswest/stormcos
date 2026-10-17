@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-17
+- **feat:** #456 stormdrive's unit binds system-data (`/run/stormblock/system-data`) read-write at `/system-data` with stormpump#172's `optional`, so drive history and assets are kept and a diskless boot still starts stormdrive; stage check (also that the golden's own PID 1 knows optional mounts). SYSTEM-DATA.md updated.
 - **docs:** #456 SYSTEM-DATA.md: system-data is at `/run/stormblock/system-data` (stormblock#355, absent on diskless boots); who sees it how. Filed stormpump#172 (P0, `mount … optional`, so stormdrive's bind survives a diskless boot); stormpump#138 raised to P0; stormconsole#121 told the path.
 - **fix:** #548 first-boot services wait for their stormcert files instead of exiting: registry `wait_for_files` (stormcentral#798) set for stormdrive (+ its serving `.crt`), stormstorage, stormupdate, vmimages and stormlb, beside stormcluster's and stormdrive's from #798; BOOT-TIMING.md lists them. Ships with each service's next golden.
 - **docs:** INSTALL-CONFIG.md: `stormupdate.updateToken`, the per-node update bearer delivered at every install, and test machines' install-config from forge (#604; storminstall#21, stormpump#168, stormblock#459).

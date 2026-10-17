@@ -43,8 +43,8 @@ diskless boot has none, and the directory is absent. Its writers and readers:
 
 | who | sees it as | how | state |
 |---|---|---|---|
-| stormpump (PID 1, the host) | `/run/stormblock/system-data` | directly | PID 1 still looks at `/system-data` and records no boot: stormpump#138 |
-| stormdrive | `/system-data`, read-write | its unit binds `/run/stormblock/system-data` there, **optional**, so a diskless boot leaves `/system-data` absent and stormdrive keeps history off | waits on stormpump#172 (a bind of a missing source stops the container today) |
+| stormpump (PID 1, the host) | `/run/stormblock/system-data` | directly, once it is a mount point | stormpump#138 (in `golden-stormpump-cece9b1a3b6b` and later) |
+| stormdrive | `/system-data`, read-write | its unit binds `/run/stormblock/system-data` there with `mount … optional` (stormpump#172): a diskless boot skips the bind and never makes `/system-data`, so stormdrive keeps history off | in the stormpump golden from a39f9ee; an older stormpump refuses an optional mount, and the golden carries its own |
 | stormconsole (history API) | `/run/stormblock/system-data`, read-only | its unit's existing `/run/stormblock` bind (read-only and recursive) | stormconsole#121 |
 | any unit binding `/run/stormblock` read-only | the same, read-only | as the console | |
 
