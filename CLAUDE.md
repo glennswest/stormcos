@@ -119,6 +119,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   .key first): stormdrive +stormdrive.crt, vmimages ca+vmimages.crt, stormlb ca, stormstorage ca+token, stormupdate ca+token. Not the
   console (the log reader must start even if stormcert fails; its line is the engine token). stormd waits for ever, so only files the
   apiserver golden mints on every node. Goldens after master-a2's pause (Sat 10-18); verify each golden's stormd config, then `shipped`.
+  **10-17:** registry set (6 services with stormcluster), BOOT-TIMING.md, user-words PASS; status on #548; `wait-owner --until` the pause.
+  After it: `component build` stormcluster stormdrive stormstorage stormupdate vmimages stormlb, check each stormd config, `shipped`.
 
 ### 2026-10-17 — #36 (P3): PVC blanks on the node's drive — the medium check
 
