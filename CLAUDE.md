@@ -141,6 +141,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   registry golden: no pairing), SBREGISTRY_UPSTREAM_AUTH_FILE; stage check. stormimds: needs /state/config/ssh made every boot →
   stormpump#165 (P2). Console: install_token_file turns :9094 auth on → after stormcentral#807 (#200's no-blind-window rule).
   Golden stages paused by master-a2 until Saturday 10-18 morning: VM test now, stage stormpump after.
+  **10-17:** VM PASS 0b93b0d (stage check); #256 --after stormpump#165, stormcentral#807. stormpump golden: next stage after the pause.
 
 ### 2026-10-15 — #596 (P1): 12.30 reboot timing regressions vs 12.27
 
