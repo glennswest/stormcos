@@ -72,6 +72,24 @@ The answer proposed in stormdrive#45 and #42 is a **DrivePolicy** object
 
 It is filed as stormdrive#50.
 
+## stormblock-csi's sidecars
+
+stormblock-csi's controller Deployment and node DaemonSet run the upstream
+CSI sidecars by golden name (`image: csi-provisioner`, running
+`/csi-provisioner` and so on), because nodes pull nothing public. They are
+pinned by their linux/amd64 child digests in `deploy/pinned-images.txt` and
+imported as **optional** goldens (pinned components, not base-image members):
+only a cluster running stormblock-csi needs them (#536, owner's option (a) on
+stormblock-csi#40).
+
+| golden | upstream |
+|---|---|
+| `csi-provisioner` | external-provisioner v5.1.0 |
+| `csi-attacher` | external-attacher v4.8.0 |
+| `csi-resizer` | external-resizer v1.13.2 |
+| `csi-node-driver-registrar` | node-driver-registrar v2.13.0 |
+| `csi-snapshotter` | external-snapshotter v8.6.0, the same release as the snapshot-controller (#357) and the snapshot CRDs (#170) |
+
 ## What is left
 
 | step | owner | issue |

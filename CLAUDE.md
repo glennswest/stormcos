@@ -135,6 +135,12 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-17 — #536: CSI sidecars pinned
+
+- 5 pins (amd64 child digests + upstream commits, resolved on a build VM): csi-provisioner v5.1.0, csi-attacher v4.8.0, csi-resizer
+  v1.13.2, csi-node-driver-registrar v2.13.0, csi-snapshotter v8.6.0; registered optional pinned components; STORAGE-TIERS.md.
+  Imports (`component build <name>`) after master-a2's pause; then say the golden names on stormblock-csi#40 and close.
+
 ### 2026-10-17 — #357: snapshot-controller
 
 - stormcentral#272 closed (pinned kind). Pinned v8.6.0 amd64 child d1ab1b09… (index 81e79f20…), upstream 78e32cd8; registered pinned
