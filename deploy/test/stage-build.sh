@@ -454,6 +454,16 @@ PY
     # update (#166). The host's /sys is mounted writable in its unit.
     awk '/^spec    stormdrive/{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \
         | grep -qx '  mount     hostsys  /sys' || fail "stormdrive: the host's /sys is not mounted writable (#166)"
+    # stormdrive writes drive history and assets into system-data (#456), bound
+    # optionally: a diskless boot has none (stormpump#172). An older stormpump
+    # refuses an optional mount (spec v13), so the golden's own PID 1 must know it.
+    golden_cat stormpump ./etc/stormpump/boot.d/40-services | grep -qx 'volume  sysdata   /run/stormblock/system-data' \
+        || fail "stormdrive: no system-data volume (#456)"
+    awk '/^spec    stormdrive/{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \
+        | grep -qx '  mount     sysdata /system-data optional' || fail "stormdrive: system-data not bound optionally at /system-data (#456)"
+    grep -aq ' absent, skipped' "$OUT/stormpump/sbin/init" \
+        || fail "stormpump: the golden's PID 1 predates optional mounts (stormpump#172) but its boot.d uses one"
+    echo "   stormdrive: system-data at /system-data, optional; the golden's stormpump knows optional mounts"
     golden_cat stormpump ./etc/stormpump/boot.d/40-services | grep -q '^start   stormdrive' \
         || fail "stormpump: services not started — *_BUILT read as 'built this run'"
     grep -qP '^binary\tstormpump\t' "$STAGE/manifest.tsv" || fail "no stormpump binary row"

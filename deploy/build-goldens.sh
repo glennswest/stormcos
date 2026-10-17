@@ -3008,6 +3008,9 @@ volume  sdrvdata  /data/stormdrive
 volume  sdrvlogs  /logs/stormdrive
 volume  hostdev2  /dev
 volume  hostsys   /sys
+# The node's kept record of itself (#456): stormblock's /init mounts system-data
+# here, and only on a node with a local data half (stormblock#355).
+volume  sysdata   /run/stormblock/system-data
 spec    stormdrive
   domain    container
   root      sdrv
@@ -3025,6 +3028,12 @@ spec    stormdrive
   # to the engine. Same bind as the registry's.
   mount     sbrun /run/stormblock ro
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
+  # Drive history and hardware assets (#456, stormdrive#64): system-data
+  # read-write at /system-data, its [history] dir. Optional (stormpump#172):
+  # on a diskless boot there is none, the bind is skipped and /system-data is
+  # never made, so stormdrive keeps history off rather than the container
+  # failing. (The sbrun bind above shows it too, but read-only.)
+  mount     sysdata /system-data optional
   logs      combined
   argv      /stormd
 UNIT
