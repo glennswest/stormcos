@@ -123,6 +123,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   SYSTEM-DATA.md (path confirmed). Console reads it through its sbrun bind (tell stormconsole#121). #456 --after stormpump#138 + new.
   **10-17:** filed stormpump#172 (P0, optional mount), #138 → P0, both approved; stormconsole#121 told; SYSTEM-DATA.md 5abee5e (user-words
   PASS); status on #456; #456 --after stormpump#172, #138.
+  **10-17 later:** both closed (stormpump 094059e optional = spec v13, old stormpumps refuse it: the stormpump golden carries binary +
+  boot.d together; 0623a4b default path). Doing: stormdrive `volume sysdata` + `mount sysdata /system-data optional`, stage check, VM run.
 
 ### 2026-10-17 — #548: services wait for their stormcert files on first boot
 
