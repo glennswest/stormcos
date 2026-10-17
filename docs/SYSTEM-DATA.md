@@ -33,10 +33,20 @@ stormconsole as their UI.
 
 One kept volume, `system-data`, in the data half (more volumes when a part
 grows large), made and mounted by stormblock before services start
-(stormblock#355; mount point `/system-data`, to be confirmed there). The
-services that write a part get it mounted into their units (stormcos, once
-#355 settles the path). Its paths carry no class prefix: the partition is the
+(stormblock#355). Its paths carry no class prefix: the partition is the
 class.
+
+**Where it is on a node:** `/init` mounts it at **`/run/stormblock/system-data`**
+(its device in `/run/stormblock/system-data.dev`), and it stays there across
+the switch to the root. It exists **only on a node with a local data half**: a
+diskless boot has none, and the directory is absent. Its writers and readers:
+
+| who | sees it as | how | state |
+|---|---|---|---|
+| stormpump (PID 1, the host) | `/run/stormblock/system-data` | directly | PID 1 still looks at `/system-data` and records no boot: stormpump#138 |
+| stormdrive | `/system-data`, read-write | its unit binds `/run/stormblock/system-data` there, **optional**, so a diskless boot leaves `/system-data` absent and stormdrive keeps history off | waits on stormpump#172 (a bind of a missing source stops the container today) |
+| stormconsole (history API) | `/run/stormblock/system-data`, read-only | its unit's existing `/run/stormblock` bind (read-only and recursive) | stormconsole#121 |
+| any unit binding `/run/stormblock` read-only | the same, read-only | as the console | |
 
 | path | what | written by |
 |---|---|---|
