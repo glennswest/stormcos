@@ -121,6 +121,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   stops the container, and diskless boots have none → file stormpump: `mount … optional` (absent source: skipped, target not made).
   Then: 40-services stormdrive `volume sysdata /run/stormblock/system-data` + `mount sysdata /system-data optional`, stage check,
   SYSTEM-DATA.md (path confirmed). Console reads it through its sbrun bind (tell stormconsole#121). #456 --after stormpump#138 + new.
+  **10-17:** filed stormpump#172 (P0, optional mount), #138 → P0, both approved; stormconsole#121 told; SYSTEM-DATA.md 5abee5e (user-words
+  PASS); status on #456; #456 --after stormpump#172, #138.
 
 ### 2026-10-17 — #548: services wait for their stormcert files on first boot
 
