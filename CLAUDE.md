@@ -135,6 +135,15 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   DHCP (site) servers are already first; busybox's "delay too high, ignoring" is its per-packet filter. Test extended.
   VM PASS 44a8e85; stormpump golden staged; `shipped`.
 
+### 2026-10-17 — #357: snapshot-controller
+
+- stormcentral#272 closed (pinned kind). Pinned v8.6.0 amd64 child d1ab1b09… (index 81e79f20…), upstream 78e32cd8; registered pinned
+  component; image-pins PASS. Manifest (upstream RBAC + Deployment verbatim, image /pallets/snapshot-controller, tolerations) in
+  deploy/pending/ (shipping it before the golden = failing pods everywhere). Next, after master-a2's pause (Sat 10-18 morning):
+  `component build snapshot-controller` (import), then one commit: manifest → deploy/manifests, image.toml member + slab + mount,
+  stormpump @@SHIPS_WITH snapshot-controller@>=<golden>; stage apiserver + stormpump; live = controller pod Running (idle until
+  stormblock-csi#40's csi-snapshotter).
+
 ### 2026-10-17 — #256 (P1): install-config's files into the units — registry half
 
 - Registry: volume regauth /state/config/registry (stormpump#98 makes it every boot), mount at /etc/registry ro (exists empty in every
