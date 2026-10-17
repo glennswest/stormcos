@@ -116,6 +116,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - Blockers closed (rustkube-node#209 10-08, stormcentral#438 10-11, #537 10-17); no medium run since 10-08. Dell off (:6443 down,
   power = master), so rustkube-node medium on pvetest1 (12.32), tmp/36/run.log. Close on a pass (classes the image doesn't ship
   minted on the node's engine, bound, reclaimed); a failure → file on its owner, #36 --after it.
+  **10-17:** run bc2f45fa19 never started: pvetest1's sbregistry refuses forge's test image (forge no peer, pull-through off;
+  stormcentral#697 path since 10-14, also 6e6b944bac). = #271 → raised to P1 with stormpump#146 (proposed); #36 --after #271.
 
 ### 2026-10-17 — #604 (P1): per-node stormupdate update-token at install (stormcentral#710)
 
