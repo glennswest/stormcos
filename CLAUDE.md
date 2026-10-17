@@ -121,6 +121,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   apiserver golden mints on every node. Goldens after master-a2's pause (Sat 10-18); verify each golden's stormd config, then `shipped`.
   **10-17:** registry set (6 services with stormcluster), BOOT-TIMING.md, user-words PASS; status on #548; `wait-owner --until` the pause.
   After it: `component build` stormcluster stormdrive stormstorage stormupdate vmimages stormlb, check each stormd config, `shipped`.
+  **16:31:** stormcentral built golden-stormdrive-271db10c765d (stormcos#609; check it waits for stormdrive.crt too, else rebuild);
+  stormcluster golden after stormcluster#62 (P1, its own test gate).
 
 ### 2026-10-17 — #36 (P3): PVC blanks on the node's drive — the medium check
 
