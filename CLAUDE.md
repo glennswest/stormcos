@@ -67,10 +67,10 @@ rustkube-node, flowsdn, the kernel goldens, blanks) come from
 composed by stormcentral (`release compose`); `compose-release.py` only makes a
 base, as root on dev, which is the master's.
 
-## Where things stand — 2026-10-09
+## Where things stand — 2026-10-17
 
 Releases are composed and published by stormcentral, every flavor (cilium, flowsdn) at once.
-The newest published is 11.88 / 11.88-flowsdn; 11.89–12.03 are composed on that base
+The newest published is 11.88 / 11.88-flowsdn; 11.89–12.30 are composed on that base
 (12.03 also carries cni-bin, stormcos-state, stormblock-state and the five small PVC blanks).
 Test machines (C2NR0Q2, pvetest1, pvetest2, server3, server8) are installed by the master
 through `stormcentral testhost`. Builds and stage runs go to build VMs since the owner retired dev (10-07).

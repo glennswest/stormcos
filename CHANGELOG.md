@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-17
+- **docs:** refreshed from the code since 10-09: BOOT.md's boot.d table (sshd and ssh-keys units, console-tty1–4, static-pod tasks, 60-stormraid, 65-stormbootx-stick) and the `stormcos.console=shell` gate; SECURITY.md's :22 row; README status.
+
 ### 2026-10-15
 - **fix:** #589's new check (every modules-load name is a module or built in) found `nfnetlink`, which printed "kernel module nfnetlink is not in modules.dep" on every boot: removed (nf_tables loads it as a dependency, or it is built in).
 - **feat:** #589 every node keeps its stormbootx boot stick current: the `stormbootx-stick` image member (stormbootx#151) run by host task `65-stormbootx-stick` (`deploy/node/stormbootx-stick.sh`) once the network is up and then daily; `usb_storage`, `uas`, `vfat` and charsets loaded at boot; kernel requirements for them; stormpump ships with the member. Stage checks: the wrapper under the golden's busybox and PATH, every modules-load name a module or built in.

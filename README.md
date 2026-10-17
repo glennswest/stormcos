@@ -7,8 +7,8 @@ registry, run as a **container** with its own writable layer, and started by
 CRI-O, no package manager on the host, and no installer: a drive that boots a
 release has nothing left to install.
 
-> **Status, 2026-10-09.** Releases are built, composed and published by
-> [stormcentral](https://github.com/glennswest/stormcentral) (newest published 11.88, composed to 12.03). The test
+> **Status, 2026-10-17.** Releases are built, composed and published by
+> [stormcentral](https://github.com/glennswest/stormcentral) (newest published 11.88, composed to 12.30; the control plane runs as kubelet static pods, #559). The test
 > machines are the Dell R230 `C2NR0Q2` (boots from its own disk since 11.33;
 > data survives a hard power cut), the pve VMs `pvetest1`/`pvetest2` (booting
 > since the FAT16 ESP, #188) and the blades (docs/TESTBED.md). No release has been installed over a running node as an

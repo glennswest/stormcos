@@ -136,7 +136,7 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 
 | port | what | TLS | anonymous gets | who calls it | gap |
 |---|---|---|---|---|---|
-| 22 | sshd (fedora login container) | ssh | nothing (key only) | people, stormcentral | — |
+| 22 | sshd (the `sshd` boot unit in the fedora root, #521) | ssh | nothing (key only) | people, stormcentral | — |
 | 6443 | apiserver | yes, node CA (`CN=<node>.cluster.local`) | `/metrics`, and on `sno` everything (anonymous is cluster-admin) | control plane, kubelet, services, sc; stormcentral's checks as `CN=stormcentral, O=stormcentral:checks` from forge's CA, bound to ClusterRole `stormcentral:checks` (99-stormcentral-checks.yaml) once the client-CA bundle carries forge's CA (#572, stormcert#118) | #76, rustkube#90, #572 |
 | 2379 | fastetcd client | **mutual TLS** from #146 (node CA; not on 11.50) | nothing without a client pair from the node CA | the apiserver (`apiserver-etcd-client`), the console (`stormconsole-etcd`), stormcluster (`stormcluster-etcd`, its client: stormcluster#26) | — |
 | 2381 | fastetcd metrics (#242; not on 11.50) | **no** | `/metrics` only, read-only (WAL fsync, checkpoint, group-commit times); no client API | stormcentral's probes, the node's scraper | fastetcd serves metrics without TLS; same class as 10257/10259 |

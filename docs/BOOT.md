@@ -330,9 +330,11 @@ an earlier unit to be up, so each waits for what it needs with its own probe:
 | `00-timesync` | the clock (above) |
 | `10-registry` | sbregistry, :5100 |
 | `15-stormcert` | the tier-0 volume declaration only; stormcert runs in the apiserver golden |
-| `20-fedora` | the ssh login container |
-| `30-kube` | fastetcd, apiserver, controller-manager, scheduler with `roles=sno,master`, and the kubelet, on every profile: stormpump reads `[cluster] role` from `/state/config/stormcos.toml` (absent means sno) and starts only the lines whose `roles=` hold (#38, #282, stormpump#88) |
+| `20-fedora` | the fedora container (`console-login`, the VGA console screens `console-tty1`–`4`, #218) and the `sshd` unit: PID 1's own sshd, `-D -e`, restarted if it exits, waiting while another process holds :22 (`deploy/node/sshd-unit.sh`, #521, #547); `ssh-keys` publishes the keys the node lets in as ConfigMap `kube-system/ssh-keys-<node>` (`deploy/node/ssh-keys-report.sh`) |
+| `30-kube` | fastetcd, apiserver, controller-manager, scheduler with `roles=sno,master` (each a task that places its kubelet static-pod manifest, `deploy/node/static-pod.sh`, docs/STATIC-PODS.md, #559; stormcert stays a stormd unit), and the kubelet, on every profile: stormpump reads `[cluster] role` from `/state/config/stormcos.toml` (absent means sno) and starts only the lines whose `roles=` hold (#38, #282, stormpump#88) |
 | `40-services` | stormimds, stormdrive, stormcluster everywhere; on `sno` also stormstorage, stormconsole, cadvisor, stormlb, vmimages, stormvm, stormrdp and stormipmi (`roles=sno`, #269, docs/BASTION.md); stormupdate on every node (#208) |
+| `60-stormraid` | stormraid's RaidSet controller on every node (`deploy/node/stormraid.sh`, #293) |
+| `65-stormbootx-stick` | keeps the node's stormbootx boot stick current: once the network is up, then daily (`deploy/node/stormbootx-stick.sh`, #589) |
 | `50-stormpanel` | the node status panel on tty8 (Alt-F8), a host task from the stormpanel image at `/pallets/stormpanel` (#229) |
 | `90-boot-ok` | marks the booted pallet successful once the engine and the apiserver answer (#130, #584) |
 
@@ -501,9 +503,12 @@ later (#228). On tty1–tty4 the fedora container runs `console-vt` (owner,
   (hostname, release, links and addresses, the console URL), redrawn when it
   changes, and "No console login on this screen: use the console at :9094, or
   sc." Nobody logs in here; no new secret.
-- **banner only**: a shell on a VGA console is an engineering/debug capability,
-  for the tainted debug mode (stormcluster#44) and read from the node's kept
-  config, never from the kernel command line (#456): #513.
+- **banner only** by default. The fedora unit's `console-login` runs a shell
+  (through agetty, one per screen) only with `stormcos.console=shell`; the
+  unit claims no terminal of its own, so it can't take tty1 from `console-tty1`
+  (#543). A shell on a VGA console is an engineering/debug capability, for
+  the tainted debug mode (stormcluster#44) and to be read from the node's kept
+  config, never from the kernel command line (#456): #513 (open).
 
 ## The root: read-only (#470)
 
