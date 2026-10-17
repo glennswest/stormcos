@@ -125,6 +125,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   PASS); status on #456; #456 --after stormpump#172, #138.
   **10-17 later:** both closed (stormpump 094059e optional = spec v13, old stormpumps refuse it: the stormpump golden carries binary +
   boot.d together; 0623a4b default path). Doing: stormdrive `volume sysdata` + `mount sysdata /system-data optional`, stage check, VM run.
+  **Done:** a39f9ee + check, VM stage PASS (ONLY=stormpump); docs f09daaf; status on #456; wait-owner --until the pause. After it:
+  `component stage stormpump`, `shipped`; close on a node showing boots/kernel/drives/assets via stormconsole#121.
 
 ### 2026-10-17 — #548: services wait for their stormcert files on first boot
 
