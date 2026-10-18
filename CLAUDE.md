@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-18 — #57: kernel pallet labelled from its kernel — stormcentral's half done
+
+- stormcentral#219 closed 08:21Z (a429975, golden-stormcentral-96cb0c0e186e): compose labels kernel1 from the kernel blob's
+  `kernel:nvr`, refuses a disagreeing spec label. 12.35's kernel blob records 7.2.8-200.fc44. No release composed since (12.35 is
+  older). Doing: BOOT.md, rerun pallet-label.sh at head, status on #57, `shipped` (closes on a release; check its compose log
+  `pallet kernel1 label 7.2.8-200.fc44` / stormuefi ladder).
+
 ### 2026-10-17 — #610: kdump capture initramfs + crashkernel= (stormpump#175) — waiting on the owner
 
 - Kernel path answered: /lib/modules/$(uname -r)/vmlinuz (link into the modules volume at /usr/lib/kernel). Asked on #610: vmcore target

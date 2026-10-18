@@ -31,6 +31,10 @@ pallet carrying a kernel takes its label from the kernel the build packed, the
 `kernel <uname -r>` row of `build/manifest.tsv`, less the arch (`7.2.5-100.fc43`).
 `compose-release.py` refuses a spec label that disagrees, and `image.toml`
 gives the boot pallet none. Tested by `deploy/test/pallet-label.sh`.
+stormcentral's compose, which makes every release, applies the same rule
+(stormcentral#219, golden-stormcentral-96cb0c0e186e): the label comes from the
+kernel blob's own record (`kernel:nvr`), a disagreeing spec label refuses the
+compose, and its log says `pallet kernel1 label <nvr>`.
 
 **The ESP's FAT type follows its cluster count** (#188). The engine's volumes
 have 4096-byte sectors, so the 64 MiB ESP has about 16,350 clusters, and the

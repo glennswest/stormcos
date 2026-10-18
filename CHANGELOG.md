@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-18
+- **docs:** BOOT.md: stormcentral's compose labels the kernel pallet from its kernel too (#57, stormcentral#219)
+
 ### 2026-10-17
 - **feat:** #456 stormdrive's unit binds system-data (`/run/stormblock/system-data`) read-write at `/system-data` with stormpump#172's `optional`, so drive history and assets are kept and a diskless boot still starts stormdrive; stage check (also that the golden's own PID 1 knows optional mounts). SYSTEM-DATA.md updated.
 - **docs:** #456 SYSTEM-DATA.md: system-data is at `/run/stormblock/system-data` (stormblock#355, absent on diskless boots); who sees it how. Filed stormpump#172 (P0, `mount … optional`, so stormdrive's bind survives a diskless boot); stormpump#138 raised to P0; stormconsole#121 told the path.
