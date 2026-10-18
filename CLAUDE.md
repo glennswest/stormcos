@@ -119,6 +119,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   [mounts] nextnfs:/p/nextnfs nfsop:/p/nfsop; build-goldens writes `?` for optional as for editioned (a release without the
   golden must still boot); stage check (both `?`, no start line/spec); registry start=false both; OPTIONS.md; VM stage stormpump.
   stormpump golden after master-a2's pause. Close on stormoptions showing nextnfs Available on a release (enable = options#1).
+  **10-18:** af12258 (optional = `[mounts] optional`, stormblock GoldenSpec refuses unknown keys); registry start=false; VM PASS
+  (stage stormpump, check-image-spec, cmdline/slab-fits, user-words); status on #140; wait-owner --until the pause. After it:
+  `component stage stormpump` (with #456's, #256's), `shipped`.
 
 ### 2026-10-18 — #57: kernel pallet labelled from its kernel — stormcentral's half done
 
