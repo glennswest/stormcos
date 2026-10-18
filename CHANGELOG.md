@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-18
+- **feat:** rocketsmbd and smbop (its operator) in the image the same way: optional mounts at /pallets/rocketsmbd and /pallets/smbop, nothing in boot.d, registry `start = false`; stage check covers all four (#390)
 - **feat:** nextnfs and nfsop (its operator) in the image, carried, not started: system-slab members mounted optionally at /pallets/nextnfs and /pallets/nfsop (`[mounts] optional`), nothing in boot.d, registry `start = false`; stage check (#140)
 - **docs:** OPTIONS.md: how an option's goldens sit in the image; stale rows (#346, stormcentral#81) marked done (#140)
 - **fix:** check-image-spec.py knew no `[mounts]` section (#259), so it failed on image.toml and on every `add-component.py --write` (#57)

@@ -43,8 +43,8 @@ runs as a Deployment and its instances as pods, with PVCs for their drives. The
 registry marks them `start = false` (stormcentral#81), and image.toml's
 `[mounts] optional` makes their mounts `?vol:path`, so a release that carries no
 golden for one still boots and stormoptions reports the option `Unavailable`.
-nextnfs and nfsop are the first; rocketsmbd/smbop and irondirectory follow the
-same shape.
+nextnfs, nfsop (#140), rocketsmbd and smbop (#390) are carried this way;
+irondirectory and its operator follow the same shape once they are components.
 
 ## The contract every optional service follows
 
@@ -79,3 +79,4 @@ same shape.
 | The catalog's nextnfs and irondirectory entries | stormcos-options#8 | open (irondirectory-operator#9) |
 | Acceptance on a test machine (short/medium/long) | stormcos-options#1 | open |
 | nextnfs and its operator as components | #140 | in the image: members `nextnfs` and `nfsop` (system slab, no blanks, nothing in boot.d), mounted optionally at `/pallets/nextnfs` and `/pallets/nfsop`; registry `start = false` |
+| rocketsmbd and smbop in the image | #390 | done the same way |

@@ -287,6 +287,10 @@ members = [
   # /pallets/<name>. The registry marks both `start = false` (stormcentral#81).
   { name = "nextnfs", role = "service", kind = "raw", file = "build/goldens/nextnfs.img" },
   { name = "nfsop", role = "service", kind = "raw", file = "build/goldens/nfsop.img" },
+  # rocketsmbd and smbop (its operator), the same way (#390): smbop's pods run
+  # image `rocketsmbd` (/usr/sbin/rocketsmbd).
+  { name = "rocketsmbd", role = "service", kind = "raw", file = "build/goldens/rocketsmbd.img" },
+  { name = "smbop", role = "service", kind = "raw", file = "build/goldens/smbop.img" },
   # stormraid: the RaidSet controller on every node (#293, stormraid#8). A
   # binaries golden (bin/stormraid, static musl), run on the host as a task
   # from /pallets/stormraid: it needs the host's /dev, /sys and ublk.
@@ -866,6 +870,14 @@ tier = "hot"
   from = "pallet:system1/nfsop"
 
   [[slab.golden]]
+  name = "rocketsmbd"
+  from = "pallet:system1/rocketsmbd"
+
+  [[slab.golden]]
+  name = "smbop"
+  from = "pallet:system1/smbop"
+
+  [[slab.golden]]
   name = "stormraid"
   from = "pallet:system1/stormraid"
 
@@ -958,6 +970,8 @@ list = [
   "stormpanel:/p/stormpanel",
   "nextnfs:/p/nextnfs",
   "nfsop:/p/nfsop",
+  "rocketsmbd:/p/rocketsmbd",
+  "smbop:/p/smbop",
   "stormraid:/p/stormraid",
 ]
 # Volumes a release may not carry although no edition key says so: members
@@ -965,4 +979,4 @@ list = [
 # stormcentral#81), which compose leaves out while they have no golden. Their
 # entries are `?vol:path` in /etc/stormblock/mounts, so such a release still
 # boots (#140). Not a golden key: stormblock's spec refuses unknown keys there.
-optional = ["nextnfs", "nfsop"]
+optional = ["nextnfs", "nfsop", "rocketsmbd", "smbop"]
