@@ -111,6 +111,15 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-18 — #140: nextnfs + nfsop carried, not started
+
+- Blockers closed (stormcentral#86/#81/#93, options#2–#5: operator = Deployment from its golden, image `nfsop`; nfsop's pods run
+  image `nextnfs` /usr/sbin/nextnfs; runtime roots by name at /pallets/<name>). Goldens nextnfs-86a8398ee865, nfsop-5110d528cef5.
+  Doing: image.toml system1 members nextnfs + nfsop (no blanks: pods, not stormd units; no boot.d), slab.golden `optional = true`,
+  [mounts] nextnfs:/p/nextnfs nfsop:/p/nfsop; build-goldens writes `?` for optional as for editioned (a release without the
+  golden must still boot); stage check (both `?`, no start line/spec); registry start=false both; OPTIONS.md; VM stage stormpump.
+  stormpump golden after master-a2's pause. Close on stormoptions showing nextnfs Available on a release (enable = options#1).
+
 ### 2026-10-18 — #57: kernel pallet labelled from its kernel — stormcentral's half done
 
 - stormcentral#219 closed 08:21Z (a429975, golden-stormcentral-96cb0c0e186e): compose labels kernel1 from the kernel blob's
