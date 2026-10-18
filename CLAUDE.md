@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-18 — #390 (P3): the optional servers' images in releases
+
+- nextnfs + nfsop done under #140 (af12258). Doing: smbop + rocketsmbd the same way (catalog `image: smbop` /usr/sbin/smbop;
+  smbop's pods run `rocketsmbd` /usr/sbin/rocketsmbd): system1 members, `[mounts]` /p/<name> + optional, no blanks (pods use PVCs;
+  the issue's -data/-logs would be mounted and unused, cf. #592), no boot.d; stage check loop over all four; registry start=false;
+  OPTIONS.md. VM stage stormpump; golden after the pause with #140's.
+
 ### 2026-10-18 — #140: nextnfs + nfsop carried, not started
 
 - Blockers closed (stormcentral#86/#81/#93, options#2–#5: operator = Deployment from its golden, image `nfsop`; nfsop's pods run
