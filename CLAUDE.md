@@ -117,6 +117,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   smbop's pods run `rocketsmbd` /usr/sbin/rocketsmbd): system1 members, `[mounts]` /p/<name> + optional, no blanks (pods use PVCs;
   the issue's -data/-logs would be mounted and unused, cf. #592), no boot.d; stage check loop over all four; registry start=false;
   OPTIONS.md. VM stage stormpump; golden after the pause with #140's.
+  **10-18:** 4d2d629, registry start=false, VM PASS (84 mounts, 9 optional); status on #390 (blanks not carried, why);
+  wait-owner --until the pause. After it: one `component stage stormpump` covers #140/#390/#456/#256, then `shipped` each.
 
 ### 2026-10-18 — #140: nextnfs + nfsop carried, not started
 
