@@ -117,6 +117,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   `kernel:nvr`, refuses a disagreeing spec label. 12.35's kernel blob records 7.2.8-200.fc44. No release composed since (12.35 is
   older). Doing: BOOT.md, rerun pallet-label.sh at head, status on #57, `shipped` (closes on a release; check its compose log
   `pallet kernel1 label 7.2.8-200.fc44` / stormuefi ladder).
+  **10-18:** checks PASS at dcdbcb6 (+ check-image-spec knew no [mounts], fixed; add-component.py same staleness = #613, P2);
+  status on #57; `shipped` (closes on the next release).
 
 ### 2026-10-17 — #610: kdump capture initramfs + crashkernel= (stormpump#175) — waiting on the owner
 
