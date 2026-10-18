@@ -291,6 +291,11 @@ members = [
   # image `rocketsmbd` (/usr/sbin/rocketsmbd).
   { name = "rocketsmbd", role = "service", kind = "raw", file = "build/goldens/rocketsmbd.img" },
   { name = "smbop", role = "service", kind = "raw", file = "build/goldens/smbop.img" },
+  # The CSI snapshot controller (#357): a pinned upstream image
+  # (deploy/pinned-images.txt), one Deployment per cluster (93-snapshot-
+  # controller.yaml, image /pallets/snapshot-controller). Carried and mounted
+  # on every node, since the kubelet of whichever node it lands on roots it.
+  { name = "snapshot-controller", role = "service", kind = "raw", file = "build/goldens/snapshot-controller.img" },
   # stormraid: the RaidSet controller on every node (#293, stormraid#8). A
   # binaries golden (bin/stormraid, static musl), run on the host as a task
   # from /pallets/stormraid: it needs the host's /dev, /sys and ublk.
@@ -878,6 +883,10 @@ tier = "hot"
   from = "pallet:system1/smbop"
 
   [[slab.golden]]
+  name = "snapshot-controller"
+  from = "pallet:system1/snapshot-controller"
+
+  [[slab.golden]]
   name = "stormraid"
   from = "pallet:system1/stormraid"
 
@@ -972,6 +981,7 @@ list = [
   "nfsop:/p/nfsop",
   "rocketsmbd:/p/rocketsmbd",
   "smbop:/p/smbop",
+  "snapshot-controller:/p/snapshot-controller",
   "stormraid:/p/stormraid",
 ]
 # Volumes a release may not carry although no edition key says so: members

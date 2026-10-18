@@ -247,6 +247,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   `component build snapshot-controller` (import), then one commit: manifest → deploy/manifests, image.toml member + slab + mount,
   stormpump @@SHIPS_WITH snapshot-controller@>=<golden>; stage apiserver + stormpump; live = controller pod Running (idle until
   stormblock-csi#40's csi-snapshotter).
+  **10-18:** imported fstemplate-img-d1ab1b095eb8-root-raw (= pinned d1ab1b09); doing the one commit + VM stage apiserver+stormpump; @@SHIPS_WITH both ways.
 
 ### 2026-10-17 — #256 (P1): install-config's files into the units — registry half
 

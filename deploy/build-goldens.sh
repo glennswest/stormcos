@@ -2205,8 +2205,9 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/static-pod.sh" "$MNT/usr/lib
 # this line from the build log and compose refuses a release that splits them
 # (stormcentral#668). The first goldens with them: stormcos@d89245f. And with
 # a passt golden, whose /p/passt this golden's mount list requires (#565),
-# and a stormbootx-stick one (/p/stormbootx-stick, #589).
-echo "@@SHIPS_WITH stormpump fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196"
+# and a stormbootx-stick one (/p/stormbootx-stick, #589), and the
+# snapshot-controller image its mount list carries (#357).
+echo "@@SHIPS_WITH stormpump snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196"
 # The node keeps its stormbootx boot stick current (#589, owner 2026-10-14):
 # a host task from the stormbootx-stick image member, once the network is up
 # and then daily. deploy/node/stormbootx-stick.sh says what it does and why;
@@ -6907,6 +6908,9 @@ if bad:
     sys.exit(1)
 STRICT
             mkdir -p "$stage/etc/kubernetes/manifests.d"
+            # 93-snapshot-controller.yaml runs image /pallets/snapshot-controller
+            # (#357): this golden ships with that pinned golden (stormcentral#668).
+            echo "@@SHIPS_WITH rustkube-apiserver snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw"
             # **The pod network's manifests are chosen by the node, not by this
             # build** (#261). One apiserver golden serves every flavor, but a
             # flavor carries only its own network's images: the flowsdn flavor

@@ -6,5 +6,4 @@ A manifest here names an image golden that does not exist yet. It moves into
 `@@SHIPS_WITH`, once the golden has been imported. Shipped before that, its
 pods would fail on every node for an image the node does not carry.
 
-- `93-snapshot-controller.yaml` (#357): waits on the `snapshot-controller`
-  pinned golden (deploy/pinned-images.txt).
+Nothing waits here now (#357's snapshot controller moved to deploy/manifests).

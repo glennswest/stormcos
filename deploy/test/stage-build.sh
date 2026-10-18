@@ -287,6 +287,8 @@ case " $ONLY " in *" stormpump "*)
         ! grep -qE "^(spec|start) +$n( |\$)" "$OUT"/stormpump/etc/stormpump/boot.d/* \
             || fail "stormpump: boot.d starts $n, which only stormoptions may (#140, #128)"
     done
+    golden_cat stormpump ./etc/stormblock/mounts | grep -qx "snapshot-controller:/p/snapshot-controller" \
+        || fail "stormpump: /etc/stormblock/mounts lacks snapshot-controller:/p/snapshot-controller (#357)"
     echo "   nextnfs, nfsop, rocketsmbd, smbop: optional mounts at /p/<name>, no boot.d spec or start (#140)"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
@@ -1064,6 +1066,10 @@ PY
     echo "   stormconsole-client: minted, CN stormconsole, no organisation"
     grep -q '"--etcd-servers", "https://127.0.0.1:2379"' <<< "$acfg" && grep -q '"--etcd-cert", "/data/stormcert/apiserver-etcd-client.crt"' <<< "$acfg" \
         || fail "rustkube-apiserver: does not dial fastetcd over mutual TLS (#146)"
+    # The snapshot controller (#357): its Deployment runs the pinned image the
+    # stormpump golden mounts at /pallets/snapshot-controller (not optional).
+    grep -qx '          image: /pallets/snapshot-controller' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/93-snapshot-controller.yaml" \
+        || fail "rustkube-apiserver: 93-snapshot-controller.yaml missing or not on /pallets/snapshot-controller (#357)"
     # stormcluster's CRDs and identity (#278): the objects sc reads, and the
     # token its controller uses on the node's own apiserver.
     for m in 81-cluster-storm-io-crd.yaml 87-stormcluster.yaml; do
