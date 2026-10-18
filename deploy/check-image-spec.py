@@ -47,7 +47,9 @@ import sys
 import tomllib
 
 
-KNOWN_TOP = {"name", "size", "block_size", "esp", "pallet", "partition", "slab", "data_slab"}
+# `mounts` is not the engine's: build-goldens writes its list into the stormpump
+# golden as /etc/stormblock/mounts, which the initramfs mounts (#259).
+KNOWN_TOP = {"name", "size", "block_size", "esp", "pallet", "partition", "slab", "data_slab", "mounts"}
 KNOWN_SLAB = {"size", "tier", "slot_size", "name", "meta_size", "golden"}
 
 # What the data slab is *for*: anything the node writes and an install must not

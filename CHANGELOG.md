@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-18
+- **fix:** check-image-spec.py knew no `[mounts]` section (#259), so it failed on image.toml and on every `add-component.py --write` (#57)
 - **docs:** BOOT.md: stormcentral's compose labels the kernel pallet from its kernel too (#57, stormcentral#219)
 
 ### 2026-10-17
