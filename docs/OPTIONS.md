@@ -34,6 +34,18 @@ for its apiserver identity. Its API is `:9106` (`/healthz`, `/metrics`,
 - **Upgrade** is the release: a new release brings new goldens, and stormoptions
   rolls the options one at a time (#138), or on `options.storm.io/restart`.
 
+## How an option's goldens sit in the image (#140)
+
+An optional service and its operator are ordinary image members on the system
+slab, mounted at `/pallets/<name>`, where the kubelet roots a pod whose image
+is that name. They get no boot.d unit and no data or logs volumes: the operator
+runs as a Deployment and its instances as pods, with PVCs for their drives. The
+registry marks them `start = false` (stormcentral#81), and image.toml's
+`[mounts] optional` makes their mounts `?vol:path`, so a release that carries no
+golden for one still boots and stormoptions reports the option `Unavailable`.
+nextnfs and nfsop are the first; rocketsmbd/smbop and irondirectory follow the
+same shape.
+
 ## The contract every optional service follows
 
 1. **Goldens, not installs.** A release *carries* the service's and its
@@ -61,9 +73,9 @@ for its apiserver identity. Its API is `:9106` (`/healthz`, `/metrics`,
 
 | piece | where | state |
 |---|---|---|
-| stormoptions in the image (unit, start line, `/state` ro, `[kube]` identity) | #346 | waits on the mount list leaving the kernel command line (#259) |
-| A release carries an optional golden without starting it | stormcentral#81 | open |
+| stormoptions in the image (unit, start line, `/state` ro, `[kube]` identity) | #346 | done |
+| A release carries an optional golden without starting it | stormcentral#81 | done: registry `start = false` |
 | install-config `options:` → enabled at first boot | stormpump#101 (write `/state/config/options`), stormcos-options#9 (read it) | open |
 | The catalog's nextnfs and irondirectory entries | stormcos-options#8 | open (irondirectory-operator#9) |
 | Acceptance on a test machine (short/medium/long) | stormcos-options#1 | open |
-| nextnfs and its operator as components | #140 | open |
+| nextnfs and its operator as components | #140 | in the image: members `nextnfs` and `nfsop` (system slab, no blanks, nothing in boot.d), mounted optionally at `/pallets/nextnfs` and `/pallets/nfsop`; registry `start = false` |

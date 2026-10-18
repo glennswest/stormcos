@@ -280,6 +280,13 @@ members = [
   # A binaries golden (bin/stormpanel, static musl), run on the host as a
   # task from /pallets/stormpanel; no data or logs of its own.
   { name = "stormpanel", role = "service", kind = "raw", file = "build/goldens/stormpanel.img" },
+  # nextnfs and nfsop (its operator): carried, not started (#140, #128). No
+  # boot.d unit and no data or logs volumes: stormoptions starts nfsop as a
+  # Deployment when the nextnfs option is enabled (image `nfsop`), and nfsop's
+  # NFSServer pods run image `nextnfs`; the kubelet roots both at
+  # /pallets/<name>. The registry marks both `start = false` (stormcentral#81).
+  { name = "nextnfs", role = "service", kind = "raw", file = "build/goldens/nextnfs.img" },
+  { name = "nfsop", role = "service", kind = "raw", file = "build/goldens/nfsop.img" },
   # stormraid: the RaidSet controller on every node (#293, stormraid#8). A
   # binaries golden (bin/stormraid, static musl), run on the host as a task
   # from /pallets/stormraid: it needs the host's /dev, /sys and ublk.
@@ -851,6 +858,14 @@ tier = "hot"
   from = "pallet:system1/stormpanel"
 
   [[slab.golden]]
+  name = "nextnfs"
+  from = "pallet:system1/nextnfs"
+
+  [[slab.golden]]
+  name = "nfsop"
+  from = "pallet:system1/nfsop"
+
+  [[slab.golden]]
   name = "stormraid"
   from = "pallet:system1/stormraid"
 
@@ -941,5 +956,13 @@ list = [
   "minismbd-data:/d/minismbd",
   "minismbd-logs:/l/minismbd",
   "stormpanel:/p/stormpanel",
+  "nextnfs:/p/nextnfs",
+  "nfsop:/p/nfsop",
   "stormraid:/p/stormraid",
 ]
+# Volumes a release may not carry although no edition key says so: members
+# whose component is carried, not started (registry `start = false`,
+# stormcentral#81), which compose leaves out while they have no golden. Their
+# entries are `?vol:path` in /etc/stormblock/mounts, so such a release still
+# boots (#140). Not a golden key: stormblock's spec refuses unknown keys there.
+optional = ["nextnfs", "nfsop"]
