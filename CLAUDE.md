@@ -131,6 +131,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   **10-18:** af12258 (optional = `[mounts] optional`, stormblock GoldenSpec refuses unknown keys); registry start=false; VM PASS
   (stage stormpump, check-image-spec, cmdline/slab-fits, user-words); status on #140; wait-owner --until the pause. After it:
   `component stage stormpump` (with #456's, #256's), `shipped`.
+  **10-18:** golden-stormpump-88590bf10503 (#602); #456, #140, #390 `shipped`.
 
 ### 2026-10-18 — #57: kernel pallet labelled from its kernel — stormcentral's half done
 
@@ -180,6 +181,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   After it: `component build` stormcluster stormdrive stormstorage stormupdate vmimages stormlb, check each stormd config, `shipped`.
   **16:31:** stormcentral built golden-stormdrive-271db10c765d (stormcos#609; check it waits for stormdrive.crt too, else rebuild);
   stormcluster golden after stormcluster#62 (P1, its own test gate).
+  **10-18 (pause over):** forced goldens stormstorage-7a6481c24cfc (#614), stormupdate-ed55733d2c13 (#615), vmimages-aa5519c5682d
+  (#616), stormlb-c14b137f939d (#617); stormdrive-271db10c765d (#609) built after the edit. Golden files can't be read back (no command,
+  not in forge's registry): proof = first install's console. Table on #548; #548 --after stormcluster#62 (still open).
 
 ### 2026-10-17 — #36 (P3): PVC blanks on the node's drive — the medium check
 
