@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-18
+- **chore:** CSI sidecars imported as pinned goldens (fstemplate-img-<digest>-root-raw), digests = pins (#536)
 - **feat:** the CSI snapshot controller: 93-snapshot-controller.yaml in the apiserver golden (from deploy/pending), the pinned image as an image member mounted at /pallets/snapshot-controller; stormpump and the apiserver ship with fstemplate-img-d1ab1b095eb8-root-raw; stage checks (#357)
 - **feat:** rocketsmbd and smbop (its operator) in the image the same way: optional mounts at /pallets/rocketsmbd and /pallets/smbop, nothing in boot.d, registry `start = false`; stage check covers all four (#390)
 - **feat:** nextnfs and nfsop (its operator) in the image, carried, not started: system-slab members mounted optionally at /pallets/nextnfs and /pallets/nfsop (`[mounts] optional`), nothing in boot.d, registry `start = false`; stage check (#140)

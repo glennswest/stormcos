@@ -238,6 +238,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - 5 pins (amd64 child digests + upstream commits, resolved on a build VM): csi-provisioner v5.1.0, csi-attacher v4.8.0, csi-resizer
   v1.13.2, csi-node-driver-registrar v2.13.0, csi-snapshotter v8.6.0; registered optional pinned components; STORAGE-TIERS.md.
   Imports (`component build <name>`) after master-a2's pause; then say the golden names on stormblock-csi#40 and close.
+  **Closed 10-18:** 5 goldens fstemplate-img-<digest12>-root-raw, digests = pins; stormblock-csi#40 told.
 
 ### 2026-10-17 — #357: snapshot-controller
 
@@ -248,6 +249,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   stormpump @@SHIPS_WITH snapshot-controller@>=<golden>; stage apiserver + stormpump; live = controller pod Running (idle until
   stormblock-csi#40's csi-snapshotter).
   **10-18:** imported fstemplate-img-d1ab1b095eb8-root-raw (= pinned d1ab1b09); doing the one commit + VM stage apiserver+stormpump; @@SHIPS_WITH both ways.
+  **Done 10-18:** 3b30f0f, VM PASS; goldens stormpump/rustkube-apiserver-2b0b7b75e3c4 (#602/#618, stormpump supersedes 88590bf10503
+  for #456/#140/#390); `shipped`. Live = controller pod Running on a release.
 
 ### 2026-10-17 — #256 (P1): install-config's files into the units — registry half
 
