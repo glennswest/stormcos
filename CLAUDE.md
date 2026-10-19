@@ -119,6 +119,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   apiserver's manifests.d and alone on deploy/manifests); VM stage apiserver; golden; tell master (12.36 tombstone/implicate).
   **10-19:** 016e242 + bb0ad0b (CLUSTER.md user-words, my #357 line); VM PASS (guard, negative control = args-only refused, image-pins,
   user-words, apiserver stage); #620 (my shallow-clone test cmd) closed; stage build 7f9e2fe71f7c (--no-wait). Then #619 + `shipped`.
+  **Done 10-19:** golden-rustkube-apiserver-7f9e2fe71f7c (#618's body still named 2b0b7b75e3c4 at 11:02Z; compose rolls forward to the newest);
+  #619 `shipped`, master told on #619 (12.36 tombstone theirs). Lesson: my #357 VM run lacked user-words and any run of the pod.
 
 ### 2026-10-18 — #390 (P3): the optional servers' images in releases
 
