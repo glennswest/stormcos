@@ -111,6 +111,13 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-19 — #619 (P0): 12.36 snapshot-controller CreateContainerError (mine, #357)
+
+- A pinned golden is a raw root with no image config, so the runtime has no Entrypoint: 93-snapshot-controller.yaml gave args only.
+  Upstream (registry.k8s.io config at d1ab1b09) Entrypoint ['/snapshot-controller']. Doing: `command: ["/snapshot-controller"]`;
+  deploy/test/pinned-commands.py (every container whose image is a pinned golden names its command; run by stage-build on the
+  apiserver's manifests.d and alone on deploy/manifests); VM stage apiserver; golden; tell master (12.36 tombstone/implicate).
+
 ### 2026-10-18 — #390 (P3): the optional servers' images in releases
 
 - nextnfs + nfsop done under #140 (af12258). Doing: smbop + rocketsmbd the same way (catalog `image: smbop` /usr/sbin/smbop;
