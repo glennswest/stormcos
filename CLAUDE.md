@@ -117,6 +117,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   Upstream (registry.k8s.io config at d1ab1b09) Entrypoint ['/snapshot-controller']. Doing: `command: ["/snapshot-controller"]`;
   deploy/test/pinned-commands.py (every container whose image is a pinned golden names its command; run by stage-build on the
   apiserver's manifests.d and alone on deploy/manifests); VM stage apiserver; golden; tell master (12.36 tombstone/implicate).
+  **10-19:** 016e242 + bb0ad0b (CLUSTER.md user-words, my #357 line); VM PASS (guard, negative control = args-only refused, image-pins,
+  user-words, apiserver stage); #620 (my shallow-clone test cmd) closed; stage build 7f9e2fe71f7c (--no-wait). Then #619 + `shipped`.
 
 ### 2026-10-18 — #390 (P3): the optional servers' images in releases
 
