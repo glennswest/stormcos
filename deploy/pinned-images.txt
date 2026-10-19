@@ -51,7 +51,8 @@ snapshot-controller sig-storage/snapshot-controller  sha256:d1ab1b095eb81ce689ab
 # The CSI sidecars stormblock-csi's controller and node plugin run by golden
 # name (#536, owner's option (a) on stormblock-csi#40): optional goldens, only a
 # cluster running stormblock-csi takes them; each runs its binary by path
-# (/csi-provisioner …), where the upstream image keeps it. csi-snapshotter
+# (/csi-provisioner …), where the upstream image keeps it, named in the
+# manifest's command: (a pinned golden has no image config, #619). csi-snapshotter
 # matches the snapshot-controller (external-snapshotter v8.6.0, #357).
 csi-provisioner           sig-storage/csi-provisioner            sha256:7beede062248204a54ed6813b2d2fb84a99db6d56a824eed483ed1d7965ea6a1 registry.k8s.io/sig-storage/csi-provisioner:v5.1.0 upstream=external-provisioner@v5.1.0 commit=656955bc2294f10a5ec505acfac6091048e30a08 built-by=kubernetes-csi-release(registry.k8s.io,promoter) notes=https://github.com/kubernetes-csi/external-provisioner/releases/tag/v5.1.0
 csi-attacher              sig-storage/csi-attacher               sha256:c6ecefb5d1310d032e0e33598d888ed813bf9f5018fac7f9755ec61b133b9019 registry.k8s.io/sig-storage/csi-attacher:v4.8.0 upstream=external-attacher@v4.8.0 commit=16acc03adce9ae492e6e5cd4e6ef4a31cb9df7cc built-by=kubernetes-csi-release(registry.k8s.io,promoter) notes=https://github.com/kubernetes-csi/external-attacher/releases/tag/v4.8.0

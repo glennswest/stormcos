@@ -408,7 +408,11 @@ SSH_PUBKEY_FILE=<keys> KERNEL=keep EDITION=cilium PROFILE=sno \
 - **Not stageable:** `busybox`, `cilium`, `cilium-operator`, `hubble-relay`.
   They are upstream images, and sbregistry converts each pinned digest
   (`deploy/pinned-images.txt`) into a golden itself — the platform's
-  operation, not a build's. `KERNEL=keep` reads the release
+  operation, not a build's. The golden is the image's root filesystem
+  **without its OCI config**, so a pod that runs one must name its binary in
+  `command:` (the upstream Entrypoint); with `args:` alone it fails with "no
+  known config, so its Entrypoint is unknown" (#619).
+  `deploy/test/pinned-commands.py` checks every manifest for it. `KERNEL=keep` reads the release
   build's kernel tree, and the kernel and modules are only resolved when
   `modules`, `gpu` or `misc` is named.
 - **Test:** `sc-build deploy/test/stage-build.sh` fetches each component at

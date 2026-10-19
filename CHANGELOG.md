@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-19
+- **fix:** snapshot-controller never started on 12.36 (CreateContainerError: no Entrypoint): a pinned golden carries no image config, so 93-snapshot-controller.yaml names `/snapshot-controller`; deploy/test/pinned-commands.py fails any container on a pinned image without a command, run by the apiserver stage (#619)
+
 ### 2026-10-18
 - **chore:** CSI sidecars imported as pinned goldens (fstemplate-img-<digest>-root-raw), digests = pins (#536)
 - **feat:** the CSI snapshot controller: 93-snapshot-controller.yaml in the apiserver golden (from deploy/pending), the pinned image as an image member mounted at /pallets/snapshot-controller; stormpump and the apiserver ship with fstemplate-img-d1ab1b095eb8-root-raw; stage checks (#357)

@@ -1066,6 +1066,10 @@ PY
     echo "   stormconsole-client: minted, CN stormconsole, no organisation"
     grep -q '"--etcd-servers", "https://127.0.0.1:2379"' <<< "$acfg" && grep -q '"--etcd-cert", "/data/stormcert/apiserver-etcd-client.crt"' <<< "$acfg" \
         || fail "rustkube-apiserver: does not dial fastetcd over mutual TLS (#146)"
+    # Every container on a pinned image names its command (#619): a pinned
+    # golden carries no image config, so there is no Entrypoint to fall back on.
+    python3 deploy/test/pinned-commands.py "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" \
+        || fail "rustkube-apiserver: a container runs a pinned image with no command (#619)"
     # The snapshot controller (#357): its Deployment runs the pinned image the
     # stormpump golden mounts at /pallets/snapshot-controller (not optional).
     grep -qx '          image: /pallets/snapshot-controller' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/93-snapshot-controller.yaml" \

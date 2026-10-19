@@ -11,6 +11,8 @@
 #     (nodes pull nothing public, stormblock-registry#57). Upstream's v8.6.0
 #     setup file still names the v8.5.0 image; the pin is v8.6.0;
 #   - tolerations for the control-plane and storage taints (#316).
+#   - `command: ["/snapshot-controller"]`, upstream's Entrypoint: the pallet
+#     carries no image config to take it from (#619).
 # It has nothing to snapshot until a driver runs csi-snapshotter
 # (stormblock-csi#40); until then it waits, as upstream's does.
 # RBAC file for the snapshot controller.
@@ -166,6 +168,10 @@ spec:
       containers:
         - name: snapshot-controller
           image: /pallets/snapshot-controller
+          # The binary by path (#619): a pinned golden is the image's root
+          # filesystem without its OCI config, so the runtime has no Entrypoint
+          # to take. Upstream's (v8.6.0, sha256:d1ab1b09…) is /snapshot-controller.
+          command: ["/snapshot-controller"]
           args:
             - "--v=5"
             - "--leader-election=true"
