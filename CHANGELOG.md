@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-19
+- **docs:** CLUSTER.md's snapshot-controller row said golden where users read (user-words, #357's line) (#619)
 - **fix:** snapshot-controller never started on 12.36 (CreateContainerError: no Entrypoint): a pinned golden carries no image config, so 93-snapshot-controller.yaml names `/snapshot-controller`; deploy/test/pinned-commands.py fails any container on a pinned image without a command, run by the apiserver stage (#619)
 
 ### 2026-10-18
