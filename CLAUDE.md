@@ -1309,6 +1309,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (P1, proposed); #215 --after all three.
   **10-17:** all three closed; address verified live by stormcentral#498 (server1 12.21, 17.4 s); pool on pvetest1 seen. ARP off the node
   not seen (pvetest1 reinstalled under me, Dell off; test Service removed) → stormcentral#922 (P2, install check fetches it); #215 --after it.
+  **10-20:** stormcentral#922 closed (golden-stormcentral-26a7ecabf16a installed: lb_pool makes a backend, fetches its marker via the
+  address off the node). No cilium install since (pvetest1 12.37 = 10-19 11:24Z). Status on #215; wait-owner --until the next cilium
+  install logs 'answered off the node' (read it: console/<machine>-*.log or the install result); a failure → file on its cause.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — #170 (P1): snapshot CRDs
 
