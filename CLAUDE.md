@@ -145,6 +145,10 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   lock (I/O)' on an SMR HDD → stormblock#475 (evidence, ask P0); kubelet notices init exit at next pod sync, 2 min 38 s →
   rustkube-node#285 (P1, filed). Agent first line 12.5 min after its pod. Not cilium config (stormcos-cilium#38 told).
   #626 --after stormblock#475, rustkube-node#285; closes on a hardware reboot with cilium up in ~1.5 min + Dell warm CNI ~0.1 s.
+  **10-21 later:** stormblock#475 (v21.2.2) + rkn#285 shipped in 12.40; server1 12.40 still fails, differently: after the reboot the
+  kubelet deletes a fresh cilium root (stormpump VolumeRegister timed out 30 s), and the cilium golden is then refused for every clone
+  (#370 'map slots its slab does not count', 45×). Filed stormblock#487 (P0, delete leaves the golden a count short) and stormpump#181
+  (P1, VolumeRegister 1–7.5 s, 30 s timeouts on HDD). #626 --after stormblock#487.
   Blocked here: this session has no token of its own (predates #829: no sessions/stormcos-token); the CLI falls back to the
   agent token, which the rules forbid → no wait-owner/propose from this session until it restarts.
 

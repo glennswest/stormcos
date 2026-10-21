@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-21
+- **docs:** #626 on 12.40: the cilium golden is refused after a fresh clone of it is deleted; filed stormblock#487 (P0) and stormpump#181 (#626)
 - **feat:** stormupdate's update token: the stormupdate unit binds `/state/config/stormupdate` (stormpump#168 writes `update-token` there from install-config) read-only at `/etc/stormupdate/install`; stage check; INSTALL-CONFIG.md. stormupdate reads it once its registry entry sets `[api] update_token_file`; delivery to test machines is stormcentral#1072 (#604)
 - **docs:** #497 re-blocked: engine TLS (#374), stormblock#483 (filed: a missing configured TLS file stops the engine) and stormcert#124 come first (#497)
 - **docs:** #626 routed: server1's failed 12.37 install (cilium agent 12.5 min late after the reboot) is stormblock clones stalling on I/O (stormblock#475) and late init-container exits (rustkube-node#285, filed); not Cilium's config (#626)
