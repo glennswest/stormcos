@@ -390,6 +390,10 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   stormcert#118 (P1: agent keeps forge CA + CRL in tier-0, writes client-ca.crt + an always-present client.crl). Then: the agent
   process in the apiserver config + stormcert.toml, apiserver flags, stage check. #572 --after stormcert#118.
   **10-14:** RBAC VM PASS 8300945; parked after stormcert#118 (P1, proposed).
+  **10-21:** stormcert#118 closed (forge-trust, ea7dab1). Done f8286e0: stormcert-forge-trust process (before apiserver, after init),
+  apiserver --client-ca-file client-ca.crt --client-crl-file client.crl, stage check (no forge / seeded forge CA kept, not trusted),
+  SECRETS/SECURITY. No node knows forge's CRL URL → filed stormcert#124 (P1: derive from the claim's url, kept in tier-0).
+  Doing: VM stage ONLY=rustkube-apiserver; then apiserver golden (component stage) and #572 --after stormcert#124 (token permitting).
 
 ### 2026-10-14 — #584 (P0): 3 power cuts inside boot-ok's 300 s → tries=0, nothing to boot (12.27 pve)
 
