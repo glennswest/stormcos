@@ -138,6 +138,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   p1–p5 (9.8 → 4.9 s), whose ublk device appears in the gap (stormdrive add ublkb98 +2 s); no-claim pods and stress claim pods
   (attach done before ADD) 0.1–0.2 s. rustkube-node unchanged since 10-14. Analysis + root sampling commands on #626.
   Next = the master's root sampling on the Dell (/proc/<cilium-cni>/stack, cilium-cni.log) → owner by the lock it waits on.
+  **10-21 later:** Dell engine digests done (24 intact, 0 left) → cheap test posted: one new-claim pod now; fast = golden check (stormblock#472/
+  stormcentral#1052), slow = root sampling. Both are the master's (pod on the Dell / root).
   Blocked here: this session has no token of its own (predates #829: no sessions/stormcos-token); the CLI falls back to the
   agent token, which the rules forbid → no wait-owner/propose from this session until it restarts.
 
