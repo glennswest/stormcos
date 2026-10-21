@@ -256,7 +256,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   **10-21 (P0, master: first update 12.38→12.39 fails 501):** stormpump#168 done. Delivery = stormcentral#1072 (writes the test
   machine's install-config on forge, token first; stormcentral today mints but never serves it). Done here: unit `volume stucfg
   /state/config/stormupdate` + `mount stucfg /etc/stormupdate/install ro`, stage check, INSTALL-CONFIG. Registry line for the master:
-  `component edit stormupdate` [api] update_token_file = "/etc/stormupdate/install/update-token". Doing: VM stage ONLY=stormpump.
+  `component edit stormupdate` [api] update_token_file = "/etc/stormupdate/install/update-token". VM PASS ff9d818 (stage +
+  user-words). Left: registry line + stormupdate golden (master), stormcentral#1072; #604 --after it (token).
 ### 2026-10-17 — #603 (P0): publish gate "commit … is not a full git sha" on 4 pinned images
 
 - Not ours: the value is the image digest. stormcentral's pinned import records source `pin:digest`; `pin` is no source kind in the
