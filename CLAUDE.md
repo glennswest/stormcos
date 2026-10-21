@@ -225,6 +225,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   **10-18 (pause over):** forced goldens stormstorage-7a6481c24cfc (#614), stormupdate-ed55733d2c13 (#615), vmimages-aa5519c5682d
   (#616), stormlb-c14b137f939d (#617); stormdrive-271db10c765d (#609) built after the edit. Golden files can't be read back (no command,
   not in forge's registry): proof = first install's console. Table on #548; #548 --after stormcluster#62 (still open).
+  **10-21:** stormcluster#62 closed; 12.38's wave built golden-stormcluster-ecd0227730f4 (after the edit) — all six built, nothing to
+  request. Dell/server1 keep data (tier-0 pre-exists) and pvetest1's VM is gone: no live proof today. Status on #548. Left: `shipped`
+  (needs this session's own token, see #626) and close on a fresh pve install's console of a release carrying ecd0227730f4.
 
 ### 2026-10-17 — #36 (P3): PVC blanks on the node's drive — the medium check
 
