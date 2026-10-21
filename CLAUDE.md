@@ -371,6 +371,10 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
 - Blocked: forge CA + CRL on the node = stormcert#118; tls_admin_names matches SAN DNS but forge client certs have no SAN
   (stormcert#117) → filed stormblock#453 (P1, match CN). #497 --after both. Then engine [management] config + stage check.
+  **10-21:** stormcert#118 + stormblock#453 closed, but blocked again: engine has no TLS (#374 open; tls_admin_* needs tls_cert),
+  stormblock bails at start on a missing configured file → filed stormblock#483 (P1, missing = not yet; CRL fails closed), forge CRL =
+  stormcert#124. Then: [management] tls_admin_ca/crl = tier-0 forge-ca.crt/forge.crl, subjects [stormcentral], stage check (absent → starts).
+  #497 --after #374, stormblock#483, stormcert#124 (needs this session's token).
 
 ### 2026-10-14 — #578 (P0): kernel stage can't rebuild 7.2.8-200.fc44 (mirrors dropped it)
 
