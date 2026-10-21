@@ -6596,6 +6596,30 @@ p99_ms = 200
 timeout_secs = 10
 restart_after_stalled_secs = 600
 
+# The apiserver's client trust (#572, stormcert#118): forge's CA beside the
+# node CA, so stormcentral's forge-CA certificate (CN stormcentral, O
+# stormcentral:checks, stormcert#117) authenticates and 99-stormcentral-checks
+# authorizes it. `forge-trust` keeps forge's CA in tier-0 (seeded from
+# /run/stormblock/forge/ca.crt on a boot that claimed from a forge, kept for
+# local boots) and writes `client-ca.crt` (node CA and anchors, plus forge's
+# CA only while a current forge CRL is held) and `client.crl` (forge's CRL,
+# else an empty one from the node CA). Both always exist, which matters:
+# rustkube's apiserver waits for every --client-crl-file at start (#260).
+#
+# No --crl-url yet: where a node fetches forge's CRL is not known on the node
+# (forge moves, #187; the claim leaves only forge's apiserver URL). Without
+# a CRL forge's CA stays out, failing closed for forge's certificates and
+# never for the node's own; it comes in once forge-trust can find the CRL
+# (stormcert, filed from #572). Long-running: it re-signs the node's empty
+# CRL at half its week and picks up forge's when it has one.
+[[process]]
+name = "stormcert-forge-trust"
+command = "/usr/bin/stormcert-agent"
+args = ["--tier0", "/data/stormcert", "forge-trust"]
+on_failure = "restart"
+on_exit = "restart"
+depends_on = ["stormcert-init"]
+
 [[process]]
 name = "apiserver"
 command = "/usr/bin/kube-apiserver"
@@ -6643,10 +6667,13 @@ args = [
   "--token-auth-file", "/state/config/token-auth.csv",
   "--service-account-signing-key-file", "/data/stormcert/sa-token.key",
   "--service-account-key-file", "/data/stormcert/sa-token.pub",
-  # Ask for a client certificate and verify it against the node CA (#76).
-  # Optional at the TLS layer, so token and anonymous callers are unchanged;
-  # without it the server never asks, and every client certificate is ignored.
-  "--client-ca-file", "/data/stormcert/ca.crt",
+  # Ask for a client certificate and verify it against the node CA (#76),
+  # plus forge's CA while forge-trust holds its current CRL (#572): both
+  # files are stormcert-forge-trust's, above, and always exist. Optional at
+  # the TLS layer, so token and anonymous callers are unchanged; without it
+  # the server never asks, and every client certificate is ignored.
+  "--client-ca-file", "/data/stormcert/client-ca.crt",
+  "--client-crl-file", "/data/stormcert/client.crl",
   "--manifest-dir", "/etc/kubernetes/manifests.d"APISERVER_EXTRA
 ]
 on_failure = "restart"

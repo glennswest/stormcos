@@ -1297,6 +1297,41 @@ PY
         fail "renew --once re-issued pairs that were not due (#119)"
     fi
     echo "   stormcert-renew: after every mint (only the Cilium writers follow), renew --once exit 0, $(wc -l <<< "$before") pairs kept"
+    # The apiserver's client trust (#572, stormcert#118): stormcert-forge-trust
+    # runs before the apiserver, after init only, and the apiserver reads its
+    # two files. Run for real on the minted tier-0: with no forge, client-ca.crt
+    # is the node CA and client.crl an empty CRL the node CA signed; with a
+    # forge CA seeded but no forge CRL, forge's CA is kept (forge-ca.crt) and
+    # still left out of client-ca.crt (fail closed).
+    python3 - "$B" << 'PY' || fail "apiserver: stormcert-forge-trust or the apiserver's client trust flags are wrong (#572)"
+import sys, tomllib
+c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
+names = [x["name"] for x in c["process"]]
+assert names.index("stormcert-forge-trust") < names.index("apiserver"), names
+p = c["process"][names.index("stormcert-forge-trust")]
+assert p["command"] == "/usr/bin/stormcert-agent" and p["args"] == ["--tier0", "/data/stormcert", "forge-trust"], p
+assert p["on_failure"] == "restart" and p["on_exit"] == "restart" and p["depends_on"] == ["stormcert-init"], p
+a = c["process"][names.index("apiserver")]["args"]
+assert a[a.index("--client-ca-file") + 1] == "/data/stormcert/client-ca.crt", a
+assert a[a.index("--client-crl-file") + 1] == "/data/stormcert/client.crl", a
+PY
+    mkdir -p "$WORK/no-forge" "$WORK/forge-seed"
+    "$B/usr/bin/stormcert-agent" --tier0 "$T" forge-trust --once --seed "$WORK/no-forge" > "$WORK/ft.log" 2>&1 \
+        || { tail -20 "$WORK/ft.log"; fail "stormcert-agent forge-trust --once failed on the minted tier-0 (#572)"; }
+    cmp -s <(openssl x509 -in "$T/ca.crt" -outform DER) <(openssl x509 -in "$T/client-ca.crt" -outform DER) \
+        || fail "client-ca.crt does not start with the node CA (#572)"
+    [ "$(grep -c 'BEGIN CERTIFICATE' "$T/client-ca.crt")" = "$(grep -c 'BEGIN CERTIFICATE' "$T/ca.crt")" ] \
+        || fail "client-ca.crt holds more than the node CA with no forge (#572)"
+    openssl crl -in "$T/client.crl" -CAfile "$T/ca.crt" -noout 2> "$WORK/crl.err" \
+        || { cat "$WORK/crl.err"; fail "client.crl is not a CRL the node CA signed (#572)"; }
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj /CN=stage-forge-ca \
+        -keyout "$WORK/forge-seed/ca.key" -out "$WORK/forge-seed/ca.crt" 2> /dev/null
+    "$B/usr/bin/stormcert-agent" --tier0 "$T" forge-trust --once --seed "$WORK/forge-seed" > "$WORK/ft2.log" 2>&1 \
+        || { tail -20 "$WORK/ft2.log"; fail "forge-trust --once failed with a seeded forge CA (#572)"; }
+    cmp -s "$WORK/forge-seed/ca.crt" "$T/forge-ca.crt" || fail "forge's seeded CA was not kept as forge-ca.crt (#572)"
+    ! grep -q "$(sed -n 2p "$WORK/forge-seed/ca.crt")" "$T/client-ca.crt" \
+        || fail "forge's CA is in client-ca.crt with no forge CRL held: must fail closed (#572)"
+    echo "   stormcert-forge-trust: before the apiserver; client-ca.crt = node CA, client.crl signed by it; a seeded forge CA kept, not trusted without its CRL"
     # The RDP gateway's token (#69): minted for kube-system/stormrdp, 0600.
     [ -s "$T/stormrdp.token" ] || fail "no stormrdp.token (#69)"
     [ "$(stat -c %a "$T/stormrdp.token")" = 600 ] || fail "stormrdp.token is not 0600"

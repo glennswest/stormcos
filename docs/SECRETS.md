@@ -116,7 +116,12 @@ signed by the node CA and written 0600 into `/data/stormcert` (tier-0):
 | `kube-scheduler.{crt,key}` | `CN=system:kube-scheduler` | kube-scheduler |
 | `kubelet.{crt,key}` | `CN=system:node:<hostname>, O=system:nodes` | the kubelet |
 
-The apiserver verifies them with `--client-ca-file /data/stormcert/ca.crt`.
+The apiserver verifies them with `--client-ca-file /data/stormcert/client-ca.crt`
+and `--client-crl-file /data/stormcert/client.crl` (#572), both written by
+`stormcert-forge-trust` (`stormcert-agent forge-trust`, stormcert#118): the node
+CA, plus forge's CA only while a current forge CRL is held, and forge's CRL or
+else an empty one the node CA signs. Both always exist, because the apiserver
+waits for its CRL file at start.
 Client certificates are optional at the TLS layer, so token and anonymous
 callers are unaffected. Each pair is re-issued at boot when it no longer
 verifies, names another subject, or has used 80% of its year, and
