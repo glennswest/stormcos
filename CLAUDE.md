@@ -128,6 +128,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 - stormcos's recipe takes qemu/passt from the build VM's Fedora packages and reads no KERNEL; 7.2.9 is still fc44, so nothing
   changes for them. cloud-hypervisor (static upstream) and cni-bin are not kernel-bound. Doing: VM stage ONLY="qemu passt"
   (provenance, signed packages, passt runs via its own loader) to show they build today; then close, the wave builds them.
+  **Closed 10-21:** VM stage PASS at 6a4dc78 (qemu 10.2.2-1.fc44, 83 signed pkgs; passt 0^20261002 via own loader); goldens.md
+  f3d9895. No stage requested (master: the wave builds them); 12.38's compose = stormcentral#1058.
 
 ### 2026-10-21 — #626 (P1): Dell 12.37 warm claim probe 1.9 → 9.5 s, all sandbox/cni
 
