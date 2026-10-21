@@ -111,6 +111,9 @@ fastetcd's corrupted DB from the first test is kept at
 - FASTETCD_NAME/INITIAL_CLUSTER/_STATE added to fastetcd's env_default (defaults default/""/new) → @@VAR@@ in the etcd pod;
   static-pod.sh: empty allowed where the default is empty, [ ] for IPv6. Placer test + stage check; docs. Doing: VM run
   (placer + ONLY=fastetcd stage + stormpump stage for the placer under the golden's busybox); then fastetcd + stormpump goldens.
+  **10-21:** VM PASS a7ac474 (placer: SNO defaults, join, IPv6; stage; user-words) + negative control (old placer fails the test).
+  PAIRING: new fastetcd + old stormpump = etcd pod refused (empty default). Next wave builds both; then add `@@SHIPS_WITH fastetcd
+  stormpump@>=<that golden>` in the fastetcd stage, then close #635. Master told on #635.
 
 ### 2026-10-21 — #632 (P1): server1 12.37 SA 403s (cilium-certs, stormraid)
 
