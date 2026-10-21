@@ -121,6 +121,14 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   rustkube rigs #277. pve one-offs (12.30/12.33 first boot, 12.35 VM guest-up 20 s) = noise (both VMs at once, next run normal).
   No CI anywhere since 10-10. server1 12.37 install still running at 14:30Z.
 
+### 2026-10-21 — #630 (P0): kernel set → 7.2.9-200.fc44, qemu/passt had no golden for it (12.38 refused)
+
+- The wave half is stormcentral's and done (stormcentral#1058, 4d2e909): the wave stages kernel-tied members itself (qemu,
+  passt; keys carry the kernel n-v-r), compose never falls back to an older kernel-less qemu. Master: no hand staging.
+- stormcos's recipe takes qemu/passt from the build VM's Fedora packages and reads no KERNEL; 7.2.9 is still fc44, so nothing
+  changes for them. cloud-hypervisor (static upstream) and cni-bin are not kernel-bound. Doing: VM stage ONLY="qemu passt"
+  (provenance, signed packages, passt runs via its own loader) to show they build today; then close, the wave builds them.
+
 ### 2026-10-21 — #626 (P1): Dell 12.37 warm claim probe 1.9 → 9.5 s, all sandbox/cni
 
 - Logs read (anonymous apiserver pod logs, console syslog; tmp/626-*): the stall is inside cilium-cni, between the veth
