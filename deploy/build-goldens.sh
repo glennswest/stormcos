@@ -3451,6 +3451,14 @@ volume  sturel      /etc/stormcos/release
 volume  stureq      /run/stormpump/requests
 volume  stup        /p
 volume  studev      /dev
+# Its update token (#604, stormcentral#710): install-config's
+# stormupdate.updateToken, which stormpump writes to
+# /state/config/stormupdate/update-token (0600, replaced by every install).
+# stormpump makes the directory every boot (stormpump#168) and this golden
+# carries that stormpump, so the mount never stops the unit. stormupdate reads
+# it through [api] update_token_file = /etc/stormupdate/install/update-token
+# (its registry entry); without the file it refuses update writes (501).
+volume  stucfg      /state/config/stormupdate
 spec    stormupdate
   domain    container
   root      stormu
@@ -3470,6 +3478,8 @@ spec    stormupdate
   # Ordered reboots (stormpump#71): it writes `reason=…` to reboot here.
   # The bind is the permission; no other unit has it.
   mount     stureq /run/stormpump/requests
+  # The update token, read-only: nothing else is in that directory (#604).
+  mount     stucfg /etc/stormupdate/install ro
   # The golden gate's test goldens (stormupdate#4) mount an overlay over
   # /p/<component> that PID 1 must see at that component's next spawn: the
   # host's /p, shared both ways (stormpump#92, in the stormpump golden that

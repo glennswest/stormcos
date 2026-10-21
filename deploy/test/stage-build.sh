@@ -537,11 +537,12 @@ PY
     # shared, tier-0 and the engine token, started everywhere.
     if ! case " $absent " in *" stormupdate "*) true ;; *) false ;; esac; then
         su=$(awk '/^spec    stormupdate/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
-        for want in '  mount     stureq /run/stormpump/requests' '  mount     stup /p rshared' '  mount     stormcertdata /data/stormcert ro' '  mount     sbrun /run/stormblock ro' '  mount     sturel /etc/stormcos/release ro'; do
+        for want in '  mount     stureq /run/stormpump/requests' '  mount     stup /p rshared' '  mount     stormcertdata /data/stormcert ro' '  mount     sbrun /run/stormblock ro' '  mount     sturel /etc/stormcos/release ro' '  mount     stucfg /etc/stormupdate/install ro'; do
             grep -qxF "$want" <<< "$su" || fail "stormupdate: unit lacks '$want' (#208)"
         done
         grep -qx 'start   stormupdate' <<< "$svc" || fail "stormupdate: not started on every node (#208)"
-        echo "   stormupdate: started on every node; reboot requests, /p rshared, tier-0, engine token"
+        grep -qx 'volume  stucfg      /state/config/stormupdate' <<< "$svc" || fail "stormupdate: no stucfg volume at /state/config/stormupdate (#604)"
+        echo "   stormupdate: started on every node; reboot requests, /p rshared, tier-0, engine token, install update token ro (#604)"
     fi
     # The VGA console's screens tty1-tty4 (#218): one spec per VT on the fedora
     # root, `tty ttyN`, the host's issue read-only, started on every node.
