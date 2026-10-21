@@ -111,6 +111,16 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-21 — test/performance crawl since 10-14
+
+- Samples: Dell 12.27/12.37; pvetest1/2 12.27–12.37 (tmp/crawl1021: cmp.py, ser.py). Filed stormvm#103 (stormcos_qa vm-waves
+  failed-start: a VM with a second, SR-IOV NIC reached Running on 12.21-flowsdn; stormvm medium passes on cilium). P2 asked of the
+  master via `note` (this token can't prioritise other projects). Tracked: Dell 12.27 first boot 609 s = stormblock#448 (+ the new
+  laid-report timing stormcentral#891); Dell 12.37 warm claim = #626, reboot network workloads 128.8 s = rkn#191 (commented);
+  12.30 pve = #596; 12.36 not-all-ready = #619; test runs: forge pull 502 = stormcentral#697/#271, stormpanel#7, flowsdn#387,
+  rustkube rigs #277. pve one-offs (12.30/12.33 first boot, 12.35 VM guest-up 20 s) = noise (both VMs at once, next run normal).
+  No CI anywhere since 10-10. server1 12.37 install still running at 14:30Z.
+
 ### 2026-10-21 — #626 (P1): Dell 12.37 warm claim probe 1.9 → 9.5 s, all sandbox/cni
 
 - Logs read (anonymous apiserver pod logs, console syslog; tmp/626-*): the stall is inside cilium-cni, between the veth
