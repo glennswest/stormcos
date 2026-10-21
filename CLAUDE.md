@@ -111,6 +111,16 @@ fastetcd's corrupted DB from the first test is kept at
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 `deploy/release.sh` and a root reinstall script on dev.)
 
+### 2026-10-21 — #626 (P1): Dell 12.37 warm claim probe 1.9 → 9.5 s, all sandbox/cni
+
+- Logs read (anonymous apiserver pod logs, console syslog; tmp/626-*): the stall is inside cilium-cni, between the veth
+  (agent "node addresses updated") and its Create endpoint request; agent endpoint work 0.1 s. Only for warm-probe claim pods
+  p1–p5 (9.8 → 4.9 s), whose ublk device appears in the gap (stormdrive add ublkb98 +2 s); no-claim pods and stress claim pods
+  (attach done before ADD) 0.1–0.2 s. rustkube-node unchanged since 10-14. Analysis + root sampling commands on #626.
+  Next = the master's root sampling on the Dell (/proc/<cilium-cni>/stack, cilium-cni.log) → owner by the lock it waits on.
+  Blocked here: this session has no token of its own (predates #829: no sessions/stormcos-token); the CLI falls back to the
+  agent token, which the rules forbid → no wait-owner/propose from this session until it restarts.
+
 ### 2026-10-19 — #619 (P0): 12.36 snapshot-controller CreateContainerError (mine, #357)
 
 - A pinned golden is a raw root with no image config, so the runtime has no Entrypoint: 93-snapshot-controller.yaml gave args only.
