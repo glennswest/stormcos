@@ -140,6 +140,11 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   Next = the master's root sampling on the Dell (/proc/<cilium-cni>/stack, cilium-cni.log) → owner by the lock it waits on.
   **10-21 later:** Dell engine digests done (24 intact, 0 left) → cheap test posted: one new-claim pod now; fast = golden check (stormblock#472/
   stormcentral#1052), slow = root sampling. Both are the master's (pod on the Dell / root).
+  **10-21 P0 (master: X9 server1 install fails, agent down after reboot):** server1 bootlog (server1-1792589217, readable on this VM):
+  cilium pod's 7 inits get root clones in 21–30 s after the reboot (first boot 2.4–4.4 s); stormblock clones 10–20 s 'no tracked
+  lock (I/O)' on an SMR HDD → stormblock#475 (evidence, ask P0); kubelet notices init exit at next pod sync, 2 min 38 s →
+  rustkube-node#285 (P1, filed). Agent first line 12.5 min after its pod. Not cilium config (stormcos-cilium#38 told).
+  #626 --after stormblock#475, rustkube-node#285; closes on a hardware reboot with cilium up in ~1.5 min + Dell warm CNI ~0.1 s.
   Blocked here: this session has no token of its own (predates #829: no sessions/stormcos-token); the CLI falls back to the
   agent token, which the rules forbid → no wait-owner/propose from this session until it restarts.
 

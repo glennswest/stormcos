@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-21
+- **docs:** #626 routed: server1's failed 12.37 install (cilium agent 12.5 min late after the reboot) is stormblock clones stalling on I/O (stormblock#475) and late init-container exits (rustkube-node#285, filed); not Cilium's config (#626)
 - **feat:** the apiserver's client trust from `stormcert-agent forge-trust` (stormcert#118): a `stormcert-forge-trust` process in the apiserver golden (before the apiserver, after init) keeps forge's CA and writes `client-ca.crt` (node CA, plus forge's CA only while its current CRL is held) and `client.crl` (always present); the apiserver takes `--client-ca-file client-ca.crt --client-crl-file client.crl`. Stage check runs it with no forge and with a seeded forge CA (kept, not trusted without its CRL). forge's CRL URL is not known on a node yet, so forge's certificates stay refused (#572)
 - **docs:** goldens.md says how qemu and passt follow a kernel move (stormcentral's stage key carries the n-v-r; the wave restages them; same-release kernels change no package). qemu 10.2.2-1.fc44 and passt 0^20261002 verified staging on a build VM for the 7.2.9-200.fc44 set (#630)
 - **docs:** #626 diagnosis in the work plan: the Dell's 12.37 warm claim stall is inside the cilium CNI plugin while the claim's ublk device is added (no code change; root sampling on the node is next) (#626)
