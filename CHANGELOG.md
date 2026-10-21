@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-21
+- **docs:** #626 diagnosis in the work plan: the Dell's 12.37 warm claim stall is inside the cilium CNI plugin while the claim's ublk device is added (no code change; root sampling on the node is next) (#626)
+
 ### 2026-10-19
 - **docs:** CLUSTER.md's snapshot-controller row said golden where users read (user-words, #357's line) (#619)
 - **fix:** snapshot-controller never started on 12.36 (CreateContainerError: no Entrypoint): a pinned golden carries no image config, so 93-snapshot-controller.yaml names `/snapshot-controller`; deploy/test/pinned-commands.py fails any container on a pinned image without a command, run by the apiserver stage (#619)
