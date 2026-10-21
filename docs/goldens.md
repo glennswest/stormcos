@@ -230,6 +230,13 @@ gate reads, `source <TAB> <golden> <TAB> fedora|upstream|ours <TAB> k=v;…`
   `/pallets/passt` for stormvm's `pod:passt` NICs, which start it through the
   pallet's own loader (stormvm#7). The list is `share/passt-rpms.tsv`. A
   stormpump that mounts `/p/passt` ships with a passt golden (`@@SHIPS_WITH`).
+- **When the kernel moves**, qemu and passt move with it, though the recipe
+  never reads `KERNEL`: their stage keys at stormcentral carry the kernel's
+  n-v-r, so a plain `release wave` restages both for a new kernel set, and
+  compose refuses a qemu recorded for another kernel rather than falling back
+  to an older one (stormcentral#1058, #630). A kernel in the same Fedora release
+  (7.2.8 → 7.2.9, both fc44) changes no package. Moving to a new Fedora release
+  needs a build VM of that release, since the packages are the build VM's own.
 - **Upstream images:** busybox and the cilium images are pinned by digest in
   `deploy/pinned-images.txt`, whose `upstream= commit= built-by= notes=` columns
   the gate reads (`deploy/test/image-pins.sh` refuses a pin without them).

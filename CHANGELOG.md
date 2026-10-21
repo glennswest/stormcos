@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-21
+- **docs:** goldens.md says how qemu and passt follow a kernel move (stormcentral's stage key carries the n-v-r; the wave restages them; same-release kernels change no package). qemu 10.2.2-1.fc44 and passt 0^20261002 verified staging on a build VM for the 7.2.9-200.fc44 set (#630)
 - **docs:** #626 diagnosis in the work plan: the Dell's 12.37 warm claim stall is inside the cilium CNI plugin while the claim's ublk device is added (no code change; root sampling on the node is next) (#626)
 
 ### 2026-10-19
