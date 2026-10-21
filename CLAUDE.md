@@ -106,6 +106,12 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-10-21 — #632 (P1): server1 12.37 SA 403s (cilium-certs, stormraid)
+
+- rustkube applies manifests.d before listening; a deny is re-checked against the datastore and fails closed when it doesn't answer
+  (rbac_engine.rs). 12.37 writers healed after 7 runs (~66 s, console l.2172); 12.40 clean (stormblock#475's I/O fix). Analysis on
+  #632. Nothing to change here. Closes on the next clean X9 reboot (also needs stormblock#487); --after stormblock#487 (token).
+
 **Releasing and reinstalling:** the master's, through stormcentral
 (`release compose/publish`, `testhost install`). This session builds goldens,
 tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
