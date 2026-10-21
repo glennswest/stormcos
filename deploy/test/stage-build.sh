@@ -1315,6 +1315,9 @@ a = c["process"][names.index("apiserver")]["args"]
 assert a[a.index("--client-ca-file") + 1] == "/data/stormcert/client-ca.crt", a
 assert a[a.index("--client-crl-file") + 1] == "/data/stormcert/client.crl", a
 PY
+    # An apiserver that does not know the flag would never start (rustkube#260).
+    "$B/usr/bin/kube-apiserver" --help 2>&1 | grep -q -- '--client-crl-file' \
+        || fail "the staged kube-apiserver has no --client-crl-file (rustkube#260): it would not start (#572)"
     mkdir -p "$WORK/no-forge" "$WORK/forge-seed"
     "$B/usr/bin/stormcert-agent" --tier0 "$T" forge-trust --once --seed "$WORK/no-forge" > "$WORK/ft.log" 2>&1 \
         || { tail -20 "$WORK/ft.log"; fail "stormcert-agent forge-trust --once failed on the minted tier-0 (#572)"; }
