@@ -28,8 +28,13 @@ fastetcd's data dir (`FASTETCD_DATA_DIR`) and the kubelet's apiserver
 (`APISERVER_URL`) are set by stormd's `env_default`, which env.d overrides.
 fastetcd is a kubelet static pod since #559: its `fastetcd` task fills
 `FASTETCD_DATA_DIR` into the pod's manifest from env.d, or the default, and
-places it again when env.d changes (docs/STATIC-PODS.md). A
-node that joins or is promoted then starts fastetcd on a fresh data dir, and a
+places it again when env.d changes (docs/STATIC-PODS.md). Its membership comes
+the same way (#635): a joining or promoted master's env.d/fastetcd sets
+`FASTETCD_NAME=<node>`, `FASTETCD_INITIAL_CLUSTER=<name>=https://<ip>:2380,…`
+and `FASTETCD_INITIAL_CLUSTER_STATE=existing`; unset, they are fastetcd's own
+defaults (`default`, empty = a cluster of one, `new`), so an SNO is unchanged. A
+node that joins or is promoted then starts fastetcd on a fresh data dir as a
+member of the existing cluster, and a
 worker's kubelet points at the cluster. This needs a stormd with `env_default`
 in the images (stormd#43). With an older one, both stay as flags and the build
 says so. The CRDs ship in the apiserver's manifests

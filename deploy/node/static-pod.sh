@@ -56,8 +56,14 @@ if [ -f "$defaults" ]; then
         from="env.d"
         [ -n "$val" ] || { val=$def; from="default"; }
         # A value goes into a JSON string through sed: refuse what could break
-        # out of either rather than escape it.
-        case $val in *[!A-Za-z0-9_./:,=@+-]*|"") say "ERROR: $var='$val' ($from) has a character a manifest value may not"; exit 1 ;; esac
+        # out of either rather than escape it. [ ] for an IPv6 peer URL
+        # (#635): ] first and [ inside the bracket are literal in POSIX sh,
+        # and neither is special in a sed replacement or in JSON.
+        case $val in *[!][A-Za-z0-9_./:,=@+-]*) say "ERROR: $var='$val' ($from) has a character a manifest value may not"; exit 1 ;; esac
+        # Empty only where the default is: FASTETCD_INITIAL_CLUSTER's is (a
+        # cluster of one, #635). A variable with a value by default (the data
+        # dir) is never left empty.
+        if [ -z "$val" ] && [ -n "$def" ]; then say "ERROR: $var is empty"; exit 1; fi
         say "$var=$val ($from)"
         script="$script s|@@$var@@|$val|g;"
     done < "$defaults"

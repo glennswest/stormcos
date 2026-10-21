@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-21
+- **feat:** fastetcd's membership from env.d (#635, stormcluster#21): `FASTETCD_NAME`, `FASTETCD_INITIAL_CLUSTER`, `FASTETCD_INITIAL_CLUSTER_STATE` join `FASTETCD_DATA_DIR` in its `env_default` (defaults `default`, empty, `new`: an SNO unchanged), so the static pod's placer fills them; static-pod.sh allows an empty value where the default is empty and `[` `]` for IPv6 peer URLs; placer test (SNO defaults, a join, IPv6) and stage check; STATIC-PODS.md, CLUSTER.md
 - **docs:** #626 on 12.40: the cilium golden is refused after a fresh clone of it is deleted; filed stormblock#487 (P0) and stormpump#181 (#626)
 - **feat:** stormupdate's update token: the stormupdate unit binds `/state/config/stormupdate` (stormpump#168 writes `update-token` there from install-config) read-only at `/etc/stormupdate/install`; stage check; INSTALL-CONFIG.md. stormupdate reads it once its registry entry sets `[api] update_token_file`; delivery to test machines is stormcentral#1072 (#604)
 - **docs:** #497 re-blocked: engine TLS (#374), stormblock#483 (filed: a missing configured TLS file stops the engine) and stormcert#124 come first (#497)

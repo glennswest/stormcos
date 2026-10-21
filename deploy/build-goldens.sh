@@ -5790,6 +5790,27 @@ CONF
 # The data dir from env, so a node that joins or is promoted starts on a fresh
 # one that stormcluster writes into env.d/fastetcd (#282, stormcluster#21).
 env_default_flag "$FE_STAGE/etc/stormd/config.toml" fastetcd --data-dir FASTETCD_DATA_DIR || exit 1
+# And its membership (#635, stormcluster#21): a promoted or joining master is
+# a new member of an existing cluster, so stormcluster writes FASTETCD_NAME,
+# FASTETCD_INITIAL_CLUSTER and FASTETCD_INITIAL_CLUSTER_STATE into
+# env.d/fastetcd beside the data dir. fastetcd reads all three from its
+# environment; the defaults are its own, so an SNO starts exactly as before:
+# `default`, empty (a cluster of one) and `new`. Added to the same
+# env_default table, so the static pod's placer and an old stormpump's
+# stormd unit both honour them.
+python3 - "$FE_STAGE/etc/stormd/config.toml" << 'PY' || exit 1
+import re, sys
+path = sys.argv[1]
+text = open(path).read()
+pat = re.compile(r'^env_default = \{ FASTETCD_DATA_DIR = "([^"]*)" \}$', re.M)
+if not pat.search(text):
+    print("   fastetcd: no env_default (stormd without it): membership stays fastetcd's defaults")
+    sys.exit(0)
+extra = 'FASTETCD_NAME = "default", FASTETCD_INITIAL_CLUSTER = "", FASTETCD_INITIAL_CLUSTER_STATE = "new"'
+text = pat.sub(lambda m: f'env_default = {{ FASTETCD_DATA_DIR = "{m.group(1)}", {extra} }}', text, count=1)
+open(path, "w").write(text)
+print("   fastetcd: env.d may set FASTETCD_NAME, FASTETCD_INITIAL_CLUSTER, FASTETCD_INITIAL_CLUSTER_STATE (#635)")
+PY
 # Its static pod (#559), from the config above: the kubelet runs it, boot.d's
 # fastetcd task places it. The config stays for a stormpump from before.
 # The templates' probes (deploy/static-pods/, #596): startup every 1 s × 600,

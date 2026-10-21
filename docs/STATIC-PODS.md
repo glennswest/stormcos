@@ -44,10 +44,14 @@ stormpump (PID 1), boot.d 30-kube
   `roles=sno,master` start lines: on a worker none runs, and when stormcluster
   changes the role, stormpump stops or starts the task, which removes or
   places the manifest, and the kubelet follows (stormpump#88). An
-  `env_default` in the config (fastetcd's `FASTETCD_DATA_DIR`, #282) is
+  `env_default` in the config (fastetcd's `FASTETCD_DATA_DIR`, #282, and its
+  membership `FASTETCD_NAME`, `FASTETCD_INITIAL_CLUSTER`,
+  `FASTETCD_INITIAL_CLUSTER_STATE`, #635) is
   `@@VAR@@` in the manifest, listed with its default in `<pod>.env`; the task
   fills it from env.d/<spec> or the default, and a change to env.d restarts
-  the task, so the pod is placed again with the new value.
+  the task, so the pod is placed again with the new value. A value may be
+  empty only where its default is (`FASTETCD_INITIAL_CLUSTER`: a cluster of
+  one), and may hold `[` `]` for an IPv6 peer URL.
 
 ## The pods
 

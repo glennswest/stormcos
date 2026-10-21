@@ -106,6 +106,12 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-10-21 — #635 (P1): fastetcd membership from env.d (stormcluster#21)
+
+- FASTETCD_NAME/INITIAL_CLUSTER/_STATE added to fastetcd's env_default (defaults default/""/new) → @@VAR@@ in the etcd pod;
+  static-pod.sh: empty allowed where the default is empty, [ ] for IPv6. Placer test + stage check; docs. Doing: VM run
+  (placer + ONLY=fastetcd stage + stormpump stage for the placer under the golden's busybox); then fastetcd + stormpump goldens.
+
 ### 2026-10-21 — #632 (P1): server1 12.37 SA 403s (cilium-certs, stormraid)
 
 - rustkube applies manifests.d before listening; a deny is re-checked against the datastore and fails closed when it doesn't answer

@@ -23,9 +23,14 @@ P=$T/pallets; D=$T/run/kubernetes/manifests
 mkdir -p "$P/fastetcd/etc/kubernetes/static" "$P/old/etc/kubernetes/static" "$P/bad/etc/kubernetes/static"
 cat > "$P/fastetcd/etc/kubernetes/static/fastetcd.json" << 'J'
 {"kind": "Pod", "spec": {"containers": [{"args": ["--data-dir", "$(FASTETCD_DATA_DIR)"],
- "env": [{"name": "FASTETCD_DATA_DIR", "value": "@@FASTETCD_DATA_DIR@@"}]}]}}
+ "env": [{"name": "FASTETCD_DATA_DIR", "value": "@@FASTETCD_DATA_DIR@@"},
+ {"name": "FASTETCD_NAME", "value": "@@FASTETCD_NAME@@"},
+ {"name": "FASTETCD_INITIAL_CLUSTER", "value": "@@FASTETCD_INITIAL_CLUSTER@@"},
+ {"name": "FASTETCD_INITIAL_CLUSTER_STATE", "value": "@@FASTETCD_INITIAL_CLUSTER_STATE@@"}]}]}}
 J
-echo 'FASTETCD_DATA_DIR=/data/fastetcd' > "$P/fastetcd/etc/kubernetes/static/fastetcd.env"
+# As build-goldens.sh writes it (#635): an empty default is a cluster of one.
+printf '%s\n' FASTETCD_DATA_DIR=/data/fastetcd FASTETCD_NAME=default FASTETCD_INITIAL_CLUSTER= \
+    FASTETCD_INITIAL_CLUSTER_STATE=new > "$P/fastetcd/etc/kubernetes/static/fastetcd.env"
 cp "$P/fastetcd/etc/kubernetes/static/fastetcd.json" "$P/bad/etc/kubernetes/static/fastetcd.json"
 : > "$P/bad/etc/kubernetes/static/fastetcd.env"
 # Every case's output also goes to $T/all, checked for "not found" at the end.
@@ -39,6 +44,24 @@ run STATIC_POD_ONCE=1 "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "
 grep -q '"value": "/data/fastetcd"' "$D/fastetcd.json" || bad "default not filled in: $(cat "$D/fastetcd.json")"
 grep -q 'FASTETCD_DATA_DIR=/data/fastetcd (default)' "$T/out" || bad "default not said: $(cat "$T/out")"
 ls -A "$D" | grep -q '^\.' && bad "a temporary file was left: $(ls -A "$D")"
+# The SNO defaults (#635): name default, no initial cluster (empty, allowed
+# because its default is empty), state new. Valid JSON either way.
+grep -q '"name": "FASTETCD_INITIAL_CLUSTER", "value": ""' "$D/fastetcd.json" || bad "empty initial cluster not placed: $(cat "$D/fastetcd.json")"
+grep -q '"value": "new"' "$D/fastetcd.json" && grep -q '"name": "FASTETCD_NAME", "value": "default"' "$D/fastetcd.json" || bad "SNO membership defaults not placed"
+python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$D/fastetcd.json" || bad "placed manifest is not JSON"
+
+# A joining master (#635, stormcluster#21): all four from env.d.
+run STATIC_POD_ONCE=1 FASTETCD_DATA_DIR=/data/fastetcd-2 FASTETCD_NAME=b2 \
+    FASTETCD_INITIAL_CLUSTER=b1=https://10.0.0.1:2380,b2=https://10.0.0.2:2380 FASTETCD_INITIAL_CLUSTER_STATE=existing \
+    "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/out" 2>&1 || bad "join: exit $?: $(cat "$T/out")"
+for want in '"value": "/data/fastetcd-2"' '"value": "b2"' '"value": "b1=https://10.0.0.1:2380,b2=https://10.0.0.2:2380"' '"value": "existing"'; do
+    grep -qF "$want" "$D/fastetcd.json" || bad "join: $want not placed: $(cat "$D/fastetcd.json")"
+done
+grep -q 'FASTETCD_INITIAL_CLUSTER_STATE=existing (env.d)' "$T/out" || bad "join: env.d source not said"
+# IPv6 peer URLs need [ ] (#635).
+run STATIC_POD_ONCE=1 FASTETCD_INITIAL_CLUSTER='b1=https://[fd00::1]:2380' "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/out" 2>&1 || bad "ipv6: exit $?: $(cat "$T/out")"
+grep -qF '"value": "b1=https://[fd00::1]:2380"' "$D/fastetcd.json" || bad "ipv6 peer URL not placed: $(cat "$D/fastetcd.json")"
+python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$D/fastetcd.json" || bad "ipv6: placed manifest is not JSON"
 
 run STATIC_POD_ONCE=1 FASTETCD_DATA_DIR=/data/fastetcd-joined "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/out" 2>&1 || bad "env.d: exit $?"
 grep -q '"value": "/data/fastetcd-joined"' "$D/fastetcd.json" || bad "env.d value not used: $(cat "$D/fastetcd.json")"
@@ -52,7 +75,7 @@ grep -q '"value": "/data/fastetcd-joined"' "$D/fastetcd.json" || bad "a refused 
 if run STATIC_POD_ONCE=1 "${SH[@]}" deploy/node/static-pod.sh bad fastetcd > "$T/out" 2>&1; then
     bad "an unlisted placeholder was accepted"
 fi
-grep -q '@@FASTETCD_DATA_DIR@@ left in the manifest' "$T/out" || bad "no reason for the unlisted placeholder: $(cat "$T/out")"
+grep -q '@@FASTETCD_DATA_DIR@@.*left in the manifest' "$T/out" || bad "no reason for the unlisted placeholder: $(cat "$T/out")"
 
 if run STATIC_POD_ONCE=1 "${SH[@]}" deploy/node/static-pod.sh old fastetcd > "$T/out" 2>&1; then
     bad "a golden with no manifest was accepted"
@@ -75,4 +98,4 @@ grep -q 'removed' "$T/task" || bad "the stop was not said: $(cat "$T/task")"
 # Every output, any case: a tool the script calls that is not there (#587).
 if grep -h 'not found' "$T/all" "$T/task" 2>/dev/null; then bad "a tool the script calls is not there (#587)"; fi
 [ "$fails" = 0 ] || { echo "FAIL: static-pod placer ($fails)"; exit 1; }
-echo "PASS: static-pod placer (${SH[*]}): default, env.d, refused value, unlisted placeholder, pre-switch golden, stop removes"
+echo "PASS: static-pod placer (${SH[*]}): default, SNO membership, join from env.d, IPv6, env.d, refused value, unlisted placeholder, pre-switch golden, stop removes"
