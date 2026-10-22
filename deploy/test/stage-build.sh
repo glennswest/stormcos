@@ -1792,6 +1792,24 @@ for g in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-schedu
         if [ "$g" = rustkube-node ]; then
             golden_cat "$g" ./etc/stormd/config.toml | grep -q '"--pod-manifest-path", "/run/kubernetes/manifests"' \
                 || fail "rustkube-node: no --pod-manifest-path (#559)"
+            # Last boot's Cilium CNI config is removed before the kubelet starts
+            # (#646): a one-shot through stormd's rm applet, the kubelet after it.
+            CFG="$(golden_cat "$g" ./etc/stormd/config.toml)" python3 - << 'PY' || fail "rustkube-node: cni-stale-config is not before the kubelet (#646)"
+import os, tomllib
+procs = tomllib.loads(os.environ["CFG"])["process"]
+names = [p["name"] for p in procs]
+assert names.index("cni-stale-config") < names.index("kubelet"), names
+p = procs[names.index("cni-stale-config")]
+assert p["command"] == "/usr/bin/rm" and p["args"] == ["-f", "/etc/cni/net.d/05-cilium.conflist"], p
+assert p["on_exit"] == "stop" and p["on_failure"] == "restart", p
+assert "cni-stale-config" in procs[names.index("kubelet")].get("depends_on", []), procs[names.index("kubelet")].get("depends_on")
+PY
+            [ -L "$OUT/$g/usr/bin/rm" ] || fail "rustkube-node: no /usr/bin/rm applet link for cni-stale-config (#646)"
+            mkdir -p "$WORK/cnid" && echo '{}' > "$WORK/cnid/05-cilium.conflist" && echo keep > "$WORK/cnid/00-flowsdn.conflist"
+            ( exec -a rm "$OUT/$g/stormd" -f "$WORK/cnid/05-cilium.conflist" ) || fail "rustkube-node: rm -f of a present conflist failed (#646)"
+            [ ! -e "$WORK/cnid/05-cilium.conflist" ] && [ -e "$WORK/cnid/00-flowsdn.conflist" ] || fail "rustkube-node: rm did not remove exactly 05-cilium.conflist (#646)"
+            ( exec -a rm "$OUT/$g/stormd" -f "$WORK/cnid/05-cilium.conflist" ) || fail "rustkube-node: rm -f of a missing conflist is not a clean exit (#646)"
+            echo "   rustkube-node: cni-stale-config before the kubelet; the golden's rm applet removes 05-cilium.conflist, exit 0 when absent"
         fi
         # And stormd writes the states where PID 1 merges them (stormd#52):
         # health.d/<container>.json, the container being the boot.d spec.

@@ -7644,6 +7644,24 @@ state_file = "/run/stormpump/health.d/rustkube-node.json"
 [api]
 bind = "0.0.0.0:9085"
 
+# Last boot's Cilium CNI config goes before the kubelet starts (#646). Cilium
+# writes /etc/cni/net.d/05-cilium.conflist only once its agent is ready
+# (write-cni-conf-when-ready, 50-cilium-config.yaml), but /etc/cni/net.d is the
+# cni-netd volume (#470) and keeps the file across a reboot or a power cut. So
+# the kubelet found a network config at once and sent every pod to cilium-cni
+# before there was an agent: the ADD made the host veth, failed, the DEL could
+# not remove it (the agent never had the endpoint), and each retry on that
+# sandbox met "unable to create veth pair: file exists" (×17 on pvetest1,
+# coredns +18 s). Without the file the kubelet waits for the agent as upstream
+# does. stormd's own rm applet (this golden has no shell, #579); -f, so a
+# first boot or a flowsdn node with no such file is a clean exit.
+[[process]]
+name = "cni-stale-config"
+command = "/usr/bin/rm"
+args = ["-f", "/etc/cni/net.d/05-cilium.conflist"]
+on_failure = "restart"
+on_exit = "stop"
+
 [[process]]
 name = "kubelet"
 command = "/usr/bin/kubelet"
@@ -7687,6 +7705,7 @@ args = [
 ]
 on_failure = "restart"
 on_exit = "restart"
+depends_on = ["cni-stale-config"]
 # Ready when the apiserver answers. A ready_probe gates only this stormd's
 # dependents (stormd README): the kubelet itself starts at once, as it must to
 # run static pods before there is an apiserver (#559).

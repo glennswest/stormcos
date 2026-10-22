@@ -106,6 +106,13 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-10-21 — #646 (P1): cilium bring-up 19–40 s; veth 'file exists' ×17
+
+- pvetest1 12.42 bootlog: after a reboot the kubelet ADDs before the agent runs because 05-cilium.conflist survives on cni-netd
+  (#470); the ADD leaves a host veth the DEL can't remove (no endpoint), retries on the same sandbox → 'file exists'. Doing:
+  cni-stale-config one-shot (stormd rm) before the kubelet, stage check. File: rustkube-node (fresh sandbox after a failed ADD,
+  as upstream), stormcos-cilium (fold the 7 init containers; master's ask). VM ONLY=rustkube-node.
+
 ### 2026-10-21 — #635 (P1): fastetcd membership from env.d (stormcluster#21)
 
 - FASTETCD_NAME/INITIAL_CLUSTER/_STATE added to fastetcd's env_default (defaults default/""/new) → @@VAR@@ in the etcd pod;
