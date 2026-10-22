@@ -112,6 +112,8 @@ fastetcd's corrupted DB from the first test is kept at
   (#470); the ADD leaves a host veth the DEL can't remove (no endpoint), retries on the same sandbox → 'file exists'. Doing:
   cni-stale-config one-shot (stormd rm) before the kubelet, stage check. File: rustkube-node (fresh sandbox after a failed ADD,
   as upstream), stormcos-cilium (fold the 7 init containers; master's ask). VM ONLY=rustkube-node.
+  **10-21:** VM PASS b3268b9 (applet run: removes 05-cilium, keeps 00-flowsdn, absent = exit 0). Filed rustkube-node#293 (P1),
+  stormcos-cilium#39 (P2). Closes on the next pve install with this rustkube-node: no veth 'file exists'.
 
 ### 2026-10-21 — #635 (P1): fastetcd membership from env.d (stormcluster#21)
 
