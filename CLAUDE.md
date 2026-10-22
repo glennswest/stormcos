@@ -111,6 +111,7 @@ fastetcd's corrupted DB from the first test is kept at
 - Timing: FASTETCD_HEARTBEAT_INTERVAL/ELECTION_TIMEOUT in fastetcd's env_default (250/1000 defaults; not everywhere: a lone
   member waits one election timeout per start); stormcluster sets 1000/5000 on HDD masters (CLUSTER.md) until fastetcd#167.
   Backups: RETAIN=2 in etcd.yaml, fastetcd-backup 2G→3G. Doing: VM stage fastetcd + fastetcd-backup, slab-fits, user-words.
+  **Closed 10-21:** VM PASS be5d7b5 (slab 14801/16384 MiB; env.d keys; 3G blank). HDD masters' values = stormcluster#73.
 
 ### 2026-10-21 — #647 (P2): 83 ublk mounts per boot — waiting on the owner
 
