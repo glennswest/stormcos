@@ -40,7 +40,8 @@ files=$(
         else
         ldd "$bin" | tr ' \t' '\n\n' | grep '^/'
         readelf -p .interp "$bin" 2>/dev/null | grep -o '/[^ ]*ld-[^ ]*' || true
-        for m in /usr/lib64/qemu/*.so; do
+        # The modules the recipe copies (QEMU_MODULES, #651), else every one.
+        for m in $(if [ -n "${QEMU_MODULES:-}" ]; then for _m in $QEMU_MODULES; do echo "/usr/lib64/qemu/$_m"; done; else echo /usr/lib64/qemu/*.so; fi); do
             [ -e "$m" ] || continue
             echo "$m"
             ldd "$m" 2>/dev/null | tr ' \t' '\n\n' | grep '^/' || true

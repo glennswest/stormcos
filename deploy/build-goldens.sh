@@ -5414,7 +5414,15 @@ QEMU_BIN="${QEMU_BIN:-/usr/bin/qemu-system-x86_64}"
 if ! wanted qemu; then
     :
 elif [ -x "$QEMU_BIN" ]; then
-GOLDEN_KEY="qemu $(sha256sum "$QEMU_BIN" | cut -d' ' -f1) mods $(cat /usr/lib64/qemu/*.so /usr/share/seavgabios/*.bin 2>/dev/null | sha256sum | cut -c1-16) fedora $(. /etc/os-release && echo "$VERSION_ID")@$(recipe_at $LINENO)"
+# The modules the golden carries (#651): the four displays stormvm can render
+# (stormvm_spec::Vga) and the two UI modules they load. Not every module the
+# build host has: a build VM with Fedora's whole qemu (GTK, audio, gluster,
+# rbd, iscsi, curl, nfs block drivers) took the golden from 6 modules and 83
+# packages to 40 and 230, 218 MB, over its 112M. A module stormvm never asks
+# for is a closure of libraries nobody runs. Exported: qemu-provenance.sh
+# traces the same list.
+export QEMU_MODULES="hw-display-virtio-vga.so hw-display-virtio-gpu.so hw-display-virtio-gpu-pci.so hw-display-qxl.so ui-opengl.so ui-spice-core.so"
+GOLDEN_KEY="qemu $(sha256sum "$QEMU_BIN" | cut -d' ' -f1) mods $( (cd /usr/lib64/qemu 2>/dev/null && cat $QEMU_MODULES 2>/dev/null); cat /usr/share/seavgabios/*.bin 2>/dev/null) | sha256sum | cut -c1-16) mods-list $(echo "$QEMU_MODULES" | sha256sum | cut -c1-8) fedora $(. /etc/os-release && echo "$VERSION_ID")@$(recipe_at $LINENO)"
 if ! golden_unchanged qemu "$GOLDEN_KEY"; then
     QEMU_MNT=$(mkfs_golden qemu 112M ro)
     mkdir -p "$QEMU_MNT/usr/bin" "$QEMU_MNT/lib64" "$QEMU_MNT/share/qemu" "$QEMU_MNT/share/edk2"
@@ -5448,7 +5456,8 @@ if ! golden_unchanged qemu "$GOLDEN_KEY"; then
     # still not valid, for a second reason.
     if [ -d /usr/lib64/qemu ]; then
         mkdir -p "$QEMU_MNT/lib64/qemu"
-        for m in /usr/lib64/qemu/*.so; do
+        for _m in $QEMU_MODULES; do
+            m=/usr/lib64/qemu/$_m
             [ -e "$m" ] || continue
             cp -L "$m" "$QEMU_MNT/lib64/qemu/"
             # `|| true` on the pipeline, not decoration.

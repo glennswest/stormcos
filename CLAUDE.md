@@ -106,6 +106,12 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-10-21 — #651 (P0): kernel → 7.2.9-201.fc44: qemu, passt
+
+- Same fc44 release, recipes read no KERNEL; the wave stages them. But VM stage FAILS now: 'qemu: 222836K does not fit 112M' —
+  the rebuilt build-VM template has Fedora's whole qemu (40 modules, 230 pkgs). Fix: QEMU_MODULES list (4 displays + ui-opengl +
+  ui-spice-core = the 6 it had), copy + provenance + key. Doing: VM stage ONLY="qemu passt".
+
 ### 2026-10-21 — #637 (P2): show each NIC's MTU (boot log + metrics)
 
 - DHCP side done (master set mtu 9000 on g16 reservations). Boot log = stormpump#184 (lease MTU applied silently, network.rs ~1417);

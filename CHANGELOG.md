@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-21
+- **fix:** the qemu golden carries only the modules stormvm uses (`QEMU_MODULES`: the four displays + ui-opengl + ui-spice-core), traced the same way; the rebuilt build VM's full qemu took it to 40 modules / 230 packages / 218 MB, over its 112M (#651)
 - **docs:** #637 routed: each NIC's MTU in the boot log (stormpump#184) and as a metric (cadvisor#29); stormcos adds the metrics row after (#637)
 - **fix:** last boot's Cilium CNI config no longer survives into the next boot: a `cni-stale-config` one-shot in the rustkube-node golden (stormd's rm applet) removes `/etc/cni/net.d/05-cilium.conflist` before the kubelet starts, so the kubelet waits for the agent to write it when ready instead of sending pods to cilium-cni with no agent (veth 'file exists' ×17, coredns +18 s on pvetest1); stage check runs the applet (#646)
 - **feat:** fastetcd's membership from env.d (#635, stormcluster#21): `FASTETCD_NAME`, `FASTETCD_INITIAL_CLUSTER`, `FASTETCD_INITIAL_CLUSTER_STATE` join `FASTETCD_DATA_DIR` in its `env_default` (defaults `default`, empty, `new`: an SNO unchanged), so the static pod's placer fills them; static-pod.sh allows an empty value where the default is empty and `[` `]` for IPv6 peer URLs; placer test (SNO defaults, a join, IPv6) and stage check; STATIC-PODS.md, CLUSTER.md
