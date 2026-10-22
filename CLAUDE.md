@@ -106,6 +106,12 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-10-21 — #647 (P2): 83 ublk mounts per boot — waiting on the owner
+
+- 84 mounts: 20 -logs (system half), 19 -data (data half), 4 optional. Lazy attach of the 4 optional = rustkube-node#294 (kubelet
+  needs /pallets/<name> mounted today: local_path_in, golden_of). Logs: asked A merge into -data / B one /l volume on the system half
+  (rec.) / C keep. needs-owner set; wait-owner needs this session's token.
+
 ### 2026-10-21 — #651 (P0): kernel → 7.2.9-201.fc44: qemu, passt
 
 - Same fc44 release, recipes read no KERNEL; the wave stages them. But VM stage FAILS now: 'qemu: 222836K does not fit 112M' —
