@@ -221,7 +221,7 @@ size in slots, not what it occupies, so the size must hold them all;
 | `kubelet-data` | 4 GiB | `/var/lib/kubelet` | data |
 | `registry-data` | 4 GiB | `/d/registry` (the node registry's blobs, #122) | data |
 | `fastetcd-data` | 1 GiB | `/d/fastetcd` | data |
-| `fastetcd-backup` | 2 GiB | `/d/fe-backup` (fastetcd's backups, #132) | data |
+| `fastetcd-backup` | 3 GiB | `/d/fe-backup` (fastetcd's backups, #132; 2 kept, a store up to its 1 GiB data volume, #648) | data |
 | `pvc-ext4j-1m` … `-1024m` | 1 MiB – 1 GiB | (claims clone them) | data |
 | `stormblock-data`, `stormcert-data`, each service's `-data` | 64 MiB | `/d/<service>` | data |
 | `stormcos-state` | 64 MiB | `/state` (with `/config`) | data |

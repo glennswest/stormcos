@@ -40,6 +40,11 @@ spec:
         # Every 900 s or 10000 revisions, 4 kept (fastetcd's defaults).
         - name: FASTETCD_BACKUP_DIR
           value: /data/backup
+        # 2 kept, sized against the fastetcd-backup volume (#648): a store
+        # can grow to its 1G data volume, and a new backup is written before
+        # the oldest goes, so 3 copies at the peak fit the 3G volume.
+        - name: FASTETCD_BACKUP_RETAIN
+          value: "2"
       volumeMounts:
         - { name: data, mountPath: /data }
         - { name: backup, mountPath: /data/backup }

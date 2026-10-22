@@ -33,6 +33,10 @@ the same way (#635): a joining or promoted master's env.d/fastetcd sets
 `FASTETCD_NAME=<node>`, `FASTETCD_INITIAL_CLUSTER=<name>=https://<ip>:2380,…`
 and `FASTETCD_INITIAL_CLUSTER_STATE=existing`; unset, they are fastetcd's own
 defaults (`default`, empty = a cluster of one, `new`), so an SNO is unchanged. A
+master on an HDD or SMR disk also gets `FASTETCD_HEARTBEAT_INTERVAL=1000` and
+`FASTETCD_ELECTION_TIMEOUT=5000` (#648) until fastetcd#167 separates the
+replication timeout; the defaults stay 250/1000, since a lone member waits one
+election timeout for its own vote at every start. A
 node that joins or is promoted then starts fastetcd on a fresh data dir as a
 member of the existing cluster, and a
 worker's kubelet points at the cluster. This needs a stormd with `env_default`

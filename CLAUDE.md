@@ -106,6 +106,12 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-10-21 — #648 (P2): HDD raft timing, backup sizing
+
+- Timing: FASTETCD_HEARTBEAT_INTERVAL/ELECTION_TIMEOUT in fastetcd's env_default (250/1000 defaults; not everywhere: a lone
+  member waits one election timeout per start); stormcluster sets 1000/5000 on HDD masters (CLUSTER.md) until fastetcd#167.
+  Backups: RETAIN=2 in etcd.yaml, fastetcd-backup 2G→3G. Doing: VM stage fastetcd + fastetcd-backup, slab-fits, user-words.
+
 ### 2026-10-21 — #647 (P2): 83 ublk mounts per boot — waiting on the owner
 
 - 84 mounts: 20 -logs (system half), 19 -data (data half), 4 optional. Lazy attach of the 4 optional = rustkube-node#294 (kubelet

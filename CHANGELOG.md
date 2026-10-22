@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-21
+- **feat:** fastetcd's raft timing settable per node through env.d (`FASTETCD_HEARTBEAT_INTERVAL`, `FASTETCD_ELECTION_TIMEOUT`, defaults 250/1000 as fastetcd's), so an HDD/SMR master can run 1000/5000 until fastetcd#167; backups sized against retention: `FASTETCD_BACKUP_RETAIN=2` and a 3G `fastetcd-backup` (3 copies of a store up to its 1G data volume at the peak; was 4 in 2G) (#648)
 - **docs:** #647: lazy attach of the optional servers filed as rustkube-node#294; the -logs volumes' fate asked of the owner (#647)
 - **fix:** the qemu golden carries only the modules stormvm uses (`QEMU_MODULES`: the four displays + ui-opengl + ui-spice-core), traced the same way; the rebuilt build VM's full qemu took it to 40 modules / 230 packages / 218 MB, over its 112M (#651)
 - **docs:** #637 routed: each NIC's MTU in the boot log (stormpump#184) and as a metric (cadvisor#29); stormcos adds the metrics row after (#637)

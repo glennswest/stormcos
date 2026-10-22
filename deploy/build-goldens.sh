@@ -5804,7 +5804,12 @@ env_default_flag "$FE_STAGE/etc/stormd/config.toml" fastetcd --data-dir FASTETCD
 # FASTETCD_INITIAL_CLUSTER and FASTETCD_INITIAL_CLUSTER_STATE into
 # env.d/fastetcd beside the data dir. fastetcd reads all three from its
 # environment; the defaults are its own, so an SNO starts exactly as before:
-# `default`, empty (a cluster of one) and `new`. Added to the same
+# `default`, empty (a cluster of one) and `new`. Its raft timing too (#648):
+# until fastetcd#167 separates the replication timeout from the heartbeat, a
+# member on an HDD/SMR disk falls behind at 250/1000 ms; stormcluster sets
+# FASTETCD_HEARTBEAT_INTERVAL=1000 and FASTETCD_ELECTION_TIMEOUT=5000 for
+# such a master. Not everywhere: a lone member waits one election timeout
+# for its own vote at every start, so 5000 would cost every SNO ~4 s a boot. Added to the same
 # env_default table, so the static pod's placer and an old stormpump's
 # stormd unit both honour them.
 python3 - "$FE_STAGE/etc/stormd/config.toml" << 'PY' || exit 1
@@ -5815,10 +5820,11 @@ pat = re.compile(r'^env_default = \{ FASTETCD_DATA_DIR = "([^"]*)" \}$', re.M)
 if not pat.search(text):
     print("   fastetcd: no env_default (stormd without it): membership stays fastetcd's defaults")
     sys.exit(0)
-extra = 'FASTETCD_NAME = "default", FASTETCD_INITIAL_CLUSTER = "", FASTETCD_INITIAL_CLUSTER_STATE = "new"'
+extra = ('FASTETCD_NAME = "default", FASTETCD_INITIAL_CLUSTER = "", FASTETCD_INITIAL_CLUSTER_STATE = "new", '
+         'FASTETCD_HEARTBEAT_INTERVAL = "250", FASTETCD_ELECTION_TIMEOUT = "1000"')
 text = pat.sub(lambda m: f'env_default = {{ FASTETCD_DATA_DIR = "{m.group(1)}", {extra} }}', text, count=1)
 open(path, "w").write(text)
-print("   fastetcd: env.d may set FASTETCD_NAME, FASTETCD_INITIAL_CLUSTER, FASTETCD_INITIAL_CLUSTER_STATE (#635)")
+print("   fastetcd: env.d may set FASTETCD_NAME, FASTETCD_INITIAL_CLUSTER, FASTETCD_INITIAL_CLUSTER_STATE (#635), FASTETCD_HEARTBEAT_INTERVAL, FASTETCD_ELECTION_TIMEOUT (#648)")
 PY
 # Its static pod (#559), from the config above: the kubelet runs it, boot.d's
 # fastetcd task places it. The config stays for a stormpump from before.
@@ -8456,11 +8462,15 @@ if true; then   # every profile (the storage profile was retired, #77)
 # blank costs nothing until it is written.
 wanted fastetcd-data && echo "== fastetcd data =="
 blank_golden fastetcd-data 1G
-# fastetcd's periodic backups (#132): `--backup-retain` 4 full copies of the
-# store. 2G holds that for a store up to ~500 MiB, far past a node's own
-# control plane; it is thin, so unused room costs nothing until written.
+# fastetcd's periodic backups (#132), sized against their retention (#648):
+# each backup is a full copy of the store, which can grow to its data volume
+# (1G above). The etcd pod keeps 2 (FASTETCD_BACKUP_RETAIN, etcd.yaml), and a
+# new one is written before the oldest goes, so 3 copies at the peak: 3G. Was
+# 2G with fastetcd's default of 4, which only held a store up to ~500 MiB.
+# Thin, so unused room costs nothing until written. A node that keeps its data
+# half keeps its old 2G clone: 2 retained fit there up to a ~650 MiB store.
 wanted fastetcd-backup && echo "== fastetcd backups =="
-blank_golden fastetcd-backup 2G
+blank_golden fastetcd-backup 3G
 
 for who in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
     wanted "$who-logs" && echo "== $who logs =="

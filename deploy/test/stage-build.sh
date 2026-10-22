@@ -1770,9 +1770,11 @@ sp = c["startupProbe"]; assert sp["periodSeconds"] * sp["failureThreshold"] >= 6
 if g == "fastetcd":
     # Its backups (#132): the backup volume inside /data, and the variable.
     assert envs["FASTETCD_BACKUP_DIR"]["value"] == "/data/backup"
+    assert envs["FASTETCD_BACKUP_RETAIN"]["value"] == "2", envs.get("FASTETCD_BACKUP_RETAIN")  # #648, against the 3G volume
     # Membership from env.d (#635, stormcluster#21), SNO defaults as fastetcd's own.
     ed = pr.get("env_default", {})
-    for k, v in {"FASTETCD_NAME": "default", "FASTETCD_INITIAL_CLUSTER": "", "FASTETCD_INITIAL_CLUSTER_STATE": "new"}.items():
+    for k, v in {"FASTETCD_NAME": "default", "FASTETCD_INITIAL_CLUSTER": "", "FASTETCD_INITIAL_CLUSTER_STATE": "new",
+                 "FASTETCD_HEARTBEAT_INTERVAL": "250", "FASTETCD_ELECTION_TIMEOUT": "1000"}.items():
         assert ed.get(k) == v, (k, ed.get(k))
         assert envs[k]["value"] == f"@@{k}@@", envs[k]
     assert not any(a in c["args"] for a in ("--name", "--initial-cluster", "--initial-cluster-state")), c["args"]
