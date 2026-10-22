@@ -291,6 +291,8 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   **10-21:** stormcluster#62 closed; 12.38's wave built golden-stormcluster-ecd0227730f4 (after the edit) — all six built, nothing to
   request. Dell/server1 keep data (tier-0 pre-exists) and pvetest1's VM is gone: no live proof today. Status on #548. Left: `shipped`
   (needs this session's own token, see #626) and close on a fresh pve install's console of a release carrying ecd0227730f4.
+  **Closed 10-22:** pvetest1 (cilium, intent install, fresh slab) and pvetest2 (flowsdn) 11:44–11:48Z consoles: 6/6 services
+  'waiting for files' then 'files present — starting' (0.25–2.3 s), 0 service errors/exits; stormraid waits for the apiserver itself.
 
 ### 2026-10-17 — #36 (P3): PVC blanks on the node's drive — the medium check
 
