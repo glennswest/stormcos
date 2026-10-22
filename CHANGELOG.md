@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-22
+- **docs:** #656 stormupdate's catalog token: in the unit it is /etc/stormupdate/install/catalog-token (the bound /state/config/stormupdate); registry line for the master; INSTALL-CONFIG rows; catalog URL file = stormupdate#27
 - **docs:** #548 verified on fresh pve installs: every service with `wait_for_files` waits for its stormcert files on first boot instead of exiting and restarting; closed
 
 ### 2026-10-21

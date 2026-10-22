@@ -3458,6 +3458,10 @@ volume  studev      /dev
 # carries that stormpump, so the mount never stops the unit. stormupdate reads
 # it through [api] update_token_file = /etc/stormupdate/install/update-token
 # (its registry entry); without the file it refuses update writes (501).
+# The catalog token (#656, stormcentral#1094) lands in the same directory:
+# install-config's stormupdate.catalogToken → catalog-token, read through
+# [catalog] token_file = /etc/stormupdate/install/catalog-token (registry);
+# without it the catalog is read with no bearer.
 volume  stucfg      /state/config/stormupdate
 spec    stormupdate
   domain    container
@@ -3478,7 +3482,8 @@ spec    stormupdate
   # Ordered reboots (stormpump#71): it writes `reason=…` to reboot here.
   # The bind is the permission; no other unit has it.
   mount     stureq /run/stormpump/requests
-  # The update token, read-only: nothing else is in that directory (#604).
+  # The update and catalog tokens, read-only: nothing else is in that
+  # directory (#604, #656).
   mount     stucfg /etc/stormupdate/install ro
   # The golden gate's test goldens (stormupdate#4) mount an overlay over
   # /p/<component> that PID 1 must see at that component's next spawn: the
