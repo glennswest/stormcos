@@ -126,6 +126,8 @@ fastetcd's corrupted DB from the first test is kept at
   (not /state/…, the issue's). stormupdate reads catalog.token_file once at start; missing/empty = no bearer. No catalog URL file
   in stormupdate (catalog.url only) → filing on stormupdate. Doing: registry line on #656 for the master, unit comment +
   INSTALL-CONFIG rows, VM stage ONLY=stormpump + user-words. Live = #604's testhost update past 'update requested'.
+  **Closed 10-22:** e55a3d1, VM PASS (user-words, ONLY=stormpump stage); line on #656 for the master (with #604's); stormupdate#27
+  (P1, url_file + per-request token). #604's live update run covers it.
 
 ### 2026-10-21 — #651 (P0): kernel → 7.2.9-201.fc44: qemu, passt
 
