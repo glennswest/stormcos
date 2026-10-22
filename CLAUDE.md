@@ -111,6 +111,7 @@ fastetcd's corrupted DB from the first test is kept at
 - Same fc44 release, recipes read no KERNEL; the wave stages them. But VM stage FAILS now: 'qemu: 222836K does not fit 112M' —
   the rebuilt build-VM template has Fedora's whole qemu (40 modules, 230 pkgs). Fix: QEMU_MODULES list (4 displays + ui-opengl +
   ui-spice-core = the 6 it had), copy + provenance + key. Doing: VM stage ONLY="qemu passt".
+  **Closed 10-21:** VM PASS e37339a (6 modules, 91 libs, 85 signed pkgs, fits 112M; passt via own loader). Wave stages them.
 
 ### 2026-10-21 — #637 (P2): show each NIC's MTU (boot log + metrics)
 
