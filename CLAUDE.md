@@ -154,6 +154,8 @@ fastetcd's corrupted DB from the first test is kept at
 - rustkube applies manifests.d before listening; a deny is re-checked against the datastore and fails closed when it doesn't answer
   (rbac_engine.rs). 12.37 writers healed after 7 runs (~66 s, console l.2172); 12.40 clean (stormblock#475's I/O fix). Analysis on
   #632. Nothing to change here. Closes on the next clean X9 reboot (also needs stormblock#487); --after stormblock#487 (token).
+  **10-22:** 12.49 denials = rustkube#293 (closed 995a3b6, golden-rustkube-apiserver-01a3affcd023: waits for the store, retries
+  manifests, 503 not 403). Writers restart on failure, so nothing here. --after-release rustkube>=995a3b6 (token); close on that X9 reboot.
 
 **Releasing and reinstalling:** the master's, through stormcentral
 (`release compose/publish`, `testhost install`). This session builds goldens,
