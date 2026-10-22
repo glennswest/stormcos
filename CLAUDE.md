@@ -106,6 +106,11 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-10-21 — #637 (P2): show each NIC's MTU (boot log + metrics)
+
+- DHCP side done (master set mtu 9000 on g16 reservations). Boot log = stormpump#184 (lease MTU applied silently, network.rs ~1417);
+  metrics = cadvisor#29 (MTU in machine info, no gauge). Then METRICS.md row + check-metrics line. #637 --after both (token).
+
 ### 2026-10-21 — #646 (P1): cilium bring-up 19–40 s; veth 'file exists' ×17
 
 - pvetest1 12.42 bootlog: after a reboot the kubelet ADDs before the agent runs because 05-cilium.conflist survives on cni-netd
