@@ -119,6 +119,14 @@ fastetcd's corrupted DB from the first test is kept at
   needs /pallets/<name> mounted today: local_path_in, golden_of). Logs: asked A merge into -data / B one /l volume on the system half
   (rec.) / C keep. needs-owner set; wait-owner needs this session's token.
 
+### 2026-10-22 — #656 (P0): stormupdate's catalog token (stormcentral#1094)
+
+- stormpump#185 writes install-config's stormupdate.catalogToken to /state/config/stormupdate/catalog-token; that dir is already
+  bound ro into the unit at /etc/stormupdate/install (#604), so the in-container path is /etc/stormupdate/install/catalog-token
+  (not /state/…, the issue's). stormupdate reads catalog.token_file once at start; missing/empty = no bearer. No catalog URL file
+  in stormupdate (catalog.url only) → filing on stormupdate. Doing: registry line on #656 for the master, unit comment +
+  INSTALL-CONFIG rows, VM stage ONLY=stormpump + user-words. Live = #604's testhost update past 'update requested'.
+
 ### 2026-10-21 — #651 (P0): kernel → 7.2.9-201.fc44: qemu, passt
 
 - Same fc44 release, recipes read no KERNEL; the wave stages them. But VM stage FAILS now: 'qemu: 222836K does not fit 112M' —
