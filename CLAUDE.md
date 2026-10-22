@@ -198,6 +198,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   kubelet deletes a fresh cilium root (stormpump VolumeRegister timed out 30 s), and the cilium golden is then refused for every clone
   (#370 'map slots its slab does not count', 45×). Filed stormblock#487 (P0, delete leaves the golden a count short) and stormpump#181
   (P1, VolumeRegister 1–7.5 s, 30 s timeouts on HDD). #626 --after stormblock#487.
+  **10-22:** #487 + stormpump#181 closed; 12.49 server1 (system half relaid with the fix) still fails after the reboot:
+  coredns CNI ADD killed at 60 s on the same sandbox = rustkube-node#293 (P1); apiserver 0/114 manifests + 403s ~50 s = rustkube#293
+  (P1; also #632's denials, cilium-secret one-shots exit). Nothing in stormcos. Status on #626; --after both (token).
   Blocked here: this session has no token of its own (predates #829: no sessions/stormcos-token); the CLI falls back to the
   agent token, which the rules forbid → no wait-owner/propose from this session until it restarts.
 
