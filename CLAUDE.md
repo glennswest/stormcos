@@ -115,6 +115,12 @@ fastetcd's corrupted DB from the first test is kept at
   rkn#293; server8 = stormblock#476/stormcentral#1065; pvetest1 updates = #604/stormupdate#27/stormcentral#1085. Test runs (all 500
   error, last 10-22 23:00Z): forge 502 = stormcentral#697/#271, stormpanel#7. CI: only ironrdp-storm; filed ironrdp-storm#9 (P3).
 
+### 2026-10-28 — #665 (P1): arm64 port, Orion O6N — umbrella
+
+- Children: stormcos#666 (kernel goldens), #671 (stick arm64), #669 (GPU/NPU later), stormcentral#1118 (arch dimension),
+  stormbootx#172, stormnic-realtek#2, stormcentral#1119 (closed); stormuefi aarch64 filed once #1118 has the arch dimension.
+  Done here: HW-RADXA-ORION-O6N.md "The port" (children table, scope). Open until the O6N boots an arm64 release. Board step = owner's lspci.
+
 ### 2026-10-28 — #660 (P1): loglevel=3 on the release line — needs the master's A/B boots
 
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on

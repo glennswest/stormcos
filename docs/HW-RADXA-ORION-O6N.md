@@ -82,5 +82,39 @@ CONFIG_USB_XHCI_HCD=y
 1. `lspci -nn` → confirm the 2.5GbE controller (and that `r8169` binds).
 2. Confirm UEFI HTTP boot end to end with a stormboot-served image.
 3. Secure Boot key enrollment (if we ever want signed stormcos boots).
-4. UFS module port driver status (BSP-only, probably ignore).
+4. ~~UFS module port driver status~~: hardware v1.20 drops the UFS module, so it is ignored.
 5. Whether newer firmware than UEFI v1.2.1 fixes PXE/TFTP.
+
+## The port: who does what (stormcos#665)
+
+The owner asked for the O6N as a stormcos node (2026-10-28). stormcos#665 is
+the umbrella. Each piece is its own issue, in the order a boot needs them:
+
+| Piece | Issue | What |
+|---|---|---|
+| Kernel goldens | stormcos#666 | Fedora's signed aarch64 kernel: kernel-rpms, modules, initramfs; `r8169` + linux-firmware `rtl_nic`, ACPI boot |
+| Arch dimension | stormcentral#1118 | aarch64 goldens of every component (`aarch64-unknown-linux-musl`, cross-built on buildbox2 first), an arm64 build path, an arm64 release flavour from `release wave` |
+| Boot path | stormbootx#172 | stormbootx-arm64 from a USB stick or UEFI HTTP boot (no TFTP), our Realtek driver in the arm64 media |
+| UEFI NIC driver | stormnic-realtek#2 | build for `aarch64-unknown-uefi`; confirm the NIC chip |
+| Pallet loader | stormuefi (to file) | `BOOTAA64.EFI`; filed once stormcentral#1118 has the arch dimension |
+| Test machine with no BMC | stormcentral#1119 (closed) | power and reboot through stormbootx's API, Wake-on-LAN, logs over the network (stormblock#477) |
+| Stick updater | stormcos#671 | arm64 nodes run `bin/stormbootx-stick-arm64` from the stormbootx-stick golden |
+| GPU and NPU | stormcos#669 | later, once the node runs |
+
+**In scope now:**
+- **Storage:** both M.2 NVMe use the stock `nvme` driver. The slab goes on
+  one and data on the other, as on x86 nodes, and stormdrive reads NVMe
+  health over the admin commands (no SES, no SATA).
+- **Network:** the 2.5GbE ports through `r8169`, in Fedora's kernel. No driver
+  of our own unless `lspci -nn` shows a chip it doesn't support.
+- **USB-A:** xHCI.
+
+**Not depended on:** USB-C (cdns3, still in upstream review). **Out of scope:**
+display, audio, VPU, Wi-Fi (the node is headless).
+
+**First step, on the board (the owner's):** boot any arm64 Linux (Fedora 44
+aarch64 live/USB) and send `lspci -nn` and
+`dmesg | grep -iE 'r8169|eth|nvme'`. That settles open item 1.
+
+The umbrella closes when the O6N boots a release from the arm64 flavour and
+passes its install checks.
