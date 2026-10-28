@@ -967,6 +967,11 @@ for a in tomllib.loads(os.environ["CFG"])["process"][0]["args"]: print(a)')
         for i in $(seq 75); do
             m=$(curl -sf http://192.0.2.10:2381/metrics) && break; sleep 0.2
         done
+        # Since fastetcd#176 (v1.36.1) :2381 answers while the member starts,
+        # before :2379 listens: wait for /readyz, as the static pod does (#635).
+        for i in $(seq 150); do
+            curl -sf -o /dev/null http://192.0.2.10:2381/readyz && break; sleep 0.2
+        done
         l=$(curl -sf http://127.0.0.1:2381/metrics | wc -l)
         api=$(curl -s -o /dev/null -w "%{http_code}" -X POST -d "{}" http://192.0.2.10:2381/v3/kv/range)
         # :2379: no plaintext, no answer without a client pair, an answer with one.
