@@ -115,6 +115,11 @@ fastetcd's corrupted DB from the first test is kept at
   rkn#293; server8 = stormblock#476/stormcentral#1065; pvetest1 updates = #604/stormupdate#27/stormcentral#1085. Test runs (all 500
   error, last 10-22 23:00Z): forge 502 = stormcentral#697/#271, stormpanel#7. CI: only ironrdp-storm; filed ironrdp-storm#9 (P3).
 
+### 2026-10-28 — #660 (P1): loglevel=3 on the release line — needs the master's A/B boots
+
+- image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
+  pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
+
 ### 2026-10-28 — #664 (P0): cilium's six init containers, a root clone each (2–8 min on server1's SMR)
 
 - 60-cilium-agent.yaml is stormcos-cilium's render, copied verbatim (#482): the fold = stormcos-cilium#39 (filed 10-21, P2). Evidence
