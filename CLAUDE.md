@@ -106,6 +106,11 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-10-28 — #658 (P0): kernel → 7.2.10-200.fc44: passt
+
+- Same fc44 release; the passt recipe reads no KERNEL (build VM's Fedora package, own loader), the wave's stage key carries the
+  kernel n-v-r and restages it (as #630/#651). Doing: VM stage ONLY=passt to show it builds today; close if PASS.
+
 ### 2026-10-21 — #648 (P2): HDD raft timing, backup sizing
 
 - Timing: FASTETCD_HEARTBEAT_INTERVAL/ELECTION_TIMEOUT in fastetcd's env_default (250/1000 defaults; not everywhere: a lone
