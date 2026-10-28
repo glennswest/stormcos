@@ -115,6 +115,12 @@ fastetcd's corrupted DB from the first test is kept at
   rkn#293; server8 = stormblock#476/stormcentral#1065; pvetest1 updates = #604/stormupdate#27/stormcentral#1085. Test runs (all 500
   error, last 10-22 23:00Z): forge 502 = stormcentral#697/#271, stormpanel#7. CI: only ironrdp-storm; filed ironrdp-storm#9 (P3).
 
+### 2026-10-28 — #673 (P0): 12.57 update stage timed out on pvetest1
+
+- First update past 'update requested' (#604/#656 tokens work); staged + rebooted, then stormupdate's quorum gate read
+  http://<node>:2379 (mTLS since #146) for 2 h. = stormupdate#19 (its session fixing: read :2381 metrics). Nothing in stormcos.
+  Status on #673; --after stormupdate#19 (token). Also proves #604's delivery end to end up to the gate.
+
 ### 2026-10-28 — #129 (P0): VM images from forge — closed
 
 - Items 1/2/4 done earlier (vmimages by default + node mode vco#18; operator asks forge itself, no MEDIA_MIRRORS; Fedora only =
