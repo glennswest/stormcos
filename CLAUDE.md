@@ -110,6 +110,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 - Same fc44 release; the passt recipe reads no KERNEL (build VM's Fedora package, own loader), the wave's stage key carries the
   kernel n-v-r and restages it (as #630/#651). Doing: VM stage ONLY=passt to show it builds today; close if PASS.
+  **Closed 10-28:** VM PASS 4a84e98 (passt 0^20261002.gcba3570-1.fc44 via own loader, 2 signed pkgs, 30 s). Wave stages it.
 
 ### 2026-10-21 — #648 (P2): HDD raft timing, backup sizing
 

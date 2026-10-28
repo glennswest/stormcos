@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-28
+- **docs:** #658 kernel set → 7.2.10-200.fc44: passt needs no change (same fc44 release, its recipe reads no KERNEL); passt 0^20261002.gcba3570-1.fc44 verified staging on a build VM at 4a84e98; the wave restages it for the new n-v-r
+
 ### 2026-10-22
 - **docs:** #656 stormupdate's catalog token: in the unit it is /etc/stormupdate/install/catalog-token (the bound /state/config/stormupdate); registry line for the master; INSTALL-CONFIG rows; catalog URL file = stormupdate#27
 - **docs:** #548 verified on fresh pve installs: every service with `wait_for_files` waits for its stormcert files on first boot instead of exiting and restarting; closed
