@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-28
+- **docs:** #129 verified and closed: fresh 12.58 installs (both flavors) take Fedora 44 from forge (`CloudImage.status.source: forge`), only Fedora by default, and start a VM in 0.2 s
 - **docs:** HW-RADXA-ORION-O6N.md: the arm64 port's pieces and their issues, the scope (NVMe, r8169, xHCI in; USB-C not depended on; GPU/NPU later), the owner's first board step; UFS dropped in hardware v1.20 (#665)
 - **docs:** #626 12.55 server1 reboot analysed: 10 of its ~17 min are fastetcd's first start, killed by the startup probe mid-repair (fastetcd before 1.36.1 kept :2381 closed while starting); fixed by fastetcd v1.37.0 (quick-repair commits, /livez while starting), which the static pod's probes already fit
 - **docs:** #664 the cilium agent's six init containers (a root clone each) fold in stormcos-cilium's render: waits on stormcos-cilium#39

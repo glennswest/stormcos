@@ -115,6 +115,13 @@ fastetcd's corrupted DB from the first test is kept at
   rkn#293; server8 = stormblock#476/stormcentral#1065; pvetest1 updates = #604/stormupdate#27/stormcentral#1085. Test runs (all 500
   error, last 10-22 23:00Z): forge 502 = stormcentral#697/#271, stormpanel#7. CI: only ironrdp-storm; filed ironrdp-storm#9 (P3).
 
+### 2026-10-28 — #129 (P0): VM images from forge — closed
+
+- Items 1/2/4 done earlier (vmimages by default + node mode vco#18; operator asks forge itself, no MEDIA_MIRRORS; Fedora only =
+  vco 2e03586). Proof read anonymously from fresh 12.58 installs: pvetest1 (cilium) + pvetest2 (flowsdn) CloudImage fedora-44
+  source=forge, golden media-28680fe5b371 held, Available ~25 s after creation, the only CloudImage; vm_start 0.2 s, warm 0.1 s.
+  Dell off (not re-checked there). **Closed 10-28.**
+
 ### 2026-10-28 — #665 (P1): arm64 port, Orion O6N — umbrella
 
 - Children: stormcos#666 (kernel goldens), #671 (stick arm64), #669 (GPU/NPU later), stormcentral#1118 (arch dimension),
