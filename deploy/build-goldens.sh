@@ -5837,6 +5837,11 @@ PY
 # readiness every 2 s. stormcentral's stage key sees only this file
 # (stormcentral#515), so a template change is said here too.
 python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-static-pod.py" "$FE_STAGE" fastetcd "$(cd "$(dirname "$0")" && pwd)/static-pods/etcd.yaml" || exit 1
+# The empty FASTETCD_INITIAL_CLUSTER default needs the placer that allows an
+# empty value where the default is empty (#635, a7ac474): an older stormpump's
+# static-pod.sh refuses the etcd pod. So this golden ships with a stormpump
+# from then on (stormcentral#668); the first ones are stormcos@a146a8e's.
+echo "@@SHIPS_WITH fastetcd stormpump@>=golden-stormpump-b954ec5b4ade"
 golden_stormd fastetcd 64M "$FE_STAGE" "fastetcd@$(src_commit fastetcd)"
 fi   # wanted fastetcd
 

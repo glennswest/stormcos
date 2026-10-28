@@ -173,6 +173,8 @@ fastetcd's corrupted DB from the first test is kept at
   **10-21:** VM PASS a7ac474 (placer: SNO defaults, join, IPv6; stage; user-words) + negative control (old placer fails the test).
   PAIRING: new fastetcd + old stormpump = etcd pod refused (empty default). Next wave builds both; then add `@@SHIPS_WITH fastetcd
   stormpump@>=<that golden>` in the fastetcd stage, then close #635. Master told on #635.
+  **10-28:** wave built both: stormpump a98e2c518b83/b954ec5b4ade at a146a8e (placer with a7ac474). Doing: `@@SHIPS_WITH fastetcd
+  stormpump@>=golden-stormpump-b954ec5b4ade` in the fastetcd stage; VM stage ONLY=fastetcd shows the line; close.
 
 ### 2026-10-21 — #632 (P1): server1 12.37 SA 403s (cilium-certs, stormraid)
 
