@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-28
+- **docs:** #626 status: server1's reboot failure (cilium-agent 0/1) is now stormblock#502 and rustkube-node#293; nothing to change in stormcos
 - **docs:** #658 kernel set → 7.2.10-200.fc44: passt needs no change (same fc44 release, its recipe reads no KERNEL); passt 0^20261002.gcba3570-1.fc44 verified staging on a build VM at 4a84e98; the wave restages it for the new n-v-r
 
 ### 2026-10-22

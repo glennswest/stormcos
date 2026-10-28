@@ -230,6 +230,9 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (P1; also #632's denials, cilium-secret one-shots exit). Nothing in stormcos. Status on #626; --after both (token).
   Blocked here: this session has no token of its own (predates #829: no sessions/stormcos-token); the CLI falls back to the
   agent token, which the rules forbid → no wait-owner/propose from this session until it restarts.
+  **10-28:** 12.52/12.54 server1 reboot: cilium-agent 0/1 = stormblock#502 (P0, ublk reads a deleted volume → EIO on cilium's
+  init root); rustkube#293 closed (403 window gone); rkn#293 still open. Status on #626. --after stormblock#502, rkn#293 (token);
+  close on server1's 7.2.10 re-run with cilium up ~1.5 min + Dell warm CNI ~0.1 s.
 
 ### 2026-10-19 — #619 (P0): 12.36 snapshot-controller CreateContainerError (mine, #357)
 
