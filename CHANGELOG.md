@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### 2026-10-28
+- **feat:** the fastetcd golden ships with a stormpump from golden-stormpump-b954ec5b4ade on (`@@SHIPS_WITH`): its empty `FASTETCD_INITIAL_CLUSTER` default needs the placer that allows it, so compose never pairs it with an older stormpump (#635)
+- **test:** the stage check waits for fastetcd's `/readyz` before probing :2379; since fastetcd#176 :2381 answers while the member is still starting (#674)
 - **docs:** HW-RADXA-ORION-O6N.md — port research for the Radxa Orion O6N
   (CIX P1/Sky1): UEFI+ACPI boot (PXE/TFTP broken in firmware → UEFI HTTP
   boot or boot-from-NVMe), generic arm64 kernel ≥6.17 suffices headless,

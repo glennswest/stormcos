@@ -175,6 +175,8 @@ fastetcd's corrupted DB from the first test is kept at
   stormpump@>=<that golden>` in the fastetcd stage, then close #635. Master told on #635.
   **10-28:** wave built both: stormpump a98e2c518b83/b954ec5b4ade at a146a8e (placer with a7ac474). Doing: `@@SHIPS_WITH fastetcd
   stormpump@>=golden-stormpump-b954ec5b4ade` in the fastetcd stage; VM stage ONLY=fastetcd shows the line; close.
+  **Closed 10-28:** 58b8ab5 + 4da39e1 (stage check waits for /readyz: fastetcd#176's early :2381 broke it, #674). VM PASS 4da39e1
+  (placer, stage fastetcd@cc5874a with the line, :2379/:2380 mTLS, user-words). fastetcd golden = next wave (no token to request).
 
 ### 2026-10-21 — #632 (P1): server1 12.37 SA 403s (cilium-certs, stormraid)
 

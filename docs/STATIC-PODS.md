@@ -87,6 +87,11 @@ stormcentral enforces it: the stormpump recipe prints `@@SHIPS_WITH
 stormpump fastetcd@>=golden-fastetcd-1b0d074fdf66 …` (all four and
 rustkube-node), and compose refuses a release that splits them.
 
+The other way since #635: the etcd pod's `FASTETCD_INITIAL_CLUSTER` defaults
+to empty (a cluster of one), and only a placer from stormcos a7ac474 on allows
+an empty value; an older stormpump refuses the etcd pod. So the fastetcd recipe
+prints `@@SHIPS_WITH fastetcd stormpump@>=golden-stormpump-b954ec5b4ade`.
+
 ## Checks
 
 - `deploy/test/static-pods.sh`: every template is a kube-system Pod on the
