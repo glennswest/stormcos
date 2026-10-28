@@ -115,6 +115,12 @@ fastetcd's corrupted DB from the first test is kept at
   rkn#293; server8 = stormblock#476/stormcentral#1065; pvetest1 updates = #604/stormupdate#27/stormcentral#1085. Test runs (all 500
   error, last 10-22 23:00Z): forge 502 = stormcentral#697/#271, stormpanel#7. CI: only ironrdp-storm; filed ironrdp-storm#9 (P3).
 
+### 2026-10-28 — #664 (P0): cilium's six init containers, a root clone each (2–8 min on server1's SMR)
+
+- 60-cilium-agent.yaml is stormcos-cilium's render, copied verbatim (#482): the fold = stormcos-cilium#39 (filed 10-21, P2). Evidence
+  + order constraint on #39; status on #664. Needs the master: #39 → P0, #664 --after it (no token). After #39: copy its render,
+  VM stage apiserver, golden = wave; close on a server1 reboot with one init root.
+
 ### 2026-10-28 — #658 (P0): kernel → 7.2.10-200.fc44: passt
 
 - Same fc44 release; the passt recipe reads no KERNEL (build VM's Fedora package, own loader), the wave's stage key carries the
