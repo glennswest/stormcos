@@ -106,6 +106,15 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-10-28 — test/performance crawl since 10-21
+
+- 35 samples (Dell 12.37; server1 12.37–12.54; pvetest1/2 12.38–12.55; tmp/crawl1028: cmp.py, med.py, ser.py). pve: one-release spikes
+  (12.39–12.42 apiserver/reboot) recovered by 12.49, 12.55 inside the spread; boot_phase_network_workloads moved (12.35+) but total
+  boot fell 150 → 35 s. server1 reboot → apiserver 359 → 501 → 613 s (12.49/12.52/12.54), all after root ready = rustkube#290 (P0),
+  numbers commented; stormblock#490. Installs: server1 12.40/12.52/12.54 CRDs/cilium after reboot = #626/stormblock#502, 12.49 CNI =
+  rkn#293; server8 = stormblock#476/stormcentral#1065; pvetest1 updates = #604/stormupdate#27/stormcentral#1085. Test runs (all 500
+  error, last 10-22 23:00Z): forge 502 = stormcentral#697/#271, stormpanel#7. CI: only ironrdp-storm; filed ironrdp-storm#9 (P3).
+
 ### 2026-10-28 — #658 (P0): kernel → 7.2.10-200.fc44: passt
 
 - Same fc44 release; the passt recipe reads no KERNEL (build VM's Fedora package, own loader), the wave's stage key carries the
