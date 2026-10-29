@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-29
+- **docs:** #176 the ServiceAccount pair as cluster material: stormcluster#38 and rustkube#223 are built; the apiserver re-reading the files under a running master is rustkube#298 (CLUSTER.md)
 - **feat:** stormcluster's unit binds PID 1's request directory (`/run/stormpump/requests`, stormpump#71), so a release can reboot into stormblock's erase-once ticket (stormblock#291, stormcluster#21); CLUSTER.md says leaving is a reboot (#659)
 - **fix:** stormcluster's ClusterRole may patch `nodes/status`, so its KernelImageAvailable condition (stormcluster#47) reaches the Node instead of a 403 every pass (#568)
 - **docs:** #668 flavour switch over kept data: the fix is rustkube#236 (prune Reconcile objects whose manifest left manifests.d); stormcos already labels every add-on object

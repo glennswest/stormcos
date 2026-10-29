@@ -163,6 +163,13 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #176 (P2): the SA pair is cluster material
+
+- stormcluster#38 closed (promote carries the seed's pair, installed before the role flips; join not built = stormcluster#21);
+  rustkube#223 built (multi-key verify). Gap: keys loaded once at start → promote to an existing master (#67) / master join leave
+  the running apiserver on the old key → filed rustkube#298 (follow the files). CLUSTER.md. Live = two masters, after #21.
+  #176 --after rustkube#298, stormcluster#21 (token). Nothing to change in stormcos's goldens.
+
 ### 2026-10-29 — #49 (P2): sectionsystems — the node unit waits on the 9103 clash
 
 - stormcos part = #227 (unit), blocked by stormlb's [api] 127.0.0.1:9103 (stormlb#30, idle since 10-10). Both ends are registry

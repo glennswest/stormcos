@@ -205,8 +205,13 @@ signs fails on the other. Each node mints its own in tier-0 as an SNO (the
 apiserver image's `stormcert-sa` one-shot, which keeps a key that is already
 there). So the promote carries the seed's keypair, and the node writes it
 before its role becomes `master`, refusing to flip if it can't
-(stormcluster#38). Rotating it needs two verifying keys at once
-(rustkube#223). Neither is built yet; a single-node cluster is unaffected.
+(stormcluster#38, built 10-21). Rotating it needs several verifying keys
+at once, which the apiserver takes (`--service-account-key-file` repeatable,
+rustkube#223, built). One gap left: the apiserver loads both files only at
+start, so a node whose apiserver is already running when the pair arrives
+(a promote to a node that is already a master, or a master join from an SNO)
+keeps its old key until it restarts. rustkube#298 asks it to follow the files.
+A single-node cluster is unaffected.
 
 **Quorum is the operator's problem and must be stated as such.** Going from one
 member to two makes the cluster *less* available, not more: two members
