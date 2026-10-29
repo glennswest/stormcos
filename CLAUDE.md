@@ -163,6 +163,11 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #682 (P3): kubelet live-migration settings — wait for multi-node
+
+- Pair must be cluster-issued (both nodes trust it) = after stormcluster#21's join; --stormstorage = cluster stormstorage
+  (stormstorage#56, #354). No host firewall today (49152–49215 open), noted on #558. --after stormcluster#21, #354 (token).
+
 ### 2026-10-29 — #662 (P3): mTHP trial with #660's A/B; hugetlb = no pool reserved (policy, later)
 
 - thp_anon=64K:always needs measuring → share #660's A/B (B = loglevel=3 thp_anon=64K:always; boot metrics → #660, VM/stress →
