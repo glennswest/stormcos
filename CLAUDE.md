@@ -163,6 +163,12 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #638 (P2): stormgit carried, optional (as #140/#390)
+
+- image.toml member + slab golden + [mounts] stormgit:/p/stormgit + optional (compose drops it while no golden, stormcentral#81);
+  stage loop + OPTIONS.md. Registry entry (start=false) = master's (stormgit's session asked); catalog entry = stormcos-options.
+  VM stage ONLY=stormpump.
+
 ### 2026-10-29 — #661 (P2): DEFERRED_STRUCT_PAGE_INIT — measured; filing is the owner's
 
 - From bootlog consoles (7.2.x fc44): X9 64 GiB 472–481 ms (memmap 182 + buddy ~295), server8 128 GiB 871 ms (~6.8 ms/GiB;

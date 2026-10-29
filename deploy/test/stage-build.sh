@@ -284,7 +284,7 @@ case " $ONLY " in *" stormpump "*)
     # The optional servers (#140, #390): carried, not started. Mounted optionally (a
     # release may leave a start = false member out, stormcentral#81) at the
     # /pallets/<name> the kubelet roots their pods at; nothing in boot.d.
-    for n in nextnfs nfsop rocketsmbd smbop; do
+    for n in nextnfs nfsop rocketsmbd smbop stormgit; do
         golden_cat stormpump ./etc/stormblock/mounts | grep -qx "?$n:/p/$n" \
             || fail "stormpump: /etc/stormblock/mounts lacks optional ?$n:/p/$n (#140)"
         [ -d "$OUT/stormpump/p/$n" ] || fail "stormpump: no mount point /p/$n on the ro root (#140, #470)"
@@ -293,7 +293,7 @@ case " $ONLY " in *" stormpump "*)
     done
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx "snapshot-controller:/p/snapshot-controller" \
         || fail "stormpump: /etc/stormblock/mounts lacks snapshot-controller:/p/snapshot-controller (#357)"
-    echo "   nextnfs, nfsop, rocketsmbd, smbop: optional mounts at /p/<name>, no boot.d spec or start (#140)"
+    echo "   nextnfs, nfsop, rocketsmbd, smbop, stormgit: optional mounts at /p/<name>, no boot.d spec or start (#140, #390, #638)"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
     # has) is exactly image.toml's [mounts] for that edition (#259 phase 2).

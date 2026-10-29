@@ -291,6 +291,12 @@ members = [
   # image `rocketsmbd` (/usr/sbin/rocketsmbd).
   { name = "rocketsmbd", role = "service", kind = "raw", file = "build/goldens/rocketsmbd.img" },
   { name = "smbop", role = "service", kind = "raw", file = "build/goldens/smbop.img" },
+  # stormgit, the cluster's git server for stormfn (#638, stormgit#5): carried,
+  # not started, the same way. Its Deployment (`image: stormgit`,
+  # /usr/sbin/stormgit, a 20Gi stormblock PVC) is applied by stormoptions when
+  # the stormgit option is enabled (stormcos-options); the kubelet roots it at
+  # /pallets/stormgit. Registry `start = false`.
+  { name = "stormgit", role = "service", kind = "raw", file = "build/goldens/stormgit.img" },
   # The CSI snapshot controller (#357): a pinned upstream image
   # (deploy/pinned-images.txt), one Deployment per cluster (93-snapshot-
   # controller.yaml, image /pallets/snapshot-controller). Carried and mounted
@@ -883,6 +889,10 @@ tier = "hot"
   from = "pallet:system1/smbop"
 
   [[slab.golden]]
+  name = "stormgit"
+  from = "pallet:system1/stormgit"
+
+  [[slab.golden]]
   name = "snapshot-controller"
   from = "pallet:system1/snapshot-controller"
 
@@ -981,6 +991,7 @@ list = [
   "nfsop:/p/nfsop",
   "rocketsmbd:/p/rocketsmbd",
   "smbop:/p/smbop",
+  "stormgit:/p/stormgit",
   "snapshot-controller:/p/snapshot-controller",
   "stormraid:/p/stormraid",
 ]
@@ -989,4 +1000,4 @@ list = [
 # stormcentral#81), which compose leaves out while they have no golden. Their
 # entries are `?vol:path` in /etc/stormblock/mounts, so such a release still
 # boots (#140). Not a golden key: stormblock's spec refuses unknown keys there.
-optional = ["nextnfs", "nfsop", "rocketsmbd", "smbop"]
+optional = ["nextnfs", "nfsop", "rocketsmbd", "smbop", "stormgit"]
