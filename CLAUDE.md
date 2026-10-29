@@ -169,6 +169,8 @@ fastetcd's corrupted DB from the first test is kept at
   + order constraint on #39; status on #664. Needs the master: #39 → P0, #664 --after it (no token). After #39: copy its render,
   VM stage apiserver, golden = wave; close on a server1 reboot with one init root.
   **10-28 later:** stormcos-cilium#39 done (a1801f2: one `cilium-init` running the six steps). Copied verbatim; VM stage apiserver.
+  **Done 10-28:** 0321573 VM PASS (apiserver stage: 39/29 manifests, render checks, pinned-commands; user-words). Golden = wave;
+  `shipped` needs a token. Watch: cilium-init's 6 step lines; cni-path mounted twice (new to rustkube-node). Close on server1 reboot.
 
 ### 2026-10-28 — #658 (P0): kernel → 7.2.10-200.fc44: passt
 
