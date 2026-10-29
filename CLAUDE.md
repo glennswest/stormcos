@@ -163,6 +163,12 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #662 (P3): mTHP trial with #660's A/B; hugetlb = no pool reserved (policy, later)
+
+- thp_anon=64K:always needs measuring → share #660's A/B (B = loglevel=3 thp_anon=64K:always; boot metrics → #660, VM/stress →
+  #662). hugetlb: stormvm supports hugepage guests per VM, but stormcos's cmdline reserves no pool (stormpump RESOURCES.md);
+  per-machine via #610's install-config route when wanted. Plan on #662; needs the master's installs (token).
+
 ### 2026-10-29 — #481 (P2): the apiserver loads stormcert's CRL
 
 - stormcert's wiring (verified vs real apiserver, fa95bf2): forge-trust --node-crl crl/root.crl; apiserver --client-crl-file
