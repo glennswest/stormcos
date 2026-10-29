@@ -5952,6 +5952,11 @@ interval = "5s"
 # stays Pending for a person until then.
 "kubernetes.io/kube-apiserver-client-kubelet" = "root"
 "kubernetes.io/kubelet-serving" = "root"
+
+[revocation]
+# The apiserver loads crl/root.crl (#481), so a revocation (stormcluster's
+# split, POST /api/v1/revocations) is really enforced: answer 201, not 501.
+apiserver-enforces = true
 CONF
         cat > "$stage/etc/stormd/config.toml" << 'CONF'
 [general]
@@ -6789,7 +6794,11 @@ restart_after_stalled_secs = 600
 [[process]]
 name = "stormcert-forge-trust"
 command = "/usr/bin/stormcert-agent"
-args = ["--tier0", "/data/stormcert", "forge-trust"]
+# --node-crl (#481, stormcert fa95bf2): while forge's CRL is not in use,
+# client.crl is a checked copy of the server's node-CA CRL, not an empty one.
+# webpki checks a certificate against only the first CRL of its issuer, so an
+# empty node-CA client.crl ahead of crl/root.crl would hide every revocation.
+args = ["--tier0", "/data/stormcert", "forge-trust", "--node-crl", "/data/stormcert/crl/root.crl"]
 on_failure = "restart"
 on_exit = "restart"
 depends_on = ["stormcert-init"]
@@ -6847,7 +6856,11 @@ args = [
   # the TLS layer, so token and anonymous callers are unchanged; without it
   # the server never asks, and every client certificate is ignored.
   "--client-ca-file", "/data/stormcert/client-ca.crt",
-  "--client-crl-file", "/data/stormcert/client.crl",
+  # And the node CA's revocations (#481, stormcert#61): the server's CRL,
+  # re-signed on each revocation and read again every 30 s. The apiserver
+  # waits up to 120 s at start for each file; the server writes root.crl at
+  # its own start, minutes ahead of that (stage check).
+  "--client-crl-file", "/data/stormcert/client.crl,/data/stormcert/crl/root.crl",
   "--manifest-dir", "/etc/kubernetes/manifests.d"APISERVER_EXTRA
 ]
 on_failure = "restart"

@@ -163,6 +163,12 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #481 (P2): the apiserver loads stormcert's CRL
+
+- stormcert's wiring (verified vs real apiserver, fa95bf2): forge-trust --node-crl crl/root.crl; apiserver --client-crl-file
+  client.crl,crl/root.crl; server [revocation] apiserver-enforces = true. Stage: argv, server writes root.crl (node-CA signed) at
+  start (apiserver waits 120 s for it). VM stage apiserver.
+
 ### 2026-10-29 — #638 (P2): stormgit carried, optional (as #140/#390)
 
 - image.toml member + slab golden + [mounts] stormgit:/p/stormgit + optional (compose drops it while no golden, stormcentral#81);

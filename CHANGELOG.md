@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-29
+- **feat:** the apiserver refuses revoked node certificates (#481, stormcert#61): `--client-crl-file client.crl,crl/root.crl`, forge-trust `--node-crl` (so an empty node-CA CRL never shadows the real one), stormcert `apiserver-enforces = true`; the stage checks the server writes `crl/root.crl` at start
 - **feat:** stormgit (stormfn's git server) carried as an optional image member, mounted at `/p/stormgit`, not started, as nextnfs (#638)
 - **docs:** BOOT-TIMING.md: Fedora's kernel builds struct pages single-threaded, measured at 472–481 ms on 64 GiB X9s and 871 ms on 128 GiB server8 (~6.8 ms/GiB); the Fedora request for CONFIG_DEFERRED_STRUCT_PAGE_INIT is drafted on #661
 - **docs:** FORGE.md: the new forge is the incoming EPYC machine (owner, 2026-10-28), not a pve VM; it waits on that machine, everything else is in place (#187)

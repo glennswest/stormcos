@@ -1356,11 +1356,11 @@ c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
 names = [x["name"] for x in c["process"]]
 assert names.index("stormcert-forge-trust") < names.index("apiserver"), names
 p = c["process"][names.index("stormcert-forge-trust")]
-assert p["command"] == "/usr/bin/stormcert-agent" and p["args"] == ["--tier0", "/data/stormcert", "forge-trust"], p
+assert p["command"] == "/usr/bin/stormcert-agent" and p["args"] == ["--tier0", "/data/stormcert", "forge-trust", "--node-crl", "/data/stormcert/crl/root.crl"], p
 assert p["on_failure"] == "restart" and p["on_exit"] == "restart" and p["depends_on"] == ["stormcert-init"], p
 a = c["process"][names.index("apiserver")]["args"]
 assert a[a.index("--client-ca-file") + 1] == "/data/stormcert/client-ca.crt", a
-assert a[a.index("--client-crl-file") + 1] == "/data/stormcert/client.crl", a
+assert a[a.index("--client-crl-file") + 1] == "/data/stormcert/client.crl,/data/stormcert/crl/root.crl", a
 PY
     # An apiserver that does not know the flag would never start (rustkube#260).
     "$B/usr/bin/kube-apiserver" --help 2>&1 | grep -q -- '--client-crl-file' \
@@ -1700,6 +1700,13 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
             --tier0 "$T" --listen 127.0.0.1:19099 --tls-name 192.0.2.10 > "$WORK/stormcert-csr.log" 2>&1 & _scp=$!
         sleep 8
         kill -0 "$_scp" 2>/dev/null || fail "stormcert with the golden's stormcert-server.toml did not stay up (#286): $(tail -5 "$WORK/stormcert-csr.log")"
+        # The apiserver waits 120 s for crl/root.crl (#481): the server has
+        # written it, signed by the node CA, within these 8 s.
+        [ -s "$T/crl/root.crl" ] || fail "stormcert did not write crl/root.crl within 8 s of start: the apiserver would wait for it (#481)"
+        openssl crl -inform DER -in "$T/crl/root.crl" -CAfile "$T/ca.crt" -noout 2>/dev/null \
+            || fail "crl/root.crl is not a CRL the node CA signed (#481)"
+        grep -q '^apiserver-enforces = true$' "$WORK/stormcert-server.toml" || fail "stormcert-server.toml: [revocation] apiserver-enforces is not true (#481)"
+        echo "   stormcert: crl/root.crl written at start, signed by the node CA; apiserver-enforces = true (#481)"
         kill "$_scp" 2>/dev/null; wait "$_scp" 2>/dev/null || true
         if grep -q "cannot list the apiserver's CSRs" "$WORK/stormcert-csr.log"; then _loop="its CSR loop runs (no apiserver here: retried)"
         else _loop="CSR loop not seen in 8 s (it lists only while it holds the lease)"; fi
