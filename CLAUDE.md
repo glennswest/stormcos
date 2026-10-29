@@ -163,6 +163,11 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #659 (P1): stormcluster may ask PID 1 to reboot
+
+- stormpump#71 request dir bound into stormcluster (`stcreq`, own name: stormupdate's `stureq` comes later and is conditional);
+  stage check; CLUSTER.md (leave = reboot into stormblock#291's ticket). VM stage ONLY=stormpump.
+
 ### 2026-10-29 — #568 (P1): stormcluster may patch nodes/status
 
 - 87-stormcluster.yaml + nodes/status get/patch (KernelImageAvailable, stormcluster#47); stage check; VM stage apiserver.

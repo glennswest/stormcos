@@ -176,8 +176,16 @@ No datastore, so nothing to reconcile:
 4. Point `rustkube-node` at the cluster endpoint and restart it.
 5. The node registers itself; the cluster schedules to it.
 
-Seconds, no reboot, and reversible: `stormcos leave` starts the local control
-plane again and the node is a single-node cluster once more.
+Joining takes seconds, with no reboot.
+
+Leaving is a reboot (stormblock#291, the owner's 1B): a release records the
+engine's erase-once ticket and boots into it, so the node comes back a fresh
+single-node cluster with its cluster state erased. stormcluster does it
+itself (stormcluster#21): it writes `reboot.tmp` in PID 1's request directory,
+records the ticket (a storage-admin call, with its tier-0 token), answers the
+coordinator, then renames it to `reboot` (stormpump#71). stormcos binds that
+directory into stormcluster's unit (`stcreq`, #659). Without it a leave
+answers 501 and asks for no ticket.
 
 ### Control plane
 

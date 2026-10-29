@@ -377,6 +377,8 @@ PY
         grep -q '^  mount     stormcertdata /data/stormcert$' <<< "$sc" || fail "stormcluster: /data/stormcert is not read-write (#282)"
         grep -q '^  mount     nodestate /state$' <<< "$sc" || fail "stormcluster: /state is not read-write (#282)"
         grep -q '^  mount     sbrun /run/stormblock ro$' <<< "$sc" || fail "stormcluster: no engine token (#283)"
+        grep -q '^  mount     stcreq /run/stormpump/requests$' <<< "$sc" \
+            || fail "stormcluster: no PID 1 request dir, so a release cannot reboot into its ticket (#659)"
         grep -q '^  mount     kapi /opt/rustkube-apiserver ro$' <<< "$sc" || fail "stormcluster: no stormcert-agent in reach (#282)"
         grep -q '^  mount     stormcosrel /etc/stormcos/release ro$' <<< "$sc" || fail "stormcluster: no release manifest (#210)"
         grep -q '^  profile   host$' <<< "$sc" || fail "stormcluster: not on the host network (#210)"

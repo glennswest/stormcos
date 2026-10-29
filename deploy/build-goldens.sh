@@ -3432,6 +3432,9 @@ volume  stormcosrel /etc/stormcos/release
 # at /usr/lib/kernel, so the tree is /usr/lib/kernel/lib/modules (/lib/modules
 # is a link to it). Read-only; only the core image's tables are read.
 volume  hostmods    /usr/lib/kernel/lib/modules
+# PID 1's request directory (stormpump#71): its own name here, so the unit does
+# not depend on stormupdate's block (which declares `stureq` after this one).
+volume  stcreq      /run/stormpump/requests
 spec    stormcluster
   domain    container
   root      stormc
@@ -3461,6 +3464,11 @@ spec    stormcluster
   mount     stormcosetc /etc/stormcos ro
   mount     stormcosrel /etc/stormcos/release ro
   mount     hostmods /usr/lib/modules ro
+  # PID 1's reboot requests (stormpump#71): a release (stormcluster#21) records
+  # stormblock's erase-once ticket, then writes `reboot` here to boot into it
+  # (stormblock#291, #659). The bind is the permission; without it a leave
+  # answers 501 and asks for no ticket.
+  mount     stcreq /run/stormpump/requests
   logs      combined
   argv      /stormd
 UNIT
