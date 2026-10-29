@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-29
+- **docs:** #677 kernel set → 7.2.11-200.fc44: gpu, misc and passt need no change; all staged on a build VM at b64f0a1 (kernel from Fedora's updates archive, mirrors had dropped it)
+
 ### 2026-10-28
 - **perf:** cilium agent's six init containers are one (`cilium-init`, the chart's steps in order): one root clone and mount instead of six, 15–30 s each on server1's SMR disk; copied verbatim from stormcos-cilium@a1801f2 (#664)
 - **docs:** #490 forge-side enrolment wiring waits on stormcert#81 (bootstrap token + forge trust to the engine); what stormcos adds after it is on the issue

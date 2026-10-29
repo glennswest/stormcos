@@ -167,6 +167,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 - Same fc44; gpu/misc take KERNEL= (signed RPMs, archive/Koji fallback #578); passt reads no KERNEL (#658). Set already moved on to
   7.2.13 (#678). Doing: VM stage KERNEL=7.2.11-200.fc44 ONLY="modules gpu misc passt" (+ kernel-requirements); close if PASS.
+  **Closed 10-29:** VM PASS b64f0a1 (kernel from the updates archive, 20 options; gpu 14 / misc 1450 modules; passt own loader).
 
 ### 2026-10-28 — #664 (P0): cilium's six init containers, a root clone each (2–8 min on server1's SMR)
 
