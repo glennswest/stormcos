@@ -204,12 +204,53 @@ spec:
         - name: tmp
           mountPath: /tmp
       initContainers:
-      - name: config
+      - name: cilium-init
         image: quay.io/cilium/cilium@sha256:9d308e3f7f05972b0b0604c40d2b0f08fa2f6a55084fef1e1aaadb469e430639
         imagePullPolicy: IfNotPresent
         command:
-        - cilium-dbg
-        - build-config
+        - bash
+        - -c
+        - 'set -e
+
+          echo ''cilium-init: config''
+
+          cilium-dbg build-config || { echo ''cilium-init: config failed'' >&2; exit 1; }
+
+          echo ''cilium-init: mount-cgroup''
+
+          bash -ec ''cp /usr/bin/cilium-mount /hostbin/cilium-mount;
+
+          nsenter --cgroup=/hostproc/1/ns/cgroup --mount=/hostproc/1/ns/mnt "${BIN_PATH}/cilium-mount"
+          $CGROUP_ROOT;
+
+          rm /hostbin/cilium-mount
+
+          '' || { echo ''cilium-init: mount-cgroup failed'' >&2; exit 1; }
+
+          echo ''cilium-init: apply-sysctl-overwrites''
+
+          bash -ec ''cp /usr/bin/cilium-sysctlfix /hostbin/cilium-sysctlfix;
+
+          nsenter --mount=/hostproc/1/ns/mnt "${BIN_PATH}/cilium-sysctlfix";
+
+          rm /hostbin/cilium-sysctlfix
+
+          '' || { echo ''cilium-init: apply-sysctl-overwrites failed'' >&2; exit 1; }
+
+          echo ''cilium-init: mount-bpf-fs''
+
+          /bin/bash -c -- ''mount | grep "/sys/fs/bpf type bpf" || mount -t bpf bpf /sys/fs/bpf'' || {
+          echo ''cilium-init: mount-bpf-fs failed'' >&2; exit 1; }
+
+          echo ''cilium-init: clean-cilium-state''
+
+          /init-container.sh || { echo ''cilium-init: clean-cilium-state failed'' >&2; exit 1; }
+
+          echo ''cilium-init: install-cni-binaries''
+
+          /install-plugin.sh || { echo ''cilium-init: install-cni-binaries failed'' >&2; exit 1; }
+
+          '
         env:
         - name: K8S_NODE_NAME
           valueFrom:
@@ -221,107 +262,10 @@ spec:
             fieldRef:
               apiVersion: v1
               fieldPath: metadata.namespace
-        volumeMounts:
-        - name: tmp
-          mountPath: /tmp
-        terminationMessagePolicy: FallbackToLogsOnError
-        securityContext:
-          capabilities:
-            add:
-            - NET_ADMIN
-            drop:
-            - ALL
-      - name: mount-cgroup
-        image: quay.io/cilium/cilium@sha256:9d308e3f7f05972b0b0604c40d2b0f08fa2f6a55084fef1e1aaadb469e430639
-        imagePullPolicy: IfNotPresent
-        env:
         - name: CGROUP_ROOT
           value: /run/cilium/cgroupv2
         - name: BIN_PATH
           value: /opt/cni/bin
-        command:
-        - bash
-        - -ec
-        - 'cp /usr/bin/cilium-mount /hostbin/cilium-mount;
-
-          nsenter --cgroup=/hostproc/1/ns/cgroup --mount=/hostproc/1/ns/mnt "${BIN_PATH}/cilium-mount"
-          $CGROUP_ROOT;
-
-          rm /hostbin/cilium-mount
-
-          '
-        volumeMounts:
-        - name: hostproc
-          mountPath: /hostproc
-        - name: cni-path
-          mountPath: /hostbin
-        terminationMessagePolicy: FallbackToLogsOnError
-        securityContext:
-          seLinuxOptions:
-            level: s0
-            type: spc_t
-          capabilities:
-            add:
-            - SYS_ADMIN
-            - SYS_CHROOT
-            - SYS_PTRACE
-            drop:
-            - ALL
-      - name: apply-sysctl-overwrites
-        image: quay.io/cilium/cilium@sha256:9d308e3f7f05972b0b0604c40d2b0f08fa2f6a55084fef1e1aaadb469e430639
-        imagePullPolicy: IfNotPresent
-        env:
-        - name: BIN_PATH
-          value: /opt/cni/bin
-        command:
-        - bash
-        - -ec
-        - 'cp /usr/bin/cilium-sysctlfix /hostbin/cilium-sysctlfix;
-
-          nsenter --mount=/hostproc/1/ns/mnt "${BIN_PATH}/cilium-sysctlfix";
-
-          rm /hostbin/cilium-sysctlfix
-
-          '
-        volumeMounts:
-        - name: hostproc
-          mountPath: /hostproc
-        - name: cni-path
-          mountPath: /hostbin
-        terminationMessagePolicy: FallbackToLogsOnError
-        securityContext:
-          seLinuxOptions:
-            level: s0
-            type: spc_t
-          capabilities:
-            add:
-            - SYS_ADMIN
-            - SYS_CHROOT
-            - SYS_PTRACE
-            drop:
-            - ALL
-      - name: mount-bpf-fs
-        image: quay.io/cilium/cilium@sha256:9d308e3f7f05972b0b0604c40d2b0f08fa2f6a55084fef1e1aaadb469e430639
-        imagePullPolicy: IfNotPresent
-        args:
-        - mount | grep "/sys/fs/bpf type bpf" || mount -t bpf bpf /sys/fs/bpf
-        command:
-        - /bin/bash
-        - -c
-        - --
-        terminationMessagePolicy: FallbackToLogsOnError
-        securityContext:
-          privileged: true
-        volumeMounts:
-        - name: bpf-maps
-          mountPath: /sys/fs/bpf
-          mountPropagation: Bidirectional
-      - name: clean-cilium-state
-        image: quay.io/cilium/cilium@sha256:9d308e3f7f05972b0b0604c40d2b0f08fa2f6a55084fef1e1aaadb469e430639
-        imagePullPolicy: IfNotPresent
-        command:
-        - /init-container.sh
-        env:
         - name: CILIUM_ALL_STATE
           valueFrom:
             configMapKeyRef:
@@ -340,32 +284,29 @@ spec:
               name: cilium-config
               key: write-cni-conf-when-ready
               optional: true
-        terminationMessagePolicy: FallbackToLogsOnError
-        securityContext:
-          seLinuxOptions:
-            level: s0
-            type: spc_t
-          capabilities:
-            add:
-            - NET_ADMIN
-            - SYS_MODULE
-            - SYS_ADMIN
-            - SYS_RESOURCE
-            drop:
-            - ALL
         volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: hostproc
+          mountPath: /hostproc
+        - name: cni-path
+          mountPath: /hostbin
         - name: bpf-maps
           mountPath: /sys/fs/bpf
+          mountPropagation: Bidirectional
         - name: cilium-cgroup
           mountPath: /run/cilium/cgroupv2
           mountPropagation: HostToContainer
         - name: cilium-run
           mountPath: /var/run/cilium
-      - name: install-cni-binaries
-        image: quay.io/cilium/cilium@sha256:9d308e3f7f05972b0b0604c40d2b0f08fa2f6a55084fef1e1aaadb469e430639
-        imagePullPolicy: IfNotPresent
-        command:
-        - /install-plugin.sh
+        - name: cni-path
+          mountPath: /host/opt/cni/bin
+        securityContext:
+          privileged: true
+          seLinuxOptions:
+            level: s0
+            type: spc_t
+        terminationMessagePolicy: FallbackToLogsOnError
         resources:
           limits:
             cpu: 1
@@ -373,17 +314,6 @@ spec:
           requests:
             cpu: 100m
             memory: 10Mi
-        securityContext:
-          seLinuxOptions:
-            level: s0
-            type: spc_t
-          capabilities:
-            drop:
-            - ALL
-        terminationMessagePolicy: FallbackToLogsOnError
-        volumeMounts:
-        - name: cni-path
-          mountPath: /host/opt/cni/bin
       restartPolicy: Always
       priorityClassName: system-node-critical
       serviceAccountName: cilium

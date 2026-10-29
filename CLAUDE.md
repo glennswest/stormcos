@@ -168,6 +168,7 @@ fastetcd's corrupted DB from the first test is kept at
 - 60-cilium-agent.yaml is stormcos-cilium's render, copied verbatim (#482): the fold = stormcos-cilium#39 (filed 10-21, P2). Evidence
   + order constraint on #39; status on #664. Needs the master: #39 → P0, #664 --after it (no token). After #39: copy its render,
   VM stage apiserver, golden = wave; close on a server1 reboot with one init root.
+  **10-28 later:** stormcos-cilium#39 done (a1801f2: one `cilium-init` running the six steps). Copied verbatim; VM stage apiserver.
 
 ### 2026-10-28 — #658 (P0): kernel → 7.2.10-200.fc44: passt
 

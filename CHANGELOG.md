@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-28
+- **perf:** cilium agent's six init containers are one (`cilium-init`, the chart's steps in order): one root clone and mount instead of six, 15–30 s each on server1's SMR disk; copied verbatim from stormcos-cilium@a1801f2 (#664)
 - **docs:** #490 forge-side enrolment wiring waits on stormcert#81 (bootstrap token + forge trust to the engine); what stormcos adds after it is on the issue
 - **fix:** the `stormcert` unit binds the host's /run/stormblock read-only, so stormcert-forge-trust finds forge's CA in /run/stormblock/forge after a claim (#572 assumed it; the container's own /run had none) and forge-enroll can read forge's trust there; stage check (#486)
 - **docs:** #372 closed: the 11.89 VM-probe regression is gone (Dell 12.37 VM in 1.0 s; pve 12.58 in 0.2 s); slow import under flow-over stays stormblock#330
