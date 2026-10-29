@@ -157,6 +157,7 @@ fastetcd's corrupted DB from the first test is kept at
 - Children: stormcos#666 (kernel goldens), #671 (stick arm64), #669 (GPU/NPU later), stormcentral#1118 (arch dimension),
   stormbootx#172, stormnic-realtek#2, stormcentral#1119 (closed); stormuefi aarch64 filed once #1118 has the arch dimension.
   Done here: HW-RADXA-ORION-O6N.md "The port" (children table, scope). Open until the O6N boots an arm64 release. Board step = owner's lspci.
+  **10-29:** #666 recipe done (e667e6b) → stormcentral#1153, stormblock#514 added; status on #665. Still waits on the children.
 
 ### 2026-10-28 — #660 (P1): loglevel=3 on the release line — needs the master's A/B boots
 
