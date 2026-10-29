@@ -25,7 +25,7 @@ Sizes are `u64` bytes everywhere, and 16 EiB is not the wall. The walls are
 | capacity accounting | **enforced for the built-in class** (stormcos#151, shipped; rustkube-node#62) | a claim larger than a slab's free space stays Pending | external drivers; #151 closes with a release | stormcos#151 |
 | UI | **shipped** (stormconsole v0.20.0) | chassis bay by bay, grouping and search; the API it reads lists 160 drives in 1 ms (69 KB) | at 1,600 bays on hardware | stormconsole#32 (closed) |
 | restart | **fast**: 160 × 256 TiB slabs back in **3.5 s** (was 22–29 min on 10-06), 8 × 1 PiB in 0.5 s | `tools/pb-scale` restart step, clone and mirror still listed | — (stormblock#307 is still open; these numbers say it can close) | stormblock#307 |
-| testing without hardware | `tools/pb-scale` on build VMs, pinned to stormblock v23.2.0 | the whole default run (shelf, fs to 64T, 1 PiB set) in 471 s; drive-size filesystems on their own (`FS_DRIVE=1P`) | a node-level run (ublk, a real mount) and the console at 160 bays | stormcos#92, stormblock#208 (closed) |
+| testing without hardware | `tools/pb-scale` on build VMs, pinned to stormblock v23.2.0 | the whole default run (shelf, fs to 64T, 1 PiB set) in 471 s; drive-size filesystems on their own (`FS_DRIVE=1P`) | 1 PiB ext4 in the engine (directory-backed drives; in memory it runs out of RAM); a node-level run (ublk, a real mount) and the console at 160 bays | stormcos#92, stormblock#208 (closed) |
 
 ## The owner's decisions (made)
 
@@ -59,6 +59,15 @@ runs at 4c671ac and 0b18fa0): a 256 TiB ext4 template formats and seals in
 `clean: false`, then fsck finds every inode's checksum wrong, `i_blocks` values
 that are other data, and no directories (exit 4). 64 TiB is clean with the
 same steps. Filed as **stormblock#512**.
+
+**1 PiB in the engine is not measured yet.** With `FS_ENGINE_SIZES="1024T"`
+(the fstemplates API takes no `P`) on 1 PiB in-memory drives, the engine was
+killed by the kernel (SIGKILL, the OOM killer) about 4 min into the format, on
+a 16 GB build VM: in-memory emulated drives keep everything written in RAM,
+and 256 TiB's template already wrote 12.4 GiB. It needs directory-backed
+drives (`BACKING=1`, no longer superlinear since stormblock#300) and a run of
+its own. The formatter alone does 1 PiB in core in 258 s at a 1 GiB peak
+(stormblock#300's own check).
 
 What changed since 10-06: the metadata work (stormblock#155–#158) took the
 formatted floor from 129 to 1.2 MiB/PiB and the restart from 22 minutes to 3.5
