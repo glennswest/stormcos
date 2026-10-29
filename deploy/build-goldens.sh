@@ -6002,6 +6002,21 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# stormfn's token (#636, 98-stormfn.yaml): kube-system/stormfn, the functions
+# controller's (stormfn.toml token_file). `ignore`, like stormrdp: a function
+# platform nobody uses yet is no reason to hold the apiserver back.
+[[process]]
+name = "stormcert-sa-stormfn"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormfn",
+  "--out", "/data/stormcert/stormfn.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # stormblock's token (#296, 88-storage-identities.yaml): the engine's own, for its TokenReview and SubjectAccessReview of bearers.
 [[process]]
 name = "stormcert-sa-stormblock"

@@ -127,6 +127,13 @@ Changes since the 11.50 table below:
 - **stormrdp** (sno, #69): RDP on `0.0.0.0:3389`, the RD gateway on
   `0.0.0.0:8443` (TLS), admin on loopback `9101`, and its stormd on
   `0.0.0.0:9201` (stormd#32), as every service's stormd.
+- **9109, stormfn** (#636, not started yet: its golden is not a service
+  until the registry switch): the functions activator, plain HTTP, `/healthz`.
+  It talks to the apiserver as `kube-system/stormfn` (`98-stormfn.yaml`,
+  stormfn's own RBAC): its CRDs, Functions and Revisions, namespaces, and
+  **get/create/patch on Secrets in every namespace** for each function's
+  source token (stormfn#33). That is the broadest grant a node service holds
+  after the control plane; its token is tier-0 `stormfn.token` (0600).
 
 ## Inventory: C2NR0Q2 on 11.50, 2026-09-27
 

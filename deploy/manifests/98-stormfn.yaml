@@ -1,0 +1,64 @@
+# stormfn's identity (stormcos#636): the functions controller and activator
+# (stormfn serve, stormfn#22) talk to the apiserver as kube-system/stormfn.
+#
+# The objects are stormfn's own deploy/rbac.yaml at 3bd8305, verbatim, with the
+# addon label. It applies its Function/Revision CRDs itself at start (hence
+# customresourcedefinitions get/create/patch), and it keeps each function
+# namespace's source-token Secret (stormfn#33), so its ClusterRole has
+# get/create/patch on Secrets in every namespace: broad, and stormfn's design
+# (SECURITY.md).
+#
+# The token is minted on the node by the apiserver golden
+# (`stormcert-agent sa-token --serviceaccount kube-system/stormfn`) into
+# /data/stormcert/stormfn.token, stormfn.toml's token_file.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormfn
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormfn
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: ["storm.io"]
+    resources: ["functions"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["storm.io"]
+    resources: ["functions/status"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: ["storm.io"]
+    resources: ["revisions"]
+    verbs: ["get", "list", "watch", "create", "patch", "update"]
+  - apiGroups: ["storm.io"]
+    resources: ["revisions/status"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormfn
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormfn
+subjects:
+  - kind: ServiceAccount
+    name: stormfn
+    namespace: kube-system

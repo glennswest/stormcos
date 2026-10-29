@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-29
+- **feat:** stormfn's cluster identity ships in the apiserver golden: `98-stormfn.yaml` (stormfn's RBAC), `stormcert-sa-stormfn` → tier-0 `stormfn.token`, stage check; the image members wait for its service golden (#636)
 - **docs:** #250 status: storage-admin model built; engine enforcement (#368) waits on stormcos_qa#79 reading the node's engine audit.log
 - **docs:** SCALE.md re-measured on stormblock v23.2.0 (#93): shelf restart 22 min → 3.5 s, formatted floor 129 → 1.2 MiB/PiB, mirror degrades instead of EIO, ext4 to 64 TiB clean in the engine; writing files into a 256 TiB clone corrupts it (stormblock#512)
 - **test:** pb-scale pins stormblock v23.2.0, `FS_DRIVE` for drive-size filesystems, fsck before and after the writes, ok only when clean (#93)

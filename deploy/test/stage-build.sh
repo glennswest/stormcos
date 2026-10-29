@@ -1348,6 +1348,11 @@ PY
     # The RDP gateway's token (#69): minted for kube-system/stormrdp, 0600.
     [ -s "$T/stormrdp.token" ] || fail "no stormrdp.token (#69)"
     [ "$(stat -c %a "$T/stormrdp.token")" = 600 ] || fail "stormrdp.token is not 0600"
+    # stormfn's token (#636): kube-system/stormfn, 0600, and its RBAC shipped.
+    [ -s "$T/stormfn.token" ] && [ "$(stat -c %a "$T/stormfn.token")" = 600 ] || fail "no 0600 stormfn.token (#636)"
+    grep -q 'name: stormfn' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/98-stormfn.yaml" 2>/dev/null \
+        || fail "no 98-stormfn.yaml in the apiserver's manifests.d (#636)"
+    echo "   stormfn: kube-system/stormfn token minted (0600), RBAC shipped (#636)"
     # The storage services' identities (#296): each token minted, 0600, and the
     # manifest that binds them (storage-admin; the engine's token reviewer).
     for n in stormblock stormdrive stormstorage stormimds; do
