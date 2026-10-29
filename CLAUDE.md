@@ -169,6 +169,8 @@ fastetcd's corrupted DB from the first test is kept at
   no stormd = not a service yet: the registry switch is the master's (stormfn's session sent it 10-21). Image members + unit wait
   for it (a binaries golden starts nothing). Doing now, independent: 98-stormfn.yaml (stormfn deploy/rbac.yaml verbatim + addon
   label; note: cluster-wide secrets get/create/patch), stormcert-sa-stormfn → /data/stormcert/stormfn.token, stage check, SECURITY.
+  **10-29:** 7cd5825 VM PASS (apiserver stage: mint exit 0, 0600, RBAC; storage-rbac; user-words). Status on #636. Waits on
+  the master's registry switch (stormfn → service :9109); then image.toml + mounts + unit/start (add-component.py) + stage.
 
 ### 2026-10-29 — #250 (P1): storage security — enforcement waits on a node proof
 
