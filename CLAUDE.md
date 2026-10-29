@@ -163,6 +163,12 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #49 (P2): sectionsystems — the node unit waits on the 9103 clash
+
+- stormcos part = #227 (unit), blocked by stormlb's [api] 127.0.0.1:9103 (stormlb#30, idle since 10-10). Both ends are registry
+  config (stormlb api.listen, stormcluster endpoint.stormlb_url) → master's two edits + goldens (commands on #227, 9110 if free).
+  Then #227's unit + stage check. #49 --after #227 (token).
+
 ### 2026-10-29 — #659 (P1): stormcluster may ask PID 1 to reboot
 
 - stormpump#71 request dir bound into stormcluster (`stcreq`, own name: stormupdate's `stureq` comes later and is conditional);
