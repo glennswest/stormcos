@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-29
+- **docs:** #678 kernel set → 7.2.13-200.fc44: passt and qemu need no change; both staged on a build VM at ad83660
 - **docs:** #677 kernel set → 7.2.11-200.fc44: gpu, misc and passt need no change; all staged on a build VM at b64f0a1 (kernel from Fedora's updates archive, mirrors had dropped it)
 
 ### 2026-10-28

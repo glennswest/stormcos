@@ -167,6 +167,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 - Same fc44; neither recipe reads KERNEL (build VM's signed Fedora packages; qemu = QEMU_MODULES since #651). Doing: VM stage
   ONLY="qemu passt"; close if PASS (the wave stages them for the new n-v-r).
+  **Closed 10-29:** VM PASS ad83660 (qemu 10.2.2-1.fc44: 6 modules, 85 signed pkgs, fits 112M; passt own loader).
 
 ### 2026-10-29 — #677 (P0): kernel → 7.2.11-200.fc44: gpu, misc, passt
 
