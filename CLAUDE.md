@@ -230,6 +230,7 @@ fastetcd's corrupted DB from the first test is kept at
   STORMBLOCK_ADMIN_GATE=audit) after a node's /run/stormblock/engine/audit.log shows no node-token allowed-audit-only; only
   readable by a test suite (master 10-07) → filed stormcos_qa#79 (short mounts audit.log). Then master's test run on pvetest1,
   then #368's one-line change + stage check + stormpump. #250 --after #368 --after stormcos_qa#79 (token).
+  **10-29 (#368 handed):** stormcos_qa#79 untouched; nothing to do until its run; change not to main before it. Status on #368.
 
 ### 2026-10-29 — #93 (P1): PB/EB scale tracker — re-measure
 
