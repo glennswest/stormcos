@@ -163,6 +163,12 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #661 (P2): DEFERRED_STRUCT_PAGE_INIT — measured; filing is the owner's
+
+- From bootlog consoles (7.2.x fc44): X9 64 GiB 472–481 ms (memmap 182 + buddy ~295), server8 128 GiB 871 ms (~6.8 ms/GiB;
+  R6415 256 GiB ≈ 1.7 s). Dell/pve captures have no kernel timestamps. BOOT-TIMING.md section. Worth it → request drafted on #661;
+  sending to Fedora (kernel-ark MR / bugzilla) is outward-facing under the owner's account → wait-owner (token).
+
 ### 2026-10-29 — #187 (P2): the new forge waits on the EPYC machine
 
 - Owner 10-28: the forge is the incoming EPYC box, not a pve VM; off the P0 line until it arrives (stormraid#49 retargeted).

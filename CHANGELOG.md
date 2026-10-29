@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-29
+- **docs:** BOOT-TIMING.md: Fedora's kernel builds struct pages single-threaded, measured at 472–481 ms on 64 GiB X9s and 871 ms on 128 GiB server8 (~6.8 ms/GiB); the Fedora request for CONFIG_DEFERRED_STRUCT_PAGE_INIT is drafted on #661
 - **docs:** FORGE.md: the new forge is the incoming EPYC machine (owner, 2026-10-28), not a pve VM; it waits on that machine, everything else is in place (#187)
 - **docs:** #176 the ServiceAccount pair as cluster material: stormcluster#38 and rustkube#223 are built; the apiserver re-reading the files under a running master is rustkube#298 (CLUSTER.md)
 - **feat:** stormcluster's unit binds PID 1's request directory (`/run/stormpump/requests`, stormpump#71), so a release can reboot into stormblock's erase-once ticket (stormblock#291, stormcluster#21); CLUSTER.md says leaving is a reboot (#659)

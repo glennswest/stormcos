@@ -208,6 +208,30 @@ checks that no control-plane golden has one.
 A phase timed by arrival is late by the backlog. Prefer a line's own stamp
 (stormcentral#456).
 
+### The kernel's struct pages: single-threaded, ~7 ms per GiB (#661)
+
+Fedora's x86_64 kernel builds with `# CONFIG_DEFERRED_STRUCT_PAGE_INIT is not
+set` (RHEL's sets it), so every `struct page` is initialised and every free page
+handed to the buddy allocator on the boot CPU, before anything else runs.
+Measured from the serial-console captures stormcentral keeps
+(`/var/lib/stormcentral/bootlog/<machine>-*/console.log`, kernel 7.2.x fc44):
+`Initmem setup node 0` → the last `On node 0, zone …` line (building the
+pages) plus `mem auto-init` → `SLUB: HWalign` (freeing them):
+
+| machine | RAM | build | free to buddy | total, per boot |
+|---|---|---|---|---|
+| server1 (X9), 3 boots | 64 GiB | 182 ms | 290 ms | 472 ms |
+| server2 (X9) | 64 GiB | 182 ms | 299 ms | 481 ms |
+| server8 | 128 GiB | 327 ms | 543 ms | 871 ms |
+
+About 6.8 ms per GiB on one CPU: ~1.7 s on the 256 GiB R6415. With
+`CONFIG_DEFERRED_STRUCT_PAGE_INIT=y` the kernel initialises only what early boot
+needs and the rest in parallel kthreads (padata) after SMP is up. Upstream
+measured 300 → 28 ms per node on a 192 GB machine. It is a build option, not a
+command-line one, so it is Fedora's to enable. The request, with these numbers,
+is on #661. The Dell's and the pve VMs' captures carry no kernel timestamps,
+and the R6415 doesn't run stormcos yet.
+
 ### The Dell's firmware: the owner's BIOS/iDRAC list
 
 60–98 s of each boot is POST, and none of it is the image's. To try, in the
