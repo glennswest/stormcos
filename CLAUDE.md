@@ -115,6 +115,15 @@ fastetcd's corrupted DB from the first test is kept at
   rkn#293; server8 = stormblock#476/stormcentral#1065; pvetest1 updates = #604/stormupdate#27/stormcentral#1085. Test runs (all 500
   error, last 10-22 23:00Z): forge 502 = stormcentral#697/#271, stormpanel#7. CI: only ironrdp-storm; filed ironrdp-storm#9 (P3).
 
+### 2026-10-28 — #486 (P0): node enrolment client (stormcert-agent forge-enroll)
+
+- Blockers closed (stormcert#79 verified on real rustkube, stormblock#381, rustkube#264). Wiring gap: forge-enroll takes
+  --forge-url as a value, but the node has /run/stormblock/forge/url as a file, the apiserver golden has no shell, and with no
+  forge dir / no system-data it would exit and restart for ever → filing stormcert (--forge-dir: read url/ca.crt/bootstrap.token,
+  idle while absent; state dir optional-absent). Found: the stormcert unit never bound /run/stormblock, so #572's forge-trust
+  can't seed forge's CA → fixing now (sbrun ro in the unit + stage check). Then: process in stormcert.toml, system-data identity/
+  (own volume in 30-kube, optional), stage check, ENROLLMENT.md; #490 (forge side) separate.
+
 ### 2026-10-28 — #372 (P0): 11.89 VM probe — closed
 
 - Causes fixed: stormblock-registry#95 (closed), stormcentral#533 (probes wait for flow-over + image, closed). VM probes pass:
