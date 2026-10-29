@@ -167,6 +167,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 - stormpump#71 request dir bound into stormcluster (`stcreq`, own name: stormupdate's `stureq` comes later and is conditional);
   stage check; CLUSTER.md (leave = reboot into stormblock#291's ticket). VM stage ONLY=stormpump.
+  **Done 10-29:** dc252b4 VM PASS (stormpump stage incl. the stcreq check, user-words). `shipped` needs a token.
 
 ### 2026-10-29 — #568 (P1): stormcluster may patch nodes/status
 
