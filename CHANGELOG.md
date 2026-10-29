@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-28
+- **fix:** the `stormcert` unit binds the host's /run/stormblock read-only, so stormcert-forge-trust finds forge's CA in /run/stormblock/forge after a claim (#572 assumed it; the container's own /run had none) and forge-enroll can read forge's trust there; stage check (#486)
 - **docs:** #372 closed: the 11.89 VM-probe regression is gone (Dell 12.37 VM in 1.0 s; pve 12.58 in 0.2 s); slow import under flow-over stays stormblock#330
 - **docs:** #673 12.57's update-stage timeout is stormupdate's quorum gate reading fastetcd's mTLS :2379 over plain HTTP (stormupdate#19); the update and catalog tokens (#604, #656) worked
 - **docs:** #129 verified and closed: fresh 12.58 installs (both flavors) take Fedora 44 from forge (`CloudImage.status.source: forge`), only Fedora by default, and start a VM in 0.2 s

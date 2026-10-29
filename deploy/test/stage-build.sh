@@ -211,6 +211,10 @@ case " $ONLY " in *" stormpump "*)
         || fail "stormpump: fedora does not mount /state read-only (#256)"
     golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     apipallets /pallets ro$' \
         || fail "stormpump: stormcert does not see /pallets, so the Cilium Secret writers never run (#327)"
+    awk '/^spec    stormcert$/{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)" \
+        | grep -qx '  mount     sbrun /run/stormblock ro' \
+        || fail "stormpump: stormcert does not see /run/stormblock/forge, so forge-trust never seeds forge's CA (#572, #486)"
+    echo "   stormcert: /run/stormblock read-only (forge's trust from the claim, #486)"
     # The static pods (#559): each control-plane spec is a busybox task placing
     # its golden's manifest; stormcert runs the golden's stormcert-only config;
     # the kubelet reads the placed manifests and binds no manifest dir.

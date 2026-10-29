@@ -2805,6 +2805,12 @@ spec    stormcert
   mount     apipallets /pallets ro
   # Writable: this is the container that mints. Everyone else reads.
   mount     stormcertdata /data/stormcert
+  # Forge's trust from the boot claim (stormblock#381): /run/stormblock/forge/
+  # (ca.crt, url, bootstrap.token), which stormcert-forge-trust seeds forge's
+  # CA from (#572). Without it the container's own /run has no such directory
+  # and forge's CA never reached tier-0 (#486). `sbrun` is 00-stormblock's;
+  # its directory always exists (the initramfs's handover.json is in it).
+  mount     sbrun /run/stormblock ro
   logs      combined
   # The golden's stormcert-only config: config.toml less the apiserver, which
   # is a static pod (gen-stormcert-config.py).
