@@ -163,6 +163,13 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #93 (P1): PB/EB scale tracker — re-measure
+
+- Children since 09-28: closed stormblock#155-#158 (compaction, paged index, 64-bit, extent classes), #208, #300 (mkfs v4.1.1, dir
+  backing), #308 (mirror EIO); rkn#67/#62; stormdrive#6; mkfs#9/#11; stormcos#92. Open: stormblock#307 (restart 22 min, P2),
+  stormcos#151 (shipped, release), mkfs.ext4.rs#12 (bigalloc, P3). Doing: pb-scale pinned to stormblock v23.2.0 (be07ea3),
+  FS_DRIVE knob; two VM runs: A default (shelf/fs/pb), B FS_DRIVE=1P "256T 1P" LARGE; then SCALE.md refreshed, status on #93.
+
 ### 2026-10-29 — #678 (P0): kernel → 7.2.13-200.fc44: passt, qemu
 
 - Same fc44; neither recipe reads KERNEL (build VM's signed Fedora packages; qemu = QEMU_MODULES since #651). Doing: VM stage

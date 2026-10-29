@@ -14,12 +14,13 @@
 #   COUNT=0 / PB_COUNT=0 / FS_ENGINE_SIZES=""   skip that engine
 #   PB_COUNT=8              1 PiB drives
 #   FS_ENGINE_SIZES="1T 16T 64T"   in-core ext4 sizes on the fs engine (FS_CAP s each)
+#   FS_DRIVE=256T           the fs engine's two in-memory drives (1P for a 1 PiB filesystem)
 #   SHELF_FS=64G SHELF_CAP=300   the shelf's template sizes and cap (s) each
 #   ENGINE_S=2400 PARALLEL=0   each engine's budget; PARALLEL=1 runs them side by side
 #   STORMBLOCK_REV=<sha>    which engine
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REV="${STORMBLOCK_REV:-08b6d72}"
+REV="${STORMBLOCK_REV:-be07ea3}"   # v23.2.0 (#93, 2026-10-29): has #300 (mkfs-ext4 v4.1.1), #308
 
 engine() {   # engine <tag> <count> <size> <port> -> runs run.py against it
   local tag=$1 count=$2 size=$3 port=$4
@@ -96,16 +97,16 @@ if [ "${COUNT:-160}" -gt 0 ]; then
     PB_ONE="shelf ${COUNT:-160} ${SIZE:-256T}" timeout "$ENGINE_S" "$0"
 fi
 # fs: filesystems the size of drives, formatted in the engine, in memory.
-# Address space capped. To 64T by default: at 256T the engine's in-core
-# formatter (mkfs-ext4 v3.0.0, ~18 GiB) plus the in-memory drives pass the cap
-# and the engine dies; 256T and 1 PiB come with mkfs-ext4 4.0.0
-# (stormblock#300).
+# Address space capped. To 64T by default, which keeps the run inside the hour;
+# since stormblock#300 (mkfs-ext4 v4.1.1) 256T and 1 PiB fit too, run on their
+# own: FS_DRIVE=1P FS_ENGINE_SIZES="256T 1P" FS_CAP=1500 COUNT=0 PB_COUNT=0,
+# with SC_BUILD_LARGE=1 (#93).
 if [ -n "${FS_ENGINE_SIZES-1T 16T 64T}" ]; then
   run_engine fs bash -c 'ulimit -v "$1"; shift; exec "$@"' _ $(( ${FS_MEM_GIB:-40} << 20 )) \
     env BACKING=0 ONLY_MKFS=1 MKFS_CAP="${FS_CAP:-600}" FS_SIZES="${FS_ENGINE_SIZES-1T 16T 64T}" \
-    PB_ONE="fs 2 256T" timeout "$ENGINE_S" "$0"
+    PB_ONE="fs 2 ${FS_DRIVE:-256T}" timeout "$ENGINE_S" "$0"
 fi
-# pb: 1 PiB drives (ext4 at 1 PiB waits on stormblock#300 / mkfs.ext4.rs#14).
+# pb: 1 PiB drives (ext4 at 1 PiB: the fs engine with FS_DRIVE=1P, above).
 if [ "${PB_COUNT:-8}" -gt 0 ]; then
   run_engine pb env BACKING=1 FS_SIZES="${PB_FS:-64G}" \
     PB_ONE="pb ${PB_COUNT:-8} 1P" timeout "$ENGINE_S" "$0"
