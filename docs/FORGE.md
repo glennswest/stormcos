@@ -11,9 +11,11 @@ else is claimed.
 **Owner, 2026-10-03:** the first node of a site, installed from the ISO, can
 become the site's forge. It is a bastion: one node (sno), or two, acting as
 the master registry and the BMC/IPMI controller. It is optional, and it stays
-a whole stormcos node, running containers and VMs like any other. The first
-one is a stormcos VM on pve **with pve's 4 × 10 TB SAS drives passed through
-to it directly**, and stormraid under its stormblock (owner, 2026-10-07 on
+a whole stormcos node, running containers and VMs like any other. **The first
+one is the incoming EPYC machine** (owner, 2026-10-28: "we need stormraid for
+our new build and forge epyc boxes"), a stormcos node on its own hardware.
+Until 10-28 it was to be a stormcos VM on pve with pve's 4 × 10 TB SAS drives
+passed through to it directly. Either way it has stormraid under its stormblock (owner, 2026-10-07 on
 stormraid#18, settling #238: not `sas-lvm-thin`, whose md RAID5 does ~7
 fsync/s, and not md RAID10). One format-2 stormraid set, parity 1, internal
 journal (stormraid#42, #43), final before the forge holds data, because that
@@ -23,11 +25,12 @@ into it, each member traced to its recorded source (a Fedora package, an
 upstream release or our commit, #447), and forge.g8.lo stays up, untouched,
 until the new one has four releases that passed.
 
-**What it waits on** (#187): stormcentral#416 (build, compose and boot into a
-stormcos forge), stormcos#293 (stormraid on the node: its CRDs and RBAC ship,
-the daemon waits on #259's command-line room) and stormcentral#225 (a release
-swap keeps the node's data). stormraid#45 (scan drives without udev) and
-stormraid#42 (the set) are done.
+**What it waits on** (#187, 2026-10-29): **the EPYC machine arriving**. The
+rest is in place: stormcentral#416 (build, compose and boot into a stormcos
+forge), stormcentral#225 (a release swap keeps the node's data), stormraid#45
+(scan drives without udev) and #42 (the set) are closed. stormcos#293 (the
+stormraid daemon on every node) shipped 10-09 and closes with a release. The
+set's bring-up on the machine is stormraid#49.
 
 **One image, and forge is a day-2 fact of a running node, not an install
 choice** (owner, 2026-10-03 and 2026-10-05: "a sno node should have it by

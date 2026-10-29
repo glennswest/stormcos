@@ -163,6 +163,11 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #187 (P2): the new forge waits on the EPYC machine
+
+- Owner 10-28: the forge is the incoming EPYC box, not a pve VM; off the P0 line until it arrives (stormraid#49 retargeted).
+  Blockers closed (sc#416, sc#225, stormraid#42/#45; #293 shipped). FORGE.md updated. wait-owner --until it arrives (token).
+
 ### 2026-10-29 — #176 (P2): the SA pair is cluster material
 
 - stormcluster#38 closed (promote carries the seed's pair, installed before the role flips; join not built = stormcluster#21);
