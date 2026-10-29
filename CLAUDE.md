@@ -163,6 +163,15 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #666 (P1): aarch64 kernel goldens (O6N)
+
+- Probe on a build VM: Fedora 7.2.13-200.fc44.aarch64 has ARCH_CIX=y, PCI_SKY1_HOST, PINCTRL_SKY1, CIX_MBOX=m, ACPI, EFI_STUB, SCMI,
+  R8169=m, NVME_TCP=m, UBLK=m, IO_URING, PL011/8250; linux-firmware has 43 rtl_nic files; even sky1-orion-o6.dtb. No custom kernel.
+  Doing: GOLDEN_ARCH (x86_64 default, arm64=aarch64) in the kernel path: RPM arch, --forcearch, archive/Koji URLs, key file,
+  @@ARCH; non-x86 = kernel set only (refuse others, no initramfs: stormcentral's from an aarch64 stormblock); requirements +
+  kernel-requirements-aarch64.txt (O6N); harness passes GOLDEN_ARCH + ELF-arch check. stormcentral refuses aarch64 stage goldens
+  by name today (#1118) → file there; aarch64 initramfs (r8169, rtl_nic, nvme-tcp) → stormblock/stormcentral.
+
 ### 2026-10-29 — #286 (P0): stormcert's external CSR signer on
 
 - Unblocked (rustkube#199 --csr-external-signer-names; #289 root = node CA). Doing: stormcert server --config
