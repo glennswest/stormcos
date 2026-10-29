@@ -163,6 +163,12 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #668 (P1): flavour switch keeps cilium's objects = rustkube#236
+
+- Applier never prunes (rustkube README); rustkube#236 (P2) = prune Reconcile objects it applied, at start. stormcos labels already
+  (render: every object Reconcile). Noted on #236: dangling /pallets/cilium links on flowsdn = "not named"; prune only its own.
+  #670 = dup. #668 --after rustkube#236 (+ P1 ask) (token).
+
 ### 2026-10-29 — #666 (P1): aarch64 kernel goldens (O6N)
 
 - Probe on a build VM: Fedora 7.2.13-200.fc44.aarch64 has ARCH_CIX=y, PCI_SKY1_HOST, PINCTRL_SKY1, CIX_MBOX=m, ACPI, EFI_STUB, SCMI,
