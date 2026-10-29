@@ -163,6 +163,13 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #636 (P1): stormfn in the image
+
+- stormfn#22 code done (3bd8305, :9109, /healthz, CA + token, CRDs at start), but its goldens (#631, newest 954623c1532b) record
+  no stormd = not a service yet: the registry switch is the master's (stormfn's session sent it 10-21). Image members + unit wait
+  for it (a binaries golden starts nothing). Doing now, independent: 98-stormfn.yaml (stormfn deploy/rbac.yaml verbatim + addon
+  label; note: cluster-wide secrets get/create/patch), stormcert-sa-stormfn → /data/stormcert/stormfn.token, stage check, SECURITY.
+
 ### 2026-10-29 — #250 (P1): storage security — enforcement waits on a node proof
 
 - Built: children closed, 47-storage-rbac, callers on storage-admin SAs (#296, sc#27, ss#47, sd#46). Left = #368 (drop
