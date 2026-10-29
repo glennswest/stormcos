@@ -163,6 +163,11 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #677 (P0): kernel → 7.2.11-200.fc44: gpu, misc, passt
+
+- Same fc44; gpu/misc take KERNEL= (signed RPMs, archive/Koji fallback #578); passt reads no KERNEL (#658). Set already moved on to
+  7.2.13 (#678). Doing: VM stage KERNEL=7.2.11-200.fc44 ONLY="modules gpu misc passt" (+ kernel-requirements); close if PASS.
+
 ### 2026-10-28 — #664 (P0): cilium's six init containers, a root clone each (2–8 min on server1's SMR)
 
 - 60-cilium-agent.yaml is stormcos-cilium's render, copied verbatim (#482): the fold = stormcos-cilium#39 (filed 10-21, P2). Evidence
