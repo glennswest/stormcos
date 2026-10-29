@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-29
+- **fix:** stormcluster's ClusterRole may patch `nodes/status`, so its KernelImageAvailable condition (stormcluster#47) reaches the Node instead of a 403 every pass (#568)
 - **docs:** #668 flavour switch over kept data: the fix is rustkube#236 (prune Reconcile objects whose manifest left manifests.d); stormcos already labels every add-on object
 - **feat:** the kernel set builds for aarch64 (#666): `GOLDEN_ARCH=aarch64` fetches Fedora's signed aarch64 kernel (mirrors → archive → Koji, as x86_64) and the firmware, prints `@@ARCH aarch64`, checks `kernel-requirements-aarch64.txt` (the Orion O6N: CIX SoC, ACPI/EFI, SCMI, r8169, NVMe/TCP); other goldens and the initramfs are refused for aarch64 by name; the harness checks every module is an aarch64 ELF
 - **feat:** stormcert's external CSR signer is on (#286): `/etc/stormcert-server.toml` signs `kube-apiserver-client` (the test runner's pairs, stormcentral#464), `kube-apiserver-client-kubelet` and `kubelet-serving` with the node CA; `stormcert-signer` identity + `84-csr-signer.yaml`; the controller-manager leaves those signerNames (`--csr-external-signer-names`); stage checks start the server from the golden's own config

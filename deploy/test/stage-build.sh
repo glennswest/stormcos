@@ -1119,6 +1119,13 @@ PY
     done
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '"kube-system/stormcluster"' \
         || fail "rustkube-apiserver: no sa-token mint for kube-system/stormcluster (#278)"
+    # It writes the Node's KernelImageAvailable condition (stormcluster#47):
+    # patch on nodes/status, which nodes alone does not grant (#568).
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/87-stormcluster.yaml" << 'PY' || fail "87-stormcluster.yaml: stormcluster cannot patch nodes/status (#568)"
+import sys, yaml
+role = next(d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["kind"] == "ClusterRole")
+assert any("nodes/status" in r.get("resources", []) and "patch" in r.get("verbs", []) for r in role["rules"])
+PY
     # stormcert's server names the node's address in its certificate (#148),
     # with a flag the staged binary accepts.
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '^  "--tls-name", "${NODE_IP}",$' \

@@ -31,6 +31,12 @@ rules:
   - apiGroups: [""]
     resources: ["nodes"]
     verbs: ["get", "list", "watch", "update", "patch", "delete"]
+  # The Node's status, for the KernelImageAvailable condition that offers the
+  # optional kernel images (stormcluster#47, #276); a subresource `nodes` does
+  # not cover (#568).
+  - apiGroups: [""]
+    resources: ["nodes/status"]
+    verbs: ["get", "patch"]
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "list", "watch", "delete"]
