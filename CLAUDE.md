@@ -170,6 +170,9 @@ fastetcd's corrupted DB from the first test is kept at
   stormcentral#464's runner), -client-kubelet, kubelet-serving → root), mint stormcert-client-stormcert-signer (server
   depends_on it: creds read once), 84-csr-signer.yaml (upstream external-signer RBAC, 3 signers), cm flag. No Policies: none
   can be seeded at start (API only, no shell) and no kubelet files CSRs today → file stormcert. Stage checks; VM stage.
+  **10-29:** ab67dcb + aa3e785 (config needs tier + trust-domain: the stage caught it, #681 closed itself); VM PASS aa3e785.
+  Filed stormcert#129 (Policies from config; re-read [kubernetes] pair). Golden = wave. Live = stormcentral#464's runner gets a
+  signed pair on a release; `shipped` needs a token.
 
 ### 2026-10-29 — #636 (P1): stormfn in the image
 
