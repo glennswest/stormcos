@@ -163,6 +163,11 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #678 (P0): kernel → 7.2.13-200.fc44: passt, qemu
+
+- Same fc44; neither recipe reads KERNEL (build VM's signed Fedora packages; qemu = QEMU_MODULES since #651). Doing: VM stage
+  ONLY="qemu passt"; close if PASS (the wave stages them for the new n-v-r).
+
 ### 2026-10-29 — #677 (P0): kernel → 7.2.11-200.fc44: gpu, misc, passt
 
 - Same fc44; gpu/misc take KERNEL= (signed RPMs, archive/Koji fallback #578); passt reads no KERNEL (#658). Set already moved on to
