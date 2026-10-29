@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-28
+- **docs:** #372 closed: the 11.89 VM-probe regression is gone (Dell 12.37 VM in 1.0 s; pve 12.58 in 0.2 s); slow import under flow-over stays stormblock#330
 - **docs:** #673 12.57's update-stage timeout is stormupdate's quorum gate reading fastetcd's mTLS :2379 over plain HTTP (stormupdate#19); the update and catalog tokens (#604, #656) worked
 - **docs:** #129 verified and closed: fresh 12.58 installs (both flavors) take Fedora 44 from forge (`CloudImage.status.source: forge`), only Fedora by default, and start a VM in 0.2 s
 - **docs:** HW-RADXA-ORION-O6N.md: the arm64 port's pieces and their issues, the scope (NVMe, r8169, xHCI in; USB-C not depended on; GPU/NPU later), the owner's first board step; UFS dropped in hardware v1.20 (#665)

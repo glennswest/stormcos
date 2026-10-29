@@ -115,6 +115,12 @@ fastetcd's corrupted DB from the first test is kept at
   rkn#293; server8 = stormblock#476/stormcentral#1065; pvetest1 updates = #604/stormupdate#27/stormcentral#1085. Test runs (all 500
   error, last 10-22 23:00Z): forge 502 = stormcentral#697/#271, stormpanel#7. CI: only ironrdp-storm; filed ironrdp-storm#9 (P3).
 
+### 2026-10-28 — #372 (P0): 11.89 VM probe — closed
+
+- Causes fixed: stormblock-registry#95 (closed), stormcentral#533 (probes wait for flow-over + image, closed). VM probes pass:
+  Dell 12.37 vm_start 1.0 s / warm 1.1 s (C2NR0Q2-1792589217); pvetest1 12.58 + pvetest2 12.58-flowsdn 0.2 s / 0.1 s.
+  Import speed under flow-over stays stormblock#330. **Closed 10-28.**
+
 ### 2026-10-28 — #673 (P0): 12.57 update stage timed out on pvetest1
 
 - First update past 'update requested' (#604/#656 tokens work); staged + rebooted, then stormupdate's quorum gate read
