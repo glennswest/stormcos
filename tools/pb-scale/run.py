@@ -116,6 +116,11 @@ def _reap():
     for e in ENGINES:
         if e.poll() is None:
             e.kill()
+        elif e.returncode != 0 and getattr(e, "label", None):
+            # It died under us (#93: the 1 PiB template took the engine down
+            # with nothing said): say how, and show its last words.
+            print(f"   the engine ({e.label}) exited {e.returncode}; tail of its log:", flush=True)
+            os.system(f"tail -n 40 {A.dir}/engine-{e.label}.log")
 
 
 import atexit
@@ -130,6 +135,7 @@ def start(label):
         [A.bin, "--config", f"{A.dir}/config.toml", "--data-dir", f"{A.dir}/data",
          "--no-iscsi", "--nvmeof-addr", f"127.0.0.1:{NVME_PORT}"],
         stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    p.label = label
     ENGINES.append(p)
     while time.time() - t < 1800:
         if p.poll() is not None:
