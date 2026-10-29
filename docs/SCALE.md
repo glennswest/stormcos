@@ -129,4 +129,5 @@ at 1 MiB extents, a full 256 TB drive was ~80 GB of resident metadata, so a full
 incremental persistence (#157), the paged index (#158) and 8 MiB bulk extents
 (#156). The empty floor fell 100-fold (above). **The full-drive figure has not
 been measured since**: `tools/pb-scale` writes megabytes, not a full drive, so
-it measures the floor. That number is what still decides a full shelf.
+it measures the floor. That number is what still decides a full shelf
+(asked of stormblock as stormblock#513).
