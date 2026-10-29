@@ -249,21 +249,40 @@ if fs_name:
         bad(f"clone: {st} {str(js)[:300]}")
     if os.environ.get("SHAPES"):
         print("   shape clone: " + json.dumps(js)[:800])
+    def damage(js):
+        """On an unclean answer, what it found, in full (#93: 256T's fsck was cut off)."""
+        if isinstance(js, dict) and not js.get("clean", True):
+            for k, v in js.items():
+                if k not in ("written", "problems"):
+                    print(f"      {k}: {json.dumps(v)[:300]}")
+            for p in js.get("problems") or []:
+                print(f"      problem: {json.dumps(p)[:600]}")
+
+    def check(when):
+        """fsck the clone; ok only when clean (a 200 with problems is not)."""
+        try:
+            st, js, _, dt = timed("POST", f"/api/v1/volumes/{clone}/fsck", {}, admin=True, timeout=MKFS_CAP)
+            R[f"fsck_{when}_s"] = round(dt, 1)
+            good = st == 200 and isinstance(js, dict) and js.get("clean", False)
+            (ok if good else bad)(f"fsck of the clone {when}: {dt:.1f} s: {st} {str(js)[:200]}")
+            damage(js)
+        except Exception as e:
+            R[f"fsck_{when}_s"] = f"over {MKFS_CAP} s"
+            bad(f"fsck {fs_size} {when}: not done in {MKFS_CAP} s")
+
     if clone:
+        # Before anything is written: a dirty clone here is the format or the
+        # seal, not the writes (#93).
+        check("before the writes")
         files = [{"path": f"/scale/{i}.txt", "contents": f"pb-scale {A.tag} {i}\n" * 64} for i in range(256)]
         st, js, _, dt = timed("POST", f"/api/v1/volumes/{clone}/files", {"files": files}, admin=True)
         R["files_s"] = round(dt, 2)
         (ok if st == 200 and (js or {}).get("clean", True) else bad)(f"files: 256 written into the clone in {dt:.2f} s: {st} {str(js)[:160]}")
+        damage(js)
         st, js, _, dt = timed("POST", "/api/v1/volumes/snapshots", {"name": f"{A.tag}-snap", "source_volume_id": clone}, admin=True)
         R["snapshot_s"] = round(dt, 2)
         (ok if st in (200, 201) else bad)(f"snapshot of the clone: {dt:.2f} s: {st} {str(js)[:160]}")
-        try:
-            st, js, _, dt = timed("POST", f"/api/v1/volumes/{clone}/fsck", {}, admin=True, timeout=MKFS_CAP)
-            R["fsck_s"] = round(dt, 1)
-            (ok if st == 200 else bad)(f"fsck of the clone: {dt:.1f} s: {st} {str(js)[:200]}")
-        except Exception as e:
-            R["fsck_s"] = f"over {MKFS_CAP} s"
-            bad(f"fsck {fs_size}: not done in {MKFS_CAP} s")
+        check("after the writes")
 if os.environ.get("ONLY_MKFS"):
     print("RESULT " + json.dumps(R), flush=True)
     stop(p)

@@ -14,7 +14,8 @@
 #   COUNT=0 / PB_COUNT=0 / FS_ENGINE_SIZES=""   skip that engine
 #   PB_COUNT=8              1 PiB drives
 #   FS_ENGINE_SIZES="1T 16T 64T"   in-core ext4 sizes on the fs engine (FS_CAP s each)
-#   FS_DRIVE=256T           the fs engine's two in-memory drives (1P for a 1 PiB filesystem)
+#   FS_DRIVE=256T           the fs engine's two in-memory drives (1P for a 1 PiB filesystem;
+#                           a template's size is 1024T, the fstemplates API takes no P)
 #   SHELF_FS=64G SHELF_CAP=300   the shelf's template sizes and cap (s) each
 #   ENGINE_S=2400 PARALLEL=0   each engine's budget; PARALLEL=1 runs them side by side
 #   STORMBLOCK_REV=<sha>    which engine
@@ -99,7 +100,7 @@ fi
 # fs: filesystems the size of drives, formatted in the engine, in memory.
 # Address space capped. To 64T by default, which keeps the run inside the hour;
 # since stormblock#300 (mkfs-ext4 v4.1.1) 256T and 1 PiB fit too, run on their
-# own: FS_DRIVE=1P FS_ENGINE_SIZES="256T 1P" FS_CAP=1500 COUNT=0 PB_COUNT=0,
+# own: FS_DRIVE=1P FS_ENGINE_SIZES="256T 1024T" FS_CAP=1500 COUNT=0 PB_COUNT=0,
 # with SC_BUILD_LARGE=1 (#93).
 if [ -n "${FS_ENGINE_SIZES-1T 16T 64T}" ]; then
   run_engine fs bash -c 'ulimit -v "$1"; shift; exec "$@"' _ $(( ${FS_MEM_GIB:-40} << 20 )) \
