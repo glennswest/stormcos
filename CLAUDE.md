@@ -168,6 +168,7 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml member + slab golden + [mounts] stormgit:/p/stormgit + optional (compose drops it while no golden, stormcentral#81);
   stage loop + OPTIONS.md. Registry entry (start=false) = master's (stormgit's session asked); catalog entry = stormcos-options.
   VM stage ONLY=stormpump.
+  **Done 10-29:** 7971e6b VM PASS (stormpump stage, slab/cmdline-fits, user-words). Filed stormcos-options#15 (catalog entry).
 
 ### 2026-10-29 — #661 (P2): DEFERRED_STRUCT_PAGE_INIT — measured; filing is the owner's
 
