@@ -168,6 +168,7 @@ fastetcd's corrupted DB from the first test is kept at
 - stormcert's wiring (verified vs real apiserver, fa95bf2): forge-trust --node-crl crl/root.crl; apiserver --client-crl-file
   client.crl,crl/root.crl; server [revocation] apiserver-enforces = true. Stage: argv, server writes root.crl (node-CA signed) at
   start (apiserver waits 120 s for it). VM stage apiserver.
+  **Done 10-29:** 3ebca92 VM PASS (argv, root.crl written ≤8 s node-CA signed, enforces). `shipped` needs a token.
 
 ### 2026-10-29 — #638 (P2): stormgit carried, optional (as #140/#390)
 
