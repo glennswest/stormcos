@@ -99,6 +99,30 @@ if [ -n "$ONLY" ] && [ -z "$STAGE_DIR" ]; then
     echo "ONLY needs STAGE_DIR: a partial build into forge would truncate the" >&2
     echo "golden map every release is composed from" >&2; exit 1
 fi
+# The architecture the goldens are for (#666, stormcentral#1118): the platform
+# says GOLDEN_ARCH, x86_64 when it says nothing. For another architecture the
+# platform wants `@@ARCH <arch>` from the recipe and checks every ELF in the
+# golden is of it. Only the kernel set is built for aarch64 so far (the O6N):
+# Fedora's signed aarch64 kernel and the noarch firmware. Everything else here
+# builds or copies x86_64 binaries, so asking for it is refused by name, and so
+# is the initramfs (the platform's, from an aarch64 stormblock).
+GOLDEN_ARCH="${GOLDEN_ARCH:-x86_64}"
+case "$GOLDEN_ARCH" in arm64) GOLDEN_ARCH=aarch64 ;; amd64) GOLDEN_ARCH=x86_64 ;; esac
+KARCH="$GOLDEN_ARCH"
+case "$KARCH" in
+    x86_64) ;;
+    aarch64)
+        echo "@@ARCH aarch64"
+        [ -n "$ONLY" ] || { echo "GOLDEN_ARCH=aarch64 needs ONLY: only the kernel set is built for it (#666)" >&2; exit 1; }
+        for _n in $ONLY; do
+            case "$_n" in kernel-rpms|modules|gpu|misc) ;;
+                *) echo "GOLDEN_ARCH=aarch64: $_n is built for x86_64 only; aarch64 has the kernel set (kernel-rpms modules gpu misc) so far (#666)" >&2; exit 1 ;;
+            esac
+        done ;;
+    *) echo "GOLDEN_ARCH=$GOLDEN_ARCH: x86_64 or aarch64 (#666)" >&2; exit 1 ;;
+esac
+# dnf fetches another architecture's packages with --forcearch.
+KFORCE=""; [ "$KARCH" = "$(uname -m)" ] || KFORCE="--forcearch=$KARCH"
 # An unstaged build calls a system-wide `sync`, which waits for ever on a ublk
 # device whose daemon died (#125: four hours on 2026-09-24). Name them first.
 # A staged build only syncs its own filesystem (`sync -f`), so it is immune.
@@ -4729,6 +4753,9 @@ KERNEL="${KERNEL:-keep}"
 # ONLY they are built when one of the goldens is named, and otherwise not
 # looked at — a staged stormpump has no business resolving a kernel.
 if wanted_any modules gpu misc kernel-rpms; then
+if [ "$KARCH" != x86_64 ] && { [ "$KERNEL" = keep ] || [ "$KERNEL" = running ]; }; then
+    echo "   ERROR: GOLDEN_ARCH=$KARCH fetches its kernel: name it, KERNEL=<n-v-r> (#666)" >&2; exit 1
+fi
 if wanted kernel-rpms && { [ "$KERNEL" = keep ] || [ "$KERNEL" = running ]; }; then
     echo "   ERROR: kernel-rpms keeps a fetched kernel's RPMs: name it, KERNEL=<n-v-r> (#578)" >&2; exit 1
 fi
@@ -4776,7 +4803,7 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
                REL="${_krel:+--releasever=$_krel}" ;;
         *)     REL="--releasever=$KERNEL"
                # shellcheck disable=SC2086
-               NVR=$(dnf $REL $KDNF repoquery --quiet --latest-limit=1 --qf '%{version}-%{release}' kernel-core 2>/dev/null | tail -1)
+               NVR=$(dnf $REL $KDNF $KFORCE repoquery --quiet --latest-limit=1 --qf '%{version}-%{release}' kernel-core 2>/dev/null | tail -1)
                [ -n "$NVR" ] || { echo "   ERROR: no kernel-core in '$KERNEL'" >&2; exit 1; }
                echo "   $KERNEL resolves to $NVR" ;;
     esac
@@ -4793,7 +4820,7 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # Set up before anything is fetched: Koji's signed copies are filed under
     # the key's id (#578).
     _kfc=$(printf '%s' "$NVR" | sed -n 's/.*\.fc\([0-9][0-9]*\).*/\1/p')
-    _kkey="/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-${_kfc}-$(uname -m)"
+    _kkey="/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-${_kfc}-${KARCH}"
     [ -n "$_kfc" ] && [ -r "$_kkey" ] || {
         echo "   ERROR: no Fedora key for $NVR (${_kkey}); update fedora-gpg-keys on the build host" >&2
         rm -rf "$KSTAGE" "$DL"; exit 1; }
@@ -4822,14 +4849,14 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     KCACHE="/build/cache/kernel/$NVR"
     [ -n "$STAGE_DIR" ] && KCACHE="$BUILD/tmp/no-kernel-cache"
     KSRC=""
-    if [ -n "$KRPMS_IN" ] && [ -f "$KRPMS_IN/kernel/kernel-core-$NVR.x86_64.rpm" ]; then
+    if [ -n "$KRPMS_IN" ] && [ -f "$KRPMS_IN/kernel/kernel-core-$NVR.$KARCH.rpm" ]; then
         cp "$KRPMS_IN"/kernel/*.rpm "$DL"/ && cp "$KRPMS_IN"/firmware/*.rpm "$FWDL"/ \
             || { echo "   ERROR: the kernel-rpms input for $NVR is incomplete" >&2; exit 1; }
         KSRC="the kernel-rpms input golden"
-    elif [ -f "$KCACHE/kernel-core-$NVR.x86_64.rpm" ]; then
+    elif [ -f "$KCACHE/kernel-core-$NVR.$KARCH.rpm" ]; then
         # The cache (an unstaged build's /build/cache); staged, there is none.
-        cp "$KCACHE"/kernel-core-"$NVR".x86_64.rpm "$KCACHE"/kernel-modules-core-"$NVR".x86_64.rpm \
-           "$KCACHE"/kernel-modules-"$NVR".x86_64.rpm "$DL"/ \
+        cp "$KCACHE"/kernel-core-"$NVR".$KARCH.rpm "$KCACHE"/kernel-modules-core-"$NVR".$KARCH.rpm \
+           "$KCACHE"/kernel-modules-"$NVR".$KARCH.rpm "$DL"/ \
             || { echo "   ERROR: $KCACHE is incomplete for $NVR" >&2; exit 1; }
         KSRC="$KCACHE"
     else
@@ -4837,24 +4864,24 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
         # permission error for four days (#199).
         # shellcheck disable=SC2086
         if case " $KERNEL_SKIP " in *" mirrors "*) echo "skipped (KERNEL_SKIP)" > "$BUILD/kdnf.out"; false ;; esac \
-           && ( cd "$DL" && dnf $REL $KDNF download $SEL >"$BUILD/kdnf.out" 2>&1 ); then
+           && ( cd "$DL" && dnf $REL $KDNF $KFORCE download $SEL >"$BUILD/kdnf.out" 2>&1 ); then
             KSRC="the mirrors"
         else
             tail -3 "$BUILD/kdnf.out" | sed 's/^/     mirrors: /' >&2
-            _karch="https://fedoraproject-updates-archive.fedoraproject.org/fedora/$_kfc/$(uname -m)/"
+            _karch="https://fedoraproject-updates-archive.fedoraproject.org/fedora/$_kfc/$KARCH/"
             rm -f "$DL"/*.rpm
             # shellcheck disable=SC2086
             if case " $KERNEL_SKIP " in *" archive "*) echo "skipped (KERNEL_SKIP)" > "$BUILD/kdnf-archive.out"; false ;; esac \
-               && ( cd "$DL" && dnf $REL $KDNF --repofrompath="updates-archive,$_karch" --repo=updates-archive \
+               && ( cd "$DL" && dnf $REL $KDNF $KFORCE --repofrompath="updates-archive,$_karch" --repo=updates-archive \
                      download $SEL >"$BUILD/kdnf-archive.out" 2>&1 ); then
                 KSRC="Fedora's updates archive ($_karch)"
             else
                 tail -3 "$BUILD/kdnf-archive.out" | sed 's/^/     archive: /' >&2
                 rm -f "$DL"/*.rpm
                 _kv=${NVR%-*}; _kr=${NVR##*-}
-                _koji="https://kojipkgs.fedoraproject.org/packages/kernel/$_kv/$_kr/data/signed/$_kkeyid/$(uname -m)"
+                _koji="https://kojipkgs.fedoraproject.org/packages/kernel/$_kv/$_kr/data/signed/$_kkeyid/$KARCH"
                 for _p in kernel-core kernel-modules-core kernel-modules; do
-                    curl -fsSL --retry 3 -o "$DL/$_p-$NVR.$(uname -m).rpm" "$_koji/$_p-$NVR.$(uname -m).rpm" || {
+                    curl -fsSL --retry 3 -o "$DL/$_p-$NVR.$KARCH.rpm" "$_koji/$_p-$NVR.$KARCH.rpm" || {
                         echo "   ERROR: $NVR is on none of: the mirrors, $_karch, $_koji/ ($_p)" >&2
                         rm -rf "$KSTAGE" "$DL"; exit 1; }
                 done
@@ -4880,11 +4907,11 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # Every package built from the linux-firmware source package: the
     # per-vendor splits are weak dependencies (Recommends) of linux-firmware in
     # Fedora 44, so `--requires --resolve` found 4 of them and no GPU firmware.
-    FWPKGS=$(dnf $REL $KDNF repoquery --quiet --latest-limit=1 --qf '%{name} %{sourcerpm}\n' '*firmware*' 2>/dev/null \
+    FWPKGS=$(dnf $REL $KDNF $KFORCE repoquery --quiet --latest-limit=1 --qf '%{name} %{sourcerpm}\n' '*firmware*' 2>/dev/null \
               | awk '$2 ~ /^linux-firmware-[0-9]/ { print $1 }' | sort -u | tr '\n' ' ')
     [ -n "${FWPKGS// /}" ] || { echo "   ERROR: no firmware packages found in the release's repos (#465)" >&2; exit 1; }
     # shellcheck disable=SC2086
-    ( cd "$FWDL" && dnf $REL $KDNF download $FWPKGS >"$BUILD/fwdnf.out" 2>&1 ) || {
+    ( cd "$FWDL" && dnf $REL $KDNF $KFORCE download $FWPKGS >"$BUILD/fwdnf.out" 2>&1 ) || {
         tail -15 "$BUILD/fwdnf.out" | sed 's/^/     dnf: /' >&2
         echo "   ERROR: cannot download the firmware packages: $FWPKGS (#465)" >&2; exit 1; }
     fi
@@ -4951,6 +4978,12 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # becomes a modules golden, naming the option and who needs it.
     "$(dirname "$0")/check-kernel-config.sh" "$KSTAGE/lib/modules/$KVER/config" \
         || { echo "   ERROR: kernel $KVER lacks options a release needs (#266)" >&2; exit 1; }
+    # And what the architecture's machines need (#666: the Orion O6N's SoC, NIC
+    # and boot path for aarch64), from deploy/kernel-requirements-<arch>.txt.
+    if [ -f "$(dirname "$0")/kernel-requirements-$KARCH.txt" ]; then
+        "$(dirname "$0")/check-kernel-config.sh" "$KSTAGE/lib/modules/$KVER/config" "$(dirname "$0")/kernel-requirements-$KARCH.txt" \
+            || { echo "   ERROR: kernel $KVER lacks options its $KARCH machines need (#666)" >&2; exit 1; }
+    fi
     # Everything checked: now, and only now, the old tree goes.
     rm -rf "$KROOT" "$BUILD/kernel-rpms"
     mv "$KSTAGE" "$KROOT"
@@ -5008,8 +5041,8 @@ elif [ -d "$KROOT/lib/modules" ]; then
     if [ -n "$_rv" ]; then
         _latest=$(timeout 25 dnf --releasever="$_rv" repoquery --quiet --latest-limit=1 \
                     --qf '%{version}-%{release}' kernel-core 2>/dev/null | tail -1)
-        if [ -n "$_latest" ] && [ "${KVER%.x86_64}" != "$_latest.x86_64" ] \
-           && [ "$KVER" != "$_latest.x86_64" ]; then
+        if [ -n "$_latest" ] && [ "${KVER%.$KARCH}" != "$_latest.$KARCH" ] \
+           && [ "$KVER" != "$_latest.$KARCH" ]; then
             echo "   BEHIND: fc$_rv now offers $_latest — KERNEL=$_rv to move to it"
         elif [ -n "$_latest" ]; then
             echo "   latest for fc$_rv"
@@ -5087,7 +5120,11 @@ MODROOT="${MODROOT:-}"
 INITRAMFS="$BUILD/initramfs.img"
 INITRD_SCRIPT="$STORMBLOCK_SRC/scripts/build-stormblock-initramfs.sh"
 SB_STATIC="$(musl_bin "$STORMBLOCK_SRC" stormblock)"
-if [ ! -x "$SB_STATIC" ] || [ ! -f "$INITRD_SCRIPT" ]; then
+if [ "$KARCH" != x86_64 ]; then
+    # This stormblock is x86_64; an aarch64 initramfs needs an aarch64 one, and
+    # the platform builds it from this modules golden (#666).
+    echo "   initramfs: not built for $KARCH here (the platform's, from an $KARCH stormblock)"
+elif [ ! -x "$SB_STATIC" ] || [ ! -f "$INITRD_SCRIPT" ]; then
     # Not fatal: a build box with no stormblock source can still assemble
     # goldens. It must not quietly ship yesterday's initramfs as though it
     # were this build's, so it says which.

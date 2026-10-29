@@ -1,0 +1,24 @@
+# Kernel config options an aarch64 stormcos node needs (#666), on top of
+# kernel-requirements.txt. The first aarch64 machine is the Radxa Orion O6N
+# (CIX P1 / Sky1, docs/HW-RADXA-ORION-O6N.md): UEFI + ACPI firmware, two M.2
+# NVMe, two 2.5GbE Realtek NICs. Fedora's aarch64 kernel carries all of these
+# from 7.2 (checked on 7.2.13-200.fc44). Same format as the main list.
+
+# Booting from its UEFI in ACPI mode.
+CONFIG_EFI                 y    the O6N's EDK2 firmware
+CONFIG_EFI_STUB            y    stormuefi starts the kernel as an EFI image
+CONFIG_ACPI                y    the O6N boots in ACPI mode (generic kernels want it)
+CONFIG_ARM_SCMI_PROTOCOL   y    SCMI: clocks, power, DVFS through the firmware
+CONFIG_ARM_SCMI_CPUFREQ    y|m  CPU frequency with BIOS "Enable ACPI SCMI" (7.2)
+
+# The SoC (CIX P1 / Sky1), upstream since 6.17-6.19.
+CONFIG_ARCH_CIX            y    the CIX SoC family
+CONFIG_PCI_SKY1_HOST       y|m  Sky1's PCIe host on the DT path (ACPI uses ECAM)
+CONFIG_PCI_HOST_GENERIC    y    ECAM PCIe host under ACPI: the NVMe and the NICs sit behind it
+
+# Its NICs, drives, USB and console.
+CONFIG_R8169               y|m  the 2.5GbE NICs (RTL8125-class); firmware rtl_nic/ in the modules golden
+CONFIG_BLK_DEV_NVME        y|m  the two M.2 NVMe drives (slab and data)
+CONFIG_NVME_TCP            y|m  NVMe/TCP: the boot claim and storage traffic
+CONFIG_USB_XHCI_HCD        y|m  the USB-A ports (a stormbootx stick)
+CONFIG_SERIAL_AMBA_PL011   y    the serial console

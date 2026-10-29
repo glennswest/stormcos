@@ -113,7 +113,7 @@ mkfifo "$WORK/stderr"
 platform < "$WORK/stderr" &
 PLATFORM=$!
 ONLY="$ONLY" STAGE_DIR="$STAGE" STAGE_OUT="$OUT" SSH_PUBKEY_FILE="$WORK/keys" \
-    KERNEL="${KERNEL:-keep}" EDITION="${EDITION:-cilium}" PROFILE="$PROFILE" deploy/build-goldens.sh 2> "$WORK/stderr"
+    KERNEL="${KERNEL:-keep}" EDITION="${EDITION:-cilium}" PROFILE="$PROFILE" GOLDEN_ARCH="${GOLDEN_ARCH:-}" deploy/build-goldens.sh 2> "$WORK/stderr"
 wait "$PLATFORM"
 
 fail() { echo "FAIL: $*"; exit 1; }
@@ -694,6 +694,34 @@ case " $ONLY " in *" modules "*)
         [ -s "$OUT/modules/lib/modules/$kv/$f" ] || fail "modules: no lib/modules/$kv/$f (#246): the initramfs cannot close its driver set"
     done
     grep -qE '/mlx4_en\.ko(\.xz|\.zst)?$' <<< "$ml" || fail "modules: no mlx4_en (#211)"
+    if [ "${GOLDEN_ARCH:-x86_64}" = aarch64 ] || [ "${GOLDEN_ARCH:-}" = arm64 ]; then
+        # An aarch64 kernel set (#666): every module of every set an aarch64
+        # ELF (e_machine 183), as the platform checks before it seals; the
+        # O6N's NIC driver and SoC mailbox in the core; rtl_nic's firmware.
+        python3 - "$OUT" << 'PY' || fail "modules: not every module is aarch64 (#666)"
+import lzma, os, sys
+out = sys.argv[1]; n = 0; bad = []
+for g in ("modules", "gpu", "misc"):
+    for root, _, files in os.walk(os.path.join(out, g)):
+        for f in files:
+            if not (f.endswith(".ko") or f.endswith(".ko.xz")):
+                continue
+            p = os.path.join(root, f)
+            with open(p, "rb") as fh:
+                head = lzma.open(fh).read(20) if f.endswith(".xz") else fh.read(20)
+            n += 1
+            if head[:4] != b"\x7fELF" or int.from_bytes(head[18:20], "little") != 183:
+                bad.append(p)
+if bad:
+    print(f"   {len(bad)} of {n} modules are not aarch64, e.g. {bad[:3]}"); sys.exit(1)
+print(f"   modules: all {n} modules in modules/gpu/misc are aarch64 ELF")
+PY
+        for m in drivers/net/ethernet/realtek/r8169 drivers/mailbox/cix-mailbox drivers/nvme/host/nvme-tcp; do
+            grep -qE " \./lib/modules/$kv/kernel/$m\.ko(\.xz|\.zst)?$" <<< "$ml" || fail "modules: no kernel/$m in the core golden (#666)"
+        done
+        grep -qE 'rtl_nic/rtl8125[^ ]*$' <<< "$ml" || fail "modules: no rtl_nic/rtl8125* firmware (#666: the O6N's NICs)"
+        echo "   modules: aarch64: r8169, cix-mailbox, nvme-tcp in the core; rtl_nic/rtl8125 firmware; $kv"
+    fi
     # The NFSv4.1 client and kernel TLS for shared claims (#519), in the core,
     # not an optional set: kernel/fs/nfs, kernel/net/sunrpc, kernel/net/tls.
     for m in fs/nfs/nfs fs/nfs/nfsv4 net/sunrpc/sunrpc net/tls/tls; do
