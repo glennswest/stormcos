@@ -5881,6 +5881,28 @@ elif [ -d "$RUSTKUBE_SRC" ]; then
         echo "== rustkube-apiserver =="
         stage=$(mktemp -d); stormdbase_stage "$stage"
         cp "$bin" "$stage/usr/bin/kube-apiserver"; chmod 755 "$stage/usr/bin/kube-apiserver"
+        # The stormcert server's config (#286): the external CSR signer. Flags
+        # given beside --config (tier, data dir, tier-0, listen) override it.
+        cat > "$stage/etc/stormcert-server.toml" << 'CONF'
+# stormcert server (the apiserver golden's `stormcert` process), stormcos#286.
+[kubernetes]
+server = "https://127.0.0.1:6443"
+ca-file = "/data/stormcert/ca.crt"
+cert-file = "/data/stormcert/stormcert-signer.crt"
+key-file = "/data/stormcert/stormcert-signer.key"
+
+[csr-signer]
+interval = "5s"
+[csr-signer.signers]
+# The test runner's client pairs (stormcentral#464), approved by the runner.
+"kubernetes.io/kube-apiserver-client" = "root"
+# Kubelet pairs, for when a kubelet files CSRs: today its client and serving
+# pairs are minted into tier-0 (#76, #81), so none come. Approval needs a
+# Policy, and none is seeded yet (stormcert, filed from #286); a kubelet CSR
+# stays Pending for a person until then.
+"kubernetes.io/kube-apiserver-client-kubelet" = "root"
+"kubernetes.io/kubelet-serving" = "root"
+CONF
         cat > "$stage/etc/stormd/config.toml" << 'CONF'
 [general]
 name = "rustkube-apiserver"
@@ -6170,6 +6192,21 @@ depends_on = ["stormcert-sa"]
 #
 # ${NODE_NAME} is the hostname, and the kubelet's container shares this one's
 # UTS namespace, so the certificate names the node the kubelet registers.
+# The stormcert server's identity on the apiserver as its CSR signer (#286):
+# CN stormcert:csr-signer, which 84-csr-signer.yaml lets read Nodes, list CSRs
+# and write their approval and status for the three signerNames it signs.
+[[process]]
+name = "stormcert-client-stormcert-signer"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "stormcert-signer", "--cn", "stormcert:csr-signer",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+# No depends_on, as the other client pairs (#270).
+
 [[process]]
 name = "stormcert-client-kube-controller-manager"
 command = "/usr/bin/stormcert-agent"
@@ -6654,7 +6691,17 @@ command = "/usr/bin/stormcert"
 # coordinator creates join Enrollments at https://<seed-ip>:9098
 # (stormcluster#6), and without the address in the certificate that
 # handshake fails (#148).
+#
+# And the apiserver's external CSR signer (#286, stormcert#51): with
+# /etc/stormcert-server.toml's [csr-signer] it signs the cluster apiserver's
+# CSRs for kube-apiserver-client, kube-apiserver-client-kubelet and
+# kubelet-serving with `root`, the node CA (#289), which the apiserver trusts
+# as its client CA. The controller-manager leaves those three alone
+# (--csr-external-signer-names, rustkube#199). Its [kubernetes] identity is
+# the stormcert-signer pair minted below, which it reads once at start, so it
+# waits for that mint.
 args = [
+  "--config", "/etc/stormcert-server.toml",
   "--tier", "cluster",
   "--data-dir", "/data/stormcert",
   "--tier0", "/data/stormcert",
@@ -6663,7 +6710,7 @@ args = [
 ]
 on_failure = "restart"
 on_exit = "restart"
-depends_on = ["stormcert-init"]
+depends_on = ["stormcert-init", "stormcert-client-stormcert-signer"]
 
 # API health (#458): /readyz answers only if its store does.
 [[process.api]]
@@ -7110,8 +7157,13 @@ STRICT
             echo "   MISSING: $bin"
             continue
         fi
+        extra=""
         case "$comp" in
-            controller-manager) port=9083; health=10257 ;;
+            controller-manager) port=9083; health=10257
+                # The signerNames stormcert's server signs (#286, rustkube#199):
+                # the controller-manager neither approves nor signs them.
+                extra='
+  "--csr-external-signer-names", "kubernetes.io/kube-apiserver-client,kubernetes.io/kube-apiserver-client-kubelet,kubernetes.io/kubelet-serving",' ;;
             scheduler)          port=9084; health=10259 ;;
         esac
         stage=$(mktemp -d); stormdbase_stage "$stage"
@@ -7148,7 +7200,7 @@ args = [
   # there yet and follows it on disk. /metrics needs a bearer the apiserver
   # authorises (ironprom's, 95-ironprom.yaml); /healthz stays open.
   "--tls-cert-file", "/data/stormcert/kube-$comp-serving.crt",
-  "--tls-private-key-file", "/data/stormcert/kube-$comp-serving.key",
+  "--tls-private-key-file", "/data/stormcert/kube-$comp-serving.key",$extra
 ]
 on_failure = "restart"
 on_exit = "restart"

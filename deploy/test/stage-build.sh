@@ -1360,6 +1360,19 @@ PY
     done
     [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/88-storage-identities.yaml" ] \
         || fail "rustkube-apiserver: no 88-storage-identities.yaml (#296)"
+    # The CSR signer's RBAC (#286): User stormcert:csr-signer, its three signers only.
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/84-csr-signer.yaml" << 'PY' || fail "84-csr-signer.yaml: stormcert:csr-signer is not bound to exactly its three signers (#286)"
+import sys, yaml
+docs = list(yaml.safe_load_all(open(sys.argv[1])))
+role = next(d for d in docs if d["kind"] == "ClusterRole")
+bind = next(d for d in docs if d["kind"] == "ClusterRoleBinding")
+signers = [r for r in role["rules"] if "signers" in r["resources"]]
+assert len(signers) == 1 and sorted(signers[0]["verbs"]) == ["approve", "sign"]
+assert sorted(signers[0]["resourceNames"]) == ["kubernetes.io/kube-apiserver-client",
+    "kubernetes.io/kube-apiserver-client-kubelet", "kubernetes.io/kubelet-serving"]
+assert bind["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "User", "name": "stormcert:csr-signer"}]
+assert not any("*" in r["verbs"] or "*" in r["resources"] for r in role["rules"])
+PY
     # stormstorage's token reads PVs and PVCs (stormstorage#28, #290).
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/88-storage-identities.yaml" << 'PY' || fail "88-storage-identities.yaml: kube-system/stormstorage cannot read PVs and PVCs (#290)"
 import sys, yaml
@@ -1632,6 +1645,28 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
         openssl verify -CAfile "$T/ca.crt" "$T/tls/server.crt" > /dev/null 2>&1 \
             || fail "stormcert: its serving certificate does not chain to tier-0's ca.crt (#289): $(openssl verify -CAfile "$T/ca.crt" "$T/tls/server.crt" 2>&1 | tail -2)"
         echo "   stormcert: serving certificate names 192.0.2.10 and chains to tier-0's ca.crt"
+        # The external CSR signer (#286): its identity is minted, and the
+        # golden's own stormcert-server.toml starts the server and keeps it
+        # up with no apiserver to talk to (the CSR loop just retries).
+        _ssub=$(openssl x509 -in "$T/stormcert-signer.crt" -noout -subject -nameopt RFC2253 2>/dev/null)
+        grep -q 'CN=stormcert:csr-signer' <<< "$_ssub" || fail "no stormcert-signer.crt with CN stormcert:csr-signer (#286): $_ssub"
+        openssl x509 -in "$T/stormcert-signer.crt" -noout -purpose | grep -q '^SSL client : Yes' \
+            || fail "stormcert-signer.crt is not a client certificate (#286)"
+        golden_cat rustkube-apiserver ./etc/stormcert-server.toml | sed "s#/data/stormcert#$T#g" > "$WORK/stormcert-server.toml"
+        for want in '\[csr-signer\]' '"kubernetes.io/kube-apiserver-client" = "root"' \
+                    '"kubernetes.io/kube-apiserver-client-kubelet" = "root"' '"kubernetes.io/kubelet-serving" = "root"'; do
+            grep -q "$want" "$WORK/stormcert-server.toml" || fail "stormcert-server.toml lacks $want (#286)"
+        done
+        grep -q '"--config", "/etc/stormcert-server.toml"' <<< "$(golden_cat rustkube-apiserver ./etc/stormd/stormcert.toml)" \
+            || fail "the stormcert process does not read /etc/stormcert-server.toml (#286)"
+        "$OUT/rustkube-apiserver/usr/bin/stormcert" --config "$WORK/stormcert-server.toml" --tier cluster --data-dir "$T" \
+            --tier0 "$T" --listen 127.0.0.1:19099 --tls-name 192.0.2.10 > "$WORK/stormcert-csr.log" 2>&1 & _scp=$!
+        sleep 8
+        kill -0 "$_scp" 2>/dev/null || fail "stormcert with the golden's stormcert-server.toml did not stay up (#286): $(tail -5 "$WORK/stormcert-csr.log")"
+        kill "$_scp" 2>/dev/null; wait "$_scp" 2>/dev/null || true
+        if grep -q "cannot list the apiserver's CSRs" "$WORK/stormcert-csr.log"; then _loop="its CSR loop runs (no apiserver here: retried)"
+        else _loop="CSR loop not seen in 8 s (it lists only while it holds the lease)"; fi
+        echo "   stormcert: csr-signer config loads and the server stays up; $_loop; signer identity CN stormcert:csr-signer"
     fi
 esac
 # Each consumer presents the pair a mint writes (#76).
@@ -1646,6 +1681,14 @@ for comp in controller-manager scheduler; do
             || fail "$comp: no --tls-cert-file/--tls-private-key-file (#384)"
         "$OUT/rustkube-$comp/usr/bin/kube-$comp" --help 2>&1 | grep -q -- '--tls-cert-file' \
             || fail "$comp: this kube-$comp has no --tls-cert-file (rustkube#90, #384)"
+        if [ "$comp" = controller-manager ]; then
+            # stormcert signs these three (#286): the controller-manager leaves them alone.
+            grep -q '"--csr-external-signer-names", "kubernetes.io/kube-apiserver-client,kubernetes.io/kube-apiserver-client-kubelet,kubernetes.io/kubelet-serving"' <<< "$cfg" \
+                || fail "controller-manager: no --csr-external-signer-names for stormcert's signers (#286)"
+            "$OUT/rustkube-$comp/usr/bin/kube-$comp" --help 2>&1 | grep -q -- '--csr-external-signer-names' \
+                || fail "controller-manager: this kube-controller-manager has no --csr-external-signer-names (rustkube#199)"
+            echo "   controller-manager: leaves kube-apiserver-client, -client-kubelet and kubelet-serving to stormcert (#286)"
+        fi
         case "$comp" in controller-manager) h=10257 ;; scheduler) h=10259 ;; esac
         # And the golden's own binary answers there: started in a network
         # namespace of its own (no port clash on a shared build box) against

@@ -163,6 +163,14 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #286 (P0): stormcert's external CSR signer on
+
+- Unblocked (rustkube#199 --csr-external-signer-names; #289 root = node CA). Doing: stormcert server --config
+  /etc/stormcert-server.toml ([kubernetes] loopback, tier-0 CA, stormcert-signer pair; [csr-signer] kube-apiserver-client (+
+  stormcentral#464's runner), -client-kubelet, kubelet-serving → root), mint stormcert-client-stormcert-signer (server
+  depends_on it: creds read once), 84-csr-signer.yaml (upstream external-signer RBAC, 3 signers), cm flag. No Policies: none
+  can be seeded at start (API only, no shell) and no kubelet files CSRs today → file stormcert. Stage checks; VM stage.
+
 ### 2026-10-29 — #636 (P1): stormfn in the image
 
 - stormfn#22 code done (3bd8305, :9109, /healthz, CA + token, CRDs at start), but its goldens (#631, newest 954623c1532b) record
