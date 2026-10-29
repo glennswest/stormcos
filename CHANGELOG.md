@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-10-29
+- **docs:** #250 status: storage-admin model built; engine enforcement (#368) waits on stormcos_qa#79 reading the node's engine audit.log
 - **docs:** SCALE.md re-measured on stormblock v23.2.0 (#93): shelf restart 22 min → 3.5 s, formatted floor 129 → 1.2 MiB/PiB, mirror degrades instead of EIO, ext4 to 64 TiB clean in the engine; writing files into a 256 TiB clone corrupts it (stormblock#512)
 - **test:** pb-scale pins stormblock v23.2.0, `FS_DRIVE` for drive-size filesystems, fsck before and after the writes, ok only when clean (#93)
 - **docs:** #678 kernel set → 7.2.13-200.fc44: passt and qemu need no change; both staged on a build VM at ad83660

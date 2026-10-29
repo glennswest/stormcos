@@ -163,6 +163,13 @@ fastetcd's corrupted DB from the first test is kept at
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
 
+### 2026-10-29 — #250 (P1): storage security — enforcement waits on a node proof
+
+- Built: children closed, 47-storage-rbac, callers on storage-admin SAs (#296, sc#27, ss#47, sd#46). Left = #368 (drop
+  STORMBLOCK_ADMIN_GATE=audit) after a node's /run/stormblock/engine/audit.log shows no node-token allowed-audit-only; only
+  readable by a test suite (master 10-07) → filed stormcos_qa#79 (short mounts audit.log). Then master's test run on pvetest1,
+  then #368's one-line change + stage check + stormpump. #250 --after #368 --after stormcos_qa#79 (token).
+
 ### 2026-10-29 — #93 (P1): PB/EB scale tracker — re-measure
 
 - Children since 09-28: closed stormblock#155-#158 (compaction, paged index, 64-bit, extent classes), #208, #300 (mkfs v4.1.1, dir
