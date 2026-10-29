@@ -5885,6 +5885,11 @@ elif [ -d "$RUSTKUBE_SRC" ]; then
         # given beside --config (tier, data dir, tier-0, listen) override it.
         cat > "$stage/etc/stormcert-server.toml" << 'CONF'
 # stormcert server (the apiserver golden's `stormcert` process), stormcos#286.
+# Both required in a config file whatever the flags say; the values are what
+# the server ran with before it had one (--tier cluster, the default domain).
+tier = "cluster"
+trust-domain = "localdomain"
+
 [kubernetes]
 server = "https://127.0.0.1:6443"
 ca-file = "/data/stormcert/ca.crt"
