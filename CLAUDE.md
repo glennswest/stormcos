@@ -169,6 +169,9 @@ fastetcd's corrupted DB from the first test is kept at
   backing), #308 (mirror EIO); rkn#67/#62; stormdrive#6; mkfs#9/#11; stormcos#92. Open: stormblock#307 (restart 22 min, P2),
   stormcos#151 (shipped, release), mkfs.ext4.rs#12 (bigalloc, P3). Doing: pb-scale pinned to stormblock v23.2.0 (be07ea3),
   FS_DRIVE knob; two VM runs: A default (shelf/fs/pb), B FS_DRIVE=1P "256T 1P" LARGE; then SCALE.md refreshed, status on #93.
+  **10-29:** A PASS 4c671ac (471 s; restart 3.5 s, 1.2 MiB/PiB, mirror degrades). B: 1P = '1024T' (API); 256T clone clean
+  before writes, corrupt after (4/4) → stormblock#512; my fsck check passed any 200 (fixed 0b18fa0). #680/#652 closed. SCALE.md
+  refreshed. Doing: 1024T run (expect-fail); then status on #93 (stays open: #512, full-drive RAM unmeasured, #307 close-able).
 
 ### 2026-10-29 — #678 (P0): kernel → 7.2.13-200.fc44: passt, qemu
 

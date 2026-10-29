@@ -12,24 +12,58 @@ on different drives, shelves and racks by policy.
 Sizes are `u64` bytes everywhere, and 16 EiB is not the wall. The walls are
 **counts** (slots, extents, inodes) and **resident metadata**.
 
-## Where each level stands (2026-09-27)
+## Where each level stands (2026-10-29)
 
 | level | state | measured / proven | left | issue |
 |---|---|---|---|---|
-| allocation metadata | **designed; first fix shipped** (stormblock v18.4.0); metadata format 2 (paged index, 64-bit indexes, extent size per pool) is the default for new slabs (stormblock#158, 44fc8e3) | `examples/metadata_footprint`: ~41 B per free slot, ~70 B per allocated slot, ~215 B per extent. That is ~10 GB for an empty 256 TB drive at 1 MiB, ~80 GB for a full one, ~313 GB per PB. Allocation is flat at ~27 µs a slot to 90% full (per-chunk free summary) | resident compaction | stormblock#145 (closed), #155, #157, #156 and #158 (closed) |
-| redundancy and rebuild | **shipped** (stormblock v18.5.0) | per-volume rebuild after a drive fails: automatic, parallel, most endangered first, throttled node-wide; placement by domain rung (`mirror:2@shelf`, `raid6:8+2@rack`) | a 256 TB rebuild on real or emulated drives | stormblock#146 (closed), stormcos#92 |
-| failure domains, multi-drive | **designed and proven over the API** (stormblock v18.3.1) | `tests/integration_multidrive.rs`: 4 drives in 2 shelves; spread, `mirror:2@shelf`, refusal, drain | at shelf and rack counts, on hardware or emulated | stormblock#140 and #142 (closed) |
-| filesystem | **measured** | mkfs.ext4.rs v4.1.0 formats and checks clean to 256 TiB, and 1 PiB formats (docs/STORAGE.md); the inode wrap and format RAM are fixed (mkfs.ext4.rs#9, #10), and its fsck no longer needs a bit per block (mkfs.ext4.rs#11, on its main after v4.1.0, untagged) | the engine still carries v3.0.0 (stormblock#300); mount/fill on a node | stormcos#91 (closed) |
-| claims | **the ladder goes to 1 PiB** (rustkube-node#67, closed) | x4 classes; filesystem claims to 16 TiB, raw block (`volumeMode: Block`) at every class, 64T–1P block only | ext4 classes past 16 TiB once the engine carries v4 | stormblock#300 |
-| drives | stormdrive knows shelves and bays | — | 160 per node, 1,600 per rack: discovery, polling, alerting at that count | stormdrive#6, #15 |
-| capacity accounting | **enforced for the built-in class** (stormcos#151): each node publishes `CSIStorageCapacity` (rustkube-node#62), and the CSIDriver's `storageCapacity: true` makes the scheduler honour it | a claim larger than a slab's free space stays Pending | external drivers | stormdrive#13 (closed: per-drive overcommit setting) |
-| UI | **shipped** (stormconsole v0.20.0) | chassis drawn bay by bay, every node's drives, grouping and search | at 1,600 bays | stormconsole#32 (closed) |
-| testing without hardware | **a shelf and a PB set, on dev** (stormcos#92, 2026-10-06) | `tools/pb-scale`: a real engine with 160 × 256 TiB emulated drives (40 PiB) and 8 × 1 PiB; format, ext4, clone, snapshot, fsck, mirror fail + resync, restart: see below | ext4 at 64T and past in the engine (stormblock#300); restart speed (stormblock#307); a node-level run and the console at 160 bays | stormblock#208 (closed) |
+| allocation metadata | **shipped**: compaction (stormblock#155), incremental persistence (#157), paged index with 64-bit indexes and extent size per pool class (#158, #156), all closed | a formatted, nearly empty 40 PiB shelf is **49 MiB** of engine memory (1.2 MiB/PiB, was 129 MiB/PiB on 10-06); 92 MiB after a restart | the ceiling: RAM for *full* drives, last measured before these fixes (~80 GB per full 256 TB drive, below) | stormblock#145, #155–#158 (closed) |
+| redundancy and rebuild | **shipped** (stormblock v18.5.0) | `mirror:2` with a drive failed under a leg: the write goes on, health `degraded`, resync 0.03 s, read back intact (shelf and 1 PiB set; the 10-06 EIO, stormblock#308, is fixed) | a 256 TB rebuild with real data in it | stormblock#146, #308 (closed) |
+| failure domains, multi-drive | **proven over the API** at 160 drives | placement across 160 emulated drives; `mirror:2@shelf` and drain in stormblock's own tests | on hardware | stormblock#140, #142 (closed) |
+| filesystem | **ext4 is clean to 64 TiB in the engine; at 256 TiB writing files into a clone corrupts it** | 1T 4.6 s · 16T 36 s · 64T 150 s (peak 4.3 GiB) · 256T 600–614 s (peak 14 GiB), all formatted and sealed; a fresh 256T clone checks clean, but after 256 small files every inode checksum is wrong (fsck exit 4), 4 runs of 4 | stormblock#512 (256 TiB writes); bigalloc (mkfs.ext4.rs#12, P3); mount/fill on a node | stormblock#300 (closed: mkfs-ext4 v4.1.1 in the engine), stormblock#512 |
+| claims | **the ladder goes to 1 PiB** (rustkube-node#67) | x4 classes; raw block (`volumeMode: Block`) at every class | ext4 classes past 64 TiB wait on stormblock#512 | rustkube-node#67 (closed) |
+| drives | stormdrive knows shelves, expanders and bays (stormdrive#6) | — | discovery, polling and alerting at 160 per node on hardware | stormdrive#6 (closed) |
+| capacity accounting | **enforced for the built-in class** (stormcos#151, shipped; rustkube-node#62) | a claim larger than a slab's free space stays Pending | external drivers; #151 closes with a release | stormcos#151 |
+| UI | **shipped** (stormconsole v0.20.0) | chassis bay by bay, grouping and search; the API it reads lists 160 drives in 1 ms (69 KB) | at 1,600 bays on hardware | stormconsole#32 (closed) |
+| restart | **fast**: 160 × 256 TiB slabs back in **3.5 s** (was 22–29 min on 10-06), 8 × 1 PiB in 0.5 s | `tools/pb-scale` restart step, clone and mirror still listed | — (stormblock#307 is still open; these numbers say it can close) | stormblock#307 |
+| testing without hardware | `tools/pb-scale` on build VMs, pinned to stormblock v23.2.0 | the whole default run (shelf, fs to 64T, 1 PiB set) in 471 s; drive-size filesystems on their own (`FS_DRIVE=1P`) | a node-level run (ublk, a real mount) and the console at 160 bays | stormcos#92, stormblock#208 (closed) |
 
 ## The owner's decisions (made)
 
 - **stormblock#156 (closed):** extent size by pool class, 1 MiB hot and 8 MiB bulk. Built with #158; the install lays the 8 MiB bulk slab when the data half is 256 GiB or more.
 - **stormblock#158 (closed):** 64-bit slot and extent indexes ship with the paged on-disk index, as metadata format 2, the default since stormblock 44fc8e3.
+
+## A shelf on emulated drives, again (2026-10-29, stormblock v23.2.0)
+
+`sc-build 'tools/pb-scale/run.sh'` at stormcos 4c671ac, with stormblock be07ea3
+(v23.2.0), passed every check in 471 s; the 10-06 run took ~45 min.
+
+| | shelf: 160 × 256 TiB | pb: 8 × 1 PiB | fs: 2 × 256 TiB, in memory |
+|---|---|---|---|
+| capacity | 40 PiB | 8 PiB | 0.5 PiB |
+| drives open | 0.51 s | 0.51 s | 0.50 s |
+| format (a slab per drive) | 0.001 s a drive (worst 0.01 s) | 0.001 s | 0.001 s |
+| **engine RAM, formatted** | **49 MiB = 1.2 MiB/PiB** (10-06: 5.1 GiB) | 32 MiB = 3.9 MiB/PiB | 28 MiB |
+| ext4 template, formatted + sealed | 64G: 1.0 s | 64G: 0.6 s | 1T 4.6 s · 16T 36.1 s · 64T 149.7 s (peak 4.3 GiB) |
+| clone (CoW) / 256 files / snapshot | 0.02 s / 0.43 s / 0.02 s | 0.01 s / 0.27 s / 0.01 s | 64T: 1.61 s / 27.2 s / 1.69 s |
+| fsck of the clone | 0.2 s, clean | 0.1 s, clean | 64T: 28.2 s, clean |
+| mirror:2, a drive failed under a leg | write goes on, `degraded`, resync 0.03 s, intact | the same, resync 0.02 s | — |
+| API lists at that count | drives 1 ms (69 KB), slabs 1 ms (91 KB) | — | — |
+| **restart: /health again** | **3.51 s, 160/160 slabs** (10-06: 1311–1734 s) | 0.50 s | — |
+| restart: clone and mirror still there | yes, RSS 92 MiB = 2.3 MiB/PiB | yes | — |
+| data actually stored | 58 MiB | 55 MiB | (memory) |
+
+**Drive-size filesystems** (`FS_DRIVE=1P FS_ENGINE_SIZES="256T"`, 16 GB VM, 4
+runs at 4c671ac and 0b18fa0): a 256 TiB ext4 template formats and seals in
+600–614 s at a ~14 GiB peak, and its clone checks clean (fsck exit 0, 94.8 s).
+**Writing 256 small files into it corrupts it**: the write answers
+`clean: false`, then fsck finds every inode's checksum wrong, `i_blocks` values
+that are other data, and no directories (exit 4). 64 TiB is clean with the
+same steps. Filed as **stormblock#512**.
+
+What changed since 10-06: the metadata work (stormblock#155–#158) took the
+formatted floor from 129 to 1.2 MiB/PiB and the restart from 22 minutes to 3.5
+seconds; the mirror EIO (stormblock#308) is fixed; mkfs-ext4 v4.1.1 in the
+engine (stormblock#300) formats 256 TiB in core.
 
 ## A shelf on emulated drives (#92, 2026-10-06)
 
@@ -78,9 +112,12 @@ What this says:
   160 bays. Both need a machine, and the owner chose the simulator first
   (#204). The API list sizes above are what the console reads.
 
-## What a shelf costs in RAM today
+## What a shelf costs in RAM when full
 
-At 1 MiB extents, a full 256 TB drive is ~80 GB of resident metadata, so a full
-160-drive shelf is ~12.8 TB. **That is the wall.** #155 (compaction), #157
-(incremental persistence) and #158 (paged index) are how it comes down. #156
-(64 MiB bulk extents) divides the extent side by 64.
+Measured before stormblock#155–#158 (stormblock `examples/metadata_footprint`):
+at 1 MiB extents, a full 256 TB drive was ~80 GB of resident metadata, so a full
+160-drive shelf ~12.8 TB. Those fixes have all shipped: compaction (#155),
+incremental persistence (#157), the paged index (#158) and 8 MiB bulk extents
+(#156). The empty floor fell 100-fold (above). **The full-drive figure has not
+been measured since**: `tools/pb-scale` writes megabytes, not a full drive, so
+it measures the floor. That number is what still decides a full shelf.
