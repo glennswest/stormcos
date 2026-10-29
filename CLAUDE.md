@@ -123,7 +123,7 @@ fastetcd's corrupted DB from the first test is kept at
   idle while absent; state dir optional-absent). Found: the stormcert unit never bound /run/stormblock, so #572's forge-trust
   can't seed forge's CA → fixing now (sbrun ro in the unit + stage check). Then: process in stormcert.toml, system-data identity/
   (own volume in 30-kube, optional), stage check, ENROLLMENT.md; #490 (forge side) separate.
-  **10-28:** 5cbf7dd VM PASS (ONLY=stormpump stage + user-words; sbrun ro in the stormcert unit). Filed stormcert#128 (P0 asked).
+  **10-28:** 5cbf7dd VM PASS (ONLY=stormpump stage + user-words; sbrun ro in the stormcert unit). Filed stormcert#128 (no priority yet; P0 for the master to set).
   Status on #486; --after stormcert#128 (token).
 
 ### 2026-10-28 — #372 (P0): 11.89 VM probe — closed
