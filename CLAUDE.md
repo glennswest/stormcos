@@ -202,7 +202,8 @@ fastetcd's corrupted DB from the first test is kept at
 
 - Applier never prunes (rustkube README); rustkube#236 (P2) = prune Reconcile objects it applied, at start. stormcos labels already
   (render: every object Reconcile). Noted on #236: dangling /pallets/cilium links on flowsdn = "not named"; prune only its own.
-  #670 = dup. #668 --after rustkube#236 (+ P1 ask) (token).
+  #670 closed 10-29 as dup of #668 (its CRD point: shipped CRDs pruned too; operator-made CRDs stay served). #668 --after
+  rustkube#236 (+ P1 ask) (token).
 
 ### 2026-10-29 — #666 (P1): aarch64 kernel goldens (O6N)
 
