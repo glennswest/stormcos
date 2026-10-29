@@ -58,6 +58,15 @@ mainline 7.0-rc kernel + CIX dkms for NPU/VPU. Community trees:
 **Recommendation: generic arm64 ≥ 6.17 in ACPI mode (≥ 7.2 for DVFS); no
 vendor kernel needed for a storage node.**
 
+**Checked 2026-10-29 (#666):** Fedora's signed `7.2.13-200.fc44.aarch64` has
+all of it: `ARCH_CIX=y`, `PCI_SKY1_HOST=y`, `PINCTRL_SKY1=y`, `CIX_MBOX=m`,
+`ACPI`, `EFI_STUB`, `ARM_SCMI_PROTOCOL=y`, `ARM_SCMI_CPUFREQ=m`, `R8169=m`,
+`NVME_TCP=m`, `BLK_DEV_UBLK=m`, PL011 and 8250 serial, and it even ships
+`dtb/cix/sky1-orion-o6.dtb`. linux-firmware carries 43 `rtl_nic/` files. So
+stormcos uses Fedora's kernel, signed, as on x86_64:
+`GOLDEN_ARCH=aarch64 KERNEL=<n-v-r> ONLY="kernel-rpms modules gpu misc"`, and
+`deploy/kernel-requirements-aarch64.txt` holds the O6N's options.
+
 ## Config fragment (headless NVMe/TCP node, built-in for netboot)
 
 ```
@@ -92,7 +101,7 @@ the umbrella. Each piece is its own issue, in the order a boot needs them:
 
 | Piece | Issue | What |
 |---|---|---|
-| Kernel goldens | stormcos#666 | Fedora's signed aarch64 kernel: kernel-rpms, modules, initramfs; `r8169` + linux-firmware `rtl_nic`, ACPI boot |
+| Kernel goldens | stormcos#666 (recipe done), stormcentral#1153 (staging them), stormblock#514 (initramfs) | Fedora's signed aarch64 kernel: kernel-rpms, modules, gpu, misc via `GOLDEN_ARCH=aarch64`; `r8169` + linux-firmware `rtl_nic`, ACPI boot; the initramfs from an aarch64 stormblock |
 | Arch dimension | stormcentral#1118 | aarch64 goldens of every component (`aarch64-unknown-linux-musl`, cross-built on buildbox2 first), an arm64 build path, an arm64 release flavour from `release wave` |
 | Boot path | stormbootx#172 | stormbootx-arm64 from a USB stick or UEFI HTTP boot (no TFTP), our Realtek driver in the arm64 media |
 | UEFI NIC driver | stormnic-realtek#2 | build for `aarch64-unknown-uefi`; confirm the NIC chip |

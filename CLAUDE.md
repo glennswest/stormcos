@@ -171,6 +171,8 @@ fastetcd's corrupted DB from the first test is kept at
   @@ARCH; non-x86 = kernel set only (refuse others, no initramfs: stormcentral's from an aarch64 stormblock); requirements +
   kernel-requirements-aarch64.txt (O6N); harness passes GOLDEN_ARCH + ELF-arch check. stormcentral refuses aarch64 stage goldens
   by name today (#1118) → file there; aarch64 initramfs (r8169, rtl_nic, nvme-tcp) → stormblock/stormcentral.
+  **10-29:** e667e6b VM PASS (4 goldens, 5589 modules aarch64, r8169/cix-mailbox/nvme-tcp core, rtl_nic, 20+13 options, signed).
+  Filed stormcentral#1153 (stage aarch64 kernel set), stormblock#514 (aarch64 initramfs). #666 --after both (token).
 
 ### 2026-10-29 — #286 (P0): stormcert's external CSR signer on
 
