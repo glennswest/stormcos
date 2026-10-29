@@ -115,6 +115,13 @@ fastetcd's corrupted DB from the first test is kept at
   rkn#293; server8 = stormblock#476/stormcentral#1065; pvetest1 updates = #604/stormupdate#27/stormcentral#1085. Test runs (all 500
   error, last 10-22 23:00Z): forge 502 = stormcentral#697/#271, stormpanel#7. CI: only ironrdp-storm; filed ironrdp-storm#9 (P3).
 
+### 2026-10-28 — #490 (P0): forge side of enrolment — waits on stormcert#81
+
+- [forge] mints the CA, CRDs, signs; nothing creates the bootstrap-token Secret or PUTs /api/v1/forge/trust (stormblock#381 says
+  forge's stormcert does) = stormcert#81 (open, no priority; noted). After it, one change here: stormcert server config file
+  ([kubernetes] SA token + [forge]), RBAC (forge-node-signer binding, storage.storm.io forge update, bootstrap Secrets), engine
+  loopback, no [attestation] until #374, stage check, ENROLLMENT/SECURITY. --after stormcert#81 (token).
+
 ### 2026-10-28 — #486 (P0): node enrolment client (stormcert-agent forge-enroll)
 
 - Blockers closed (stormcert#79 verified on real rustkube, stormblock#381, rustkube#264). Wiring gap: forge-enroll takes
