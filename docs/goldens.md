@@ -274,6 +274,16 @@ verified kernel and firmware RPMs as their own golden (`<nvr>/kernel`,
 a rebuild of that kernel never depends on a mirror again. Giving it to later
 stages as an input is stormcentral's (stormcentral#897).
 
+**Another architecture** (#666). `GOLDEN_ARCH` is `x86_64` (default) or `aarch64`
+(`arm64`). For aarch64 only the kernel set stages (`kernel-rpms`, `modules`,
+`gpu`, `misc`): the RPM arch, `--forcearch`, the archive and Koji URLs and the
+Fedora key file follow it, the build prints `@@ARCH aarch64`, the kernel is
+checked against `deploy/kernel-requirements.txt` plus
+`deploy/kernel-requirements-aarch64.txt` (the Radxa Orion O6N: CIX SoC, ACPI/EFI,
+SCMI, r8169, NVMe/TCP), and the harness checks every module is an aarch64 ELF.
+Every other golden, and the initramfs, is refused for aarch64 by name until
+stormcentral stages them (stormcentral#1153, stormblock#514).
+
 **One kernel, three module images** (#254). `deploy/kernel/modsplit.py` moves
 the GPU drivers to `extra/gpu` and the wireless, sound and media drivers to
 `extra/wireless`, keeps in the core anything a core module depends on, and

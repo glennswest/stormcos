@@ -43,6 +43,13 @@ Status: **being built.** This page is how the pieces fit; each is an issue.
 | stormcentral views and sets policy on forge | stormcentral#416 |
 | **stormcos**: run the client on every node — a unit with system-data's `identity/` (rw) and `/run/stormblock/forge` (ro), the stormcert binaries, its status in the node's metrics; a stage check | #486, after the above |
 
+**Where stormcos stands** (#486, 10-28): the `stormcert` unit binds the host's
+`/run/stormblock` read-only, so `stormcert-forge-trust` finds forge's CA in
+`/run/stormblock/forge` after a claim (checked by the stage). The client process
+itself waits on stormcert#128 (`forge-enroll` reading the url, CA and bootstrap
+token from that directory, idling while it is absent); the forge side waits on
+stormcert#81 (#490).
+
 rustkube already serves `certificatesigningrequests` (create, approval,
 status) and its controller-manager signs only the `kubernetes.io/*` signers,
 so `storm.io/forge-node` is stormcert's alone.

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-10-30
+- **docs:** docs refreshed from the code since 10-23: goldens.md `GOLDEN_ARCH` (aarch64 kernel set, #666), CLUSTER.md CSR signers + stormfn identity rows (#286, #636), ENROLLMENT.md where the stormcos half stands (#486/#490), CLAUDE.md status line
+
 ### 2026-10-29
 - **docs:** #662 mTHP trial planned with #660's A/B installs; hugepage-backed VMs have no pool (stormcos reserves none), a per-machine choice for later
 - **feat:** the apiserver refuses revoked node certificates (#481, stormcert#61): `--client-crl-file client.crl,crl/root.crl`, forge-trust `--node-crl` (so an empty node-CA CRL never shadows the real one), stormcert `apiserver-enforces = true`; the stage checks the server writes `crl/root.crl` at start
