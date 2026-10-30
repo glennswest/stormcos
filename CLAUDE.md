@@ -106,6 +106,11 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-10-30 — consistency pass #5 (#65)
+
+- 162 docs / 30 repos changed since 10-23 (nana-*, stormcentral-ui mirror, master-logs, status records excluded), 5 read-only
+  audits (brief + slices + results in tmp/c65e). Then: file on the wrong repo (search first), prioritise, summary comment on #65.
+
 ### 2026-10-28 — test/performance crawl since 10-21
 
 - 35 samples (Dell 12.37; server1 12.37–12.54; pvetest1/2 12.38–12.55; tmp/crawl1028: cmp.py, med.py, ser.py). pve: one-release spikes
