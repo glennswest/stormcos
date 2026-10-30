@@ -110,6 +110,8 @@ fastetcd's corrupted DB from the first test is kept at
 
 - 162 docs / 30 repos changed since 10-23 (nana-*, stormcentral-ui mirror, master-logs, status records excluded), 5 read-only
   audits (brief + slices + results in tmp/c65e). Then: file on the wrong repo (search first), prioritise, summary comment on #65.
+  **Done 10-30:** 17 filed (4 P2: stormcos#683/#684, stormcert#130, stormfn#37; 13 P3) + 2 comments (stormfn#34, stormcentral#1153);
+  summary on #65. Other projects' priorities sent to the master by `note` (token 403 outside stormcos).
 
 ### 2026-10-28 — test/performance crawl since 10-21
 
