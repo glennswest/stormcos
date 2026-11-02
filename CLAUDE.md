@@ -106,6 +106,11 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-02 — #695 (P0): kernel → 7.2.14-200.fc44: passt
+
+- Same fc44; the passt recipe reads no KERNEL (build VM's signed Fedora package, own loader); the wave restages it (as #658/#678).
+  Doing: VM stage ONLY=passt to show it builds today; close if PASS.
+
 ### 2026-10-30 — consistency pass #5 (#65)
 
 - 162 docs / 30 repos changed since 10-23 (nana-*, stormcentral-ui mirror, master-logs, status records excluded), 5 read-only
