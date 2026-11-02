@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-02
+- **docs:** `docs/marketing/stormcos-in-depth.pdf` and `.pptx`: the StormCOS In Depth marketing deck (32 slides: thin volumes and copy-on-write, Rust, the kernel, offline first, boot and zeroboot, storage, flowsdn, clusters as day 2, serverless and microVMs)
 - **chore:** #695 kernel → 7.2.14-200.fc44: passt still stages (VM stage ONLY=passt PASS at 405e015; its recipe reads no KERNEL, the wave restages it). No code change.
 
 ### 2026-10-30
