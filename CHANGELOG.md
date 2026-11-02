@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-02
+- **chore:** #695 kernel → 7.2.14-200.fc44: passt still stages (VM stage ONLY=passt PASS at 405e015; its recipe reads no KERNEL, the wave restages it). No code change.
+
 ### 2026-10-30
 - **docs:** docs refreshed from the code since 10-23: goldens.md `GOLDEN_ARCH` (aarch64 kernel set, #666), CLUSTER.md CSR signers + stormfn identity rows (#286, #636), ENROLLMENT.md where the stormcos half stands (#486/#490), CLAUDE.md status line
 

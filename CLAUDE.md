@@ -110,6 +110,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 - Same fc44; the passt recipe reads no KERNEL (build VM's signed Fedora package, own loader); the wave restages it (as #658/#678).
   Doing: VM stage ONLY=passt to show it builds today; close if PASS.
+  **Closed 11-02:** VM PASS 405e015 (passt 0^20261002.gcba3570-1.fc44 via own loader, 2 signed pkgs, 23 s). Wave stages it.
 
 ### 2026-10-30 — consistency pass #5 (#65)
 
