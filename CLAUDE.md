@@ -119,6 +119,7 @@ fastetcd's corrupted DB from the first test is kept at
 - #523: set up the >=300 MB fastetcd DB reboot test on a pve machine. Note: Dell 12.58 kept data had a 405 MB store file at its reboot.
   Doing: deploy/test/fastetcd-large-db.sh fill|size|clean (API only; a7272e9, fix 92d11c9 after #758) + stand-in test; pve VMs
   exist only during an install, so the fill → reboot → check is an install step = stormcentral issue (draft tmp/523-sc.md).
+  **11-03:** VM PASS 92d11c9; filed stormcentral#1169 (the install step + pass rule); #523 --after it. Dell 12.58 = 405 MB file opened 5.6 s, no kill (on #523).
 
 ### 2026-11-03 — #600 (P3): [fabric] peers in the engine config — waiting on the owner
 

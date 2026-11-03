@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-03
+- **test:** #523 `deploy/test/fastetcd-large-db.sh fill|size|clean <node> [MB]`: fills a node's fastetcd to N MiB in use through its own API (random ConfigMaps, live keys) for the large-DB reboot test; stand-in test `fastetcd-large-db-test.sh` (PASS at 92d11c9). The pve step is stormcentral#1169.
 - **feat:** #525 the console's node health page: its unit binds `/run/stormpump` read-only (PID 1's `health.json`), ahead of its read-write `health.d`, and system-data read-only and optional at `/system-data` (API history, stormconsole#121/#123). Stage check covers both and the order. API-HEALTH, SYSTEM-DATA.
 - **docs:** #458 stormcert's health.d ENOENT is stormd's: concurrent probes race on one `<file>.tmp` (filed stormd#69).
 - **docs:** #545 12.58's boot-log review: every unexplained kind is explained (stormcos_qa 642d156, 13 issues filed).

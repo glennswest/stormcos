@@ -90,3 +90,16 @@ ConfigMap in fastetcd's data volume; and the engine reporting a `system` and a
 into the issue. `identity-survives-test.sh` checks the script against a
 stand-in apiserver: a kept identity passes; a re-minted CA, a new signing key,
 a lost control and one slab each fail.
+
+## A large fastetcd database survives a reboot (#523)
+
+`fastetcd-large-db.sh fill <node> [MB]` gives a node a large fastetcd store
+before a reboot (default 320 MiB in use): random ~900 KiB ConfigMaps in
+namespace `fastetcd-large-523` through the node's apiserver, until fastetcd's
+own `etcd_mvcc_db_total_size_in_use_in_bytes` on `:2381/metrics` reaches it.
+They are live keys, so no defrag reclaims them. `size` prints the store's
+numbers, and `clean` deletes the namespace. After the reboot, pass if the boot
+shows one `fastetcd starting`, its `startup: listening` phases, startup-probe
+failures well under 600, and no kill. On pve that is an install step
+(stormcentral#1169), because the VMs exist only during an install.
+`fastetcd-large-db-test.sh` checks the script against a stand-in.
