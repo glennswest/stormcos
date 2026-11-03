@@ -3171,10 +3171,24 @@ if [ -n "${STORMCONSOLE_BUILT:-}" ] && [ "${STORMCONSOLE_START:-1}" != "0" ]; th
 volume  scon      /pallets/stormconsole
 volume  scondata  /data/stormconsole
 volume  sconlogs  /logs/stormconsole
+# Its own names for two host paths other units also bind (20-fedora's spissue,
+# stormdrive's sysdata): those blocks are guarded, this one must not lean on them.
+volume  sconrun   /run/stormpump
+volume  sconsys   /run/stormblock/system-data
 spec    stormconsole
   domain    container
   root      scon
+  # PID 1's node-wide API summary, /run/stormpump/health.json (stormpump#127),
+  # for the node health page ([health] summary_file, stormconsole#123; #525).
+  # Read-only, and first: binds go on in the order written, so health.d below
+  # is bound read-write over it for the console's own stormd state file.
+  mount     sconrun /run/stormpump ro
   mount     sphealth /run/stormpump/health.d
+  # The node's kept record (#456): history/api/<process>.jsonl for "since
+  # when" ([health] history_dir, stormconsole#123) and history/{installs,boots,
+  # drives,assets} (stormconsole#121). Read-only; optional, as stormdrive's:
+  # a diskless boot has none.
+  mount     sconsys /system-data ro optional
   profile   host
   share     uts
   mount     scondata /var/lib/stormconsole

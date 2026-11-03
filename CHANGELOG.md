@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### 2026-11-03
+- **feat:** #525 the console's node health page: its unit binds `/run/stormpump` read-only (PID 1's `health.json`), ahead of its read-write `health.d`, and system-data read-only and optional at `/system-data` (API history, stormconsole#121/#123). Stage check covers both and the order. API-HEALTH, SYSTEM-DATA.
+- **docs:** #458 stormcert's health.d ENOENT is stormd's: concurrent probes race on one `<file>.tmp` (filed stormd#69).
+- **docs:** #545 12.58's boot-log review: every unexplained kind is explained (stormcos_qa 642d156, 13 issues filed).
+- **docs:** #600 waits on stormblock#520 (`[fabric] peers_from = "kubernetes"`, the owner's choice) and #374.
 - **test:** #271 the forge peer: registry unit comment (sbregistry finds forge from /etc/registry/forge-url, else /run/stormblock/forge/url; no replication.json), stage check that both binds stay and no SBREGISTRY_FORGE*/REPLICATION_FILE overrides them; INSTALL-CONFIG `forge.url` row, FORGE.md.
 - **docs:** CLUSTER.md stormfn row says "image", not "golden" (user-words guard).
 - **docs:** #668 (flavour switch over kept data): filed rustkube#299 (the applier reads the Reconcile mode only from annotations; 22 stormcos manifests use the upstream label) and flowsdn#388 (its manifests carry no mode). Waits on rustkube#236 + both. No code change here.

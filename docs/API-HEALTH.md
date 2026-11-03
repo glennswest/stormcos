@@ -20,7 +20,12 @@ The 16 stormd containers are: stormcert, the kubelet, and the 14 node
 services. fastetcd, the apiserver, controller-manager and scheduler are
 kubelet static pods since #559: their probes are the kubelet's, and stormcert's
 stormd reports their APIs without acting on them. The console's node view
-reads the summary (stormconsole#123).
+reads the summary (stormconsole#123): its unit binds `/run/stormpump`
+read-only, so `/run/stormpump/health.json` is at its default `[health]
+summary_file`, and system-data read-only at `/system-data`, so each
+process's changes are at `/system-data/history/api/` (#525). The `/run/stormpump`
+bind comes before the console's own read-write `health.d` bind: binds are made
+in the order written, and the other way round would hide it.
 
 ## The mechanism
 

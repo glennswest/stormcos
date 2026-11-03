@@ -491,6 +491,20 @@ PY
     grep -aq ' absent, skipped' "$OUT/stormpump/sbin/init" \
         || fail "stormpump: the golden's PID 1 predates optional mounts (stormpump#172) but its boot.d uses one"
     echo "   stormdrive: system-data at /system-data, optional; the golden's stormpump knows optional mounts"
+    # The console's node health page (#525, stormconsole#123/#121): PID 1's
+    # summary under /run/stormpump read-only, bound *before* health.d (binds go
+    # on in order: after it, it would hide the console's own read-write
+    # health.d), and system-data read-only, optional.
+    con=$(awk '/^spec    stormconsole/{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)")
+    [ -n "$con" ] || fail "stormconsole: no unit"
+    golden_cat stormpump ./etc/stormpump/boot.d/40-services | grep -qx 'volume  sconrun   /run/stormpump' || fail "stormconsole: no /run/stormpump volume (#525)"
+    golden_cat stormpump ./etc/stormpump/boot.d/40-services | grep -qx 'volume  sconsys   /run/stormblock/system-data' || fail "stormconsole: no system-data volume (#525)"
+    grep -qx '  mount     sconsys /system-data ro optional' <<< "$con" || fail "stormconsole: system-data not bound read-only, optional (#525)"
+    r=$(grep -nx '  mount     sconrun /run/stormpump ro' <<< "$con" | cut -d: -f1)
+    h=$(grep -nx '  mount     sphealth /run/stormpump/health.d' <<< "$con" | cut -d: -f1)
+    [ -n "$r" ] || fail "stormconsole: /run/stormpump not bound read-only (#525)"
+    [ -n "$h" ] && [ "$r" -lt "$h" ] || fail "stormconsole: health.d must be bound after /run/stormpump ro (#525), lines $r/$h"
+    echo "   stormconsole: /run/stormpump ro then health.d rw; system-data ro, optional"
     golden_cat stormpump ./etc/stormpump/boot.d/40-services | grep -q '^start   stormdrive' \
         || fail "stormpump: services not started — *_BUILT read as 'built this run'"
     grep -qP '^binary\tstormpump\t' "$STAGE/manifest.tsv" || fail "no stormpump binary row"
