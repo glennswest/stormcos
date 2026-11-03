@@ -112,6 +112,13 @@ fastetcd's corrupted DB from the first test is kept at
   Doing: VM stage ONLY=passt to show it builds today; close if PASS.
   **Closed 11-02:** VM PASS 405e015 (passt 0^20261002.gcba3570-1.fc44 via own loader, 2 signed pkgs, 23 s). Wave stages it.
 
+### 2026-11-03 — 12.58 published: the 13 in_release P0s against its installs (master)
+
+- Read /var/lib/stormcentral/bootlog/{pvetest1-1793246528,pvetest2-1793223672,C2NR0Q2-1793722219} + the Dell console's health API.
+  Closed with evidence: #554 #543 #488 #373 #369 #293. Commented, left in_release: #545 (unexplained 26/22/57 distinct), #523 (no
+  300 MB DB reboot), #521 (X9, update, ConfigMap read), #470 (short's root check blocked by #271: 12.58 registry 0.51.1), #458 (no
+  service rows; engine/registry = #525; stormcert health.d write ENOENT found), #456 (stormconsole#121, #525), #280 (no server8).
+
 ### 2026-11-03 — #271 (P1): the forge peer on every node
 
 - Design moved (master, stormpump#146 option C): no replication.json. sbregistry finds forge itself: v0.53.0 booted-from forge
