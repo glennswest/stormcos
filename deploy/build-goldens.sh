@@ -2534,6 +2534,13 @@ spec    registry
   # no golden needs a new mount point and this stormpump pairs with any.
   mount     regauth /etc/registry ro
   env       SBREGISTRY_UPSTREAM_AUTH_FILE=/etc/registry/pull-secret.json
+  # The forge peer (#271): stormupdate's pre-pull and stormcentral's test
+  # images ask `from: forge`. sbregistry (v0.54.0) finds the forge by itself,
+  # through the two binds above: install-config's forge.url, which PID 1 writes
+  # to /state/config/registry/forge-url (stormpump#146), seen here as
+  # /etc/registry/forge-url (stormblock-registry#148); else the forge the node
+  # booted from, /run/stormblock/forge/url (stormblock-registry#145). So no
+  # replication.json, and no SBREGISTRY_FORGE here: setting it would override both.
   # The size ladder the image actually cuts.
   #
   # sbregistry defaults to 1M,64M,256M,1G,5G,10G and reports every size it

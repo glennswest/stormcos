@@ -112,6 +112,14 @@ fastetcd's corrupted DB from the first test is kept at
   Doing: VM stage ONLY=passt to show it builds today; close if PASS.
   **Closed 11-02:** VM PASS 405e015 (passt 0^20261002.gcba3570-1.fc44 via own loader, 2 signed pkgs, 23 s). Wave stages it.
 
+### 2026-11-03 — #271 (P1): the forge peer on every node
+
+- Design moved (master, stormpump#146 option C): no replication.json. sbregistry finds forge itself: v0.53.0 booted-from forge
+  (/run/stormblock/forge/url, stormblock-registry#145), v0.54.0 install-config's forge.url at /etc/registry/forge-url ahead of it
+  (#148); stormpump f319411 writes /state/config/registry/forge-url. The registry unit already binds both (sbrun ro, regauth ro).
+  Doing: unit comment, stage check (both binds, no SBREGISTRY_FORGE*/REPLICATION_FILE override), INSTALL-CONFIG row, FORGE.md;
+  VM stage ONLY=stormpump + user-words. Live = a node replicating `from: forge` on a release with registry >= v0.53 (master's).
+
 ### 2026-10-30 — consistency pass #5 (#65)
 
 - 162 docs / 30 repos changed since 10-23 (nana-*, stormcentral-ui mirror, master-logs, status records excluded), 5 read-only

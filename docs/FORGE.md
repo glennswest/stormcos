@@ -95,8 +95,11 @@ config.
 
 **Owner (stormblock-registry#57):** no public pulls. From sbregistry v0.30,
 `SBREGISTRY_PULL_THROUGH` is off by default, so a node's registry fetches only
-from its peers (`replication.json` and the cluster's peers file), never from a
-public registry. The forge (tier 2) is the one that may cache public images,
+from its peers, never from a public registry. The forge is always one of them
+(#271): install-config's `forge.url` (`/state/config/registry/forge-url`), else
+the forge the node booted from (`/run/stormblock/forge/url`), with no
+`replication.json` (stormblock-registry#145/#148); `replication.json` and the
+cluster's peers file add to it. The forge (tier 2) is the one that may cache public images,
 with `SBREGISTRY_PULL_THROUGH=1` and an allowlist in
 `SBREGISTRY_PULL_THROUGH_ALLOW` (today's pins: `quay.io/cilium/*,docker.io/library/busybox`);
 setting it is stormcentral#516. stormcos's builds take public images as

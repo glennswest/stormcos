@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-03 (#271)
+- **test:** #271 the forge peer: registry unit comment (sbregistry finds forge from /etc/registry/forge-url, else /run/stormblock/forge/url; no replication.json), stage check that both binds stay and no SBREGISTRY_FORGE*/REPLICATION_FILE overrides them; INSTALL-CONFIG `forge.url` row, FORGE.md.
+
 ### 2026-11-03
 - **docs:** #668 (flavour switch over kept data): filed rustkube#299 (the applier reads the Reconcile mode only from annotations; 22 stormcos manifests use the upstream label) and flowsdn#388 (its manifests carry no mode). Waits on rustkube#236 + both. No code change here.
 

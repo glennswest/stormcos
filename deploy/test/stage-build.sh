@@ -268,6 +268,14 @@ case " $ONLY " in *" stormpump "*)
         && grep -qx '  env       SBREGISTRY_UPSTREAM_AUTH_FILE=/etc/registry/pull-secret.json' <<< "$ru" \
         || fail "registry: install-config's pull secret is not bound read-only from /state/config/registry (#256)"
     ! grep -qE '^  mount     nodestate' <<< "$ru" || fail "registry: binds all of /state, the apiserver's admin token with it (#256)"
+    # The forge peer (#271): sbregistry reads install-config's forge.url at
+    # /etc/registry/forge-url (the regauth bind above), else the booted-from
+    # forge at /run/stormblock/forge/url; nothing may override or turn it off.
+    grep -qx '  mount     sbrun /run/stormblock ro' <<< "$ru" \
+        || fail "registry: /run/stormblock not bound, so no booted-from forge peer (#271)"
+    ! grep -qE 'SBREGISTRY_(FORGE|FORGE_URL_FILE|FORGE_TRUST_DIR|REPLICATION_FILE)=' <<< "$ru" \
+        || fail "registry: sets a forge/replication variable, overriding the forge peer's sources (#271)"
+    echo "   registry: forge peer from /etc/registry/forge-url, else /run/stormblock/forge/url (#271)"
     # The node keeps its boot stick current (#589): the task, the script as the
     # golden carries it, run the same way, and the modules a stick needs.
     cmp -s "$OUT/stormpump/usr/libexec/stormcos/stormbootx-stick" deploy/node/stormbootx-stick.sh \
