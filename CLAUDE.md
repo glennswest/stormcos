@@ -127,7 +127,8 @@ fastetcd's corrupted DB from the first test is kept at
   Doing: unit comment, stage check (both binds, no SBREGISTRY_FORGE*/REPLICATION_FILE override), INSTALL-CONFIG row, FORGE.md;
   VM stage ONLY=stormpump + user-words. Live = a node replicating `from: forge` on a release with registry >= v0.53 (master's).
   **Done 11-03:** 82d1161 (+ docs 3fe39a9, 6c4ce55: user-words caught a CLUSTER.md 'golden', #753 closed itself); VM PASS 6c4ce55.
-  Status on #271. Master: stormpump stage + `shipped` (token); close on a release's test runs fetching from forge unrefused.
+  Status on #271. **11-03 (own token):** `component stage stormpump` = stage build 078e4244d13f; `shipped`. Closes on a release's
+  test runs fetching from forge unrefused.
 
 ### 2026-10-30 — consistency pass #5 (#65)
 
