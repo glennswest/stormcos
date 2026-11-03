@@ -106,6 +106,13 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-03 — #600 (P3): [fabric] peers in the engine config — waiting on the owner
+
+- The engine config is sealed in the stormblock golden (same on every node, built before any cluster), and stormblock reads
+  [fabric] peers once at start, so stormcos can't write "every other node". Asked on #600: (A) engine lists k8s Nodes itself
+  (rec.; stormcos = one line + `list nodes` for the stormblock SA) / (B) stormcluster writes a peers file, stormblock peers_file
+  / (C) static install-config. Either way after #374 (engine :9090 TLS, not built). wait-owner set. Nothing built.
+
 ### 2026-11-02 — #695 (P0): kernel → 7.2.14-200.fc44: passt
 
 - Same fc44; the passt recipe reads no KERNEL (build VM's signed Fedora package, own loader); the wave restages it (as #658/#678).
