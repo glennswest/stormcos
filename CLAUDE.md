@@ -112,6 +112,8 @@ fastetcd's corrupted DB from the first test is kept at
   [fabric] peers once at start, so stormcos can't write "every other node". Asked on #600: (A) engine lists k8s Nodes itself
   (rec.; stormcos = one line + `list nodes` for the stormblock SA) / (B) stormcluster writes a peers file, stormblock peers_file
   / (C) static install-config. Either way after #374 (engine :9090 TLS, not built). wait-owner set. Nothing built.
+  **Owner 11-03: A.** Filed stormblock#520 (peers_from = "kubernetes"); #600 --after stormblock#520, #374. Then: config line +
+  nodes get/list/watch for kube-system/stormblock (88-storage-identities.yaml) + stage check.
 
 ### 2026-11-02 — #695 (P0): kernel → 7.2.14-200.fc44: passt
 
