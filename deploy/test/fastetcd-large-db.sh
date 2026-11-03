@@ -59,7 +59,7 @@ fill)
     printf '{"apiVersion":"v1","kind":"Namespace","metadata":{"name":"%s","labels":{"storm.io/test":"fastetcd-large-db"}}}' "$NS" > "$work/ns.json"
     kube POST /api/v1/namespaces "$work/ns.json" >/dev/null
     case "$code" in 201|409) ;; *) echo "namespace $NS: HTTP $code from $API" >&2; exit 1 ;; esac
-    size; i=0; made=0
+    size; i=0; made=0; name="(none)"
     while [ "$INUSE" -lt $((MB * 1048576)) ]; do
         i=$((i + 1)); name=$(printf 'blob-%05d' "$i")
         [ "$i" -le 4096 ] || { echo "4096 ConfigMaps and still under $MB MiB: is the store compacting them away?" >&2; exit 1; }
@@ -76,7 +76,7 @@ fill)
         [ $((i % 16)) -eq 0 ] && size >/dev/null
     done
     size
-    echo "filled: $made new ConfigMaps in $NS (up to $name); the store holds >= $MB MiB in use"
+    echo "filled: $made new ConfigMaps in $NS (last tried: $name); the store holds >= $MB MiB in use"
     ;;
 size) size ;;
 clean)
