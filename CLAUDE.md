@@ -106,6 +106,14 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-03 — #374 (P2): engine :9090 over TLS — waiting on the owner
+
+- With tls_cert/key the one :9090 listener is HTTPS only, and it carries the boot path: stormbootx claims over plain HTTP/1.1
+  from UEFI (smoltcp), every SNO is a forge. Asked on #374: (A) plain boot-only listener (:9089) + TLS :9090 (rec.) / (B) TLS
+  in stormbootx / (C) TLS only where no boots are served. Either way first: stormblock#483 (missing pair at start), then every
+  caller to https + node CA (kubelet, registry, stormstorage, console, stormdrive, stormvm, vmimages, stormcluster, stormupdate,
+  stormpump probe, stormcos_qa, stormcentral, fabric peers), then the switch. Nothing built. wait-owner set.
+
 ### 2026-11-03 — master: #545, #458, #523 back as P0 (in that order)
 
 - #545 **done 11-03:** 105 unexplained kinds of 12.58 (3 installs) all explained: stormcos_qa 642d156 (25 known.toml [[line]]s,
