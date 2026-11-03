@@ -106,6 +106,11 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-03 — #767 (P0): kernel → 7.2.15-200.fc44: passt, qemu
+
+- Same fc44; neither recipe reads KERNEL (build VM's signed Fedora packages; qemu = QEMU_MODULES since #651); the wave restages them
+  (as #678/#695). Doing: VM stage ONLY="qemu passt"; close if PASS.
+
 ### 2026-11-03 — #374 (P2): engine :9090 over TLS — waiting on the owner
 
 - With tls_cert/key the one :9090 listener is HTTPS only, and it carries the boot path: stormbootx claims over plain HTTP/1.1
