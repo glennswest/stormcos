@@ -110,6 +110,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 - Same fc44; neither recipe reads KERNEL (build VM's signed Fedora packages; qemu = QEMU_MODULES since #651); the wave restages them
   (as #678/#695). Doing: VM stage ONLY="qemu passt"; close if PASS.
+  **Closed 11-03:** VM PASS 2d33ad1 (qemu 10.2.2-1.fc44: 85 signed pkgs, fits 112M; passt 0^20261002.gcba3570-1.fc44 via own loader, 2 signed). Wave stages them.
 
 ### 2026-11-03 — #374 (P2): engine :9090 over TLS — waiting on the owner
 
