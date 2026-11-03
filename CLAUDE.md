@@ -243,6 +243,11 @@ fastetcd's corrupted DB from the first test is kept at
   (render: every object Reconcile). Noted on #236: dangling /pallets/cilium links on flowsdn = "not named"; prune only its own.
   #670 closed 10-29 as dup of #668 (its CRD point: shipped CRDs pruned too; operator-made CRDs stay served). #668 --after
   rustkube#236 (+ P1 ask) (token).
+  **11-03 (handed again; both directions now, owner's operator 10-29):** rustkube#236 still open, no commits. Found: the applier reads
+  the mode from **annotations** only (manifests.rs Mode::of); upstream + 16 stormcos manifests (47..99, network-flowsdn) use the
+  **label** → EnsureExists in practice, and a Reconcile-scoped prune would skip them; flowsdn's own deploy/stormcos/manifests carry
+  no mode → flowsdn → cilium never pruned. Doing: file rustkube (label too) + flowsdn (Reconcile on its objects), note on #236,
+  status on #668; --after all three (token).
 
 ### 2026-10-29 — #666 (P1): aarch64 kernel goldens (O6N)
 
