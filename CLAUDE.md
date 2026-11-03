@@ -248,6 +248,8 @@ fastetcd's corrupted DB from the first test is kept at
   **label** → EnsureExists in practice, and a Reconcile-scoped prune would skip them; flowsdn's own deploy/stormcos/manifests carry
   no mode → flowsdn → cilium never pruned. Doing: file rustkube (label too) + flowsdn (Reconcile on its objects), note on #236,
   status on #668; --after all three (token).
+  **11-03:** filed rustkube#299 (mode label) + flowsdn#388 (Reconcile on its objects); noted on rustkube#236; status on #668.
+  Master: P1 both, #668 --after rustkube#236, #299, flowsdn#388. Nothing to change in stormcos.
 
 ### 2026-10-29 — #666 (P1): aarch64 kernel goldens (O6N)
 
