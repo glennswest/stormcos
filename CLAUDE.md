@@ -106,6 +106,16 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-03 — master: #545, #458, #523 back as P0 (in that order)
+
+- #545 **done 11-03:** 105 unexplained kinds of 12.58 (3 installs) all explained: stormcos_qa 642d156 (25 known.toml [[line]]s,
+  tested 0 left on the three unexplained.txt), filed 13 (rustkube-node#305-#307, rustkube#300-#302, stormcos-cilium#44,
+  stormbootx#178, stormpump#197 P1/#198, stormblock#521, stormcentral#1167/#1168), priorities by note. Summary on #545 (tmp/545).
+  Closes on two releases at 0 unexplained.
+- #458 (next): stormcert health.d state file not written (ENOENT /run/stormpump/health.d/stormcert.json); #525 (P0): bind PID 1's
+  summary + system-data into the console.
+- #523: set up the >=300 MB fastetcd DB reboot test on a pve machine. Note: Dell 12.58 kept data had a 405 MB store file at its reboot.
+
 ### 2026-11-03 — #600 (P3): [fabric] peers in the engine config — waiting on the owner
 
 - The engine config is sealed in the stormblock golden (same on every node, built before any cluster), and stormblock reads
