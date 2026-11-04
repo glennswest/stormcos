@@ -1560,8 +1560,9 @@ assert any(p.get("port") == 9153 and p.get("protocol", "TCP") == "TCP" for p in 
 PY
     # The engine's serving pair (#374): from the node CA, serverAuth, for the
     # node's address and loopback; 0600 key; no engine config names it yet.
+    # (These pairs carry no EKU extension: -purpose is what says server.)
     openssl verify -CAfile "$T/ca.crt" "$T/stormblock.crt" > /dev/null || fail "stormblock.crt does not verify against the node CA (#374)"
-    openssl x509 -in "$T/stormblock.crt" -noout -ext extendedKeyUsage | grep -q 'TLS Web Server Authentication' || fail "stormblock.crt is no server certificate (#374)"
+    openssl x509 -in "$T/stormblock.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "stormblock.crt is no server certificate (#374)"
     openssl x509 -in "$T/stormblock.crt" -noout -ext subjectAltName | grep -q 'IP Address:127.0.0.1' || fail "stormblock.crt does not name 127.0.0.1 (#374)"
     [ "$(stat -c %a "$T/stormblock.key")" = 600 ] || fail "stormblock.key is not 0600 (#374)"
     # vmimages' serving pair (#320): from the node CA, a server certificate for
