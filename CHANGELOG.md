@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-04
+- **docs:** #774 work plan: the N+1 compose and keeping pvetest1 on 12.61 are the master's; state recorded on the issue. No code change.
+
 ### 2026-11-03
 - **docs:** #661 the kernel-ark request checked before sending: path is `fedora/generic/x86`, x86 only (RHEL does not set it on aarch64), and the upstream number replaced by one from e44431498f5f (BOOT-TIMING.md). Waits on the owner's MR.
 - **feat:** #374 the engine's serving pair: `stormcert-serving-stormblock` mints `stormblock.crt`/`.key` in tier-0 (stage check). Nothing uses it yet: the owner chose a plain boot-only port beside TLS on :9090 (stormblock#524, #525, #483, stormbootx#183, stormcentral#1173, one issue per caller).
