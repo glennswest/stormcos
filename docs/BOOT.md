@@ -179,6 +179,7 @@ forge.g16.lo  192.168.31.202
     volume stormcos-sno-10.21   ← current
     volume stormcos-sno-10.20
   :9090  engine API      :5100  sbregistry
+  :9089  engine boot port (plain, boot verbs only)
 ```
 
 Images are **volumes in a data slab**, not files on a filesystem, and both data

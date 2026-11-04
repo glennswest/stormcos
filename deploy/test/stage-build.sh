@@ -653,6 +653,9 @@ case " $ONLY " in *" stormblock "*)
     [ ! -e "$CARGO_TARGET_DIR/x86_64-unknown-linux-musl/release/stormblock" ] \
         || echo "   (a release-profile stormblock also exists in the target dir; the golden does not carry it)"
     echo "   stormblock: the golden carries target/…/dist/stormblock ($(stat -c %s "$dist") bytes)"
+    # TLS on :9090 and the boot port (#374): the golden's own binary and config.
+    golden_cat stormblock ./etc/stormblock/stormblock.toml > "$WORK/stormblock.toml"
+    "$(dirname "$0")/engine-tls.sh" "$dist" "$WORK/stormblock.toml" || fail "stormblock: engine TLS (#374)"
 ;; esac
 case " $ONLY " in *" passt "*)
     # pod:passt VMs (#565, stormvm#7): passt runs exactly as stormvm's helper

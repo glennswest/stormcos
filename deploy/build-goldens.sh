@@ -3745,10 +3745,24 @@ chmod 755 "$MNT/usr/bin/stormblock"
 #
 # /data, not /var/lib/anything. Every container that keeps state gets one data
 # container mounted at the same path, so nothing has to be special-cased.
+#
+# TLS on :9090 (#374, stormblock#203). The pair and CA are stormcert's, in tier-0,
+# which the unit binds read-only at /etc/stormcert. The engine starts long before
+# they exist: until then it serves plain, then HTTPS with no restart
+# (stormblock#483). `optional` takes plain and TLS on one port while callers move
+# one golden at a time (stormblock#525); stormblock_mgmt_plain_requests_total says
+# who is left, and at none past boot this becomes `required` and the key goes.
+# The boot port is plain for good: pre-boot firmware has no TLS (stormblock#524,
+# the owner's option A), and it serves the boot verbs alone.
 cat > "$MNT/etc/stormblock/stormblock.toml" << 'CONF'
 [management]
 listen_addr = "0.0.0.0:9090"
 data_dir = "/data"
+tls_cert = "/etc/stormcert/stormblock.crt"
+tls_key = "/etc/stormcert/stormblock.key"
+tls_client_ca = "/etc/stormcert/ca.crt"
+tls_mode = "optional"
+boot_listen = "0.0.0.0:9089"
 CONF
 seal "$MNT"
 stamp_golden stormblock "$GOLDEN_KEY" "stormblock@$(SRCKEY_PREFIX=SRCPROV_ srckey stormblock | tr -d ' ')"
@@ -6510,10 +6524,9 @@ on_exit = "stop"
 # yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
 # The storage engine's serving pair for :9090 (#374, stormblock#203): the node
-# CA, for the node's name and address and loopback. Nothing reads it yet: the
-# engine's config names it once stormblock#483 lets the engine start before the
-# pair exists (it starts long before this unit) and stormblock#525 lets callers
-# move one at a time. The engine unit binds tier-0 read-only at /etc/stormcert.
+# CA, for the node's name and address and loopback. The stormblock golden's config
+# names it. The engine starts long before this unit and picks the pair up when it
+# appears (stormblock#483). Its unit binds tier-0 read-only at /etc/stormcert.
 [[process]]
 name = "stormcert-serving-stormblock"
 command = "/usr/bin/stormcert-agent"

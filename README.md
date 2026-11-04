@@ -64,7 +64,8 @@ ports and health paths of the service components are stormcentral's registry
 
 | component | port | notes |
 |---|---|---|
-| stormblock (engine) | 9090 | management API; bearer token required (stormblock v17), token at `/run/stormblock/engine/api_token` |
+| stormblock (engine) | 9090 | management API; bearer token or node-CA client certificate; TLS from stormcert's pair, plain too while callers move (#374); token at `/run/stormblock/engine/api_token` |
+| stormblock (engine) | 9089 | boot verbs only, plain: what stormbootx and the initramfs ask before there is a system (#374) |
 | sbregistry | 5100 | the node's registry: every image, for the kubelet |
 | fastetcd | 2379, 2380, 2381 | client (TLS, client certificate required, #146), peer, `/metrics` only (#242) |
 | rustkube-apiserver | 6443 | TLS from the node CA; sno still admits anonymous admin (#76 step 2) |

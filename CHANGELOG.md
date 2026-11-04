@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-04
+- **feat:** #374 the engine's config names stormcert's pair and the node CA with `tls_mode = "optional"` (plain and TLS on :9090 while callers move) and `boot_listen = "0.0.0.0:9089"` (plain boot verbs). `deploy/test/engine-tls.sh`, in the stormblock stage, runs the golden's binary on the golden's config: starts with no pair, takes one with no restart.
 - **docs:** #774 work plan: the N+1 compose and keeping pvetest1 on 12.61 are the master's; state recorded on the issue. No code change.
 
 ### 2026-11-03
