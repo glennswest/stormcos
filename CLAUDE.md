@@ -136,7 +136,8 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-03 — #374 (P2): engine :9090 over TLS — owner chose (A)
 
-- **11-04, step 4, engine half (doing):** stormblock v23.14-16 done (#483, #525, #524). `adopt-ublk` reads /etc/stormblock/stormblock.toml by default, --api/--data-dir override it, so
+- **11-04, step 4, engine half (done):** VM PASS 4f0b9c4 (engine-tls.sh + user-words), stage build 9e36b0662d66 requested. Then #374 --after the 13 callers; on return: name that golden in @@SHIPS_WITH, move `api` + ironprom. Details on #374.
+  Plan was: stormblock v23.14-16 done (#483, #525, #524). `adopt-ublk` reads /etc/stormblock/stormblock.toml by default, --api/--data-dir override it, so
   no argv change: the golden's toml gets the pair, CA, tls_mode optional, boot_listen 9089. `optional` leaves unmoved callers working, and the plain count needs it on. Test: deploy/test/engine-tls.sh
   (the golden's binary + config, as stormbuild), in the stormblock stage. Next: VM stage, golden; then the `api` line + ironprom (SHIPS_WITH that golden: an https line on a plain engine is `down`
   and the keeper follows it). Left: 13 callers open, boot-ok (busybox wget, no TLS), step 5.
