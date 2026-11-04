@@ -6509,6 +6509,25 @@ on_exit = "stop"
 # No depends_on: the agent creates tier-0 under its own lock if init has not
 # yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
+# The storage engine's serving pair for :9090 (#374, stormblock#203): the node
+# CA, for the node's name and address and loopback. Nothing reads it yet: the
+# engine's config names it once stormblock#483 lets the engine start before the
+# pair exists (it starts long before this unit) and stormblock#525 lets callers
+# move one at a time. The engine unit binds tier-0 read-only at /etc/stormcert.
+[[process]]
+name = "stormcert-serving-stormblock"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "stormblock",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+
 # stormdrive's serving pair for :9092 (#352, stormdrive#19): TLS from the node
 # CA at its default paths, for the node's name and address and loopback (the
 # router dials it on 127.0.0.1 and verifies that IP).
