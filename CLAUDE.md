@@ -106,6 +106,15 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-04 — test/performance crawl since 10-28
+
+- 14 samples new since the last crawl's 12.55 (pve 12.56/12.58, server1 12.55-12.58, Dell 12.58, server7 12.58 x3; tmp/crawl1104: cmp.py, ser.py, g.py). The API now needs the session
+  token. pve 12.56 spikes back at 12.58 = noise. Filed: stormblock-registry#150 (by-digest forge image seals, tag 404s), stormcentral#1182 (reboot_to_all_pods reads pre-reboot status: server7
+  232 s vs real ~526 s, so 232 -> 788 s is false), #1183 (Dell firmware 650 s = the reboot's banner), stormcluster#78 (short: UnknownIssuer :9102), stormrdp#43 (vm-frame rdp-1 Pending). Priorities by
+  note (token 403). #664 commented (server7). Tracked: pvetest1 EMFILE = stormblock#510 (closed), test runs = #271, stormcentral#1144/#1164, stormdrive#97, stormpump#194, stormpanel#7; server1 12.58 flowsdn
+  objects = #668; server7 = stormbootx#180, stormblock#528, rkn#311; server8 = stormblock#476; 12.57 update = #673; CI = ironrdp-storm#5/#9 only. Not filed (one sample, in the spread): Dell
+  warm_vm_start_max 7.07 s, kubelet_node 8.4 s, boot_to_installed +23%; server1 warm probes on 12.58 ran with flowsdn pods stuck.
+
 ### 2026-11-03 — #767 (P0): kernel → 7.2.15-200.fc44: passt, qemu
 
 - Same fc44; neither recipe reads KERNEL (build VM's signed Fedora packages; qemu = QEMU_MODULES since #651); the wave restages them
