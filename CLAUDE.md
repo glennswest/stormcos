@@ -112,13 +112,14 @@ fastetcd's corrupted DB from the first test is kept at
   (as #678/#695). Doing: VM stage ONLY="qemu passt"; close if PASS.
   **Closed 11-03:** VM PASS 2d33ad1 (qemu 10.2.2-1.fc44: 85 signed pkgs, fits 112M; passt 0^20261002.gcba3570-1.fc44 via own loader, 2 signed). Wave stages them.
 
-### 2026-11-03 — #374 (P2): engine :9090 over TLS — waiting on the owner
+### 2026-11-03 — #374 (P2): engine :9090 over TLS — owner chose (A)
 
-- With tls_cert/key the one :9090 listener is HTTPS only, and it carries the boot path: stormbootx claims over plain HTTP/1.1
-  from UEFI (smoltcp), every SNO is a forge. Asked on #374: (A) plain boot-only listener (:9089) + TLS :9090 (rec.) / (B) TLS
-  in stormbootx / (C) TLS only where no boots are served. Either way first: stormblock#483 (missing pair at start), then every
-  caller to https + node CA (kubelet, registry, stormstorage, console, stormdrive, stormvm, vmimages, stormcluster, stormupdate,
-  stormpump probe, stormcos_qa, stormcentral, fabric peers), then the switch. Nothing built. wait-owner set.
+- (A) = a plain boot-only listener (verbs: health, intent, both claims, command + done, installed) + TLS on :9090. Today tls_cert makes
+  :9090 HTTPS only at one stroke, so callers can't move one by one: asking stormblock for plain+TLS on one port during the move, with a
+  count of plain requests as the exit test. Doing: file stormblock (boot listener + initramfs; both modes), stormbootx (boot port, falls
+  back to api_port), stormcentral, one issue per caller of :9090; order on #374. Here now: stormcert-serving-stormblock mint + stage
+  check + SECURITY row (nothing reads it yet). Later here: engine config + boot port in the unit, then `required` at 0 plain requests.
+  #374 --after the blockers (token). Before (A): engine config untouched, nothing built.
 
 ### 2026-11-03 — master: #545, #458, #523 back as P0 (in that order)
 
