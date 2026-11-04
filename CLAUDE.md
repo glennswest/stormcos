@@ -126,7 +126,11 @@ fastetcd's corrupted DB from the first test is kept at
   count of plain requests as the exit test. Doing: file stormblock (boot listener + initramfs; both modes), stormbootx (boot port, falls
   back to api_port), stormcentral, one issue per caller of :9090; order on #374. Here now: stormcert-serving-stormblock mint + stage
   check + SECURITY row (nothing reads it yet). Later here: engine config + boot port in the unit, then `required` at 0 plain requests.
-  #374 --after the blockers (token). Before (A): engine config untouched, nothing built.
+  **11-03:** filed stormblock#524 (boot port), #525 (plain + TLS, plain count), stormbootx#183, stormcentral#1173, stormpump#200 (first-boot
+  deadlock), callers rustkube-node#312, stormblock-registry#149, stormstorage#96, stormconsole#160, stormdrive#101, stormvm#110, vco#53,
+  stormcluster#77, stormupdate#32, stormipmi#94, sectionsystems#12, stormblock-csi#62, stormcos_qa#81; order on #374; priorities by note.
+  Mint VM PASS 7fc50b1 (ONLY=rustkube-apiserver + user-words; #768 = my check, closed itself). Golden = next wave (nothing reads the pair).
+  #374 --after stormblock#524, #525, #483, stormbootx#183, stormcentral#1173, stormpump#200. Then the engine config in `optional`.
 
 ### 2026-11-03 — master: #545, #458, #523 back as P0 (in that order)
 
