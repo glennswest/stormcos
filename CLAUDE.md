@@ -106,6 +106,12 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-04 — #774 (P1): N+1 after 12.61 for stormupdate#19 — the master's compose and install
+
+- Asks for a compose + pvetest1 kept on N: both the master's (this token can't touch releases, and installs are the master's). Nothing to change in stormcos. State 22:3xZ: pvetest1
+  on the master's 12.58.1 install, 12.61 waiting (cee206a76c), not passed anywhere yet; no 12.61 member has a newer golden, so N+1 needs a new golden first. Status on #774, master told.
+  Close when N+1 is composed and pvetest1 runs N (that hands #19 back to stormupdate).
+
 ### 2026-11-04 — test/performance crawl since 10-28
 
 - 16 samples since 10-28 (pve 12.55-12.58, server1 12.54-12.58, Dell 12.58, server7 12.58 x3; tmp/crawl1104: cmp.py, ser.py, g.py). The API now needs the session
