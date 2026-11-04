@@ -226,10 +226,11 @@ pages) plus `mem auto-init` → `SLUB: HWalign` (freeing them):
 
 About 6.8 ms per GiB on one CPU: ~1.7 s on the 256 GiB R6415. With
 `CONFIG_DEFERRED_STRUCT_PAGE_INIT=y` the kernel initialises only what early boot
-needs and the rest in parallel kthreads (padata) after SMP is up. Upstream
-measured 300 → 28 ms per node on a 192 GB machine. It is a build option, not a
-command-line one, so it is Fedora's to enable. The request, with these numbers,
-is on #661. The Dell's and the pve VMs' captures carry no kernel timestamps,
+needs and the rest in parallel kthreads (padata) after SMP is up. Upstream's
+numbers (e44431498f5f, a 192 GiB, 32-CPU guest): deferred init 1096 ms on one
+thread, 126 ms on 32. Nobody has measured our machines with it on. It is a build
+option, not a command-line one, so it is Fedora's to enable: Fedora's f44 config
+still has it off, and the owner sends a kernel-ark MR (the text is on #661). The Dell's and the pve VMs' captures carry no kernel timestamps,
 and the R6415 doesn't run stormcos yet.
 
 ### The Dell's firmware: the owner's BIOS/iDRAC list

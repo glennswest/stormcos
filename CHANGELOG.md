@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-03
+- **docs:** #661 the kernel-ark request checked before sending: path is `fedora/generic/x86`, x86 only (RHEL does not set it on aarch64), and the upstream number replaced by one from e44431498f5f (BOOT-TIMING.md). Waits on the owner's MR.
 - **feat:** #374 the engine's serving pair: `stormcert-serving-stormblock` mints `stormblock.crt`/`.key` in tier-0 (stage check). Nothing uses it yet: the owner chose a plain boot-only port beside TLS on :9090 (stormblock#524, #525, #483, stormbootx#183, stormcentral#1173, one issue per caller).
 - **chore:** #767 kernel → 7.2.15-200.fc44: qemu and passt still stage (VM stage ONLY="qemu passt" PASS at 2d33ad1; their recipes read no KERNEL, the wave restages them). No code change.
 - **test:** #523 `deploy/test/fastetcd-large-db.sh fill|size|clean <node> [MB]`: fills a node's fastetcd to N MiB in use through its own API (random ConfigMaps, live keys) for the large-DB reboot test; stand-in test `fastetcd-large-db-test.sh` (PASS at 92d11c9). The pve step is stormcentral#1169.

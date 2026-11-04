@@ -112,6 +112,13 @@ fastetcd's corrupted DB from the first test is kept at
   (as #678/#695). Doing: VM stage ONLY="qemu passt"; close if PASS.
   **Closed 11-03:** VM PASS 2d33ad1 (qemu 10.2.2-1.fc44: 85 signed pkgs, fits 112M; passt 0^20261002.gcba3570-1.fc44 via own loader, 2 signed). Wave stages them.
 
+### 2026-11-03 — #661 (P2): DEFERRED_STRUCT_PAGE_INIT — the MR is the owner's
+
+- Owner approved (A), the kernel-ark MR from their account: Signed-off-by is their attestation and no GitLab account here, so wait-owner
+  --action with the exact commands. Checked the draft first: numbers re-read from the bootlogs (Nodes=1 true); f44 config has it off; file =
+  fedora/generic/x86 (new, overrides generic); dropped aarch64 (RHEL sets x86 only); "300 → 28 ms" not in e44431498f5f, so replaced by its
+  1096 → 126 ms; "shipped for years" dropped. Closes when the MR is decided; then re-measure on the first kernel with it.
+
 ### 2026-11-03 — #374 (P2): engine :9090 over TLS — owner chose (A)
 
 - (A) = a plain boot-only listener (verbs: health, intent, both claims, command + done, installed) + TLS on :9090. Today tls_cert makes
