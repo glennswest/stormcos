@@ -108,7 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-04 — test/performance crawl since 10-28
 
-- 14 samples new since the last crawl's 12.55 (pve 12.56/12.58, server1 12.55-12.58, Dell 12.58, server7 12.58 x3; tmp/crawl1104: cmp.py, ser.py, g.py). The API now needs the session
+- 16 samples since 10-28 (pve 12.55-12.58, server1 12.54-12.58, Dell 12.58, server7 12.58 x3; tmp/crawl1104: cmp.py, ser.py, g.py). The API now needs the session
   token. pve 12.56 spikes back at 12.58 = noise. Filed: stormblock-registry#150 (by-digest forge image seals, tag 404s), stormcentral#1182 (reboot_to_all_pods reads pre-reboot status: server7
   232 s vs real ~526 s, so 232 -> 788 s is false), #1183 (Dell firmware 650 s = the reboot's banner), stormcluster#78 (short: UnknownIssuer :9102), stormrdp#43 (vm-frame rdp-1 Pending). Priorities by
   note (token 403). #664 commented (server7). Tracked: pvetest1 EMFILE = stormblock#510 (closed), test runs = #271, stormcentral#1144/#1164, stormdrive#97, stormpump#194, stormpanel#7; server1 12.58 flowsdn
