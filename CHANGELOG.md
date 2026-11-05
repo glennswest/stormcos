@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-05
+- **fix:** #668 hubble-relay and the Cilium L2 policy carried no addon mode, so a flavour switch would never prune them (rustkube#236 prunes Reconcile objects only). Both say Reconcile; `deploy/test/flavour-prune.py`, in the apiserver stage, requires it of every flavour-only object except CRDs.
+
 ### 2026-11-04
 - **docs:** #374 status: the engine half of step 4 verified on a VM (no node yet); `kube-root-ca.crt` read to be the node CA; what is left named on the issue.
 - **feat:** #374 the engine's config names stormcert's pair and the node CA with `tls_mode = "optional"` (plain and TLS on :9090 while callers move) and `boot_listen = "0.0.0.0:9089"` (plain boot verbs). `deploy/test/engine-tls.sh`, in the stormblock stage, runs the golden's binary on the golden's config: starts with no pair, takes one with no restart.

@@ -106,6 +106,12 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-05 — #668 (P1): flavour switch over kept data — blockers closed, one gap here
+
+- rustkube#236/#299 and flowsdn#388 closed (goldens rustkube-apiserver-4b47213c228d, flowsdn-832069f7e33b; no release yet). Audit found my 11-03 "nothing to change in stormcos" wrong:
+  75-hubble-relay (the issue's own Deployment) and 58-cilium-l2 have no mode, so they are EnsureExists and never pruned. Doing: Reconcile on both, guard deploy/test/flavour-prune.py in the
+  apiserver stage, VM ONLY=rustkube-apiserver. CRDs stay (pruning deletes instances). Closes on the switch both ways on server1 (master's). server1's existing leftovers are in no inventory: how to clear them is a question.
+
 ### 2026-11-04 — #774 (P1): N+1 after 12.61 for stormupdate#19 — the master's compose and install
 
 - Asks for a compose + pvetest1 kept on N: both the master's (this token can't touch releases, and installs are the master's). Nothing to change in stormcos. State 22:3xZ: pvetest1

@@ -127,3 +127,16 @@ Steps 3 and 4 are filed and queued behind flowsdn's acceptance (flowsdn#291,
 flowsdn#292), as the owner set the order (2026-10-03).
 
 Until step 4, keep building the flavors as today.
+
+### Installing the other flavor over kept data (#668)
+
+The data half survives an install, so etcd still holds the old flavor's objects.
+At start, the apiserver's manifest applier deletes what it applied in `Reconcile`
+mode and no file names any more (rustkube#236); a link into the absent network
+names nothing. Every object only one flavor applies says `Reconcile`
+(`deploy/test/flavour-prune.py`). CRDs are kept, since pruning one deletes its
+instances, and they run nothing.
+
+The applier prunes only what it recorded, from the first start of an apiserver
+with that change. Objects applied before it are in no record and stay until they
+are deleted.

@@ -23,6 +23,8 @@ kind: ConfigMap
 metadata:
   name: hubble-relay-config
   namespace: kube-system
+  annotations:
+    addonmanager.kubernetes.io/mode: Reconcile
 data:
   config.yaml: |
     cluster-name: default
@@ -36,6 +38,8 @@ kind: Deployment
 metadata:
   name: hubble-relay
   namespace: kube-system
+  annotations:
+    addonmanager.kubernetes.io/mode: Reconcile
   labels:
     k8s-app: hubble-relay
 spec:

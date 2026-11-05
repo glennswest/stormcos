@@ -9,6 +9,8 @@ apiVersion: cilium.io/v2alpha1
 kind: CiliumL2AnnouncementPolicy
 metadata:
   name: default
+  annotations:
+    addonmanager.kubernetes.io/mode: Reconcile
 spec:
   loadBalancerIPs: true
   externalIPs: false

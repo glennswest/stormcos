@@ -1164,6 +1164,12 @@ PY
     "$OUT/rustkube-apiserver/usr/bin/stormcert" --help 2>&1 | grep -q -- '--tier0' \
         || fail "rustkube-apiserver: this stormcert has no --tier0 (stormcert#49, #289)"
     echo "   stormcert: --tls-name \${NODE_IP}, --tier0 /data/stormcert"
+    # A flavour switch over kept data prunes the old flavour (#668): every object
+    # only one flavour applies says Reconcile, ours and flowsdn's golden's own.
+    flavour_dirs=()
+    [ -d "$OUT/flowsdn/manifests" ] && flavour_dirs+=("$OUT/flowsdn/manifests")
+    python3 "$(dirname "$0")/flavour-prune.py" "$(dirname "$0")/../manifests" "${flavour_dirs[@]}" \
+        || fail "a flavour-only manifest would never be pruned (#668)"
     # Capacity-aware scheduling for stormblock claims (#151).
     APISRV="$OUT/rustkube-apiserver" python3 - << 'PY' || fail "rustkube-apiserver: the stormblock CSIDriver does not set storageCapacity (Reconcile) (#151)"
 import os, yaml
