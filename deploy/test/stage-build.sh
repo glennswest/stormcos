@@ -1408,6 +1408,8 @@ PY
         || { cat "$WORK/crl.err"; fail "client.crl is not a CRL the node CA signed (#572)"; }
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj /CN=stage-forge-ca \
         -keyout "$WORK/forge-seed/ca.key" -out "$WORK/forge-seed/ca.crt" 2> /dev/null
+    # As the initramfs leaves it: `from` written last (stormcert#137 reads a seed only then).
+    echo 'claim stage-forge' > "$WORK/forge-seed/from"
     "$B/usr/bin/stormcert-agent" --tier0 "$T" forge-trust --once --seed "$WORK/forge-seed" > "$WORK/ft2.log" 2>&1 \
         || { tail -20 "$WORK/ft2.log"; fail "forge-trust --once failed with a seeded forge CA (#572)"; }
     cmp -s "$WORK/forge-seed/ca.crt" "$T/forge-ca.crt" || fail "forge's seeded CA was not kept as forge-ca.crt (#572)"
