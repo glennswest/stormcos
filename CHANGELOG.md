@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **docs:** #817 docs/ISO-SIZE.md: a real full ISO of 12.58 with both flavours is 3.22 GiB, 0.96 GiB with zstd per chunk; a one-service z-stream 25 MiB, 9.7 MiB compressed. Where the bytes are, ranked savings with owners, targets. tools/isosize measures it from forge's sealed volumes and makes real ISOs on a build VM.
 - **docs:** #809 a storage node needs no start line: its fact is `[cluster] role`, and `[stormblock] server` has no reader. Serving peers with forge off is stormblock#548.
 - **fix:** #809 stormcluster may read PVCs, so an unfinished claim refuses a machine's join (stormcluster#21).
 - **docs:** refreshed from the code since 10-30: README status (12.62 tombstoned, no in-place update seen yet), mount propagation rules for in-place updates (#803) and the real-path rule (#814) in STATIC-PODS.md, `STORMD_API_TLS` (#371, off) in SECURITY.md, the engine's `[kernel]` config in goldens.md, CLAUDE.md status line.
