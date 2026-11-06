@@ -11,6 +11,7 @@ Reads sealed volumes from forge's engine, read-only, nothing else:
   measure.py files    members.json                 debugfs each ext4 volume: files, ELF sections
   measure.py report   members.json                 the tables, as text and report.json
   measure.py recipe   members.json 12.58 --mode alloc   a stormdist recipe, in --work/raw
+  measure.py savings  members.json 12.58           each saving, in raw and zstd bytes; savings.json
 
 Everything is cached under --work (default ./tmp/isosize): a later step or a
 rerun reads the cache. No root. stdlib only (Python >= 3.14 for zstd), debugfs
@@ -365,7 +366,7 @@ def report(a):
             "exclusive": sum(r[1] for k, r in own.items() if count[k] == 1),
             "exclusive_zstd3": sum(r[2] for k, r in own.items() if count[k] == 1),
             "fs_used": (fs["blocks"] - fs["free"]) * fs["block"] if fs else None,
-            "file_bytes": sum(f["size"] for f in fls[n]["files"]),
+            "file_bytes": sum(f["size"] for f in {x["sha"]: x for x in fls[n]["files"]}.values()),
             "files": len(fls[n]["files"]),
         }
     # Across the first release: the same file in several goldens, and what strip removes.
@@ -374,13 +375,15 @@ def report(a):
         for f in fls[n]["files"]:
             bysha[f["sha"]].append((n, f))
     dups = []
+    # Across goldens only: debugfs rdump writes a hard link as a copy of its own
+    # (coreutils 115 times), so repeats inside one golden prove nothing here.
     for sha, where in bysha.items():
         size = where[0][1]["size"]
         goldens = sorted({n for n, _ in where})
-        if len(where) > 1 and size >= 64 << 10:
-            dups.append({"path": where[0][1]["path"], "size": size, "copies": len(where), "extra": size * (len(where) - 1), "goldens": goldens})
+        if len(goldens) > 1 and size >= 64 << 10:
+            dups.append({"path": where[0][1]["path"], "size": size, "copies": len(goldens), "extra": size * (len(goldens) - 1), "goldens": goldens})
     dups.sort(key=lambda d: -d["extra"])
-    res["dup_files"] = {"extra_bytes_ge64k": sum(d["extra"] for d in dups), "extra_bytes_all": sum(w[0][1]["size"] * (len(w) - 1) for w in bysha.values()), "top": dups[:40]}
+    res["dup_files"] = {"extra_bytes_ge64k": sum(d["extra"] for d in dups), "extra_bytes_all": sum(w[0][1]["size"] * (len({n for n, _ in w}) - 1) for w in bysha.values()), "top": dups[:40]}
     strip = []
     for n in names:
         for f in fls[n]["files"]:
@@ -432,6 +435,131 @@ def print_report(res):
         print(f"{h(t['strip'])} of {h(t['size'])} {t['golden'][:36]:36} {t['path']}")
 
 
+# What each named part of a golden holds, by path prefix: measured on the files.
+PATHS = {
+    "fedora": {
+        "usr/local/bin (stormblock, sbregistry, stormdrive, sc, ...)": ["usr/local/bin/"],
+        "locale": ["usr/share/locale/"],
+        "python": ["usr/lib64/python3.14/", "usr/lib64/libpython3.14"],
+        "mstflint data and tools": ["usr/share/mstflint/", "usr/lib64/mstflint/", "usr/bin/mst"],
+        "hwdata": ["usr/share/hwdata/"],
+        "doc, man, info, licenses": ["usr/share/doc/", "usr/share/man/", "usr/share/info/", "usr/share/licenses/"],
+        "rpmdb and dnf": ["usr/lib/sysimage/", "usr/lib64/libdnf5", "usr/bin/dnf5", "usr/lib64/librpm"],
+    },
+    "modules": {
+        "vmlinuz (the boot blob, byte for byte)": ["/vmlinuz"],
+        "System.map": ["/System.map"],
+        "kheaders.ko": ["/kheaders.ko"],
+        "firmware": ["lib/firmware/"],
+        "module .ko.xz": [".ko.xz"],
+    },
+    "cilium": {
+        "clang, llc": ["usr/local/bin/clang", "usr/local/bin/llc"],
+        "cilium-dbg": ["usr/bin/cilium-dbg"],
+        "hubble CLI": ["usr/bin/hubble"],
+        "gops": ["usr/bin/gops"],
+        "cilium-agent": ["usr/bin/cilium-agent"],
+        "cilium-envoy": ["usr/bin/cilium-envoy"],
+    },
+    "flowsdn": {"libcrypto, libssl (three real copies)": ["/libcrypto", "/libssl"]},
+}
+
+
+def group_of(path, groups):
+    for label, keys in groups.items():
+        for k in keys:
+            if path.startswith(k) or (k[0] in "/." and k in path):
+                return label
+    return None
+
+
+def savings(a):
+    m = load(a)
+    rel = m["releases"][a.number]
+    vols = m["volumes"]
+    names = sorted({n for f in rel.values() for n in f.values()})
+    data = {n: pickle.load(open(os.path.join(a.work, "chunks", n + ".pickle"), "rb")) for n in names}
+    fls = {n: json.load(open(os.path.join(a.work, "files", n + ".json"))) for n in names}
+
+    def pool(ns, mode):
+        c = {}
+        for n in ns:
+            for r in data[n][mode]:
+                c.setdefault(r[2], (r[1], r[3], r[4]))
+        return {"raw": sum(v[0] for v in c.values()), "zstd3": sum(v[1] for v in c.values()), "zstd19": sum(v[2] for v in c.values()), "chunks": len(c)}
+
+    def without(drop):
+        out = {}
+        for mode in ("whole", "alloc"):
+            full, rest = pool(names, mode), pool([n for n in names if n not in drop], mode)
+            out[mode] = {k: full[k] - rest[k] for k in full}
+        return out
+
+    out = {"baseline": {mode: pool(names, mode) for mode in ("whole", "alloc")}, "drop": {}, "paths": {}, "shared_files": {}}
+    blanks = [n for n in names if fls[n]["fs"] and not fls[n]["files"]]
+    out["blanks"] = blanks
+    out["drop"]["every blank"] = {"members": len(blanks), **without(blanks)}
+    pvc = [n for n in blanks if "pvc-ext4j" in n]
+    out["drop"]["pvc-ext4j blanks"] = {"members": len(pvc), **without(pvc)}
+    only = {f: set(x.values()) for f, x in rel.items()}
+    out["drop"]["what only cilium carries"] = {"members": len(only["cilium"] - only["flowsdn"]), **without(only["cilium"] - only["flowsdn"])}
+    out["drop"]["what only flowsdn carries"] = {"members": len(only["flowsdn"] - only["cilium"]), **without(only["flowsdn"] - only["cilium"])}
+    for n in names:
+        if data[n]["mapped"] >= 40 * MiB and n not in blanks:
+            out["drop"][n] = {"members": 1, **without([n])}
+    # Named parts: rdump the golden again and compress the parts as chunks would.
+    want = {k: next((n for n in names if vols[n]["member"] == k), None) for k in PATHS}
+    for member, groups in PATHS.items():
+        n = want[member]
+        raw = os.path.join(a.work, "raw", n + ".raw")
+        tmp = tempfile.mkdtemp(dir=os.path.join(a.work, "files"))
+        subprocess.run(["debugfs", "-R", f"rdump / {tmp}", raw], capture_output=True)
+        parts = collections.defaultdict(list)
+        seen = set()
+        for root, dirs, fns in os.walk(tmp):
+            for d_ in dirs:
+                try:
+                    os.chmod(os.path.join(root, d_), 0o755)
+                except OSError:
+                    pass
+            for fn in sorted(fns):
+                p = os.path.join(root, fn)
+                st = os.lstat(p)
+                if not stat.S_ISREG(st.st_mode):
+                    continue
+                os.chmod(p, 0o600)
+                b = open(p, "rb").read()
+                sha = hashlib.blake2b(b, digest_size=12).digest()
+                if sha in seen:  # rdump's hard links
+                    continue
+                seen.add(sha)
+                parts[group_of(os.path.relpath(p, tmp), groups) or "(rest)"].append(b)
+        shutil.rmtree(tmp, ignore_errors=True)
+        out["paths"][member] = {k: {"files": len(v), "raw": sum(map(len, v)), "zstd3": z_slices(v)} for k, v in parts.items()}
+    # The same file in several goldens, compressed once.
+    bysha = collections.defaultdict(list)
+    for n in names:
+        for f in fls[n]["files"]:
+            bysha[f["sha"]].append((n, f))
+    for label, want_path in (("stormd", "stormd"),):
+        rows = [w for w in bysha.values() if w[0][1]["path"] == want_path and len({n for n, _ in w}) > 1]
+        rows.sort(key=lambda w: -len(w))
+        out["shared_files"][label] = [{"copies": len({n for n, _ in w}), "size": w[0][1]["size"], "goldens": sorted({n for n, _ in w})} for w in rows]
+        versions = [f for w in bysha.values() for _, f in w[:1] if f["path"] == want_path]
+        out["shared_files"][label + "_versions"] = len(versions)
+    json.dump(out, open(os.path.join(a.work, "savings.json"), "w"), indent=1, default=str)
+    pr = lambda t: f"{t['raw'] / MiB:9.1f} {t['zstd3'] / MiB:9.1f}"
+    print("baseline (MiB raw, zstd3)", {k: pr(v) for k, v in out["baseline"].items()})
+    print("\ndropped from the pool: alloc raw, zstd3 | whole raw, zstd3")
+    for k, v in sorted(out["drop"].items(), key=lambda kv: -kv[1]["alloc"]["raw"]):
+        print(f"{k[:50]:50} {v['members']:3} {pr(v['alloc'])} | {pr(v['whole'])}")
+    for member, g in out["paths"].items():
+        print("\n", member)
+        for k, v in sorted(g.items(), key=lambda kv: -kv[1]["raw"]):
+            print(f"{k[:58]:58} {v['files']:6} {pr(v)}")
+    print("\nstormd copies", [(r["copies"], r["size"]) for r in out["shared_files"]["stormd"]], "versions", out["shared_files"]["stormd_versions"])
+
+
 def recipe(a):
     """The recipe stormcentral's stormdist.rs writes (--mode whole), or what it
     will write once stormblock#442 exports allocation maps (--mode alloc)."""
@@ -459,9 +587,11 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("export")
     e.add_argument("numbers", nargs="+")
-    for name in ("fetch", "chunks", "files", "report"):
+    for name in ("fetch", "chunks", "files", "report", "savings"):
         s = sub.add_parser(name)
         s.add_argument("members")
+        if name == "savings":
+            s.add_argument("number")
         s.add_argument("--work", default="tmp/isosize")
         s.add_argument("--jobs", type=int, default=2 if name == "fetch" else 4)
         s.add_argument("--no-level19", dest="level19", action="store_false")
@@ -472,7 +602,7 @@ def main():
     r.add_argument("--work", default="tmp/isosize")
     a = p.parse_args()
     a.work = getattr(a, "work", "")
-    {"export": export, "fetch": fetch, "chunks": chunks, "files": files, "report": report, "recipe": recipe}[a.cmd](a)
+    {"export": export, "fetch": fetch, "chunks": chunks, "files": files, "report": report, "recipe": recipe, "savings": savings}[a.cmd](a)
 
 
 if __name__ == "__main__":
