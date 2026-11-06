@@ -2822,7 +2822,8 @@ spec    rustkube-scheduler
 # container in 20-fedora reads it too, and units are read in lexical order.
 # `kapi` is also stormcluster's (stormcert-agent, 40-services).
 volume  kapi      /pallets/rustkube-apiserver
-volume  apipallets /pallets
+# /p, the real path: /pallets is a link, and a propagating bind needs the real one (#814).
+volume  apipallets /p
 volume  kapilogs  /logs/rustkube-apiserver
 volume  stormcertsys /run/stormblock/system-data
 spec    stormcert
@@ -2873,7 +2874,8 @@ volume  hostrun    /run
 # Bound at the same path on purpose: the string the kubelet checks is the
 # string the engine opens, and two different paths for one filesystem is a
 # bug waiting for someone to change one of them.
-volume  hostpallets /pallets
+# /p, the real path: /pallets is a link, and a propagating bind needs the real one (#814).
+volume  hostpallets /p
 # Where container logs land.
 #
 # Kubernetes reads a container's output from

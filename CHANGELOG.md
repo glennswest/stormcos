@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **fix:** #814 12.62 had no control plane: 8bec319 (#803) made `/pallets` `rslave` on stormcert and the kubelet, and `/pallets` is a symlink, so stormpump's propagation check refused both units at every start. Their volumes now name `/p`. `deploy/test/propagation-sources.py` fails the stage on a propagating mount from a link. The stage reads the units' text and could not catch this before.
 - **docs:** #572 `stormcert-forge-trust` needs no `--crl-url` (stormcert#124 derives it from the claim); comment corrected.
 - **docs:** #804: docs/SPEED.md, where boot, install, container and VM start time goes per machine type on 12.58-12.61, 18 ranked fixes with their issues, targets per machine type; tools/speed/tables.py makes its tables from stormcentral's metrics.
 - **feat:** #803 the units for in-place updates (stormupdate#38): the release bound `rshared`, `/etc/stormblock` read-only, readers `rslave` (stormcluster, stormoptions, the kubelet's `/pallets` and `/hostroot`, stormcert's `/pallets`), `runs-from=` on the rootless tasks, a static-pod task waits 5 s after removing its manifest, stormupdate's CRD re-copied. Stage checks.

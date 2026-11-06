@@ -231,6 +231,7 @@ case " $ONLY " in *" stormpump "*)
     ! grep -E '^  mount +[a-z]+ /etc/stormcos/release( |$)' <<< "$_bd" | grep -vE ' rshared$| rslave$' \
         || fail "stormpump: a unit binds the release and would keep reading N after a switch (#803)"
     echo "   in-place: release rshared, mount list ro, readers rslave, rootless tasks say runs-from (#803)"
+    "$(dirname "$0")/propagation-sources.py" "$OUT/stormpump" || fail "a propagating mount's source is a link: that unit never starts (#814)"
     # The static pods (#559): each control-plane spec is a busybox task placing
     # its golden's manifest; stormcert runs the golden's stormcert-only config;
     # the kubelet reads the placed manifests and binds no manifest dir.

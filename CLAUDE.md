@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-06 — #814 (P0): 12.62 tombstoned, no control plane — mine (#803)
+
+- 8bec319: `/pallets` rslave on stormcert + kubelet; /pallets is a link, stormpump's #61 check never matches, EAGAIN at every start (stormpump#213; fixed there 2b3fd64, #214). Doing: volumes name /p, stage guard propagation-sources.py, VM stage. Goldens at 8bec319/60ba04d carry the bad units. Master: which image is safe.
+
 ### 2026-11-06 — #804 (P1): speed analysis (isolated session, checkout stormcos--speed)
 
 - docs/SPEED.md + tools/speed/tables.py (tables, timeline, 18 ranked fixes, targets). Token refuses `request` on other projects, so filed by gh: stormbootx#189, stormblock#544, #545, rustkube-node#325, flowsdn#396, #397, stormcos-cilium#46, stormvm#111, stormcentral#1231, stormpump#212, here #810 (--after stormpump#212), #811. Numbers + target added to 13 open ones. Priorities, proposals and a flowsdn hardware install asked of the master by note.
