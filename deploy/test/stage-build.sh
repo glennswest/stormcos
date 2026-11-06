@@ -1704,10 +1704,11 @@ for n in ("fastetcd-readyz", "apiserver-namespace-default", "controller-manager-
     assert n in rep and "restart_after_stalled_secs" not in rep[n], f"{n}: not reported, or acted on"
 print(f"   stormcert.toml: {len(sn)} processes, no apiserver, renew after every mint; 4 control-plane APIs reported, never restarted")
 PY
+    # The API VIP (#362): the golden's own stormd and agent, with and without it.
+    deploy/test/vip-san.sh "$OUT/rustkube-apiserver" || fail "rustkube-apiserver: the API VIP in the certificate (#362)"
     # #371: with TLS on (STORMD_API_TLS=1), a first boot through the golden's own
     # stormd and mints; off, the golden's stormd names no pair.
     if [ "${STORMD_API_TLS:-0}" = 1 ]; then
-        deploy/test/vip-san.sh "$OUT/rustkube-apiserver" || fail "rustkube-apiserver: the API VIP in the certificate (#362)"
         deploy/test/stormd-tls.sh "$OUT/rustkube-apiserver" "$OUT/rustkube-apiserver/etc/stormd/stormcert.toml" || fail "rustkube-apiserver: stormd TLS (#371)"
     else
         ! grep -q '^tls_cert_file' "$OUT/rustkube-apiserver/etc/stormd/stormcert.toml" || fail "rustkube-apiserver: stormd TLS is on with the switch off (#371)"
