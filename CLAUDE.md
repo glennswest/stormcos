@@ -332,6 +332,7 @@ fastetcd's corrupted DB from the first test is kept at
 ### 2026-10-29 — #682 (P3): kubelet live-migration settings — wait for multi-node
 
 - Pair must be cluster-issued (both nodes trust it) = after stormcluster#21's join; --stormstorage = cluster stormstorage
+  **11-06:** unchanged; stormcluster#21 worker join built, not run on nodes; #682 --after stormcluster#21, #354 (own token).
   (stormstorage#56, #354). No host firewall today (49152–49215 open), noted on #558. --after stormcluster#21, #354 (token).
 
 ### 2026-10-29 — #662 (P3): mTHP trial with #660's A/B; hugetlb = no pool reserved (policy, later)
