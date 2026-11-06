@@ -511,6 +511,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 - DHCP side done (master set mtu 9000 on g16 reservations). Boot log = stormpump#184 (lease MTU applied silently, network.rs ~1417);
   metrics = cadvisor#29 (MTU in machine info, no gauge). Then METRICS.md row + check-metrics line. #637 --after both (token).
+  **11-06:** reservations inherit the pool's 9000 (pvetest2); boot log shows each NIC's MTU; metric still missing. #637 --after cadvisor#29, stormpump#184 (own token). Then METRICS row + check-metrics.
 
 ### 2026-10-21 — #646 (P1): cilium bring-up 19–40 s; veth 'file exists' ×17
 
