@@ -106,6 +106,14 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-06 — #371 (P2): stormd APIs over TLS — waits on stormd#71
+
+- Readers are ready (stormconsole#130/#49 [node_tls], stormd#59, stormcentral#670 behind build.stormd_api_tls), but stormd exit(1)s at start on a missing pair (main.rs:164) and the pair is minted under stormcert's
+  stormd (:9082): first boot would deadlock, every other stormd would restart-loop. Filed stormd#71 (missing = not yet, never plain); #371 --after it. Nothing switched.
+  Then, one change: tls + client_ca_file (node CA, /run/stormblock/forge/ca.crt) in stormcert.toml's and the kubelet's [api]; tier-0 at /data/stormcert + sbrun ro in every stormd unit lacking them (by a read of the units: tier-0 cadvisor,
+  stormvm, minismbd; sbrun rustkube-node, cadvisor, stormlb, stormvm, stormimds, stormrdp, stormoptions, minismbd); ironprom's stormd job https + its pair (/metrics isn't open, #32), check-metrics; stage check incl. a first boot with no pair;
+  stormd input golden. Master's: console [node_tls] (registry) + `settings set build.stormd_api_tls=true` + `component build-changed --force`, one release; then console require = true. Sessions lose anonymous :9085 logs (read through the console).
+
 ### 2026-11-05 — #668 (P1): flavour switch over kept data — blockers closed, one gap here
 
 - rustkube#236/#299 and flowsdn#388 closed (goldens rustkube-apiserver-4b47213c228d, flowsdn-832069f7e33b; no release yet). Audit found my 11-03 "nothing to change in stormcos" wrong:

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-06
+- **docs:** #371 status: stormd exits at start on a missing TLS pair, and stormcert's stormd mints that pair, so TLS can't be turned on until stormd#71. SECURITY.md's stormd row names the two ports that still exist (9082, 9085).
+
 ### 2026-11-05
 - **fix:** #668 hubble-relay and the Cilium L2 policy carried no addon mode, so a flavour switch would never prune them (rustkube#236 prunes Reconcile objects only). Both say Reconcile; `deploy/test/flavour-prune.py`, in the apiserver stage, requires it of every flavour-only object except CRDs.
 
