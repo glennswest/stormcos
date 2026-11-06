@@ -112,7 +112,10 @@ prints `@@SHIPS_WITH fastetcd stormpump@>=golden-stormpump-b954ec5b4ade`.
 
 ## Open
 
-How stormupdate replaces the manifests on an update: it swaps the goldens,
-and a task places the new golden's manifest when it starts again. Whether the
+**An update with no kernel change** (#803, stormupdate#38): stormupdate mounts the
+new clone over `/p/<c>`, and PID 1 restarts the task, which it finds by its start
+line's `runs-from=`. Stopping removes the manifest and stays 5 s, so the kubelet
+reads the directory with the pod gone and starts it again on the new image, even
+when the text is identical. Not yet seen on a node. Whether the
 three goldens other than the apiserver's still need stormd at all once no
 stormpump from before is carried.

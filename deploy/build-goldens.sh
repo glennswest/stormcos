@@ -2211,7 +2211,7 @@ spec    stormpanel
   domain    task
   tty       tty8
   argv      /pallets/stormpanel/bin/stormpanel
-start   stormpanel
+start   stormpanel runs-from=/p/stormpanel
 UNIT
 # stormraid, the RaidSet controller, on every node (#293, stormraid#8): a host
 # task from the stormraid golden (/pallets/stormraid). The script says what it
@@ -2241,13 +2241,13 @@ cat > "$MNT/etc/stormpump/boot.d/65-stormbootx-stick" << 'UNIT'
 spec    stormbootx-stick
   domain    task
   argv      /usr/bin/busybox sh /usr/libexec/stormcos/stormbootx-stick
-start   stormbootx-stick
+start   stormbootx-stick runs-from=/p/stormbootx-stick
 UNIT
 cat > "$MNT/etc/stormpump/boot.d/60-stormraid" << 'UNIT'
 spec    stormraid
   domain    task
   argv      /usr/bin/busybox sh /usr/libexec/stormcos/stormraid
-start   stormraid
+start   stormraid runs-from=/p/stormraid
 UNIT
 
 cat > "$MNT/etc/stormpump/boot.d/90-boot-ok" << 'UNIT'
@@ -2834,7 +2834,8 @@ spec    stormcert
   mount     kapilogs /var/log/stormd
   # The node's images, read-only: the Cilium Secret writers run only where
   # /pallets/cilium/usr exists (--only-if-exists, #327).
-  mount     apipallets /pallets ro
+  # rslave: follows an in-place update of the network image (#803).
+  mount     apipallets /pallets ro rslave
   # Writable: this is the container that mints. Everyone else reads.
   mount     stormcertdata /data/stormcert
   # Forge's trust from the boot claim (stormblock#381): /run/stormblock/forge/
@@ -2948,10 +2949,14 @@ spec    rustkube-node
   share     pid
   mount     nodelogs /var/log/stormd
   mount     hostrun /hostrun
-  mount     hostpallets /pallets ro
+  # rslave: an in-place update mounts a new clone over /p/<c>, and the kubelet
+  # looks a pod image up here (#803).
+  mount     hostpallets /pallets ro rslave
   mount     podlogs /var/log/pods
   mount     kubeletdir /var/lib/kubelet
-  mount     hostroot /hostroot
+  # rslave: the kubelet reads the release through here, and an in-place switch
+  # mounts over it (#803; node_status.rs, image_config.rs).
+  mount     hostroot /hostroot rslave
   mount     hostcni /etc/cni/net.d
   mount     hostcnibin /opt/cni/bin
   # The host's /run.
@@ -2995,10 +3000,10 @@ UNIT
 cat >> "$MNT/etc/stormpump/boot.d/30-kube" << 'UNIT'
 
 start   stormcert                    roles=sno,master
-start   fastetcd                     roles=sno,master
-start   rustkube-apiserver           roles=sno,master
-start   rustkube-controller-manager  roles=sno,master
-start   rustkube-scheduler           roles=sno,master
+start   fastetcd                     runs-from=/p/fastetcd roles=sno,master
+start   rustkube-apiserver           runs-from=/p/rustkube-apiserver roles=sno,master
+start   rustkube-controller-manager  runs-from=/p/rustkube-controller-manager roles=sno,master
+start   rustkube-scheduler           runs-from=/p/rustkube-scheduler roles=sno,master
 start   rustkube-node
 UNIT
 
@@ -3502,7 +3507,8 @@ spec    stormcluster
   # The release and edition it announces: build-manifest.tsv and the release
   # manifest. Missing, those fields are left out and nothing breaks.
   mount     stormcosetc /etc/stormcos ro
-  mount     stormcosrel /etc/stormcos/release ro
+  # rslave: follows an in-place release switch (#803).
+  mount     stormcosrel /etc/stormcos/release ro rslave
   mount     hostmods /usr/lib/modules ro
   # PID 1's reboot requests (stormpump#71): a release (stormcluster#21) records
   # stormblock's erase-once ticket, then writes `reboot` here to boot into it
@@ -3526,6 +3532,7 @@ volume  stormu      /pallets/stormupdate
 volume  stormudata  /data/stormupdate
 volume  stormulogs  /logs/stormupdate
 volume  sturel      /etc/stormcos/release
+volume  stublk      /etc/stormblock
 volume  stureq      /run/stormpump/requests
 volume  stup        /p
 volume  studev      /dev
@@ -3549,8 +3556,13 @@ spec    stormupdate
   share     uts
   mount     stormudata /data/stormupdate
   mount     stormulogs /var/log/stormd
-  # The running release's version (its manifest), read-only.
-  mount     sturel /etc/stormcos/release ro
+  # The running release's version (its manifest). Shared both ways, not read-only:
+  # an update with no kernel change mounts the new release volume over this path
+  # and the host sees it, so the node says N+1 with no reboot (#803, stormupdate#38).
+  mount     sturel /etc/stormcos/release rshared
+  # The root's mount list, and its data policies: which path a volume is mounted
+  # at (stormupdate [in_place] mounts_file).
+  mount     stublk /etc/stormblock ro
   # The node CA and its own ServiceAccount token (kube-system/stormupdate,
   # 99-stormupdate.yaml), read-only.
   mount     stormcertdata /data/stormcert ro
@@ -3601,7 +3613,8 @@ spec    stormoptions
   mount     sbrun /run/stormblock ro
   # The running release's manifest: an operator golden with a new digest is
   # rolled one option at a time (#138).
-  mount     soptrel /etc/stormcos/release ro
+  # rslave: follows an in-place release switch (#803).
+  mount     soptrel /etc/stormcos/release ro rslave
   logs      combined
   argv      /stormd
 UNIT

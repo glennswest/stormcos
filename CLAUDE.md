@@ -106,6 +106,11 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-06 — #803 (P1): units for in-place updates (stormupdate#38)
+
+- Doing: release rshared, /etc/stormblock ro, readers rslave (stormcluster, stormoptions, kubelet /pallets + /hostroot, stormcert /pallets), runs-from= on 7 rootless tasks, static-pod stop waits 5 s (a restart must not put the same text back before the kubelet reads the dir), CRD copy; VM ONLY=stormpump + placer test.
+  Risks to watch on a node: stormupdate's shared_rw wants `rw` on /p and the release mount, which may be mounted ro (told on stormupdate#38); rslave on hostroot can hit stormpump's EAGAIN window at boot. Live: testhost update with a z-stream, no boot id change (master's).
+
 ### 2026-11-06 — #802 (P1): admin login — waiting on the owner
 
 - Read: console has login/argon2/roles/audit; users in a config file (stormconsole#15, needs-owner: SA in storm-users, rec. A); stormconsole#266 = console part. Asked on #802: installer mints + hash in install-config (A, rec.) vs node mints + writes to forge (B: no secure node→forge verb, no forge on ISO sites). Nothing filed or built.

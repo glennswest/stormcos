@@ -91,7 +91,10 @@ pid=$!
 for _ in $(seq 50); do [ -f "$D/fastetcd.json" ] && break; sleep 0.1; done
 [ -f "$D/fastetcd.json" ] || bad "the task did not place the manifest"
 sleep 0.3; kill -0 "$pid" 2>/dev/null || bad "the task did not stay"
-kill -TERM "$pid"; wait "$pid" || bad "the task's stop exited $?"
+kill -TERM "$pid"; for _ in $(seq 50); do [ ! -e "$D/fastetcd.json" ] && break; sleep 0.1; done
+[ ! -e "$D/fastetcd.json" ] || bad "stopping the task left the manifest for its whole wait"
+kill -0 "$pid" 2>/dev/null || bad "the task did not stay after removing the manifest: a restart could race the kubelet (#803)"
+wait "$pid" || bad "the task's stop exited $?"
 [ ! -e "$D/fastetcd.json" ] || bad "stopping the task left the manifest"
 grep -q 'removed' "$T/task" || bad "the stop was not said: $(cat "$T/task")"
 

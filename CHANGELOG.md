@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **feat:** #803 the units for in-place updates (stormupdate#38): the release bound `rshared`, `/etc/stormblock` read-only, readers `rslave` (stormcluster, stormoptions, the kubelet's `/pallets` and `/hostroot`, stormcert's `/pallets`), `runs-from=` on the rootless tasks, a static-pod task waits 5 s after removing its manifest, stormupdate's CRD re-copied. Stage checks.
 - **feat:** #802 admin login, stormcos's part: `docs/ADMIN-LOGIN.md` (the contract), `89-storm-users.yaml` (`storm-users/admin` → `cluster-admin`), the console's optional read-only bind of the install's directory, stage checks. Nothing signs in yet.
 - **docs:** #568 closed: the `KernelImageAvailable` condition is on a live 12.61-flowsdn Node, no 403.
 - **docs:** #665 arm64 port: pallet loader filed as stormuefi#69, table on the hardware page updated.

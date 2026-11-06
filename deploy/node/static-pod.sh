@@ -86,8 +86,12 @@ say "placed $dst from $pallet"
 
 [ "${STATIC_POD_ONCE:-}" = 1 ] && exit 0
 
-# Stopped (a role change, a stormpump stop): the pod goes with the task.
-trap 'kill $! 2>/dev/null; $bb rm -f "$dst"; say "removed $dst"; exit 0' TERM INT HUP
+# Stopped (a role change, a stormpump stop): the pod goes with the task. It stays
+# a moment after removing the manifest: a restart (an in-place update, #803) starts
+# this task again at once, and the same text back before the kubelet has read the
+# directory would leave the pod running on the old image.
+stop_wait=${STATIC_POD_STOP_WAIT:-5}
+trap 'kill $! 2>/dev/null; $bb rm -f "$dst"; say "removed $dst"; $bb sleep "$stop_wait"; exit 0' TERM INT HUP
 while :; do
     $bb sleep 3600 &
     wait $!

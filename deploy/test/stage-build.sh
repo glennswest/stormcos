@@ -215,6 +215,22 @@ case " $ONLY " in *" stormpump "*)
         | grep -qx '  mount     sbrun /run/stormblock ro' \
         || fail "stormpump: stormcert does not see /run/stormblock/forge, so forge-trust never seeds forge's CA (#572, #486)"
     echo "   stormcert: /run/stormblock read-only (forge's trust from the claim, #486)"
+    # In-place updates (#803, stormupdate#38): the switch, the mount list, readers
+    # that follow it, and what each rootless task runs from.
+    _bd=$(for f in 10-registry 30-kube 40-services 50-stormpanel 60-stormraid 65-stormbootx-stick; do golden_cat stormpump ./etc/stormpump/boot.d/$f 2>/dev/null; done)
+    for want in 'mount     sturel /etc/stormcos/release rshared' 'mount     stublk /etc/stormblock ro' 'mount     stup /p rshared' \
+                'mount     stormcosrel /etc/stormcos/release ro rslave' 'mount     soptrel /etc/stormcos/release ro rslave' \
+                'mount     hostpallets /pallets ro rslave' 'mount     hostroot /hostroot rslave' 'mount     apipallets /pallets ro rslave'; do
+        grep -qxF "  $want" <<< "$_bd" || fail "stormpump: no '$want' (#803)"
+    done
+    _spec=$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)
+    for p in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; do
+        grep -qE "^start +$p +runs-from=/p/$p +roles=sno,master$" <<< "$_spec" || fail "stormpump: $p has no runs-from: a restart would not find it (#803)"
+    done
+    # Every /etc/stormcos/release bind but the switch itself follows it.
+    ! grep -E '^  mount +[a-z]+ /etc/stormcos/release( |$)' <<< "$_bd" | grep -vE ' rshared$| rslave$' \
+        || fail "stormpump: a unit binds the release and would keep reading N after a switch (#803)"
+    echo "   in-place: release rshared, mount list ro, readers rslave, rootless tasks say runs-from (#803)"
     # The static pods (#559): each control-plane spec is a busybox task placing
     # its golden's manifest; stormcert runs the golden's stormcert-only config;
     # the kubelet reads the placed manifests and binds no manifest dir.
