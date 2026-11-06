@@ -850,6 +850,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   SECRETS/SECURITY. No node knows forge's CRL URL → filed stormcert#124 (P1: derive from the claim's url, kept in tier-0).
   **10-21:** VM stage PASS a864fda (+ guard: staged kube-apiserver knows --client-crl-file; rustkube has it since 10-09).
   Golden = next plain wave (stage key covers build-goldens). Left: #572 --after stormcert#124 (needs this session's own token).
+  **11-06:** #572 --after stormcert#124 (own token). Then check --crl-url, stage; close on stormcentral's cert (stormcentral#807, #490) reading a node as stormcentral:checks.
 
 ### 2026-10-14 — #584 (P0): 3 power cuts inside boot-ok's 300 s → tries=0, nothing to boot (12.27 pve)
 
