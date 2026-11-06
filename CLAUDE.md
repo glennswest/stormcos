@@ -113,6 +113,7 @@ fastetcd's corrupted DB from the first test is kept at
 ### 2026-11-06 — #803 (P1): units for in-place updates (stormupdate#38)
 
 - Doing: release rshared, /etc/stormblock ro, readers rslave (stormcluster, stormoptions, kubelet /pallets + /hostroot, stormcert /pallets), runs-from= on 7 rootless tasks, static-pod stop waits 5 s (a restart must not put the same text back before the kubelet reads the dir), CRD copy; VM ONLY=stormpump + placer test.
+  **VM PASS 61bfeaf;** stages requested; `shipped`. Closes on the first in-place testhost update.
   Risks to watch on a node: stormupdate's shared_rw wants `rw` on /p and the release mount, which may be mounted ro (told on stormupdate#38); rslave on hostroot can hit stormpump's EAGAIN window at boot. Live: testhost update with a z-stream, no boot id change (master's).
 
 ### 2026-11-06 — #802 (P1): admin login — waiting on the owner
