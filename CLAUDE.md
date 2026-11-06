@@ -313,7 +313,7 @@ fastetcd's corrupted DB from the first test is kept at
   forge's stormcert does) = stormcert#81 (open, no priority; noted). After it, one change here: stormcert server config file
   ([kubernetes] SA token + [forge]), RBAC (forge-node-signer binding, storage.storm.io forge update, bootstrap Secrets), engine
   loopback, no [attestation] until #374, stage check, ENROLLMENT/SECURITY. --after stormcert#81 (token).
-  **11-06 later:** stormcert#135, #137 closed, #136 built. Setting [forge] + apiserver-ca-file; stage runs it with no apiserver. Needs a stormblock with #540 (v23.18.0; 12.64 has it) for apiserver-ca.crt. Live = owner's tests with #486.
+  **11-06 later:** stormcert#135, #137 closed, #136 built. [forge] + apiserver-ca-file set, VM PASS cb1ac5f (server stays up with no apiserver), stage requested. Needs a stormblock with #540 (v23.18.0; 12.64 has it) for apiserver-ca.crt. Live = owner's tests with #486.
   **11-06:** stormcert#81 done. 5f715fc set [forge]; its stage FAILED: main.rs ensure_crds is fatal before the CRL write, and the apiserver waits for root.crl = no first boot. Turned off at once, stage refuses it. Kept: 84-forge-signer.yaml, stormcert-forge token, HOSTNAME env. Also found: the ca handed to nodes (forge signer) doesn't sign forge's apiserver (node CA), so forge-enroll sends nothing; seed takes a self-written ca.crt over the kept forge CA. Filed stormcert#135, #136, #137; #490 --after them. VM PASS 9eea911.
 
 ### 2026-10-28 — #486 (P0): node enrolment client (stormcert-agent forge-enroll)
