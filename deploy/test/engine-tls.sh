@@ -125,6 +125,14 @@ echo "   forge: no CA, then no CRL: CN stormcentral is refused"
 openssl ca -config "$F/ca.cnf" -gencrl -out "$C/forge.crl" 2> /dev/null
 waitfor 200 "forge's CA and CRL there, no restart"
 [ "$(other)" != 200 ] || fail "any other forge certificate is let in (got $(other))"
+# Admin, not merely let in: a destructive verb on a volume that isn't there is the
+# engine's 404 for CN stormcentral, and the gate's refusal for anyone else.
+del() { code --cacert "$C/ca.crt" "$@" -X DELETE "$tls/api/v1/volumes/00000000-0000-0000-0000-000000000000"; }
+d=$(del --cert "$F/sc.crt" --key "$F/sc.key")
+case "$d" in 401|403|000) fail "CN stormcentral may not make a destructive call (got $d): not admin" ;; esac
+o=$(del --cert "$F/other.crt" --key "$F/other.key")
+case "$o" in 401|403) ;; *) fail "another forge CN reached a destructive verb (got $o)" ;; esac
+echo "   forge: DELETE of a missing volume: CN stormcentral $d, another forge CN $o"
 [ "$(code --cacert "$C/ca.crt" --cert "$W/client.crt" --key "$W/client.key" "$tls/api/v1/volumes?limit=1")" = 200 ] \
     || fail "the node CA's client certificate stopped working with forge's CA there"
 echo "   forge: CA + CRL: CN stormcentral admin, no restart; another CN nothing; the node CA's still works"

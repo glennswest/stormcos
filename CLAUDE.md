@@ -818,7 +818,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   stormblock bails at start on a missing configured file → filed stormblock#483 (P1, missing = not yet; CRL fails closed), forge CRL =
   stormcert#124. Then: [management] tls_admin_ca/crl = tier-0 forge-ca.crt/forge.crl, subjects [stormcentral], stage check (absent → starts).
   #497 --after #374, stormblock#483, stormcert#124 (needs this session's token).
-  **11-06:** #483 + optional TLS done, so the config went in: 28ac260 tls_admin_ca/crl/subjects in the golden's toml, engine-tls.sh extended. VM PASS 28ac260 (ONLY=stormblock + user-words). Parked for P0 #490; stage stormblock golden not requested yet (--no-wait, one step). Live waits on stormcert#124 (CRL), stormcentral#807 (its cert). Adds 2 WARNs per boot until then (known lines, #545).
+  **11-06:** #483 + optional TLS done, so the config went in: 28ac260 tls_admin_ca/crl/subjects in the golden's toml, engine-tls.sh extended. VM PASS 28ac260 (ONLY=stormblock + user-words). Back 11-06: destructive-verb check added to engine-tls.sh; then stage stormblock (--no-wait). Live waits on stormcert#124 (CRL), stormcentral#807 (its cert). Adds 2 WARNs per boot until then (known lines, #545).
 
 ### 2026-10-14 — #578 (P0): kernel stage can't rebuild 7.2.8-200.fc44 (mirrors dropped it)
 
