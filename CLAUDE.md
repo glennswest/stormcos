@@ -401,6 +401,7 @@ fastetcd's corrupted DB from the first test is kept at
   label; note: cluster-wide secrets get/create/patch), stormcert-sa-stormfn → /data/stormcert/stormfn.token, stage check, SECURITY.
   **10-29:** 7cd5825 VM PASS (apiserver stage: mint exit 0, 0600, RBAC; storage-rbac; user-words). Status on #636. Waits on
   the master's registry switch (stormfn → service :9109); then image.toml + mounts + unit/start (add-component.py) + stage.
+  **11-06:** still kind=binaries. Exact entry on #636, master asked again; wait-owner --until they name the image.
 
 ### 2026-10-29 — #250 (P1): storage security — enforcement waits on a node proof
 
