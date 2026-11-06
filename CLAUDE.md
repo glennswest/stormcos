@@ -387,7 +387,7 @@ fastetcd's corrupted DB from the first test is kept at
   rustkube#223 built (multi-key verify). Gap: keys loaded once at start → promote to an existing master (#67) / master join leave
   the running apiserver on the old key → filed rustkube#298 (follow the files). CLUSTER.md. Live = two masters, after #21.
   #176 --after rustkube#298, stormcluster#21 (token). Nothing to change in stormcos's goldens.
-  **11-06:** unchanged; #176 --after both (own token).
+  **11-06:** rustkube#298 closed (9090e15). Nothing to change; #176 --after stormcentral#360, asked to include a promote to master.
 
 ### 2026-10-29 — #49 (P2): sectionsystems — the node unit waits on the 9103 clash
 
