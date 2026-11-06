@@ -209,7 +209,7 @@ case " $ONLY " in *" stormpump "*)
         || fail "stormpump: no nodestate volume (#256)"
     golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | grep -q '^  mount     nodestate /state ro$' \
         || fail "stormpump: fedora does not mount /state read-only (#256)"
-    golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     apipallets /pallets ro$' \
+    golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     apipallets /pallets ro rslave$' \
         || fail "stormpump: stormcert does not see /pallets, so the Cilium Secret writers never run (#327)"
     awk '/^spec    stormcert$/{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)" \
         | grep -qx '  mount     sbrun /run/stormblock ro' \
@@ -405,7 +405,7 @@ PY
         grep -q '^  mount     stcreq /run/stormpump/requests$' <<< "$sc" \
             || fail "stormcluster: no PID 1 request dir, so a release cannot reboot into its ticket (#659)"
         grep -q '^  mount     kapi /opt/rustkube-apiserver ro$' <<< "$sc" || fail "stormcluster: no stormcert-agent in reach (#282)"
-        grep -q '^  mount     stormcosrel /etc/stormcos/release ro$' <<< "$sc" || fail "stormcluster: no release manifest (#210)"
+        grep -q '^  mount     stormcosrel /etc/stormcos/release ro rslave$' <<< "$sc" || fail "stormcluster: no release manifest (#210)"
         grep -q '^  profile   host$' <<< "$sc" || fail "stormcluster: not on the host network (#210)"
         grep -q '^start   stormcluster$' <<< "$svc40" || fail "stormcluster: not started (#210)" ;;
     esac
@@ -583,7 +583,7 @@ PY
     # shared, tier-0 and the engine token, started everywhere.
     if ! case " $absent " in *" stormupdate "*) true ;; *) false ;; esac; then
         su=$(awk '/^spec    stormupdate/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
-        for want in '  mount     stureq /run/stormpump/requests' '  mount     stup /p rshared' '  mount     stormcertdata /data/stormcert ro' '  mount     sbrun /run/stormblock ro' '  mount     sturel /etc/stormcos/release ro' '  mount     stucfg /etc/stormupdate/install ro'; do
+        for want in '  mount     stureq /run/stormpump/requests' '  mount     stup /p rshared' '  mount     stormcertdata /data/stormcert ro' '  mount     sbrun /run/stormblock ro' '  mount     sturel /etc/stormcos/release rshared' '  mount     stucfg /etc/stormupdate/install ro'; do
             grep -qxF "$want" <<< "$su" || fail "stormupdate: unit lacks '$want' (#208)"
         done
         grep -qx 'start   stormupdate' <<< "$svc" || fail "stormupdate: not started on every node (#208)"
@@ -642,7 +642,7 @@ PY
     if ! case " $absent " in *" stormoptions "*) true ;; *) false ;; esac; then
         grep -qE '^start +stormoptions +roles=sno,master$' <<< "$svc" || fail "stormoptions: not started on the control plane (#346)"
         so=$(awk '/^spec    stormoptions/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
-        for want in '  mount     stormcertdata /data/stormcert ro' '  mount     soptrel /etc/stormcos/release ro'; do
+        for want in '  mount     stormcertdata /data/stormcert ro' '  mount     soptrel /etc/stormcos/release ro rslave'; do
             grep -qxF "$want" <<< "$so" || fail "stormoptions: unit lacks '$want' (#346)"
         done
         echo "   stormoptions: started on the control plane; tier-0 and the release ro"
