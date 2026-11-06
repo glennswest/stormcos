@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-06 — #804 (P1): speed analysis (isolated session, checkout stormcos--speed)
+
+- Doing: tables from /api/v1/metrics + /var/lib/stormcentral/bootlog (12.58, 12.58.x, 12.61; pve, Dell, R6415 forge1, X9), causes from consoles, pods.log and the code, docs/SPEED.md + tools/speed/tables.py, one issue per fix (existing ones get numbers + target, new ones filed), summary on #804. Blades and forge1 are extra to the issue's machine list because the Dell has one 12.58 sample.
+
 ### 2026-11-06 — #803 (P1): units for in-place updates (stormupdate#38)
 
 - Doing: release rshared, /etc/stormblock ro, readers rslave (stormcluster, stormoptions, kubelet /pallets + /hostroot, stormcert /pallets), runs-from= on 7 rootless tasks, static-pod stop waits 5 s (a restart must not put the same text back before the kubelet reads the dir), CRD copy; VM ONLY=stormpump + placer test.
