@@ -1473,6 +1473,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   (stormlb tier-0 ro since #352) already true. Item 1: stormcert-init `--ip …,${CLUSTER_VIP}` + env_default
   CLUSTER_VIP="" after stormcert#71 (P2, filed: skip empty items), stormcluster#21 (writes env.d; asked who restarts
   the spec), stormd#43 (env_default stormd). #362 --after all three.
+  **11-06:** caps + tier-0 true. SAN: stormd expands only NODE_* (stormd#72), stormcluster writes the wrong spec since #559 (stormcluster#90). #362 --after both. Then --ip ...,${CLUSTER_VIP} + env_default on stormcert-init + stage with and without.
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — test/performance crawl since 10-05
 
