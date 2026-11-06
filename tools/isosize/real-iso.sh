@@ -50,7 +50,7 @@ t0=$SECONDS; zstd -q -3 -T0 "$W/out/12.58-alloc.iso" -o "$W/out/12.58-alloc.iso.
 ( cd "$W/out"; size 12.58-alloc.iso.zst ); echo "  whole-file zstd -3, $((SECONDS - t0)) s"; rm -f "$W/out/12.58-alloc.iso.zst"
 
 make_iso 12.58 whole; rm -f "$W/out/12.58-whole.iso"
-for y in 12.58.3 12.61; do
+for y in 12.58.3 12.58.4 12.58.5 12.61; do
   make_iso "$y" alloc
   "$BIN" diff "$W/out/12.58-alloc.iso" "$W/out/$y-alloc.iso" "$W/out/12.58-to-$y.iso" --public-key "$W/release.pub" --signing-key "$W/release.key"
   ( cd "$W/out"; size "12.58-to-$y.iso" )
