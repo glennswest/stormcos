@@ -343,6 +343,7 @@ fastetcd's corrupted DB from the first test is kept at
   stage loop + OPTIONS.md. Registry entry (start=false) = master's (stormgit's session asked); catalog entry = stormcos-options.
   VM stage ONLY=stormpump.
   **Done 10-29:** 7971e6b VM PASS (stormpump stage, slab/cmdline-fits, user-words). Filed stormcos-options#15 (catalog entry).
+  **11-06:** 12.61 carries it (4ccc901). #638 --after stormcos-options#15 (own token).
 
 ### 2026-10-29 — #661 (P2): DEFERRED_STRUCT_PAGE_INIT — measured; filing is the owner's
 
