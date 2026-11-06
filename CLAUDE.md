@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-06 — #354 (P3): Service for the cluster's stormstorage
+
+- Waits on stormstorage#56 (who keeps the Endpoints, or a label); single node needs nothing. #354 --after it. Then one manifest + stage check. #682 waits on this.
+
 ### 2026-11-06 — #137 (P3): catalog sources
 
 - Forge version fine (1837 items). Left: forge's stormcentral source = stormcentral#542's root step; node peer = stormblock-registry#156 (merge the forge it found; no env line, #271's forge-url is per site). #137 --after both, then check a node's catalog and close.
