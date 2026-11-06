@@ -47,12 +47,12 @@ With the apiserver down, nobody can sign in with a password. The per-node bearer
 | piece | where | state |
 |---|---|---|
 | the password and printing it, test machines | stormcentral#1222 | open |
-| the password and printing it, ISO installs; the field | storminstall (filed from #802) | open |
-| hash on the node | stormpump (filed from #802) | open |
+| the password and printing it, ISO installs; the field | storminstall#28 | open |
+| hash on the node | stormpump#210 | open |
 | `storm-users`, `storm-users/admin` → `cluster-admin`, the console's bind | stormcos, here | done (`89-storm-users.yaml`) |
 | the console's rights in `storm-users` | stormcos, once stormconsole names them | open |
 | sign-in, seeding, users page, admin passes every check | stormconsole#266 | open |
-| `sc user create` | sc (filed from #802) | open |
+| `sc user create` | sc#27 | open |
 | :9094 over TLS and closed | #200, after stormcentral#807 | open |
 
 **Login reaches a node only after #200.** A password must not cross plain HTTP, and
