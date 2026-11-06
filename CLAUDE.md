@@ -113,7 +113,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-06 — #538 (P2): nvme-fabrics at boot
 
-- modules-load + kernel-requirements + stage check; VM ONLY="modules stormpump" KERNEL=<current>. Live = /dev/nvme-fabrics on a node.
+- modules-load + kernel-requirements + stage check; VM PASS 61a71d3 on 7.2.15, stormpump stage requested, `shipped`. Live = /dev/nvme-fabrics on a node.
 
 ### 2026-11-06 — #826, #820: carried, not mounted
 
