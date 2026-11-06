@@ -6040,17 +6040,14 @@ interval = "5s"
 # split, POST /api/v1/revocations) is really enforced: answer 201, not 501.
 apiserver-enforces = true
 
-[forge]
-# Every SNO is a forge (stormblock#287), #490, stormcert#78/#81: it mints the
-# forge CA, approves and signs storm.io/forge-node and forge-client CSRs, and
-# gives its engine the CA and a bootstrap token, which the engine hands to every
-# node booting from it. The engine is plain on loopback while tls_mode is
-# optional (#374); `required` moves this to https + engine-ca-file. The bearer is
-# kube-system/stormcert-forge (84-forge-signer.yaml), read on every call. The
-# node name is the host name: the process sets HOSTNAME to it.
-signer = "forge"
-engine-url = "http://127.0.0.1:9090"
-engine-token-file = "/data/stormcert/stormcert-forge.token"
+# No [forge] yet (#490): with it the server registers its CRDs on the apiserver
+# before it writes crl/root.crl and exits if that fails, and the apiserver waits
+# for that file, so a first boot never comes up. When stormcert's start stops
+# needing the apiserver, this section is:
+#   [forge]
+#   signer = "forge"
+#   engine-url = "http://127.0.0.1:9090"
+#   engine-token-file = "/data/stormcert/stormcert-forge.token"
 CONF
         cat > "$stage/etc/stormd/config.toml" << 'CONF'
 [general]

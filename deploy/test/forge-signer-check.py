@@ -2,19 +2,10 @@
 """What the forge server needs from the image (#490, stormcert#78/#81).
 
     forge-signer-check.py <84-forge-signer.yaml>     its roles
-    forge-signer-check.py --config <toml> <tier-0>   its [forge] section
 """
 import sys
-import tomllib
 
-if sys.argv[1] == "--config":
-    f = tomllib.load(open(sys.argv[2], "rb"))["forge"]
-    want = {"signer": "forge", "engine-url": "http://127.0.0.1:9090",
-            "engine-token-file": sys.argv[3] + "/stormcert-forge.token"}
-    assert f == want, f
-    sys.exit(0)
-
-import yaml  # after the config path: only the manifest needs it
+import yaml
 
 d = {(o["kind"], o["metadata"]["name"]): o for o in yaml.safe_load_all(open(sys.argv[1]))}
 b = d[("ClusterRoleBinding", "stormcos:forge-node-signer")]

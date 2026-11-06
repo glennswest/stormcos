@@ -49,11 +49,12 @@ Status: **being built.** This page is how the pieces fit; each is an issue.
 itself waits on stormcert#128 (`forge-enroll` reading the url, CA and bootstrap
 token from that directory, idling while it is absent).
 
-**The forge side** (#490, 11-06): the apiserver image's `stormcert` server has
-`[forge]`, so it mints the forge CA, signs `storm.io/forge-node` and
-`storm.io/forge-client` CSRs, and gives its engine the CA and a bootstrap token
-(`84-forge-signer.yaml` holds its roles). `[attestation]` stays out until the
-engine requires TLS (#374): approvals go on ids alone, and stormcert warns.
+**The forge side** (#490, 11-06): the roles and bearer are in the apiserver
+image (`84-forge-signer.yaml`, `stormcert-forge.token`), but `[forge]` is not set:
+stormcert exits at start with no apiserver, before writing the CRL the apiserver
+waits for, so it would stop a first boot. Set once stormcert's start no longer
+needs the apiserver. `[attestation]` stays out until the engine requires TLS
+(#374).
 
 rustkube already serves `certificatesigningrequests` (create, approval,
 status) and its controller-manager signs only the `kubernetes.io/*` signers,

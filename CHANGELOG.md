@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
-- **feat:** #490 `[forge]` in the stormcert server's config on every SNO (forge CA, CSR signing, trust and bootstrap token to its engine), `84-forge-signer.yaml` (roles, `kube-system/stormcert-forge`), its token mint, stage checks. Enrolment from a node still needs stormcert's fix for the CA it hands out.
+- **feat:** #490 the forge server's roles and bearer (`84-forge-signer.yaml`, `kube-system/stormcert-forge`, its token mint), checked by the stage. `[forge]` itself is **not** set: 5f715fc set it and its own stage failed, because stormcert exits at start with no apiserver, before writing the CRL the apiserver waits for. The stage now refuses `[forge]` until stormcert is fixed.
 - **feat:** #497 the engine's config names forge's CA and CRL from tier-0 and `tls_admin_subjects = ["stormcentral"]`. Nothing changes on a node until forge's CRL reaches it (stormcert#124); `deploy/test/engine-tls.sh` covers absent files, CN stormcentral, another CN and a revocation.
 - **docs:** #646 closed on 12.61's pve numbers (one init container, stale CNI config gone); what's left is on rustkube-node#293 and stormcos-cilium#38.
 - **docs:** #596 closed on 12.58's pve numbers; 12.61's new 5 s in the engine handover filed as stormblock#538.
