@@ -756,6 +756,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
 
   **10-21:** rkn#262 closed (stage build 914e949f166a, not in a release yet). Re-measure on a pve install carrying it;
   --after-release rustkube-node (token). stormcentral#912, stormd#67 still open.
+  **Closed 11-06:** 12.58 back at 12.27's numbers (node 19-20 s, apiserver phase 2.8-4.2 s); firmware = stormcentral#912. 12.61's new +5 s = stormblock#538 (stand-down 0.15 → 5.1 s at v23.16.0, P1 asked). stormblock is public: no machine names or run ids there.
 ### 2026-10-14 — HOLD (lifted 10-15: 12.30 passed on pve): no new goldens until 12.30's pve result (master-a2)
 
 - 12.30 is composed and installing on pve; stage no new goldens until its result is in. 0f7069d60cef goes in the next wave.
