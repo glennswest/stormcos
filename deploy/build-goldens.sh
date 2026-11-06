@@ -2050,6 +2050,10 @@ xt_socket
 nf_tables
 nft_compat
 nft_chain_nat
+# flowsdn's masquerade DaemonSet: its one rule's `masquerade` is this module, and
+# it would otherwise wait for the kernel's request_module. Named so a missing one
+# is said at boot (#828), as the rest of the pod network's are.
+nft_masq
 # No `nfnetlink` (#589's check): it is nf_tables' own dependency when it is a
 # module, loaded with it, and nothing to load when it is built in. Named here it
 # printed "kernel module nfnetlink is not in modules.dep" on every boot.

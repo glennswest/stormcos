@@ -307,6 +307,12 @@ case " $ONLY " in *" stormpump "*)
     for m in usb_storage uas vfat nls_cp437; do
         golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx "$m" || fail "stormpump: $m not loaded at boot (#589)"
     done
+    # What Cilium and flowsdn ask the kernel for, by name at every boot (#828).
+    for m in veth vxlan cls_bpf sch_ingress nf_tables nft_compat nft_chain_nat nft_masq nf_conntrack nf_nat \
+             ip_tables iptable_nat iptable_filter iptable_mangle iptable_raw \
+             xt_socket xt_TPROXY xt_CT xt_mark xt_nat xt_comment xt_conntrack xt_MASQUERADE; do
+        golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx "$m" || fail "stormpump: $m not loaded at boot (#828)"
+    done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/stormbootx-stick.sh || fail "stormbootx-stick under the golden's own busybox and PATH (#589)"
     rm -rf "$RP"
     # Carried, not started and not mounted (#140, #390, #826, #820): in carried, not

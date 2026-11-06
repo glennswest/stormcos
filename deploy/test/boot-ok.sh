@@ -47,6 +47,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if seq and seq[0] == "bad":
                 return self.answer(503, {"status": "starting"})
             return self.answer(200, {"status": "ok", "auth": "required"})
+        # GET /api/v1/pallets/<id>: $WORK/listed says the engine has it.
+        if self.path.startswith("/api/v1/pallets/") and read("listed", "") == "1":
+            return self.answer(200, {"id": self.path.split("/")[4]})
         self.answer(404, {"error": "no route"})
     def do_POST(self):
         self.rec()
@@ -76,7 +79,7 @@ run() {
     set +e
     OUT=$(PATH="$SCRIPT_PATH" BOOT_OK_BUSYBOX="$BB" BOOT_OK_ONESHOT=1 BOOT_OK_CMDLINE="$WORK/cmdline" BOOT_OK_ENGINE="http://127.0.0.1:$PORT" \
         BOOT_OK_TOKEN="$WORK/token.client" BOOT_OK_RUNDIR="$WORK/run" BOOT_OK_SETTLE="${SETTLE:-2}" BOOT_OK_STEP=1 \
-        BOOT_OK_HEALTHD="$WORK/healthd" \
+        BOOT_OK_HEALTHD="$WORK/healthd" BOOT_OK_MODULES="${MODULES_DIR:-$WORK/modules}" \
         "$BB" sh deploy/node/boot-ok.sh 2>&1)
     RC=$?
     set -e
@@ -86,6 +89,8 @@ run() {
 posts() { grep -c '^POST ' "$WORK/requests" || true; }
 CMD="console=ttyS0 root=/dev/ublkb0 rw stormuefi.pallet=$GUID stormuefi.disk=$DISK"
 cp "$WORK/token" "$WORK/token.client"
+# The running kernel's modules, as on a node whose kernel is its release's.
+mkdir -p "$WORK/modules/$("$BB" uname -r)"; : > "$WORK/modules/$("$BB" uname -r)/modules.dep"
 
 echo "== boot-ok cases (busybox: $("$BB" | head -1 | cut -d' ' -f1-2))"
 
@@ -171,7 +176,34 @@ run "network boot" "$CMD"
 [ "$RC" = 0 ] || fail "404: want rc 0"
 grep -q 'network boot' <<< "$OUT" || fail "404: not said"
 [ -e "$WORK/run/boot-ok.$GUID" ] || fail "404: no marker"
+! grep -q 'ERROR' <<< "$OUT" || fail "404, not listed: called an error: $OUT"
 rm -rf "$WORK/run"
+
+# #828, stormblock#552: 404 to the mark, but the engine lists the pallet. A local
+# disk the engine cannot mark, not a network boot.
+echo 1 > "$WORK/listed"
+run "listed, not markable" "$CMD"
+[ "$RC" = 0 ] || fail "listed: want rc 0"
+grep -q "ERROR: the engine lists pallet $GUID but answers 404" <<< "$OUT" || fail "listed: not said as an error: $OUT"
+! grep -q 'network boot' <<< "$OUT" || fail "listed: called a network boot: $OUT"
+grep -q "^GET /api/v1/pallets/$GUID Bearer sekrit-token$" "$WORK/requests" || fail "listed: did not ask the engine with its token"
+[ -e "$WORK/run/boot-ok.$GUID" ] || fail "listed: no marker, so it would ask again all boot"
+rm -rf "$WORK/run" "$WORK/listed"
+
+# #828: a kernel from another release's pallet, under this release's modules.
+# The engine and the apiserver answer on such a boot, so only this stops the
+# wrong kernel being proven. Nothing is asked of the engine at all.
+mkdir -p "$WORK/other/7.2.10-200.fc44.x86_64"; echo 200 > "$WORK/mode"
+MODULES_DIR="$WORK/other" run "kernel without modules" "$CMD"
+[ "$RC" = 0 ] || fail "no modules: want rc 0"
+grep -q "ERROR: kernel $("$BB" uname -r) has no modules on this node (the modules volume has: 7.2.10-200.fc44.x86_64 )" <<< "$OUT" \
+    || fail "no modules: not said, or not naming what the volume has: $OUT"
+[ ! -s "$WORK/requests" ] || fail "no modules: it asked the engine anything at all"
+[ ! -e "$WORK/run/boot-ok.$GUID" ] || fail "no modules: left a marker"
+! grep -q 'marked pallet' <<< "$OUT" || fail "no modules: marked the wrong kernel"
+MODULES_DIR="$WORK/no-such-dir" run "no modules volume at all" "$CMD"
+grep -q "has no modules on this node (the modules volume has: nothing)" <<< "$OUT" || fail "no volume: not said: $OUT"
+[ ! -s "$WORK/requests" ] || fail "no volume: it asked the engine"
 
 echo wrong > "$WORK/token.client"; echo 200 > "$WORK/mode"
 run "refused" "$CMD"
@@ -179,4 +211,4 @@ run "refused" "$CMD"
 grep -q 'could not mark' <<< "$OUT" || fail "401: not said"
 [ ! -e "$WORK/run/boot-ok.$GUID" ] || fail "401: left a marker, so it would never retry"
 
-echo "PASS: boot-ok (13 cases)"
+echo "PASS: boot-ok (16 cases)"

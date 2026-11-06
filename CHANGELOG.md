@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **fix:** #828 boot-ok never marks a kernel with no modules, and says why as an ERROR at the start of the boot. A warm reset on forge1 booted the 7.2.15 pallet an earlier install left, under 12.58.5's 7.2.10 modules: no module loaded and Cilium crash-looped on `failed to add veth pair`. The ladder half is stormblock#552, stormuefi#70.
+- **fix:** #828 boot-ok reports a 404 on a pallet the engine lists as an ERROR, not "a network boot": across every recorded install it has never marked a pallet (0 marked, 182 404s), which is why tries run out.
+- **feat:** #828 `nft_masq` loads at boot; the pod network's modules are kernel requirements and a stage check.
 - **feat:** #538 `nvme-fabrics` and `nvme-tcp` load at boot on every node, for stormblock-csi's node plugin; both are kernel requirements.
 - **feat:** #826, #820 optional images are carried, not mounted: `[mounts] carried` becomes `/etc/stormblock/carried`. nextnfs, nfsop, rocketsmbd, smbop and stormgit moved off the boot mounts (5 fewer), and stormblock-csi, its operator and five sidecars join with no boot cost.
 - **docs:** #817 docs/ISO-SIZE.md: a real full ISO of 12.58 with both flavours is 3.22 GiB, 0.96 GiB with zstd per chunk; a one-service z-stream 25 MiB, 9.7 MiB compressed. Where the bytes are, ranked savings with owners, targets. tools/isosize measures it from forge's sealed volumes and makes real ISOs on a build VM.

@@ -49,3 +49,17 @@ CONFIG_NLS_CODEPAGE_437    y|m  vfat's default codepage
 CONFIG_EFIVAR_FS           y|m  StormBootMinSerial, read by stormbootx-stick
 CONFIG_NVME_FABRICS  y|m  stormblock-csi's node plugin: /dev/nvme-fabrics (#538)
 CONFIG_NVME_TCP  y|m  the same, and forge's boot path
+
+# The pod network (#828): what Cilium and flowsdn ask for, each named in
+# modules-load.d so a missing one is said at boot.
+CONFIG_VETH                y|m  every pod's interface
+CONFIG_VXLAN               y|m  Cilium's overlay
+CONFIG_NET_CLS_BPF         y|m  Cilium's tc fallback
+CONFIG_NET_SCH_INGRESS     y|m  Cilium's tc fallback
+CONFIG_NF_TABLES           y|m  iptables-nft: Cilium's masquerade and NOTRACK rules
+CONFIG_NFT_COMPAT          y|m  iptables-nft: xt_ matches over nf_tables
+CONFIG_NFT_CHAIN_NAT       y|m  flowsdn's masquerade chain
+CONFIG_NFT_MASQ            y|m  flowsdn's masquerade rule
+CONFIG_NETFILTER_XT_MATCH_SOCKET  y|m  Cilium's L7 proxy (xt_socket)
+CONFIG_NETFILTER_XT_TARGET_TPROXY y|m  Cilium's L7 proxy (xt_TPROXY)
+CONFIG_NETFILTER_XT_TARGET_CT     y|m  Cilium's NOTRACK rules (xt_CT)

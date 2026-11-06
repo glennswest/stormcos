@@ -100,9 +100,20 @@ pallet anyway when nothing is eligible, is stormuefi#65.
   present, or on a line of 1,990 bytes or more, is logged as an **ERROR**,
   because that pallet will run out of tries (#381). The line is 169 bytes since
   #259, and `cmdline-fits.sh` keeps 140 bytes free for all of stormuefi's words.
-- A 404 means the pallet is on no drive this node's engine holds. That is a
-  network boot from a fresh clone, whose tries start again at every claim:
-  nothing to mark.
+- A 404 for a pallet the engine does not list means it is on no drive this
+  node's engine holds. That is a network boot from a fresh clone, whose tries
+  start again at every claim: nothing to mark.
+- A 404 for a pallet the engine **does** list is an **ERROR**: the engine can
+  read that disk and can't mark it, so the pallet spends a try at every boot
+  (#828, stormblock#552).
+- **A kernel with no modules is never marked** (#828). If
+  `/lib/modules/$(uname -r)/modules.dep` is missing, the loader took a pallet
+  from another release: the kernel isn't the one the release's modules volume
+  was built for, so no driver loads, and Cilium fails with `failed to add veth
+  pair: operation not supported`. boot-ok says so as an **ERROR** at the start
+  of the boot, naming the kernel and what the volume has. The engine and the
+  apiserver do answer on such a boot, so without this check the wrong kernel
+  would be proven good.
 - Any other refusal is logged, and the unit retries a minute later.
 - A kernel that never gets the engine healthy is never marked, so its pallet
   counts down to the one below it.

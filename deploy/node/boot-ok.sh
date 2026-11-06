@@ -37,9 +37,18 @@
 #     >= 0.8.1 leaves its own words out of a line they would overflow and still
 #     counts the attempt (stormuefi#22). Nothing can mark that pallet, and it
 #     will run out of tries: said as an ERROR, so it shows (#381).
-#   - 404 from the engine: the pallet is not on a drive this node's engine
-#     holds. That is a network boot from a fresh clone, whose tries start
-#     again at every claim: nothing to mark.
+#   - no modules for the running kernel (#828): the loader took a pallet from
+#     another release, whose kernel the release's modules volume was not built
+#     for, so no driver loads and the pod network cannot start. Said as an
+#     ERROR at once, whatever else is up, and never marked: the engine and the
+#     apiserver answer on such a boot, and marking it would prove the wrong
+#     kernel and lock the node onto it.
+#   - 404 from the engine, and it does not list the pallet: the pallet is on no
+#     drive this node's engine holds. That is a network boot from a fresh clone,
+#     whose tries start again at every claim: nothing to mark.
+#   - 404 from the engine although it lists the pallet (#828, stormblock#552):
+#     it can read the disk the pallet is on and cannot mark it, so the pallet
+#     spends a try at every boot. An ERROR, not "nothing to mark".
 #   - 200: marked.
 #
 # stormpump restarts anything that exits, whatever its status (there is no
@@ -59,6 +68,7 @@ RUNDIR="${BOOT_OK_RUNDIR:-/run/stormcos}"
 SETTLE="${BOOT_OK_SETTLE:-300}"
 STEP="${BOOT_OK_STEP:-5}"
 HEALTHD="${BOOT_OK_HEALTHD:-/run/stormpump/health.d}"
+MODULES="${BOOT_OK_MODULES:-/lib/modules}"
 
 log() { echo "boot-ok: $*"; }
 # The end of every path. BOOT_OK_ONESHOT=1 (the test) returns the status instead.
@@ -68,6 +78,16 @@ finish() {
     [ "$1" -ne 0 ] && { $bb sleep 60; exit "$1"; }
     exec $bb sleep 2147483647
 }
+
+# A kernel the release's modules were not built for (#828). First, and before
+# any wait: it is the reason the pod network will crash-loop, and the node's log
+# should say so before the CNI agent does, in words that name the kernel.
+kernel=$($bb uname -r)
+if [ ! -e "$MODULES/$kernel/modules.dep" ]; then
+    have=$($bb ls "$MODULES" 2>/dev/null | $bb tr '\n' ' ')
+    log "ERROR: kernel $kernel has no modules on this node (the modules volume has: ${have:-nothing}), so no driver, veth or nf_tables loads on this boot and the pod network cannot start. The loader booted a pallet from another release (stormcos#828). Not marking it successful."
+    finish 0
+fi
 
 pallet=
 disk=
@@ -138,6 +158,13 @@ if [ "$rc" -eq 0 ]; then
 fi
 case "$out" in
     *404*)
+        # Listing reads the disks the slabs came from as well as the drives, so
+        # a pallet it shows is one the engine has and would not mark.
+        if $bb wget -q -T 30 -O /dev/null ${auth:+--header "$auth"} "$ENGINE/api/v1/pallets/$pallet" 2>/dev/null; then
+            log "ERROR: the engine lists pallet $pallet but answers 404 to marking it, so it spends a try at every boot and the loader will fall back to an older one (stormblock#552, stormcos#828)"
+            : > "$marker"
+            finish 0
+        fi
         log "pallet $pallet is not on a drive this node's engine holds (a network boot from a fresh clone): nothing to mark"
         : > "$marker"
         finish 0
