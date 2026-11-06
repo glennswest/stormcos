@@ -194,6 +194,7 @@ fastetcd's corrupted DB from the first test is kept at
 - Asks for a compose + pvetest1 kept on N: both the master's (this token can't touch releases, and installs are the master's). Nothing to change in stormcos. State 22:3xZ: pvetest1
   on the master's 12.58.1 install, 12.61 waiting (cee206a76c), not passed anywhere yet; no 12.61 member has a newer golden, so N+1 needs a new golden first. Status on #774, master told.
   Close when N+1 is composed and pvetest1 runs N (that hands #19 back to stormupdate).
+  **11-06:** 12.63 passed pve (#814 closed) but is tombstoned for its console (stormconsole#284); N = 12.61, N+1 = the next good release. wait-owner --until the master says so.
 
 ### 2026-11-04 — test/performance crawl since 10-28
 
