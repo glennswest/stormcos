@@ -238,6 +238,8 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-03 — #271 (P1): the forge peer on every node
 
+- **11-06, #805 closed:** 12.58.x has registry f855f81 and stormpump f1fc723, both before the forge peer; test machines take test images on 12.61+ only.
+
 - Design moved (master, stormpump#146 option C): no replication.json. sbregistry finds forge itself: v0.53.0 booted-from forge
   (/run/stormblock/forge/url, stormblock-registry#145), v0.54.0 install-config's forge.url at /etc/registry/forge-url ahead of it
   (#148); stormpump f319411 writes /state/config/registry/forge-url. The registry unit already binds both (sbrun ro, regauth ro).
