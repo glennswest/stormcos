@@ -108,7 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-06 — #814 (P0): 12.62 tombstoned, no control plane — mine (#803)
 
-- 8bec319: `/pallets` rslave on stormcert + kubelet; /pallets is a link, stormpump's #61 check never matches, EAGAIN at every start (stormpump#213; fixed there 2b3fd64, #214). Done: volumes name /p, stage guard propagation-sources.py, VM PASS cb261ab, stages requested (no queue item for #814, so not `shipped`; it stays open until a pve install passes). Goldens 8bec319..61bfeaf carry the bad units. If the kubelet retries errno 11: drop hostroot rslave. Lesson: stage reads text; propagation needs a node.
+- 8bec319: `/pallets` rslave on stormcert + kubelet; /pallets is a link, stormpump's #61 check never matches, EAGAIN at every start (stormpump#213; fixed there 2b3fd64, #214). Done: volumes name /p, stage guard propagation-sources.py, VM PASS cb261ab, stages requested (`shipped` once its item was handed over; golden-stormpump-d8044defe3ba). Goldens 8bec319..61bfeaf carry the bad units. If the kubelet retries errno 11: drop hostroot rslave. Lesson: stage reads text; propagation needs a node.
   #774 --after #814; master: N+1 = that release, pvetest1 on 12.61 = N.
 
 ### 2026-11-06 — #804 (P1): speed analysis (isolated session, checkout stormcos--speed)
