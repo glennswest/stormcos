@@ -40,6 +40,7 @@ applied.
 | `sshKey` | the fedora login container's `authorized_keys`, and the VM default (stormimds) |
 | `pullSecret` | the node registry's upstream credentials |
 | `apiToken` | an admin bearer for `sc` and the console |
+| `adminPasswordHash` | the console's `admin` password, an argon2id hash; the installer keeps and prints the password (#802, docs/ADMIN-LOGIN.md). Not built yet |
 | `networking.networkType` | cilium or flowsdn: the flavor today, the per-node network type later (#245) |
 | `networking.loadBalancerPool` | the site's addresses for `type: LoadBalancer` Services: a list of CIDRs or `first-last` ranges the site's DHCP does not hand out (owner, #215). stormpump writes it as a `CiliumLoadBalancerIPPool` to `/state/config/lb-pool.yaml`; the apiserver applies it on the cilium flavor, and Cilium answers ARP for each assigned address on `stormbr0`. Without it, LoadBalancer Services wait for an address |
 | `stormupdate.updateToken` | the node's stormupdate takes update calls (upgrade, pause, resume, rollback) with it, never stormcentral's agent token; rotated by every install (#604) |

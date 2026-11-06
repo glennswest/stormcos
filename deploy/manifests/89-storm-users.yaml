@@ -1,0 +1,33 @@
+# Where people live (#802, docs/ADMIN-LOGIN.md): each console user is a
+# ServiceAccount here, and what they may do is ordinary RBAC on that account
+# (#250). `admin` is cluster-admin, which is how admin can do anything: stormdrive
+# and the engine review its bearer themselves and it passes. No token exists until
+# the console mints one at sign-in, and nothing has that right yet: the console's
+# rights here are added once stormconsole#266 names them.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-users
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: admin
+  namespace: storm-users
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:storm-users-admin
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - { kind: ServiceAccount, name: admin, namespace: storm-users }

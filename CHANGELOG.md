@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **feat:** #802 admin login, stormcos's part: `docs/ADMIN-LOGIN.md` (the contract), `89-storm-users.yaml` (`storm-users/admin` → `cluster-admin`), the console's optional read-only bind of the install's directory, stage checks. Nothing signs in yet.
 - **docs:** #568 closed: the `KernelImageAvailable` condition is on a live 12.61-flowsdn Node, no 403.
 - **docs:** #665 arm64 port: pallet loader filed as stormuefi#69, table on the hardware page updated.
 - **docs:** #660 measured from hardware consoles: most of the kernel phase is serial output at 115200; `loglevel=3` waits on one blade boot.

@@ -505,7 +505,8 @@ PY
     h=$(grep -nx '  mount     sphealth /run/stormpump/health.d' <<< "$con" | cut -d: -f1)
     [ -n "$r" ] || fail "stormconsole: /run/stormpump not bound read-only (#525)"
     [ -n "$h" ] && [ "$r" -lt "$h" ] || fail "stormconsole: health.d must be bound after /run/stormpump ro (#525), lines $r/$h"
-    echo "   stormconsole: /run/stormpump ro then health.d rw; system-data ro, optional"
+    grep -qx '  mount     sconinst /etc/stormconsole/install ro optional' <<< "$con" || fail "stormconsole: the install's directory not bound read-only, optional (#802)"
+    echo "   stormconsole: /run/stormpump ro then health.d rw; system-data ro, optional; install dir ro, optional (#802)"
     golden_cat stormpump ./etc/stormpump/boot.d/40-services | grep -q '^start   stormdrive' \
         || fail "stormpump: services not started — *_BUILT read as 'built this run'"
     grep -qP '^binary\tstormpump\t' "$STAGE/manifest.tsv" || fail "no stormpump binary row"
@@ -1444,6 +1445,10 @@ PY
     "$(dirname "$0")/forge-signer-check.py" "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/84-forge-signer.yaml" \
         || fail "84-forge-signer.yaml is not what the forge server needs (#490)"
     echo "   forge: stormcert-forge token minted (0600); signer, bootstrap-token and engine-trust roles shipped (#490)"
+    # Where people live (#802): admin is cluster-admin, and nothing else there is bound.
+    "$(dirname "$0")/forge-signer-check.py" --users "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/89-storm-users.yaml" \
+        || fail "89-storm-users.yaml: storm-users/admin is not bound to cluster-admin alone (#802)"
+    echo "   storm-users: admin -> cluster-admin, one binding (#802)"
     # The storage services' identities (#296): each token minted, 0600, and the
     # manifest that binds them (storage-admin; the engine's token reviewer).
     for n in stormblock stormdrive stormstorage stormimds; do

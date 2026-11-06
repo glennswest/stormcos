@@ -3183,6 +3183,7 @@ volume  sconlogs  /logs/stormconsole
 # stormdrive's sysdata): those blocks are guarded, this one must not lean on them.
 volume  sconrun   /run/stormpump
 volume  sconsys   /run/stormblock/system-data
+volume  sconinst  /state/config/console
 spec    stormconsole
   domain    container
   root      scon
@@ -3197,6 +3198,10 @@ spec    stormconsole
   # drives,assets} (stormconsole#121). Read-only; optional, as stormdrive's:
   # a diskless boot has none.
   mount     sconsys /system-data ro optional
+  # What the install left for the console (#802, docs/ADMIN-LOGIN.md): the admin
+  # password's hash, from install-config. Read-only; optional, as a node installed
+  # with no such field has no directory.
+  mount     sconinst /etc/stormconsole/install ro optional
   profile   host
   share     uts
   mount     scondata /var/lib/stormconsole

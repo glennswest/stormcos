@@ -109,7 +109,8 @@ fastetcd's corrupted DB from the first test is kept at
 ### 2026-11-06 — #802 (P1): admin login — waiting on the owner
 
 - Read: console has login/argon2/roles/audit; users in a config file (stormconsole#15, needs-owner: SA in storm-users, rec. A); stormconsole#266 = console part. Asked on #802: installer mints + hash in install-config (A, rec.) vs node mints + writes to forge (B: no secure node→forge verb, no forge on ISO sites). Nothing filed or built.
-  After both answers: file storminstall, stormcentral, stormpump, sc; here: bind the hash dir into the console, storm-users ns, admin → cluster-admin, console's role there, stage check, docs. Login on a node needs #200 first (auth-on blinds stormcentral's log reads = stormcentral#807, no forge signer until #187; :9094 plain). Map on #802.
+  **11-06:** master: A; #15 closed into stormconsole#266. Doing: docs/ADMIN-LOGIN.md (contract, SA per user), 89-storm-users.yaml, console bind, stage check; file storminstall, stormpump, sc; stormcentral#1222 told. Later here: console's rights in storm-users once #266 names them; registry keys; stormdrive admin_gate back to enforce.
+  Was: after both answers: file storminstall, stormcentral, stormpump, sc; here: bind the hash dir into the console, storm-users ns, admin → cluster-admin, console's role there, stage check, docs. Login on a node needs #200 first (auth-on blinds stormcentral's log reads = stormcentral#807, no forge signer until #187; :9094 plain). Map on #802.
 
 ### 2026-11-06 — #320 (P2): vmimages :9099 TLS — the console's registry line is left
 
