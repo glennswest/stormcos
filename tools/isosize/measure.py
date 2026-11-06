@@ -10,6 +10,7 @@ Reads sealed volumes from forge's engine, read-only, nothing else:
   measure.py chunks   members.json                 chunk, hash and compress every volume
   measure.py files    members.json                 debugfs each ext4 volume: files, ELF sections
   measure.py report   members.json                 the tables, as text and report.json
+  measure.py recipe   members.json 12.58 --mode alloc   a stormdist recipe, in --work/raw
 
 Everything is cached under --work (default ./tmp/isosize): a later step or a
 rerun reads the cache. No root. stdlib only (Python >= 3.14 for zstd), debugfs
@@ -431,6 +432,28 @@ def print_report(res):
         print(f"{h(t['strip'])} of {h(t['size'])} {t['golden'][:36]:36} {t['path']}")
 
 
+def recipe(a):
+    """The recipe stormcentral's stormdist.rs writes (--mode whole), or what it
+    will write once stormblock#442 exports allocation maps (--mode alloc)."""
+    m = load(a)
+    rel = m["releases"][a.number]
+    lines = [f'version = "{a.number}"', 'kind = "full"', ""]
+    names = set()
+    for flavour, members in sorted(rel.items()):
+        goldens = sorted(n for k, n in members.items() if not k.startswith("boot:"))
+        names |= set(goldens)
+        lines += ["[[flavour]]", f'name = "{flavour}"', f"members = {json.dumps(goldens)}", ""]
+    for n in sorted(names):
+        v = m["volumes"][n]
+        rs = ranges(legs(a, n, v)) if a.mode == "alloc" else [[0, v["size"]]]
+        rows = ", ".join(f"{{ offset = {o}, length = {e - o} }}" for o, e in rs)
+        lines += ["[[volumes]]", f'name = "{n}"', f'component = "{v["member"]}"', f'commit = "{v["commit"] or "unrecorded"}"',
+                  f'image = "{n}.raw"', f"size = {v['size']}", f'device_sha256 = "{v["digest"]}"', f"ranges = [{rows}]", ""]
+    path = os.path.join(a.work, "raw", f"{a.number}-{a.mode}.toml")
+    open(path, "w").write("\n".join(lines))
+    print(path)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -442,9 +465,14 @@ def main():
         s.add_argument("--work", default="tmp/isosize")
         s.add_argument("--jobs", type=int, default=2 if name == "fetch" else 4)
         s.add_argument("--no-level19", dest="level19", action="store_false")
+    r = sub.add_parser("recipe")
+    r.add_argument("members")
+    r.add_argument("number")
+    r.add_argument("--mode", choices=["whole", "alloc"], default="alloc")
+    r.add_argument("--work", default="tmp/isosize")
     a = p.parse_args()
     a.work = getattr(a, "work", "")
-    {"export": export, "fetch": fetch, "chunks": chunks, "files": files, "report": report}[a.cmd](a)
+    {"export": export, "fetch": fetch, "chunks": chunks, "files": files, "report": report, "recipe": recipe}[a.cmd](a)
 
 
 if __name__ == "__main__":
