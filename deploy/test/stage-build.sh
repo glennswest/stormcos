@@ -1422,6 +1422,11 @@ PY
     grep -q 'name: stormfn' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/98-stormfn.yaml" 2>/dev/null \
         || fail "no 98-stormfn.yaml in the apiserver's manifests.d (#636)"
     echo "   stormfn: kube-system/stormfn token minted (0600), RBAC shipped (#636)"
+    # The forge server's bearer and roles (#490).
+    [ -s "$T/stormcert-forge.token" ] && [ "$(stat -c %a "$T/stormcert-forge.token")" = 600 ] || fail "no 0600 stormcert-forge.token (#490)"
+    "$(dirname "$0")/forge-signer-check.py" "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/84-forge-signer.yaml" \
+        || fail "84-forge-signer.yaml is not what the forge server needs (#490)"
+    echo "   forge: stormcert-forge token minted (0600); signer, bootstrap-token and engine-trust roles shipped (#490)"
     # The storage services' identities (#296): each token minted, 0600, and the
     # manifest that binds them (storage-admin; the engine's token reviewer).
     for n in stormblock stormdrive stormstorage stormimds; do
@@ -1749,6 +1754,10 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
                     '"kubernetes.io/kube-apiserver-client-kubelet" = "root"' '"kubernetes.io/kubelet-serving" = "root"'; do
             grep -q "$want" "$WORK/stormcert-server.toml" || fail "stormcert-server.toml lacks $want (#286)"
         done
+        "$(dirname "$0")/forge-signer-check.py" --config "$WORK/stormcert-server.toml" "$T" \
+            || fail "stormcert-server.toml: [forge] is not its engine on loopback with its bearer (#490)"
+        grep -q 'env = { HOSTNAME = "${NODE_NAME}" }' <<< "$(golden_cat rustkube-apiserver ./etc/stormd/stormcert.toml)" \
+            || fail "the stormcert process does not set HOSTNAME: [forge]'s own node name would be wrong (#490)"
         grep -q '"--config", "/etc/stormcert-server.toml"' <<< "$(golden_cat rustkube-apiserver ./etc/stormd/stormcert.toml)" \
             || fail "the stormcert process does not read /etc/stormcert-server.toml (#286)"
         "$OUT/rustkube-apiserver/usr/bin/stormcert" --config "$WORK/stormcert-server.toml" --tier cluster --data-dir "$T" \
@@ -1766,6 +1775,7 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
         if grep -q "cannot list the apiserver's CSRs" "$WORK/stormcert-csr.log"; then _loop="its CSR loop runs (no apiserver here: retried)"
         else _loop="CSR loop not seen in 8 s (it lists only while it holds the lease)"; fi
         echo "   stormcert: csr-signer config loads and the server stays up; $_loop; signer identity CN stormcert:csr-signer"
+        grep -iE 'forge' "$WORK/stormcert-csr.log" | cut -c1-180 | head -6 || true
     fi
 esac
 # Each consumer presents the pair a mint writes (#76).

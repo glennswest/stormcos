@@ -67,6 +67,9 @@ CONTROLLERS = {
     # is storage-admin's.
     "stormdrive-controller": ({"drives", "drives/status", "driveoperations/status", "drivepolicies/status"},
                               {"drives"}),
+    # The forge server gives its engine forge's trust (#490, stormcert#81): that
+    # one resource, never a delete.
+    "stormcos:forge-trust": ({"forge"}, set()),
 }
 WRITES = {"create", "update", "patch", "delete", "deletecollection", "*"}
 for name, (allowed, deletable) in CONTROLLERS.items():

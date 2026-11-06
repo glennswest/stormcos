@@ -47,8 +47,13 @@ Status: **being built.** This page is how the pieces fit; each is an issue.
 `/run/stormblock` read-only, so `stormcert-forge-trust` finds forge's CA in
 `/run/stormblock/forge` after a claim (checked by the stage). The client process
 itself waits on stormcert#128 (`forge-enroll` reading the url, CA and bootstrap
-token from that directory, idling while it is absent); the forge side waits on
-stormcert#81 (#490).
+token from that directory, idling while it is absent).
+
+**The forge side** (#490, 11-06): the apiserver image's `stormcert` server has
+`[forge]`, so it mints the forge CA, signs `storm.io/forge-node` and
+`storm.io/forge-client` CSRs, and gives its engine the CA and a bootstrap token
+(`84-forge-signer.yaml` holds its roles). `[attestation]` stays out until the
+engine requires TLS (#374): approvals go on ids alone, and stormcert warns.
 
 rustkube already serves `certificatesigningrequests` (create, approval,
 status) and its controller-manager signs only the `kubernetes.io/*` signers,

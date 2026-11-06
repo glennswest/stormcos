@@ -1,0 +1,104 @@
+# The stormcert server as forge (#490, stormcert#78/#81). Its [kubernetes]
+# identity is User stormcert:csr-signer (84-csr-signer.yaml). rustkube creates
+# system:storm:forge-node-signer and binds no one (rustkube#264), so it is bound
+# here. On top of that role: signing storm.io/forge-client (stormcert#117,
+# stormcentral's own certificate), and creating the bootstrap-token Secrets
+# (stormcert#81, create only: a new token is a new Secret).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:forge-node-signer
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:storm:forge-node-signer
+subjects:
+  - { apiGroup: rbac.authorization.k8s.io, kind: User, name: "stormcert:csr-signer" }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:forge-client-signer
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["certificates.k8s.io"]
+    resources: ["signers"]
+    resourceNames: ["storm.io/forge-client"]
+    verbs: ["approve", "sign"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:forge-client-signer
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:forge-client-signer
+subjects:
+  - { apiGroup: rbac.authorization.k8s.io, kind: User, name: "stormcert:csr-signer" }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:forge-bootstrap-tokens
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:forge-bootstrap-tokens
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:forge-bootstrap-tokens
+subjects:
+  - { apiGroup: rbac.authorization.k8s.io, kind: User, name: "stormcert:csr-signer" }
+---
+# Its bearer for the storage engine: PUT and GET /api/v1/forge/trust, which the
+# engine reviews as `forge` in storage.storm.io (stormblock#381). Minted into
+# tier-0 as stormcert-forge.token.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormcert-forge
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:forge-trust
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["storage.storm.io"]
+    resources: ["forge"]
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:forge-trust
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:forge-trust
+subjects:
+  - { kind: ServiceAccount, name: stormcert-forge, namespace: kube-system }

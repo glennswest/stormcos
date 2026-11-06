@@ -6039,6 +6039,18 @@ interval = "5s"
 # The apiserver loads crl/root.crl (#481), so a revocation (stormcluster's
 # split, POST /api/v1/revocations) is really enforced: answer 201, not 501.
 apiserver-enforces = true
+
+[forge]
+# Every SNO is a forge (stormblock#287), #490, stormcert#78/#81: it mints the
+# forge CA, approves and signs storm.io/forge-node and forge-client CSRs, and
+# gives its engine the CA and a bootstrap token, which the engine hands to every
+# node booting from it. The engine is plain on loopback while tls_mode is
+# optional (#374); `required` moves this to https + engine-ca-file. The bearer is
+# kube-system/stormcert-forge (84-forge-signer.yaml), read on every call. The
+# node name is the host name: the process sets HOSTNAME to it.
+signer = "forge"
+engine-url = "http://127.0.0.1:9090"
+engine-token-file = "/data/stormcert/stormcert-forge.token"
 CONF
         cat > "$stage/etc/stormd/config.toml" << 'CONF'
 [general]
@@ -6164,6 +6176,19 @@ depends_on = ["stormcert-sa"]
 # stormfn's token (#636, 98-stormfn.yaml): kube-system/stormfn, the functions
 # controller's (stormfn.toml token_file). `ignore`, like stormrdp: a function
 # platform nobody uses yet is no reason to hold the apiserver back.
+[[process]]
+# The forge server's bearer for its engine (#490, 84-forge-signer.yaml).
+name = "stormcert-sa-stormcert-forge"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormcert-forge",
+  "--out", "/data/stormcert/stormcert-forge.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 [[process]]
 name = "stormcert-sa-stormfn"
 command = "/usr/bin/stormcert-agent"
@@ -6854,7 +6879,9 @@ command = "/usr/bin/stormcert"
 # as its client CA. The controller-manager leaves those three alone
 # (--csr-external-signer-names, rustkube#199). Its [kubernetes] identity is
 # the stormcert-signer pair minted below, which it reads once at start, so it
-# waits for that mint.
+# waits for that mint. HOSTNAME: stormcert's identity and [forge]'s own node
+# name default to it (#490), and a container's environment needn't carry it.
+env = { HOSTNAME = "${NODE_NAME}" }
 args = [
   "--config", "/etc/stormcert-server.toml",
   "--tier", "cluster",

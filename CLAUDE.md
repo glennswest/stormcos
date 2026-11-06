@@ -252,6 +252,7 @@ fastetcd's corrupted DB from the first test is kept at
   forge's stormcert does) = stormcert#81 (open, no priority; noted). After it, one change here: stormcert server config file
   ([kubernetes] SA token + [forge]), RBAC (forge-node-signer binding, storage.storm.io forge update, bootstrap Secrets), engine
   loopback, no [attestation] until #374, stage check, ENROLLMENT/SECURITY. --after stormcert#81 (token).
+  **11-06:** stormcert#81 done. Doing: [forge] + HOSTNAME env + 84-forge-signer.yaml + stormcert-forge token + stage checks, VM ONLY=rustkube-apiserver. Found: the ca handed to nodes (forge signer) is not what signs forge's apiserver (node CA), so forge-enroll sends nothing; filing on stormcert.
 
 ### 2026-10-28 — #486 (P0): node enrolment client (stormcert-agent forge-enroll)
 
