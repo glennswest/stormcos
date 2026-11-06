@@ -568,6 +568,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   repairing), second start 210 s (repair 177 s). Fix = fastetcd v1.37.0 (cc5874a, quick-repair commits + /livez while starting),
   no golden yet (newest at 889dae2, before it). etcd.yaml probes fit v1.37 (no change). Next: fastetcd golden (wave), release,
   server1 re-run; --after-release fastetcd>=cc5874a (token). Then #664 (stormcos-cilium#39), rkn#293.
+  **11-06:** server1's half met (reboot → apiserver 177.7 s on 12.58, 217.8 s on 12.61; not-ready list = #668's flowsdn). Dell warm claim still sandbox 6.7 s on 12.58: Cilium's endpoint-create limiter, fix = stormcos-cilium#38 (option A, not made; P0 asked of the master). #626 --after it. Then copy the render, VM ONLY=rustkube-apiserver; close on a Dell reboot with warm claim sandbox ~0.1-0.3 s.
 
 ### 2026-10-19 — #619 (P0): 12.36 snapshot-controller CreateContainerError (mine, #357)
 
