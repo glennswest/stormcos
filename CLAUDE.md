@@ -106,7 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
-### 2026-11-06 — #371 (P2): stormd APIs over TLS — waits on stormd#71
+### 2026-11-06 — #371 (P2): stormd APIs over TLS — stormd#71 done (golden-stormd-6aadb18d2e29); switch built, off
+
+- Doing: mounts + STORMD_API_TLS switch (off) + stormd-tls.sh/stormd-units.py; VM stage with it on and off. No blind window: console needs [node_tls] in the registry (master) then a console golden G. Flip = default 1 + @@SHIPS_WITH rustkube-apiserver/-node
+  stormconsole@>=G + ironprom's stormd job https + check-metrics + SECURITY rows, one commit; master flips build.stormd_api_tls in that release. (The rest of this entry is from before stormd#71.)
 
 - Readers are ready (stormconsole#130/#49 [node_tls], stormd#59, stormcentral#670 behind build.stormd_api_tls), but stormd exit(1)s at start on a missing pair (main.rs:164) and the pair is minted under stormcert's
   stormd (:9082): first boot would deadlock, every other stormd would restart-loop. Filed stormd#71 (missing = not yet, never plain); #371 --after it. Nothing switched.

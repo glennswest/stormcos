@@ -3139,6 +3139,9 @@ spec    cadvisor
   share     pid
   mount     cadvdata /var/lib/cadvisor
   mount     cadvlogs /var/log/stormd
+  # stormd's [api] pair and client CAs (#371).
+  mount     stormcertdata /data/stormcert ro
+  mount     sbrun /run/stormblock ro
   mount     hostcg /sys/fs/cgroup ro
   logs      combined
   argv      /stormd
@@ -3229,6 +3232,8 @@ spec    stormlb
   # The node CA, read-only (#352): routes with storm.io/backend-protocol:
   # https (stormdrive's) are verified against it (`backend_ca_file`).
   mount     stormcertdata /data/stormcert ro
+  # stormd's [api] pair and client CAs (#371).
+  mount     sbrun /run/stormblock ro
   logs      combined
   argv      /stormd
 UNIT
@@ -3317,6 +3322,8 @@ spec    stormvm
   # here. Two processes, one directory: that is the whole coupling, and it is
   # why this can restart on its own.
   mount     hostrun /run
+  # stormd's [api] pair and client CAs (#371).
+  mount     stormcertdata /data/stormcert ro
   # The engine's token (#104), through the host's /run: stormvm resolves VM
   # disks through the engine.
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
@@ -3363,6 +3370,8 @@ spec    stormimds
   mount     storlogs /var/log/stormd
   # Its kubelet token (#330) and the CA, from tier-0, read-only.
   mount     stormcertdata /data/stormcert ro
+  # stormd's [api] pair and client CAs (#371).
+  mount     sbrun /run/stormblock ro
   logs      combined
   argv      /stormd
 UNIT
@@ -3578,6 +3587,8 @@ spec    stormoptions
   mount     soptlogs /var/log/stormd
   # The node CA and its own token (kube-system/stormoptions, 98-stormoptions.yaml).
   mount     stormcertdata /data/stormcert ro
+  # stormd's [api] pair and client CAs (#371).
+  mount     sbrun /run/stormblock ro
   # The running release's manifest: an operator golden with a new digest is
   # rolled one option at a time (#138).
   mount     soptrel /etc/stormcos/release ro
@@ -3606,6 +3617,9 @@ spec    minismbd
   share     uts
   mount     msmbdata /var/lib/minismbd
   mount     msmblogs /var/log/stormd
+  # stormd's [api] pair and client CAs (#371).
+  mount     stormcertdata /data/stormcert ro
+  mount     sbrun /run/stormblock ro
   logs      combined
   argv      /stormd
 UNIT
@@ -4645,6 +4659,30 @@ stormd_applets() {
         echo "   $STORMD_STATIC --list-commands failed: cannot tell which applets to link" >&2; return 1; }
     [ -n "$list" ] || { echo "   $STORMD_STATIC lists no applets" >&2; return 1; }
     printf '%s\n' "$list"
+}
+
+# TLS and client certificates on a stormd's process API (#371, stormd#32, #59).
+# The pair is the node's one stormd pair, minted by stormcert-serving-stormd
+# under stormcert's own stormd, so it is absent when these start on a first
+# boot: stormd >= 64c7080 (stormd#71) starts anyway, fails handshakes until the
+# pair loads, and never answers in the clear. A forge CA that isn't there is
+# skipped and taken up when it appears (stormd#59).
+#
+# Off until the console reads over TLS: a stormd on TLS is invisible to a console
+# without [node_tls] (the registry's, then a console golden), and #200's rule is
+# no blind window. Turned on with that golden named in @@SHIPS_WITH; service
+# goldens follow stormcentral's [build] stormd_api_tls (stormcentral#670), the
+# same paths. fastetcd, the controller-manager and the scheduler have no stormd
+# on a node since #559, so nothing to set in theirs.
+STORMD_API_TLS="${STORMD_API_TLS:-0}"
+stormd_api_tls() { # <config.toml>
+    [ "$STORMD_API_TLS" = 1 ] || return 0
+    sed -i '/^\[api\]/,/^bind = /{/^bind = /a\
+tls_cert_file = "/data/stormcert/stormd.crt"\
+tls_key_file = "/data/stormcert/stormd.key"\
+client_ca_file = ["/data/stormcert/ca.crt", "/run/stormblock/forge/ca.crt"]
+}' "$1"
+    grep -q '^tls_cert_file = "/data/stormcert/stormd.crt"$' "$1" || { echo "stormd_api_tls: no [api] bind in $1" >&2; return 1; }
 }
 
 # Move one of a process's flags into `env_default` (#282), so stormcluster's
@@ -7248,6 +7286,7 @@ STRICT
         # writers) runs as boot.d's `stormcert` unit from stormcert.toml, the
         # same config less the apiserver. config.toml stays whole for a
         # stormpump from before the switch.
+        stormd_api_tls "$stage/etc/stormd/config.toml" || exit 1
         python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-static-pod.py" "$stage" apiserver "$(cd "$(dirname "$0")" && pwd)/static-pods/kube-apiserver.yaml" || exit 1
         python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-stormcert-config.py" "$stage" || exit 1
 
@@ -7950,6 +7989,7 @@ CONF
         # points at the cluster's endpoint, which stormcluster writes into
         # env.d/rustkube-node (#282, stormcluster#21).
         env_default_flag "$stage/etc/stormd/config.toml" kubelet --apiserver APISERVER_URL || exit 1
+        stormd_api_tls "$stage/etc/stormd/config.toml" || exit 1
         golden_stormd rustkube-node 64M "$stage" "rustkube-node@$(src_commit rustkube-node)"
     else
         echo "   MISSING: kubelet or kube-proxy in $NB"

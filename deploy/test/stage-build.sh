@@ -228,6 +228,7 @@ case " $ONLY " in *" stormpump "*)
             || fail "stormpump: $spn is not the task placing $pal's $pod static pod (#559)"
     done
     grep -qx '  argv      /stormd --config /etc/stormd/stormcert.toml' <<< "$kube" || fail "stormpump: stormcert does not run stormcert.toml (#559)"
+    python3 -I deploy/test/stormd-units.py "$OUT/stormpump/etc/stormpump/boot.d" || fail "stormpump: a stormd unit can't see its [api] files (#371)"
     sh -n "$OUT/stormpump/usr/libexec/stormcos/static-pod" || fail "stormpump: static-pod does not parse (#559)"
     ! grep -q 'staticpods\|/etc/kubernetes/manifests' <<< "$kube" || fail "stormpump: the kubelet still binds a manifest dir (#559)"
     [ ! -e "$OUT/stormpump/etc/kubernetes/manifests" ] || fail "stormpump: /etc/kubernetes/manifests is still in the golden (#559)"
@@ -1637,6 +1638,13 @@ for n in ("fastetcd-readyz", "apiserver-namespace-default", "controller-manager-
     assert n in rep and "restart_after_stalled_secs" not in rep[n], f"{n}: not reported, or acted on"
 print(f"   stormcert.toml: {len(sn)} processes, no apiserver, renew after every mint; 4 control-plane APIs reported, never restarted")
 PY
+    # #371: with TLS on (STORMD_API_TLS=1), a first boot through the golden's own
+    # stormd and mints; off, the golden's stormd names no pair.
+    if [ "${STORMD_API_TLS:-0}" = 1 ]; then
+        deploy/test/stormd-tls.sh "$OUT/rustkube-apiserver" "$OUT/rustkube-apiserver/etc/stormd/stormcert.toml" || fail "rustkube-apiserver: stormd TLS (#371)"
+    else
+        ! grep -q '^tls_cert_file' "$OUT/rustkube-apiserver/etc/stormd/stormcert.toml" || fail "rustkube-apiserver: stormd TLS is on with the switch off (#371)"
+    fi
     # #327: the four pairs become kube-system Secrets, cilium only, as cilium-certs;
     # no shell (the golden has none, #579); --only-if-exists exits 0 off cilium.
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | python3 -c '
@@ -1805,6 +1813,16 @@ done
 # (an older one ignores the key and fastetcd would start an empty cluster).
 # Either the flag is in args, or it is in env_default and the golden's stormd
 # knows env_default. Never neither.
+# #371: the kubelet's stormd names the same pair and CAs (stormd-tls.sh ran them).
+if [ "${STORMD_API_TLS:-0}" = 1 ] && [ -f "$OUT/rustkube-node/etc/stormd/config.toml" ]; then
+    python3 -I - "$OUT/rustkube-node/etc/stormd/config.toml" << 'PY' || fail "rustkube-node: [api] TLS (#371)"
+import sys, tomllib
+a = tomllib.load(open(sys.argv[1], "rb"))["api"]
+assert a["bind"] == "0.0.0.0:9085" and a["tls_cert_file"] == "/data/stormcert/stormd.crt" and a["tls_key_file"] == "/data/stormcert/stormd.key" \
+    and a["client_ca_file"] == ["/data/stormcert/ca.crt", "/run/stormblock/forge/ca.crt"], a
+print("   rustkube-node: [api] TLS, the node's pair, node + forge CA")
+PY
+fi
 for pair in "fastetcd fastetcd --data-dir FASTETCD_DATA_DIR" "rustkube-node kubelet --apiserver APISERVER_URL"; do
     set -- $pair
     case " $ONLY " in *" $1 "*)

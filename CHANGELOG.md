@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **feat:** #371 every stormd unit binds tier-0 at /data/stormcert and /run/stormblock (cadvisor, stormlb, stormvm, stormimds, stormoptions, minismbd were missing one or both), checked by `deploy/test/stormd-units.py`. `STORMD_API_TLS` (off) puts the node pair and client CAs in stormcert's and the kubelet's `[api]`; `deploy/test/stormd-tls.sh` runs a first boot through the golden's own stormd and mints.
 - **docs:** #371 status: stormd exits at start on a missing TLS pair, and stormcert's stormd mints that pair, so TLS can't be turned on until stormd#71. SECURITY.md's stormd row names the two ports that still exist (9082, 9085).
 
 ### 2026-11-05
