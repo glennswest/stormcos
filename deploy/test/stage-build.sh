@@ -1584,6 +1584,15 @@ PY
         grep -q "$want" <<< "$vsan" || fail "vmimages.crt has no $want (#320)"
     done
     [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/89-vmimages-console.yaml" ] || fail "no 89-vmimages-console.yaml (#320)"
+    # What the console presents to :9099 (stormconsole#55): the real minted pair
+    # is a client certificate of the node CA whose CN is the user the manifest
+    # grants. vmimages takes the CN as the user and each O as a group.
+    openssl verify -CAfile "$T/ca.crt" "$T/stormconsole-client.crt" > /dev/null || fail "stormconsole-client.crt does not verify against the node CA (#320)"
+    openssl x509 -in "$T/stormconsole-client.crt" -noout -purpose | grep -q '^SSL client : Yes' || fail "stormconsole-client.crt is not a client certificate (#320)"
+    csubj=$(openssl x509 -in "$T/stormconsole-client.crt" -noout -subject -nameopt RFC2253)
+    [ "$csubj" = "subject=CN=stormconsole" ] || fail "stormconsole-client.crt: $csubj, want CN stormconsole and no organisation (#320)"
+    grep -q 'kind: User, name: stormconsole }' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/89-vmimages-console.yaml" \
+        || fail "89-vmimages-console.yaml does not grant User stormconsole (#320)"
     # stormdrive's serving pair and the scraper's client pair (#352).
     openssl verify -CAfile "$T/ca.crt" "$T/stormdrive.crt" > /dev/null || fail "stormdrive.crt does not verify against the node CA (#352)"
     openssl x509 -in "$T/stormdrive.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "stormdrive.crt is not a server certificate (#352)"

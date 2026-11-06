@@ -110,11 +110,14 @@ Changes since the 11.50 table below:
   the node's name and address and loopback). Every call but health is
   authenticated (a bearer by TokenReview, or a node-CA client certificate
   whose CN is the user) and then authorised by SubjectAccessReview on
-  `storm.io` `cloudimages`/`cloudimageplacements`. The console is to present
-  `stormconsole-client`, granted those kinds by `89-vmimages-console.yaml`
-  (stormconsole#55). Until it does, vmimages' config keeps
-  `allowAnonymous = true`, so plain and credential-less callers are still
-  served.
+  `storm.io` `cloudimages`/`cloudimageplacements`. The console presents
+  `stormconsole-client`, granted those kinds by `89-vmimages-console.yaml`, so
+  there is no shared token; it does so once its registry config has
+  `[vmimages] ca_file/cert_file/key_file` (console >= d04adc0, stormconsole#55;
+  an older console refuses those keys at start). Until a release carries that
+  console, vmimages' config keeps `allowAnonymous = true`, so plain and
+  credential-less callers are still served; dropping it is
+  vmcloud-image-operator#16.
 - **80, the stormlb router** (#363): the router's certificate
   (`router`: `*.storm1.g8.lo`, the node's name and address) is minted into
   tier-0, but the router serves it only once its config turns `[router.tls]`
@@ -159,7 +162,7 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 | 9106 | stormoptions | **no** | `/healthz`, `/metrics`, `/api/v1/options` (read-only) | stormconsole, people | #371 (its stormd), stormcos-options |
 | 9094 | stormconsole | **no** | the whole console, including its actions (pod delete) | people | TLS: stormconsole#48; login: stormconsole#15; its per-node admin token (`console-admin.token`) is minted, the config line waits on #200 |
 | 9096 | cadvisor | **no** | `/metrics` | scrapers | #143 (cadvisor#4 done) |
-| 9099 | vmimages | **no** on 11.50; TLS since #320 (above) | its API | the kubelet, people | #320, stormconsole#55 |
+| 9099 | vmimages | TLS, with plain HTTP for health only and, until `allowAnonymous` goes, the API too (above) | its API | stormconsole, its test container, people | #320 (registry line), vmcloud-image-operator#16 |
 | 80 | stormlb router | **no** | routed hosts | anyone (ingress) | #363, stormlb#21 |
 | 9962 | Cilium agent metrics | loopback only since #482 (stormcos-cilium#10) | `/metrics` | the node's scraper | — |
 | 9963, 9965 | Cilium operator, Hubble metrics | **mutual TLS** since #482; pairs minted in tier-0 (#327), the Secrets wait on stormcert#89, so the listeners wait | `/metrics` | ironprom with its node-CA client pair | #327 |

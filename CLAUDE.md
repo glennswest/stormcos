@@ -106,6 +106,11 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-06 — #320 (P2): vmimages :9099 TLS — the console's registry line is left
+
+- Mint + grant shipped since b2bcb83ab712; no shared token (console presents stormconsole-client). stormconsole#55 done (d04adc0, keys [vmimages] ca_file/cert_file/key_file; an older console exits 78 on them). Callers of :9099 read: only the console, the test container (SA), health.
+  Doing: stage check of the real client pair, SECURITY rows; VM ONLY=rustkube-apiserver. Then the registry line + console golden = master's (note, same golden as #371's [node_tls]). Then vmcloud-image-operator#16 drops allowAnonymous in or after that release and runs check-security on 9099.
+
 ### 2026-11-06 — #371 (P2): stormd APIs over TLS — stormd#71 done (golden-stormd-6aadb18d2e29); switch built, off
 
 - **11-06:** VM PASS 51d9465 with STORMD_API_TLS=1 (stormpump + apiserver + rustkube-node stages, stormd-tls.sh first boot, user-words); stormpump stage requested for the mounts; registry line sent to the master, #371 waiting on it.
