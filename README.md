@@ -137,6 +137,7 @@ follow stormcentral's test standard (the stormcos system suites are
 | | |
 |---|---|
 | [BOOT.md](docs/BOOT.md), [BOOT-TIMING.md](docs/BOOT-TIMING.md) | the boot chain as built, and its timing |
+| [SPEED.md](docs/SPEED.md) | where boot, install, container and VM start time goes per machine type, ranked fixes, targets (#804) |
 | [TESTBED.md](docs/TESTBED.md) | test machines: how a session gets one, the flowsdn pair, who owns what |
 | [presentation.md](docs/presentation.md) | the platform in slides (Marp): boot, node, storage, control plane, security, day 2, build and release |
 | [OPTIONS.md](docs/OPTIONS.md) | optional servers: stormoptions, the contract each optional service follows, what is left |

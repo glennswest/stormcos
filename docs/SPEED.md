@@ -25,7 +25,7 @@ server7; ST2000DM008, drive-managed SMR).
   totals are right; a phase near the lag can be off by that much. Logging itself
   is not the throttle: stormpump's console writes are non-blocking and drop
   (`logsvc.rs`). The timelines below use the times inside the logs instead.
-  stormcentral#1081 and the issue filed for this below.
+  stormcentral#1081, stormcentral#1231.
 - **`reboot_to_all_pods_running` is too low on hardware** (stormcentral#1182): it
   can read the status from before the reboot. forge1 12.58.4 says 187.7 s; coredns
   really started 252 s after power. So the reboot tables stop at node Ready.
@@ -176,29 +176,29 @@ is cilium's alone.
 ## The fixes, biggest saving first
 
 Savings are per occurrence and estimated from the measured cost; the fix is what
-proves them. The owner's order of the work is the master's. The issue filed for
-each is linked; those already open have this analysis's numbers and target added.
+proves them. Each fix's issue is linked; those already open have this analysis's
+numbers and target on them.
 
 | # | fix | phase | measured | cause | expected saving | owner |
 |---:|---|---|---|---|---|---|
 | 1 | Reboot through kexec | firmware + stormbootx, reboots | 60 s POST + 12-37 s on hardware | a reboot takes the whole firmware path to reach the kernel it already has | **70-95 s per hardware reboot**; cold boots unchanged | stormpump#186, needs stormblock#506 |
-| 2 | Keep Cilium's compiled datapath across reboots | CNI, reboot | to the last template: R230, R6415 31-32 s, X9 63-120 s, pve 5 s | templates are in `/var/run/cilium/state/templates`, a host path that does not outlive the boot, so every boot recompiles with clang off the disk | **15-100 s to all pods, reboots on hardware** (needs the cache to reuse them across boots; to be shown) | STORMCILIUM_TEMPLATES |
-| 3 | Validate after flow-over in disk order, or against per-extent hashes | install | 45-96 s of a hardware install at 30-65 MB/s; 7 s on pve | reads go extent by extent on a disk that typically does 150+ MB/s in order, and read forge's copy a second time | **30-70 s per hardware install** | STORMBLOCK_VALIDATE, stormblock#444 |
-| 4 | Start the engine first, the control plane next, the rest after the apiserver | stormpump to apiserver | R6415 47 s, X9 44-87 s, pve 9 s | 34 units start within 1.2 s; most are not needed for Ready and compete for an HDD at ~120 ms per major fault, and I/O stalls in the handover | **15-40 s per hardware boot** | STORMPUMP_TIER, stormpump#109, stormblock#484, STORMCOS_TIER |
+| 2 | Keep Cilium's compiled datapath across reboots | CNI, reboot | to the last template: R230, R6415 31-32 s, X9 63-120 s, pve 5 s | templates are in `/var/run/cilium/state/templates`, a host path that does not outlive the boot, so every boot recompiles with clang off the disk | **15-100 s to all pods, reboots on hardware** (needs the cache to reuse them across boots; to be shown) | stormcos-cilium#46 |
+| 3 | Validate after flow-over in disk order, or against per-extent hashes | install | 45-96 s of a hardware install at 30-65 MB/s; 7 s on pve | reads go extent by extent on a disk that typically does 150+ MB/s in order, and read forge's copy a second time | **30-70 s per hardware install** | stormblock#544, stormblock#444 |
+| 4 | Start the engine first, the control plane next, the rest after the apiserver | stormpump to apiserver | R6415 47 s, X9 44-87 s, pve 9 s | 34 units start within 1.2 s; most are not needed for Ready and compete for an HDD at ~120 ms per major fault, and I/O stalls in the handover | **15-40 s per hardware boot** | stormpump#212, stormpump#109, stormblock#484, #810 |
 | 5 | Lay and copy for spinning disks | install | flow-over 14-21 MB/s overall, 42-75 MB/s while moving; first root ready 52-98 s | moves are small and out of order, and drive-managed SMR collapses under them | **up to 100 s per X9 install**, 30-50 s on the Dells | stormblock#490 |
 | 6 | Create endpoints without Cilium's limiter | warm claim, CNI | R230 6.7 s, R6415 5 s, pve 0.6-1.4 s of each new claim pod | Cilium's endpoint-create limiter (#626) | **5-7 s per claim pod on hardware**, 0.5-1 s on pve; flowsdn has no limiter | stormcos-cilium#38, rustkube-node#310 |
 | 7 | Container start on the X9s | containers step | 3.6-5.9 s (R230 0.38 s, pve 0.08 s) | runtime and engine answers in seconds on SMR: clones, `VolumeRegister`, `Query` | **3-5 s per container, X9** | rustkube-node#311, stormpump#199, stormblock#521 |
-| 8 | Break down and shorten the guest's own boot | VM guest-up | pve 10-11 s, Dells 22-37 s, X9 76-156 s | not known yet: a VM is Running in 0.1-0.4 s on pve, the rest is inside the guest and no step is recorded | **3-6 s on pve, 10-20 s on a Dell, if a direct kernel boot or a smaller image proves out** | STORMVM_GUEST, rustkube-node#281, rustkube-node#190 |
-| 9 | Parallel initramfs on hardware | initramfs | drivers 7.5-11.5 s, network 7-11 s, clock 5-8.4 s (X9), 4.7 s before the forge question | steps run one after another, and the clock and forge waits are in line | **8-15 s per hardware boot** | STORMBLOCK_INITRAMFS |
+| 8 | Break down and shorten the guest's own boot | VM guest-up | pve 10-11 s, Dells 22-37 s, X9 76-156 s | not known yet: a VM is Running in 0.1-0.4 s on pve, the rest is inside the guest and no step is recorded | **3-6 s on pve, 10-20 s on a Dell, if a direct kernel boot or a smaller image proves out** | stormvm#111, rustkube-node#281, rustkube-node#190 |
+| 9 | Parallel initramfs on hardware | initramfs | drivers 7.5-11.5 s, network 7-11 s, clock 5-8.4 s (X9), 4.7 s before the forge question | steps run one after another, and the clock and forge waits are in line | **8-15 s per hardware boot** | stormblock#545 |
 | 10 | Handover stand-down | apiserver | 5.1 s on every boot since v23.16.0 (0.15 s before) | stormblock#538 | **5 s on every machine, every boot**; a fifth of a pve reboot | stormblock#538 |
-| 11 | No 5 s pause on a `local` intent | stormbootx, reboots | 5.0-5.4 s | `press c for the network console, or wait 5s` is shown for the ordinary case as for a failure | **5 s on every machine, every reboot** | STORMBOOTX_PAUSE |
+| 11 | No 5 s pause on a `local` intent | stormbootx, reboots | 5.0-5.4 s | `press c for the network console, or wait 5s` is shown for the ordinary case as for a failure | **5 s on every machine, every reboot** | stormbootx#189 |
 | 12 | stormbootx on hardware | stormbootx | R6415 18-37 s, X9 12-27 s, R230 11-12 s, pve 1 s; drivers 7-26 s, `lease+engine` 10.2 s on some X9 boots, 5 s asking a port with no link | binding every platform driver and asking every port; not broken down yet | **5-20 s per hardware network boot** | stormbootx#168, stormbootx#99 |
 | 13 | Kernel to the console quietly, and deferred page init | kernel | 5.2 s serial of 5.7-7.2 s on X9; memmap 0.5-1.7 s | 8250 is synchronous (#660), struct pages (#661) | **5 s + 0.5-1.7 s per hardware boot** | #660, #661 |
 | 14 | Pallet listing | stormuefi | 3-3.5 s | stormuefi#25 | **2-3 s per boot** | stormuefi#25 |
-| 15 | flowsdn's ordinary ADD | sandbox | 130 ms warm (cilium 76 ms), 90-264 ms in a burst | not known yet; no step timing in the ADD | **100 ms per pod**; half of a warm container start | FLOWSDN_ADD |
-| 16 | flowsdn on the record | CNI, boot | no hardware sample; the agent's log has no timestamps; `identities-watch` backs off to 16 s on a 404 during start | | the data the flavour choice needs | FLOWSDN_START, flowsdn#321 |
-| 17 | VM's control-socket wait | VM start | 103-331 ms, new in 12.61; `report` 8 → 74-139 ms | the wait for the hypervisor's socket (rustkube-node #303) sits at a flat ~102 ms, which looks like a poll interval | **100-200 ms per VM**, VM Running back to about 130 ms on pve | RKN_CONTROL |
-| 18 | Kept pods keep their old specs | CNI, keep-data install | 6 init containers and 31-51 s `wait` on the R6415 on 12.61 (about 1 s on a fresh install) | the pod `cilium-7b046` survives installs, from before #664 | **30-50 s, keep-data nodes** | STORMCOS_KEPT |
+| 15 | flowsdn's ordinary ADD | sandbox | 130 ms warm (cilium 76 ms), 90-264 ms in a burst | not known yet; no step timing in the ADD | **100 ms per pod**; half of a warm container start | flowsdn#396 |
+| 16 | flowsdn on the record | CNI, boot | no hardware sample; the agent's log has no timestamps; `identities-watch` backs off to 16 s on a 404 during start | | the data the flavour choice needs | flowsdn#397, flowsdn#321 |
+| 17 | VM's control-socket wait | VM start | 103-331 ms, new in 12.61; `report` 8 → 74-139 ms | the wait for the hypervisor's socket (rustkube-node #303) sits at a flat ~102 ms, which looks like a poll interval | **100-200 ms per VM**, VM Running back to about 130 ms on pve | rustkube-node#325 |
+| 18 | Kept pods keep their old specs | CNI, keep-data install | 6 init containers and 31-51 s `wait` on the R6415 on 12.61 (about 1 s on a fresh install) | the pod `cilium-7b046` survives installs, from before #664 | **30-50 s, keep-data nodes** | #811 |
 
 Earlier findings folded in: **#626** is fix 6. **#596** closed (12.58 back at
 12.27's numbers); its +5 s on 12.61 is fix 10. **stormpump#186** is fix 1.
@@ -211,7 +211,7 @@ The X9s' SMR drive is the limit behind fixes 5 and 7, and against it a new SATA
 SSD or a CMR disk would do more than any of them. That is a hardware decision, not
 in this list.
 
-Measuring gaps, also filed: phase stamps on hardware (STORMCENTRAL_STAMP),
+Measuring gaps, also filed: phase stamps on hardware (stormcentral#1231),
 stormcentral#1182, #1183, #1081.
 
 ## Targets

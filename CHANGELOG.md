@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **docs:** #804: docs/SPEED.md, where boot, install, container and VM start time goes per machine type on 12.58-12.61, 18 ranked fixes with their issues, targets per machine type; tools/speed/tables.py makes its tables from stormcentral's metrics.
 - **feat:** #803 the units for in-place updates (stormupdate#38): the release bound `rshared`, `/etc/stormblock` read-only, readers `rslave` (stormcluster, stormoptions, the kubelet's `/pallets` and `/hostroot`, stormcert's `/pallets`), `runs-from=` on the rootless tasks, a static-pod task waits 5 s after removing its manifest, stormupdate's CRD re-copied. Stage checks.
 - **feat:** #802 admin login, stormcos's part: `docs/ADMIN-LOGIN.md` (the contract), `89-storm-users.yaml` (`storm-users/admin` → `cluster-admin`), the console's optional read-only bind of the install's directory, stage checks. Nothing signs in yet.
 - **docs:** #568 closed: the `KernelImageAvailable` condition is on a live 12.61-flowsdn Node, no 403.

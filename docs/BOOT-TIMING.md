@@ -1,5 +1,7 @@
 # Ten seconds, and where they go
 
+This page is the rules and the bare VM's first 10 s. The whole node on every machine type, with ranked fixes and targets, is [SPEED.md](SPEED.md) (#804).
+
 Measured on VM 199 (2 vCPU, 4 GB, virtio-scsi on NVMe-backed LVM-thin), power
 to the storage engine answering `/serve/v1/ready`. Reproducible to ±0.1 s
 across runs.
