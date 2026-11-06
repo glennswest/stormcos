@@ -2232,7 +2232,8 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/static-pod.sh" "$MNT/usr/lib
 # a passt golden, whose /p/passt this golden's mount list requires (#565),
 # and a stormbootx-stick one (/p/stormbootx-stick, #589), and the
 # snapshot-controller image its mount list carries (#357).
-echo "@@SHIPS_WITH stormpump snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196"
+# rustkube-node: clones what /etc/stormblock/carried lists with nothing mounted (cfb9471, #826).
+echo "@@SHIPS_WITH stormpump rustkube-node@>=golden-rustkube-node-53fe7e4a535e snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196"
 # The node keeps its stormbootx boot stick current (#589, owner 2026-10-14):
 # a host task from the stormbootx-stick image member, once the network is up
 # and then daily. deploy/node/stormbootx-stick.sh says what it does and why;
