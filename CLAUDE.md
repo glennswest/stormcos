@@ -683,6 +683,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   user-words). Left: registry line + stormupdate golden (master), stormcentral#1072; #604 --after it (token).
   **10-22:** pvetest1 11:48Z install: 'stormpump: install-config: wrote stormupdate/update-token' (delivery works, #1072 still open).
   Left: registry line + golden (master), #1072, a testhost update past 'update requested'. Status on #604.
+  **11-06:** token delivered on every 11-05/11-06 pve install; registry lines set; accepted on the 10-28 run (no 401/501). Nothing left here. Closes on the first passing `testhost update` = stormupdate#19, which needs N+1 (#774); #604 --after stormupdate#19.
 ### 2026-10-17 — #603 (P0): publish gate "commit … is not a full git sha" on 4 pinned images
 
 - Not ours: the value is the image digest. stormcentral's pinned import records source `pin:digest`; `pin` is no source kind in the
