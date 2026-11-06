@@ -297,7 +297,7 @@ modules image is refused without `lib/modules/<kver>/modules.dep` (#246).
 2026-10-09). The node manifest's `[kernel] optional = ["gpu"]`
 (`/state/config/stormcos.toml`, stormcos-manifest) is the ask; sc, the console
 or stormcluster writes it, and `kernel-optional`, a task in the stormpump image,
-asks the engine for it (#571). A node whose PCI devices match a module in an image
+asks the engine for it (#571; the engine's `[kernel]` config names the enrolled client pair on system-data and forge's apiserver CA, all absent, and answered 409, until the node has enrolled). A node whose PCI devices match a module in an image
 it does not take offers it as a Node condition, as stormdrive offers a blank
 drive. Pulling the image from the forge into the node's slab is stormblock's,
 mounting it at runtime and on later boots (following the kernel on an A/B

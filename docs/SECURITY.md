@@ -174,6 +174,13 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 stormimds (8169) answers only on the link-local address VMs use, by design.
 The ironprom scraper (#64, `:9091`) is not on the node yet.
 
+**stormd's own APIs over TLS (#371) are built and off.** `STORMD_API_TLS=1`
+at build time puts the node pair and the client CAs (node CA, forge CA) into
+stormcert's and the kubelet's `[api]`. It stays off because stormd exits at
+start on a missing pair and the pair is minted under stormcert's stormd
+(stormd#71), and because the console needs `[node_tls]` in the registry first
+(the master's step). `deploy/test/stormd-tls.sh` runs a first boot with it on.
+
 ## What an attacker on the node's network gets today
 
 - **The datastore,** on a release older than #146: fastetcd on `:2379`,

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **docs:** refreshed from the code since 10-30: README status (12.62 tombstoned, no in-place update seen yet), mount propagation rules for in-place updates (#803) and the real-path rule (#814) in STATIC-PODS.md, `STORMD_API_TLS` (#371, off) in SECURITY.md, the engine's `[kernel]` config in goldens.md, CLAUDE.md status line.
 - **feat:** #571 `kernel-optional`, a boot task that asks the engine for the images the node manifest's `[kernel] optional` names, and the engine's `[kernel]` config (the enrolled pair on kept data, forge's apiserver CA). Tested against a stand-in engine with the image's busybox.
 - **docs:** #805 closed: the 12.58 line has no forge peer by its image versions; test images need 12.61 or later.
 - **fix:** #814 12.62 had no control plane: 8bec319 (#803) made `/pallets` `rslave` on stormcert and the kubelet, and `/pallets` is a symlink, so stormpump's propagation check refused both units at every start. Their volumes now name `/p`. `deploy/test/propagation-sources.py` fails the stage on a propagating mount from a link. The stage reads the units' text and could not catch this before.

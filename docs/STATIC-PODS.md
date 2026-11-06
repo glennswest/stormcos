@@ -116,6 +116,16 @@ prints `@@SHIPS_WITH fastetcd stormpump@>=golden-stormpump-b954ec5b4ade`.
 new clone over `/p/<c>`, and PID 1 restarts the task, which it finds by its start
 line's `runs-from=`. Stopping removes the manifest and stays 5 s, so the kubelet
 reads the directory with the pod gone and starts it again on the new image, even
-when the text is identical. Not yet seen on a node. Whether the
+when the text is identical. Not yet seen on a node.
+
+**Mount propagation for in-place updates** (#803, #814). The release mount
+(`/etc/stormcos/release`) is `rshared` in stormupdate's unit, and its readers
+(stormcluster, stormoptions, stormcert's and the kubelet's `/pallets`, the
+kubelet's `/hostroot`) are `rslave`, so a switch shows through without a
+restart. `/etc/stormblock` is read-only in stormupdate. **A propagating bind
+must name the real path** (`/p`, never the `/pallets` link): stormpump refuses
+the unit at every start otherwise, which left 12.62 with no control plane.
+`deploy/test/propagation-sources.py` fails the stage on one; note that the stage
+reads unit text and cannot see propagation itself, only a node can. Whether the
 three goldens other than the apiserver's still need stormd at all once no
 stormpump from before is carried.

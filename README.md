@@ -7,14 +7,16 @@ registry, run as a **container** with its own writable layer, and started by
 CRI-O, no package manager on the host, and no installer: a drive that boots a
 release has nothing left to install.
 
-> **Status, 2026-10-17.** Releases are built, composed and published by
-> [stormcentral](https://github.com/glennswest/stormcentral) (newest published 11.88, composed to 12.30; the control plane runs as kubelet static pods, #559). The test
-> machines are the Dell R230 `C2NR0Q2` (boots from its own disk since 11.33;
-> data survives a hard power cut), the pve VMs `pvetest1`/`pvetest2` (booting
-> since the FAT16 ESP, #188) and the blades (docs/TESTBED.md). No release has been installed over a running node as an
-> upgrade yet (stormcentral#225). The per-component plan is in
-> [CLAUDE.md](CLAUDE.md). What a node looked like before the pivot (Rocky 10,
-> CRI-O) is [history](docs/history/2026-08-readme.md).
+> **Status, 2026-11-06.** Releases are built, composed and published by
+> [stormcentral](https://github.com/glennswest/stormcentral) (composed to 12.62, which was tombstoned: #814;
+> 12.61 is the newest that installed). The control plane runs as kubelet static pods (#559).
+> Test machines: the Dell R230 `C2NR0Q2`, the pve VMs `pvetest1`/`pvetest2`,
+> the blades (docs/TESTBED.md). Fresh installs are verified; **no release has been
+> installed over a running node as an in-place update yet** (stormupdate#19, #774;
+> the units for it are in, #803). The per-component plan is in
+> [CLAUDE.md](CLAUDE.md); where time goes at boot is [docs/SPEED.md](docs/SPEED.md).
+> What a node looked like before the pivot (Rocky 10, CRI-O) is
+> [history](docs/history/2026-08-readme.md).
 
 ---
 
