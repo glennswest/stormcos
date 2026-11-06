@@ -294,6 +294,7 @@ fastetcd's corrupted DB from the first test is kept at
   stormbootx#172, stormnic-realtek#2, stormcentral#1119 (closed); stormuefi aarch64 filed once #1118 has the arch dimension.
   Done here: HW-RADXA-ORION-O6N.md "The port" (children table, scope). Open until the O6N boots an arm64 release. Board step = owner's lspci.
   **10-29:** #666 recipe done (e667e6b) → stormcentral#1153, stormblock#514 added; status on #665. Still waits on the children.
+  **11-06:** stormcentral#1118 on main, so filed stormuefi#69 (BOOTAA64.EFI). Owner's lspci = wait-owner --action on #665; on Done: #665 --after the open children. #671 P2.
 
 ### 2026-10-28 — #660 (P1): loglevel=3 on the release line — needs the master's A/B boots
 

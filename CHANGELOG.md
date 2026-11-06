@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **docs:** #665 arm64 port: pallet loader filed as stormuefi#69, table on the hardware page updated.
 - **docs:** #660 measured from hardware consoles: most of the kernel phase is serial output at 115200; `loglevel=3` waits on one blade boot.
 - **test:** #497 `engine-tls.sh` shows CN stormcentral past the admin gate on a destructive verb, and another forge CN refused.
 - **feat:** #486 `stormcert-forge-enroll` on every node: the node's forge client, long-running, kept state dir, idle while there is no forge; system-data bound optionally into the `stormcert` unit; stage check.

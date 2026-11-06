@@ -105,7 +105,7 @@ the umbrella. Each piece is its own issue, in the order a boot needs them:
 | Arch dimension | stormcentral#1118 | aarch64 goldens of every component (`aarch64-unknown-linux-musl`, cross-built on buildbox2 first), an arm64 build path, an arm64 release flavour from `release wave` |
 | Boot path | stormbootx#172 | stormbootx-arm64 from a USB stick or UEFI HTTP boot (no TFTP), our Realtek driver in the arm64 media |
 | UEFI NIC driver | stormnic-realtek#2 | build for `aarch64-unknown-uefi`; confirm the NIC chip |
-| Pallet loader | stormuefi (to file) | `BOOTAA64.EFI`; filed once stormcentral#1118 has the arch dimension |
+| Pallet loader | stormuefi#69 | `BOOTAA64.EFI` |
 | Test machine with no BMC | stormcentral#1119 (closed) | power and reboot through stormbootx's API, Wake-on-LAN, logs over the network (stormblock#477) |
 | Stick updater | stormcos#671 | arm64 nodes run `bin/stormbootx-stick-arm64` from the stormbootx-stick golden |
 | GPU and NPU | stormcos#669 | later, once the node runs |
