@@ -421,6 +421,7 @@ fastetcd's corrupted DB from the first test is kept at
   refreshed. Doing: 1024T run (expect-fail); then status on #93 (stays open: #512, full-drive RAM unmeasured, #307 close-able).
   1024T: engine SIGKILLed (OOM, in-memory drives on 16 GB) → needs BACKING=1 run; engine-death tail added 3b2d57a. Status on #93.
   Filed stormblock#513 (full-drive RAM re-measure). #93 stays open --after stormblock#512, #513 (token).
+  **11-06:** neither moved; #93 --after both (own token), priorities asked of the master. Then FS_DRIVE=1P pb-scale at the fixing stormblock, SCALE.md.
 
 ### 2026-10-29 — #678 (P0): kernel → 7.2.13-200.fc44: passt, qemu
 
