@@ -114,9 +114,9 @@ fastetcd's corrupted DB from the first test is kept at
 
 - API = cluster.storm.io CRs (stormcluster#12); #268, #278, #282, #659, #568 done here. stormcluster#21's worker join built, not on real nodes. #809 part 1 VM PASS 6d3c158, apiserver stage requested; #809 closed 11-06: no start line, fact = [cluster] role; forge off drops the NVMe target = stormblock#548 (blocks fabric on any member). #38 --after stormcentral#360. #809 part 2 (a start line for the storage role) needs: what serves. Then #38 closes on stormcentral#360's multi-node test (in an isolated session).
 
-### 2026-11-06 — #817 (P1): release ISO size (isolated session, checkout stormcos--isosize)
+### 2026-11-06 — #817 (P1): release ISO size (isolated session, checkout stormcos--isosize) — done
 
-- Doing: tools/isosize/measure.py reads every member of 12.58 + 12.61 from forge (engine `/volumes/{id}/legs` for mapped extents, `/content` by Range for bytes, both open on sealed volumes), so the numbers are measured, not estimated: chunk dedup as stormdist does it (today's whole-device recipe and #442's allocated ranges), zstd per chunk, finer chunks; debugfs + ELF sections for where the bytes are. Then a real `stormdist make` on a build VM, docs/ISO-SIZE.md, one issue per saving, close.
+- docs/ISO-SIZE.md, tools/isosize. Real full ISO of 12.58, both flavours: 3.22 GiB; zstd per chunk 0.96 GiB; trims to about 0.67 GiB (estimate). One-service z-stream 25.0 MiB, 9.7 MiB compressed. Blanks cost 0.1 MiB once compressed, so no new issue for them. Filed: stormdist#13 (zstd), #822 (one stormd), #823 (fedora), #824 (modules), #825 (cni-bin), stormcos-cilium#49, stormcentral#1239. `stormcentral request` is refused on this token: filed by gh, master asked for the other projects' priorities and proposals.
 
 ### 2026-11-06 — #354 (P3): Service for the cluster's stormstorage
 

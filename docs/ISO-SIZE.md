@@ -116,15 +116,15 @@ item 1 and the rows marked "none" are measured on the pool directly.
 
 | # | saving | raw MiB | zstd MiB | owner | issue |
 |---|---|---:|---:|---|---|
-| 1 | zstd per chunk, hash over the uncompressed bytes so dedup holds | 2040 | (the column itself) | stormdist | @ZSTD@ |
+| 1 | zstd per chunk, hash over the uncompressed bytes so dedup holds | 2040 | (the column itself) | stormdist | stormdist#13 |
 | 1a | the same at level 19, for published ISOs (measured whole-device) | | 123 more | stormdist | same |
-| 2 | one `stormd`, not 23 copies | 259 | 107 | stormcos + stormcentral's image builder | @STORMD@ |
-| 3 | trim `fedora`: service binaries 65/27.5, locale 46/12, python 44/11, docs 15/8, mstflint 45/8, rpmdb + dnf 19/6, hwdata 10/2 | 244 | 75 | stormcos | @FEDORA@ |
-| 4 | cilium image: `cilium-dbg` 94/25.5, `hubble` CLI 71/19; `clang` + `llc` 119/50 only if BPF is prebuilt, so not counted | 165 | 45 | stormcos-cilium | @CILIUM@ |
-| 5 | prune `modules`: `vmlinuz` 18/18, firmware for hardware we can't have 15/15, kheaders 5/5, System.map 12/2, iio + touchscreen + gadget + dsa + can 4/4 | 54 | 44 | stormcos | @MODULES@ |
-| 6 | strip `cni-bin` (static upstream Go plugins, debug info in) | 30 | 26 | stormcos | @CNIBIN@ |
-| 7 | strip our own Rust binaries (symbols only; costs panic backtraces their names) | 57 | 13 | each repo's `dist` profile, or the image builders | @STRIP@ |
-| 8 | `flowsdn`'s three real copies of libcrypto + libssl | 13 | 5 | stormcos | with @CNIBIN@ |
+| 2 | one `stormd`, not 23 copies | 259 | 107 | stormcos + stormcentral's image builder | stormcos#822 |
+| 3 | trim `fedora`: service binaries 65/27.5, locale 46/12, python 44/11, docs 15/8, mstflint 45/8, rpmdb + dnf 19/6, hwdata 10/2 | 244 | 75 | stormcos | stormcos#823 |
+| 4 | cilium image: `cilium-dbg` 94/25.5, `hubble` CLI 71/19; `clang` + `llc` 119/50 only if BPF is prebuilt, so not counted | 165 | 45 | stormcos-cilium | stormcos-cilium#49 |
+| 5 | prune `modules`: `vmlinuz` 18/18, firmware for hardware we can't have 15/15, kheaders 5/5, System.map 12/2, iio + touchscreen + gadget + dsa + can 4/4 | 54 | 44 | stormcos | stormcos#824 |
+| 6 | strip `cni-bin` (static upstream Go plugins, debug info in) | 30 | 26 | stormcos | stormcos#825 |
+| 7 | strip our own Rust binaries (symbols only; costs panic backtraces their names) | 57 | 13 | each repo's `dist` profile, or the image builders | stormcentral#1239 |
+| 8 | `flowsdn`'s three real copies of libcrypto + libssl | 13 | 5 | stormcos | with stormcos#825 |
 | — | no blanks | 316 | none (0.1) | stormcos#36 | no new issue |
 | — | allocation maps | 320 | none (+20) | stormblock#442 | no new issue |
 | — | finer chunks | | none | | not worth doing |
