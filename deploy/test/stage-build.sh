@@ -1816,10 +1816,11 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
                     '"kubernetes.io/kube-apiserver-client-kubelet" = "root"' '"kubernetes.io/kubelet-serving" = "root"'; do
             grep -q "$want" "$WORK/stormcert-server.toml" || fail "stormcert-server.toml lacks $want (#286)"
         done
-        # The server this config starts must come up with no apiserver: it writes
-        # the CRL the apiserver waits for (#481). [forge] does not, yet (#490).
-        ! grep -q '^\[forge\]' "$WORK/stormcert-server.toml" \
-            || fail "stormcert-server.toml has [forge] while stormcert exits with no apiserver: no first boot (#490)"
+        # [forge] (#490). The server below must come up on it with no apiserver: it
+        # writes the CRL the apiserver waits for (#481, stormcert#135), which the
+        # checks below read, or a first boot never comes up.
+        "$(dirname "$0")/forge-signer-check.py" --config "$WORK/stormcert-server.toml" "$T" \
+            || fail "stormcert-server.toml: [forge] is not its engine on loopback, its bearer and the apiserver's CA (#490)"
         grep -q 'env = { HOSTNAME = "${NODE_NAME}" }' <<< "$(golden_cat rustkube-apiserver ./etc/stormd/stormcert.toml)" \
             || fail "the stormcert process does not set HOSTNAME: [forge]'s own node name would be wrong (#490)"
         grep -q '"--config", "/etc/stormcert-server.toml"' <<< "$(golden_cat rustkube-apiserver ./etc/stormd/stormcert.toml)" \

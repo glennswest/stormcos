@@ -3,10 +3,20 @@
 
     forge-signer-check.py <84-forge-signer.yaml>     its roles
     forge-signer-check.py --users <89-storm-users.yaml>   (#802) storm-users/admin
+    forge-signer-check.py --config <toml> <tier-0>   its [forge] section
 """
 import sys
+import tomllib
 
 import yaml
+
+if sys.argv[1] == "--config":
+    f = tomllib.load(open(sys.argv[2], "rb"))["forge"]
+    t = sys.argv[3]
+    want = {"signer": "forge", "engine-url": "http://127.0.0.1:9090",
+            "engine-token-file": t + "/stormcert-forge.token", "apiserver-ca-file": t + "/ca.crt"}
+    assert f == want, f
+    sys.exit(0)
 
 if sys.argv[1] == "--users":
     objs = list(yaml.safe_load_all(open(sys.argv[2])))

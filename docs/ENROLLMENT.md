@@ -53,11 +53,11 @@ creates it); the TPM isn't bound in; its status is only in `status.json`, not a
 metric.
 
 **The forge side** (#490, 11-06): the roles and bearer are in the apiserver
-image (`84-forge-signer.yaml`, `stormcert-forge.token`), but `[forge]` is not set:
-stormcert exits at start with no apiserver, before writing the CRL the apiserver
-waits for, so it would stop a first boot. Set once stormcert's start no longer
-needs the apiserver. `[attestation]` stays out until the engine requires TLS
-(#374).
+image (`84-forge-signer.yaml`, `stormcert-forge.token`), and the server has `[forge]`:
+it mints the forge CA, signs `storm.io/forge-node` and `storm.io/forge-client` CSRs,
+and gives its engine the CA, a bootstrap token and, apart, the CA its apiserver's
+certificate chains to. `[attestation]` stays out until the engine requires TLS
+(#374): approvals go on ids alone, and stormcert warns. Not yet run on a node.
 
 rustkube already serves `certificatesigningrequests` (create, approval,
 status) and its controller-manager signs only the `kubernetes.io/*` signers,

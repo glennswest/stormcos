@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **feat:** #490 `[forge]` on the stormcert server of every SNO, now that its start needs no apiserver (stormcert#135) and nodes are told the apiserver's CA apart from the forge CA (stormcert#136). The stage runs the server on it with no apiserver.
 - **feat:** #354 the cluster's stormstorage at one address: `88-stormstorage-service.yaml` (a selectorless Service, the leader's rights on its Endpoints, ClusterMember reads), a `stormstorage-etcd` client pair, `start stormstorage roles=sno,master`. `deploy/test/stormstorage-service.sh` runs them against a real rustkube.
 - **feat:** #362 `stormcert-init` puts `CLUSTER_VIP` in the apiserver certificate's names, only when the stormd being staged fills it in `args` (stormd#72). `deploy/test/vip-san.sh` runs the image's own stormd and agent with and without a VIP.
 - **fix:** #828 boot-ok no longer logs an ERROR on an install's network boot: the engine lists the clone it reads through its slab, so a 404 on a listed pallet is an ERROR only when this boot's slabs aren't remote. 12.64's first boot on pvetest1 showed it; its reboot from disk logged `marked`.
