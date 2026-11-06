@@ -1325,7 +1325,7 @@ apiserver = next(p for p in c["process"] if p["name"] == "apiserver")["args"]
 assert "--client-ca-file" in apiserver, "apiserver does not ask for client certificates"
 for p in args:
     a = [x.replace("/data/stormcert", t).replace("${NODE_NAME}", "stage-node")
-          .replace("${NODE_IP}", "192.0.2.10") for x in p["args"]]
+          .replace("${NODE_IP}", "192.0.2.10").replace(",${CLUSTER_VIP}", "") for x in p["args"]]
     r = subprocess.run([f"{b}/usr/bin/stormcert-agent", *a], capture_output=True, text=True)
     print(f"   {p['name']}: exit {r.returncode}")
     if r.returncode:
@@ -1353,7 +1353,7 @@ for p in c["process"]:
         assert "stormcert-sa" in p.get("depends_on", []), (p["name"], "signs with the SA key: must follow stormcert-sa")
 run = []
 for p in first:
-    a = [x.replace("/data/stormcert", t).replace("${NODE_NAME}", "stage-node").replace("${NODE_IP}", "192.0.2.10") for x in p["args"]]
+    a = [x.replace("/data/stormcert", t).replace("${NODE_NAME}", "stage-node").replace("${NODE_IP}", "192.0.2.10").replace(",${CLUSTER_VIP}", "") for x in p["args"]]
     run.append((p["name"], subprocess.Popen([f"{b}/usr/bin/stormcert-agent", *a], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)))
 bad = [(n, r.wait(), r.stdout.read()[-400:]) for n, r in run]
 bad = [x for x in bad if x[1]]
@@ -1707,6 +1707,7 @@ PY
     # #371: with TLS on (STORMD_API_TLS=1), a first boot through the golden's own
     # stormd and mints; off, the golden's stormd names no pair.
     if [ "${STORMD_API_TLS:-0}" = 1 ]; then
+        deploy/test/vip-san.sh "$OUT/rustkube-apiserver" || fail "rustkube-apiserver: the API VIP in the certificate (#362)"
         deploy/test/stormd-tls.sh "$OUT/rustkube-apiserver" "$OUT/rustkube-apiserver/etc/stormd/stormcert.toml" || fail "rustkube-apiserver: stormd TLS (#371)"
     else
         ! grep -q '^tls_cert_file' "$OUT/rustkube-apiserver/etc/stormd/stormcert.toml" || fail "rustkube-apiserver: stormd TLS is on with the switch off (#371)"

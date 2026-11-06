@@ -4746,6 +4746,56 @@ stormd_applets() {
 # goldens follow stormcentral's [build] stormd_api_tls (stormcentral#670), the
 # same paths. fastetcd, the controller-manager and the scheduler have no stormd
 # on a node since #559, so nothing to set in theirs.
+# The API VIP in the apiserver's certificate (#362, stormcluster#10): a master's
+# stormcluster writes CLUSTER_VIP to env.d/stormcert, PID 1 restarts the spec, and
+# stormcert-init re-issues the pair with it. Only with a stormd that fills a
+# declared variable in `args` (stormd#72, 5cfd412): an older one would hand the
+# agent the literal text, the agent refuses it, and the node has no control plane.
+# So this asks the stormd being staged, by running it, and leaves the line alone
+# if not, as env_default_flag does.
+cluster_vip_san() { # <config.toml>
+    local t rc=0; t=$(mktemp -d)
+    cat > "$t/c.toml" << PROBE
+[general]
+name = "probe"
+log_dir = "$t"
+
+[api]
+bind = "127.0.0.1:0"
+
+[[process]]
+name = "probe"
+command = "/bin/sh"
+args = ["-c", "printf %s \"\$1\" > $t/out", "x", "[\${V}]"]
+env_default = { V = "" }
+on_failure = "ignore"
+on_exit = "stop"
+PROBE
+    "$STORMD_STATIC" --config "$t/c.toml" > "$t/log" 2>&1 & local p=$!
+    for _ in $(seq 40); do [ -e "$t/out" ] && break; sleep 0.25; done
+    kill "$p" 2>/dev/null; wait "$p" 2>/dev/null
+    if [ "$(cat "$t/out" 2>/dev/null)" != "[]" ]; then
+        echo "   stormcert-init: no \${CLUSTER_VIP}: this stormd does not fill it in args (stormd#72)"
+        rm -rf "$t"; return 0
+    fi
+    rm -rf "$t"
+    python3 - "$1" << 'PY' || rc=1
+import sys
+path = sys.argv[1]
+s = open(path).read()
+old = '  "--ip", "10.96.0.1,${NODE_IP},127.0.0.1",\n'
+if s.count(old) != 1:
+    sys.exit("stormcert-init's --ip line is not as expected")
+s = s.replace(old, '  "--ip", "10.96.0.1,${NODE_IP},127.0.0.1,${CLUSTER_VIP}",\n')
+head = 'name = "stormcert-init"\n'
+i = s.index(head)
+j = s.index("on_failure", i)
+s = s[:j] + 'env_default = { CLUSTER_VIP = "" }\n' + s[j:]
+open(path, "w").write(s)
+PY
+    echo "   stormcert-init: --ip takes \${CLUSTER_VIP}, empty until a master's env.d sets it"
+    return $rc
+}
 STORMD_API_TLS="${STORMD_API_TLS:-0}"
 stormd_api_tls() { # <config.toml>
     [ "$STORMD_API_TLS" = 1 ] || return 0
@@ -7396,6 +7446,7 @@ STRICT
         # writers) runs as boot.d's `stormcert` unit from stormcert.toml, the
         # same config less the apiserver. config.toml stays whole for a
         # stormpump from before the switch.
+        cluster_vip_san "$stage/etc/stormd/config.toml" || exit 1
         stormd_api_tls "$stage/etc/stormd/config.toml" || exit 1
         python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-static-pod.py" "$stage" apiserver "$(cd "$(dirname "$0")" && pwd)/static-pods/kube-apiserver.yaml" || exit 1
         python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-stormcert-config.py" "$stage" || exit 1
