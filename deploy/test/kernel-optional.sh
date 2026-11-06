@@ -35,10 +35,11 @@ echo "200 present" > "$W/mode"
 python3 -I "$W/engine.py" "$W" > "$W/port" &
 ENGINE_PID=$!
 for _ in $(seq 50); do [ -s "$W/port" ] && break; sleep 0.1; done
+PORT=$(cat "$W/port")
 fail() { echo "FAIL: kernel-optional: $*" >&2; exit 1; }
 run() { # once, with the current manifest
     : > "$W/asked"
-    PATH="$SCRIPT_PATH" KOPT_BUSYBOX="$BB" KOPT_MANIFEST="$W/m.toml" KOPT_ENGINE="http://127.0.0.1:$(cat "$W/port")" \
+    PATH="$SCRIPT_PATH" KOPT_BUSYBOX="$BB" KOPT_MANIFEST="$W/m.toml" KOPT_ENGINE="http://127.0.0.1:$PORT" \
         KOPT_TOKEN="$W/token" KOPT_ONCE=1 "$BB" sh deploy/node/kernel-optional.sh > "$W/out" 2>&1 || fail "exited $?: $(cat "$W/out")"
     grep -q 'not found' "$W/out" && fail "a tool is missing: $(cat "$W/out")"
     return 0
@@ -60,7 +61,7 @@ echo "409 no-enrolled-certificate" > "$W/mode"; run; grep -q 'gpu: ' "$W/out" ||
 
 # As a task: holds it, then asks no more until the manifest changes.
 echo "200 present" > "$W/mode"; : > "$W/asked"
-PATH="$SCRIPT_PATH" KOPT_BUSYBOX="$BB" KOPT_MANIFEST="$W/m.toml" KOPT_ENGINE="http://127.0.0.1:$(cat "$W/port")" \
+PATH="$SCRIPT_PATH" KOPT_BUSYBOX="$BB" KOPT_MANIFEST="$W/m.toml" KOPT_ENGINE="http://127.0.0.1:$PORT" \
     KOPT_TOKEN="$W/token" KOPT_STEP=1 "$BB" sh deploy/node/kernel-optional.sh > "$W/out" 2>&1 &
 T=$!
 sleep 3.5
