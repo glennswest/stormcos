@@ -362,6 +362,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 - 87-stormcluster.yaml + nodes/status get/patch (KernelImageAvailable, stormcluster#47); stage check; VM stage apiserver.
   **Done 10-29:** ea82b2e VM PASS (apiserver stage + check, storage-rbac). `shipped` needs a token; live = no 403, condition on Node.
+  **Closed 11-06:** live on pvetest2 12.61-flowsdn: KernelImageAvailable True (MiscDevicePresent), no 403 on the 12.61 installs.
 
 ### 2026-10-29 — #668 (P1): flavour switch keeps cilium's objects = rustkube#236
 
