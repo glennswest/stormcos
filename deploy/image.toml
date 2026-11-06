@@ -297,6 +297,15 @@ members = [
   # the stormgit option is enabled (stormcos-options); the kubelet roots it at
   # /pallets/stormgit. Registry `start = false`.
   { name = "stormgit", role = "service", kind = "raw", file = "build/goldens/stormgit.img" },
+  # stormblock-csi, its operator and the CSI sidecars (#820): carried, not mounted,
+  # off until stormoptions applies their manifests.
+  { name = "stormblock-csi", role = "service", kind = "raw", file = "build/goldens/stormblock-csi.img" },
+  { name = "stormblock-operator", role = "service", kind = "raw", file = "build/goldens/stormblock-operator.img" },
+  { name = "csi-provisioner", role = "service", kind = "raw", file = "build/goldens/csi-provisioner.img" },
+  { name = "csi-attacher", role = "service", kind = "raw", file = "build/goldens/csi-attacher.img" },
+  { name = "csi-resizer", role = "service", kind = "raw", file = "build/goldens/csi-resizer.img" },
+  { name = "csi-node-driver-registrar", role = "service", kind = "raw", file = "build/goldens/csi-node-driver-registrar.img" },
+  { name = "csi-snapshotter", role = "service", kind = "raw", file = "build/goldens/csi-snapshotter.img" },
   # The CSI snapshot controller (#357): a pinned upstream image
   # (deploy/pinned-images.txt), one Deployment per cluster (93-snapshot-
   # controller.yaml, image /pallets/snapshot-controller). Carried and mounted
@@ -893,6 +902,34 @@ tier = "hot"
   from = "pallet:system1/stormgit"
 
   [[slab.golden]]
+  name = "stormblock-csi"
+  from = "pallet:system1/stormblock-csi"
+
+  [[slab.golden]]
+  name = "stormblock-operator"
+  from = "pallet:system1/stormblock-operator"
+
+  [[slab.golden]]
+  name = "csi-provisioner"
+  from = "pallet:system1/csi-provisioner"
+
+  [[slab.golden]]
+  name = "csi-attacher"
+  from = "pallet:system1/csi-attacher"
+
+  [[slab.golden]]
+  name = "csi-resizer"
+  from = "pallet:system1/csi-resizer"
+
+  [[slab.golden]]
+  name = "csi-node-driver-registrar"
+  from = "pallet:system1/csi-node-driver-registrar"
+
+  [[slab.golden]]
+  name = "csi-snapshotter"
+  from = "pallet:system1/csi-snapshotter"
+
+  [[slab.golden]]
   name = "snapshot-controller"
   from = "pallet:system1/snapshot-controller"
 
@@ -987,17 +1024,25 @@ list = [
   "minismbd-data:/d/minismbd",
   "minismbd-logs:/l/minismbd",
   "stormpanel:/p/stormpanel",
+  "snapshot-controller:/p/snapshot-controller",
+  "stormraid:/p/stormraid",
+]
+# Carried, not mounted at boot (#826, #647, #820, rustkube-node#294): written to
+# /etc/stormblock/carried, which /init never reads. The kubelet clones the sealed
+# <vol>.golden for a pod's image by this list, so a server nobody enabled costs no
+# boot mount. Components with registry `start = false` (stormcentral#81): compose
+# leaves them out while they have no golden, and a pull goes to the registry then.
+carried = [
   "nextnfs:/p/nextnfs",
   "nfsop:/p/nfsop",
   "rocketsmbd:/p/rocketsmbd",
   "smbop:/p/smbop",
   "stormgit:/p/stormgit",
-  "snapshot-controller:/p/snapshot-controller",
-  "stormraid:/p/stormraid",
+  "stormblock-csi:/p/stormblock-csi",
+  "stormblock-operator:/p/stormblock-operator",
+  "csi-provisioner:/p/csi-provisioner",
+  "csi-attacher:/p/csi-attacher",
+  "csi-resizer:/p/csi-resizer",
+  "csi-node-driver-registrar:/p/csi-node-driver-registrar",
+  "csi-snapshotter:/p/csi-snapshotter",
 ]
-# Volumes a release may not carry although no edition key says so: members
-# whose component is carried, not started (registry `start = false`,
-# stormcentral#81), which compose leaves out while they have no golden. Their
-# entries are `?vol:path` in /etc/stormblock/mounts, so such a release still
-# boots (#140). Not a golden key: stormblock's spec refuses unknown keys there.
-optional = ["nextnfs", "nfsop", "rocketsmbd", "smbop", "stormgit"]

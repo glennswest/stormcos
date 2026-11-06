@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-06 — #826, #820: carried, not mounted
+
+- rkn#294 done (cfb9471). 12.63 passed both pve (#814, #812 closed). Doing: [mounts] carried -> /etc/stormblock/carried, 5 servers moved, 7 csi images added, stage. Needs: registry start=false + goldens/placement for the 7 (master); stormoptions catalog entry for csi; #538; a rustkube-node stage >= cfb9471 named in @@SHIPS_WITH.
+
 ### 2026-11-06 — #820 (P3): carry stormblock-csi
 
 - Not yet: seven more boot mounts on every node, against #647. #820 --after rustkube-node#294 (run without a mount). Then members with no [mounts], a stormoptions catalog entry, #538. Failover half = #354, stormstorage#56.

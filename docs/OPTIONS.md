@@ -43,7 +43,7 @@ runs as a Deployment and its instances as pods, with PVCs for their drives. The
 registry marks them `start = false` (stormcentral#81), and image.toml's
 `[mounts] optional` makes their mounts `?vol:path`, so a release that carries no
 golden for one still boots and stormoptions reports the option `Unavailable`.
-nextnfs, nfsop (#140), rocketsmbd, smbop (#390) and stormgit (#638) are carried this way;
+nextnfs, nfsop (#140), rocketsmbd, smbop (#390), stormgit (#638) and stormblock-csi with its operator and sidecars (#820) are carried this way, listed in `/etc/stormblock/carried` and not mounted at boot (#826; the kubelet clones the sealed golden, needs rustkube-node >= cfb9471);
 irondirectory and its operator follow the same shape once they are components.
 
 ## The contract every optional service follows
