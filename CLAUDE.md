@@ -134,7 +134,7 @@ fastetcd's corrupted DB from the first test is kept at
 ### 2026-11-06 — #354 (P3): Service for the cluster's stormstorage
 
 - Waits on stormstorage#56 (who keeps the Endpoints, or a label); single node needs nothing. #354 --after it. Then one manifest + stage check. #682 waits on this.
-  **11-06:** stormstorage#56 settled: selectorless Service, leader keeps Endpoints. Doing: manifest, pair, start line, real-apiserver test. Left: master's [store] registry block; stormcluster#89 (env.d); stormblock-csi#63.
+  **11-06:** stormstorage#56 settled: selectorless Service, leader keeps Endpoints. VM PASS 7af00dd (manifest, pair, start line, real-apiserver test); stages requested; `shipped`. Left: master's [store] registry block; stormcluster#89 (env.d); stormblock-csi#63.
 
 ### 2026-11-06 — #137 (P3): catalog sources
 
