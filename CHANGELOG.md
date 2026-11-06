@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **test:** #497 `engine-tls.sh` shows CN stormcentral past the admin gate on a destructive verb, and another forge CN refused.
 - **feat:** #486 `stormcert-forge-enroll` on every node: the node's forge client, long-running, kept state dir, idle while there is no forge; system-data bound optionally into the `stormcert` unit; stage check.
 - **feat:** #490 the forge server's roles and bearer (`84-forge-signer.yaml`, `kube-system/stormcert-forge`, its token mint), checked by the stage. `[forge]` itself is **not** set: 5f715fc set it and its own stage failed, because stormcert exits at start with no apiserver, before writing the CRL the apiserver waits for. The stage now refuses `[forge]` until stormcert is fixed.
 - **feat:** #497 the engine's config names forge's CA and CRL from tier-0 and `tls_admin_subjects = ["stormcentral"]`. Nothing changes on a node until forge's CRL reaches it (stormcert#124); `deploy/test/engine-tls.sh` covers absent files, CN stormcentral, another CN and a revocation.
