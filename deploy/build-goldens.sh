@@ -3705,7 +3705,9 @@ start   stormcluster
 UNIT
 if [ "$PROFILE" = sno ]; then
     [ -n "${STORMSTORAGE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   stormstorage
+# Masters only (#354): one elected leader per cluster, and a worker has no local
+# fastetcd or a pair from the cluster CA. An SNO is its own.
+start   stormstorage roles=sno,master
 UNIT
     [ -n "${STORMCONSOLE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 start   stormconsole
@@ -6552,6 +6554,19 @@ on_failure = "ignore"
 on_exit = "stop"
 # No depends_on: the agent creates tier-0 under its own lock if init has not
 # yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
+
+# stormstorage's pair for fastetcd, its store on more than one node (#354,
+# stormstorage#56). fastetcd has no auth on, so a pair from the CA is all it takes.
+[[process]]
+name = "stormcert-client-stormstorage-etcd"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "stormstorage-etcd", "--cn", "stormstorage-etcd",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
 
 [[process]]
 name = "stormcert-client-stormconsole-etcd"

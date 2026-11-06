@@ -1,0 +1,79 @@
+# The cluster's stormstorage at one address (#354, stormstorage#56, stormblock-csi#16).
+# stormstorage runs under stormd, not in a pod, so a selector has nothing to select:
+# this Service has none, and the elected leader keeps its Endpoints itself
+# ([store] publish_service). So no Endpoints object is shipped here: the applier
+# would reconcile away what the leader wrote. One unnamed port, because the leader
+# writes one unnamed port. On an SNO nothing writes them and nothing reads this:
+# stormblock-csi uses the node's own instance.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: stormblock-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stormstorage
+  namespace: stormblock-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  ports:
+    - port: 9093
+      targetPort: 9093
+      protocol: TCP
+---
+# The leader's writes: this namespace's Endpoints only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:stormstorage-endpoints
+  namespace: stormblock-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["endpoints"]
+    verbs: ["get", "create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:stormstorage-endpoints
+  namespace: stormblock-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:stormstorage-endpoints
+subjects:
+  - { kind: ServiceAccount, name: stormstorage, namespace: kube-system }
+---
+# Which nodes there are comes from stormcluster's ClusterMembers, so a new leader
+# reaches the legs the old one placed. Read only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:stormstorage-members
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["cluster.storm.io"]
+    resources: ["clustermembers"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:stormstorage-members
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:stormstorage-members
+subjects:
+  - { kind: ServiceAccount, name: stormstorage, namespace: kube-system }

@@ -1145,7 +1145,7 @@ PY
     # fastetcd over mutual TLS (#146): the pairs are minted, and the apiserver
     # dials https with its own.
     acfg=$(golden_cat rustkube-apiserver ./etc/stormd/config.toml)
-    for m in stormcert-serving-fastetcd stormcert-client-apiserver-etcd stormcert-client-stormconsole-etcd stormcert-client-stormcluster-etcd; do
+    for m in stormcert-serving-fastetcd stormcert-client-apiserver-etcd stormcert-client-stormconsole-etcd stormcert-client-stormstorage-etcd stormcert-client-stormcluster-etcd; do
         grep -q "name = \"$m\"" <<< "$acfg" || fail "rustkube-apiserver: no $m mint (#146)"
     done
     # The console's pair for stormcluster's :9102 (#294): minted, and with no
@@ -1499,6 +1499,14 @@ assert sorted(signers[0]["resourceNames"]) == ["kubernetes.io/kube-apiserver-cli
 assert bind["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "User", "name": "stormcert:csr-signer"}]
 assert not any("*" in r["verbs"] or "*" in r["resources"] for r in role["rules"])
 PY
+    # stormstorage at one address (#354): the Service and its identity's rights ship,
+    # and no Endpoints, which only the leader writes. stormstorage-service.sh runs
+    # them against a real apiserver.
+    _ssm="$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/88-stormstorage-service.yaml"
+    grep -q 'kind: Service$' "$_ssm" 2>/dev/null || fail "no 88-stormstorage-service.yaml in manifests.d (#354)"
+    ! grep -q '^kind: Endpoints' "$_ssm" || fail "88-stormstorage-service.yaml ships Endpoints, which the applier would keep resetting (#354)"
+    [ -s "$T/stormstorage-etcd.crt" ] || fail "no stormstorage-etcd.crt minted (#354)"
+    echo "   stormstorage: Service shipped with no Endpoints; stormstorage-etcd pair minted (#354)"
     # stormstorage's token reads PVs and PVCs (stormstorage#28, #290).
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/88-storage-identities.yaml" << 'PY' || fail "88-storage-identities.yaml: kube-system/stormstorage cannot read PVs and PVCs (#290)"
 import sys, yaml
