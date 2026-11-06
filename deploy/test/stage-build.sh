@@ -423,6 +423,9 @@ PY
         || fail "stormpump: no mlx4_core -> mlx4_en softdep (#280)"
     golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'mlx4_en' \
         || fail "stormpump: mlx4_en not in modules-load.d (#211)"
+    for m in nvme-fabrics nvme-tcp; do
+        golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx "$m" || fail "stormpump: $m not in modules-load.d (#538)"
+    done
     golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'efi_pstore' \
         || fail "stormpump: efi_pstore not in modules-load.d (#461)"
     for m in nfs nfsv4 tls; do

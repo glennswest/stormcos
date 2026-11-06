@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-06 — #538 (P2): nvme-fabrics at boot
+
+- modules-load + kernel-requirements + stage check; VM ONLY="modules stormpump" KERNEL=<current>. Live = /dev/nvme-fabrics on a node.
+
 ### 2026-11-06 — #826, #820: carried, not mounted
 
 - rkn#294 done (cfb9471). 12.63 passed both pve (#814, #812 closed). Doing: [mounts] carried -> /etc/stormblock/carried, 5 servers moved, 7 csi images added, stage. VM PASS 080794a (79 mounts); @@SHIPS_WITH rustkube-node >= 53fe7e4a535e; stormpump stage requested. Needs: registry start=false + goldens/placement for the 7 (master); stormcos-options#16 (catalog entry); #538. #820 --after those.

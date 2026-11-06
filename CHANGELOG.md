@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **feat:** #538 `nvme-fabrics` and `nvme-tcp` load at boot on every node, for stormblock-csi's node plugin; both are kernel requirements.
 - **feat:** #826, #820 optional images are carried, not mounted: `[mounts] carried` becomes `/etc/stormblock/carried`. nextnfs, nfsop, rocketsmbd, smbop and stormgit moved off the boot mounts (5 fewer), and stormblock-csi, its operator and five sidecars join with no boot cost.
 - **docs:** #817 docs/ISO-SIZE.md: a real full ISO of 12.58 with both flavours is 3.22 GiB, 0.96 GiB with zstd per chunk; a one-service z-stream 25 MiB, 9.7 MiB compressed. Where the bytes are, ranked savings with owners, targets. tools/isosize measures it from forge's sealed volumes and makes real ISOs on a build VM.
 - **docs:** #809 a storage node needs no start line: its fact is `[cluster] role`, and `[stormblock] server` has no reader. Serving peers with forge off is stormblock#548.

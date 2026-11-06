@@ -47,3 +47,5 @@ CONFIG_USB_STORAGE         y|m  a USB mass-storage stick
 CONFIG_VFAT_FS             y|m  the stick's ESP
 CONFIG_NLS_CODEPAGE_437    y|m  vfat's default codepage
 CONFIG_EFIVAR_FS           y|m  StormBootMinSerial, read by stormbootx-stick
+CONFIG_NVME_FABRICS  y|m  stormblock-csi's node plugin: /dev/nvme-fabrics (#538)
+CONFIG_NVME_TCP  y|m  the same, and forge's boot path

@@ -2003,6 +2003,13 @@ bonding
 # stormblock#250.
 mlx4_en
 
+# NVMe over TCP (#538): stormblock-csi's node plugin attaches by writing to
+# /dev/nvme-fabrics, which exists only once this is loaded, and it has no
+# modprobe. nvme-tcp would load on demand; named anyway so a missing one is said
+# at boot. Virtual again: no device announces them.
+nvme-fabrics
+nvme-tcp
+
 # L7 policy redirection. enable-l7-proxy is on in the ConfigMap, and TPROXY is
 # how the redirect is done — a declared feature with no module behind it fails
 # on the first policy that uses it, not at boot.
