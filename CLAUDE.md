@@ -336,6 +336,7 @@ fastetcd's corrupted DB from the first test is kept at
   client.crl,crl/root.crl; server [revocation] apiserver-enforces = true. Stage: argv, server writes root.crl (node-CA signed) at
   start (apiserver waits 120 s for it). VM stage apiserver.
   **Done 10-29:** 3ebca92 VM PASS (argv, root.crl written ≤8 s node-CA signed, enforces). `shipped` needs a token.
+  **Closed 11-06:** live on 12.61 pve installs: apiserver checks 2 CRL files. No real revocation yet (stormcluster's split).
 
 ### 2026-10-29 — #638 (P2): stormgit carried, optional (as #140/#390)
 
