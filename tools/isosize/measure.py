@@ -47,11 +47,11 @@ def export(a):
             members = {}
             for member, v in r["goldens"].items():
                 members[member] = v["name"]
-                out["volumes"][v["name"]] = {"id": v["id"], "digest": v["digest"], "part": "golden", "member": member, "commit": v.get("commit") or "", "size": sizes[v["id"]]["virtual_size_bytes"]}
+                out["volumes"][v["name"]] = {"id": v["id"], "digest": v["digest"], "part": "golden", "member": member, "commit": v.get("commit") or "", "size": sizes[v["id"]]["virtual_size_bytes"], "len": v.get("len") or sizes[v["id"]]["virtual_size_bytes"]}
             boot = {"esp": r["esp"], **{k.split("/")[-1]: b for k, b in r["blobs"].items()}}
             for k, v in boot.items():
                 members["boot:" + k] = v["name"]
-                out["volumes"][v["name"]] = {"id": v["id"], "digest": v["digest"], "part": "boot", "member": k, "commit": v.get("commit") or "", "size": sizes[v["id"]]["virtual_size_bytes"]}
+                out["volumes"][v["name"]] = {"id": v["id"], "digest": v["digest"], "part": "boot", "member": k, "commit": v.get("commit") or "", "size": sizes[v["id"]]["virtual_size_bytes"], "len": v.get("len") or sizes[v["id"]]["virtual_size_bytes"]}
             rel[flavour] = members
     json.dump(out, sys.stdout, indent=1, sort_keys=True)
 
@@ -114,10 +114,13 @@ def fetch_one(a, name, v):
                 f.seek(off)
                 f.write(b)
                 off += n
-    h = hashlib.sha256()
+    # The recorded digest covers the recorded length: a blob or ESP's volume is
+    # rounded up to whole extents, and the padding is outside it.
+    h, left = hashlib.sha256(), v["len"]
     with open(raw + ".part", "rb") as f:
-        while b := f.read(16 * MiB):
+        while left and (b := f.read(min(16 * MiB, left))):
             h.update(b)
+            left -= len(b)
     os.rename(raw + ".part", raw)
     verdict = "ok" if h.hexdigest() == v["digest"] else f"MISMATCH {h.hexdigest()} != {v['digest']}"
     open(ok, "w").write(verdict)
