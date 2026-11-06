@@ -422,7 +422,9 @@ pub struct Stormfork {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stormblock {
-    /// Storage role: run the stormblock server on this node.
+    /// Nothing reads this: the engine runs on every node, and a storage node is
+    /// `[cluster] role` holding `storage` (stormcos#809). Still parsed, so a
+    /// manifest that sets it keeps loading.
     #[serde(default)]
     pub server: bool,
     /// nvme-tcp portal addresses (client discovery override; CloudID
