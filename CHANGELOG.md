@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **docs:** #660 measured from hardware consoles: most of the kernel phase is serial output at 115200; `loglevel=3` waits on one blade boot.
 - **test:** #497 `engine-tls.sh` shows CN stormcentral past the admin gate on a destructive verb, and another forge CN refused.
 - **feat:** #486 `stormcert-forge-enroll` on every node: the node's forge client, long-running, kept state dir, idle while there is no forge; system-data bound optionally into the `stormcert` unit; stage check.
 - **feat:** #490 the forge server's roles and bearer (`84-forge-signer.yaml`, `kube-system/stormcert-forge`, its token mint), checked by the stage. `[forge]` itself is **not** set: 5f715fc set it and its own stage failed, because stormcert exits at start with no apiserver, before writing the CRL the apiserver waits for. The stage now refuses `[forge]` until stormcert is fixed.

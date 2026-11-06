@@ -299,6 +299,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 - image.toml cmdline has no loglevel/quiet (3 consoles, 8250 synchronous in 7.2). Measure first: same release ± `loglevel=3` on
   pvetest1 + Dell (master's compose/install). Plan on #660; rec. loglevel=3, not quiet. Then one commit (cmdline + cmdline-fits + BOOT.md).
+  **11-06:** from X9 consoles: kernel phase 5.7-7.2 s, 5.2 s of it serial (backlog 14.3 KB = 1.24 s predicted, 1.26 s seen; lines paced at 11,520 B/s). loglevel=3 hides the 2 lines stormcentral's bootphases.rs reads (falls to network-log markers). Numbers on #660; asked the master for one z-stream on a blade; wait-owner --until they report.
 
 ### 2026-10-29 — #682 (P3): kubelet live-migration settings — wait for multi-node
 
