@@ -108,6 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-06 — #371 (P2): stormd APIs over TLS — stormd#71 done (golden-stormd-6aadb18d2e29); switch built, off
 
+- **11-06:** VM PASS 51d9465 with STORMD_API_TLS=1 (stormpump + apiserver + rustkube-node stages, stormd-tls.sh first boot, user-words); stormpump stage requested for the mounts; registry line sent to the master, #371 waiting on it.
 - Doing: mounts + STORMD_API_TLS switch (off) + stormd-tls.sh/stormd-units.py; VM stage with it on and off. No blind window: console needs [node_tls] in the registry (master) then a console golden G. Flip = default 1 + @@SHIPS_WITH rustkube-apiserver/-node
   stormconsole@>=G + ironprom's stormd job https + check-metrics + SECURITY rows, one commit; master flips build.stormd_api_tls in that release. (The rest of this entry is from before stormd#71.)
 
