@@ -191,12 +191,12 @@ case " $ONLY " in *" stormpump "*)
     # The node status panel on tty8, a host task from its golden (#229).
     sp=$(golden_cat stormpump ./etc/stormpump/boot.d/50-stormpanel)
     grep -q '^  domain    task$' <<< "$sp" && grep -q '^  tty       tty8$' <<< "$sp" \
-        && grep -q '^  argv      /pallets/stormpanel/bin/stormpanel$' <<< "$sp" && grep -q '^start   stormpanel$' <<< "$sp" \
+        && grep -q '^  argv      /pallets/stormpanel/bin/stormpanel$' <<< "$sp" && grep -q '^start   stormpanel runs-from=/p/stormpanel$' <<< "$sp" \
         || fail "stormpump: no stormpanel task on tty8 (#229)"
     # The control plane starts by role on every profile (#38, #282, stormpump#88):
     # stormcert's mints, then the four tasks placing the static pods (#559).
     for s in stormcert fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler; do
-        golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -qE "^start +$s +roles=sno,master$" \
+        golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -qE "^start +$s +(runs-from=/p/$s +)?roles=sno,master$" \
             || fail "stormpump: $s does not start by role (#282)"
     done
     golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -qE '^start +rustkube-node$' \
@@ -298,7 +298,7 @@ case " $ONLY " in *" stormpump "*)
     cmp -s "$OUT/stormpump/usr/libexec/stormcos/stormbootx-stick" deploy/node/stormbootx-stick.sh \
         || fail "stormpump: usr/libexec/stormcos/stormbootx-stick is not deploy/node/stormbootx-stick.sh (#589)"
     su=$(golden_cat stormpump ./etc/stormpump/boot.d/65-stormbootx-stick)
-    for want in "spec    stormbootx-stick" "  domain    task" "  argv      /usr/bin/busybox sh /usr/libexec/stormcos/stormbootx-stick" "start   stormbootx-stick"; do
+    for want in "spec    stormbootx-stick" "  domain    task" "  argv      /usr/bin/busybox sh /usr/libexec/stormcos/stormbootx-stick" "start   stormbootx-stick runs-from=/p/stormbootx-stick"; do
         grep -qxF "$want" <<< "$su" || fail "stormpump: 65-stormbootx-stick lacks '$want' (#589)"
     done
     for m in usb_storage uas vfat nls_cp437; do
@@ -564,7 +564,7 @@ PY
     fi
     # stormraid on every node (#293): a host task from its golden, with the
     # node's name, the apiserver on loopback and its own token, no --scan.
-    golden_cat stormpump ./etc/stormpump/boot.d/60-stormraid | grep -qx 'start   stormraid' \
+    golden_cat stormpump ./etc/stormpump/boot.d/60-stormraid | grep -qx 'start   stormraid runs-from=/p/stormraid' \
         || fail "stormraid: not started on every node (#293)"
     sr=$(golden_cat stormpump ./usr/libexec/stormcos/stormraid)
     for want in '/pallets/stormraid/bin/stormraid daemon --kube' '--kube-token-file /data/stormcert/stormraid.token' '--kube-ca /data/stormcert/ca.crt' '/proc/sys/kernel/hostname'; do
