@@ -1173,6 +1173,7 @@ PY
 import sys, yaml
 role = next(d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["kind"] == "ClusterRole")
 assert any("nodes/status" in r.get("resources", []) and "patch" in r.get("verbs", []) for r in role["rules"])
+assert any("persistentvolumeclaims" in r.get("resources", []) and "list" in r.get("verbs", []) for r in role["rules"]), "no PVC list (#809)"
 PY
     # stormcert's server names the node's address in its certificate (#148),
     # with a flag the staged binary accepts.

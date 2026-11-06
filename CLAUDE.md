@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-06 — #38 (P1): fleet lifecycle — stormcos's share nearly done
+
+- API = cluster.storm.io CRs (stormcluster#12); #268, #278, #282, #659, #568 done here. stormcluster#21's worker join built, not on real nodes. Doing: #809 part 1 (PVC get/list in the role) + stage check. #809 part 2 (a start line for the storage role) needs: what serves. Then #38 closes on stormcentral#360's multi-node test (in an isolated session).
+
 ### 2026-11-06 — #354 (P3): Service for the cluster's stormstorage
 
 - Waits on stormstorage#56 (who keeps the Endpoints, or a label); single node needs nothing. #354 --after it. Then one manifest + stage check. #682 waits on this.

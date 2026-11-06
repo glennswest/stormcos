@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **fix:** #809 stormcluster may read PVCs, so an unfinished claim refuses a machine's join (stormcluster#21).
 - **docs:** refreshed from the code since 10-30: README status (12.62 tombstoned, no in-place update seen yet), mount propagation rules for in-place updates (#803) and the real-path rule (#814) in STATIC-PODS.md, `STORMD_API_TLS` (#371, off) in SECURITY.md, the engine's `[kernel]` config in goldens.md, CLAUDE.md status line.
 - **feat:** #571 `kernel-optional`, a boot task that asks the engine for the images the node manifest's `[kernel] optional` names, and the engine's `[kernel]` config (the enrolled pair on kept data, forge's apiserver CA). Tested against a stand-in engine with the image's busybox.
 - **docs:** #805 closed: the 12.58 line has no forge peer by its image versions; test images need 12.61 or later.
