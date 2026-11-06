@@ -110,6 +110,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 - API = cluster.storm.io CRs (stormcluster#12); #268, #278, #282, #659, #568 done here. stormcluster#21's worker join built, not on real nodes. Doing: #809 part 1 (PVC get/list in the role) + stage check. #809 part 2 (a start line for the storage role) needs: what serves. Then #38 closes on stormcentral#360's multi-node test (in an isolated session).
 
+### 2026-11-06 — #817 (P1): release ISO size (isolated session, checkout stormcos--isosize)
+
+- Doing: tools/isosize/measure.py reads every member of 12.58 + 12.61 from forge (engine `/volumes/{id}/legs` for mapped extents, `/content` by Range for bytes, both open on sealed volumes), so the numbers are measured, not estimated: chunk dedup as stormdist does it (today's whole-device recipe and #442's allocated ranges), zstd per chunk, finer chunks; debugfs + ELF sections for where the bytes are. Then a real `stormdist make` on a build VM, docs/ISO-SIZE.md, one issue per saving, close.
+
 ### 2026-11-06 — #354 (P3): Service for the cluster's stormstorage
 
 - Waits on stormstorage#56 (who keeps the Endpoints, or a label); single node needs nothing. #354 --after it. Then one manifest + stage check. #682 waits on this.
