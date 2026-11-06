@@ -98,8 +98,9 @@ if bootd:
         p = vols.get(v)
         # The kubelet's /hostroot, and stormupdate's /p (rshared): it mounts
         # test goldens over the pallets' mount points there (#92, #208),
-        # which writes nothing to the root.
-        if p is None or v == "hostroot" or resolve(p) == "/p":
+        # which writes nothing to the root. Likewise its /etc/stormcos/release
+        # (rshared): an in-place update mounts over it and writes no file (#803).
+        if p is None or v == "hostroot" or resolve(p) == "/p" or v == "sturel":
             continue
         checked += 1
         if not under(p, WRITABLE):
