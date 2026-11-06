@@ -276,6 +276,7 @@ fastetcd's corrupted DB from the first test is kept at
 - First update past 'update requested' (#604/#656 tokens work); staged + rebooted, then stormupdate's quorum gate read
   http://<node>:2379 (mTLS since #146) for 2 h. = stormupdate#19 (its session fixing: read :2381 metrics). Nothing in stormcos.
   Status on #673; --after stormupdate#19 (token). Also proves #604's delivery end to end up to the gate.
+  **11-06 correction:** nothing was staged or rebooted (stormupdate#19: `Done` = the row from before the run; the gate comes first). Fix 33c7dec in 12.61; #673 --after stormupdate#19, closes on the first run through this stage (needs N+1, #774).
 
 ### 2026-10-28 — #129 (P0): VM images from forge — closed
 
