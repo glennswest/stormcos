@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **feat:** #497 the engine's config names forge's CA and CRL from tier-0 and `tls_admin_subjects = ["stormcentral"]`. Nothing changes on a node until forge's CRL reaches it (stormcert#124); `deploy/test/engine-tls.sh` covers absent files, CN stormcentral, another CN and a revocation.
 - **docs:** #646 closed on 12.61's pve numbers (one init container, stale CNI config gone); what's left is on rustkube-node#293 and stormcos-cilium#38.
 - **docs:** #596 closed on 12.58's pve numbers; 12.61's new 5 s in the engine handover filed as stormblock#538.
 - **docs:** #802 work plan: admin login's components mapped, where the password is minted asked of the owner; nothing built yet.

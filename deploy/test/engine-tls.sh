@@ -5,7 +5,8 @@
 #
 # A node's engine starts long before stormcert mints its pair, so this starts it
 # with no pair and adds one: plain until then, both after it with no restart, and
-# the boot port beside them answering the boot verbs and nothing else.
+# the boot port beside them answering the boot verbs and nothing else. Then
+# forge's CA and CRL the same way (#497).
 set -euo pipefail
 bin="$1"; conf="$2"
 fail() { echo "FAIL: engine-tls: $*" >&2; [ -f "${W:-}/engine.log" ] && tail -n 20 "$W/engine.log" >&2; exit 1; }
@@ -21,7 +22,9 @@ python3 -I - "$conf" << 'PY' || fail "the golden's config does not name the node
 import sys, tomllib
 m = tomllib.load(open(sys.argv[1], "rb"))["management"]
 want = {"tls_cert": "/etc/stormcert/stormblock.crt", "tls_key": "/etc/stormcert/stormblock.key",
-        "tls_client_ca": "/etc/stormcert/ca.crt", "tls_mode": "optional", "boot_listen": "0.0.0.0:9089"}
+        "tls_client_ca": "/etc/stormcert/ca.crt", "tls_mode": "optional", "boot_listen": "0.0.0.0:9089",
+        "tls_admin_ca": "/etc/stormcert/forge-ca.crt", "tls_admin_crl": "/etc/stormcert/forge.crl",
+        "tls_admin_subjects": ["stormcentral"]}
 bad = {k: m.get(k) for k, v in want.items() if m.get(k) != v}
 if bad: sys.exit(f"[management] differs: {bad}")
 PY
@@ -86,4 +89,51 @@ openssl req -x509 -newkey rsa:2048 -nodes -keyout "$W/o.key" -out "$W/o.pem" -da
 curl -sf --max-time 10 --cacert "$C/ca.crt" "${auth[@]}" "$tls/metrics" | grep -q '^stormblock_mgmt_plain_requests_total{' \
     || fail "no plain-request count on /metrics: the exit test of the move"
 [ "$(code "http://127.0.0.1:$BOOT/api/v1/health")" = 200 ] || fail "boot port went away with TLS on"
-echo "engine-tls: PASS (no pair = plain; pair = https + plain, no restart; client cert, token, count; boot port verbs only)"
+
+# Forge's certificates (#497): nothing until both of forge's files are there, then
+# CN stormcentral alone, until forge revokes it. As forge-trust lays them out in
+# tier-0: PEM, and a CRL only forge's CA signed.
+F="$W/forge"; mkdir -p "$F"; : > "$F/index"; echo 01 > "$F/crlnumber"
+cat > "$F/ca.cnf" << CNF
+[ca]
+default_ca = d
+[d]
+database = $F/index
+crlnumber = $F/crlnumber
+certificate = $F/ca.pem
+private_key = $F/ca.key
+default_md = sha256
+default_crl_days = 2
+CNF
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$F/ca.key" -out "$F/ca.pem" -days 2 -subj /CN=forge-ca 2> /dev/null
+fpair() { # file name, CN: a forge client certificate has no SAN (stormcert#117)
+    openssl req -newkey rsa:2048 -nodes -keyout "$F/$1.key" -out "$F/$1.csr" -subj "/CN=$2" 2> /dev/null
+    printf 'extendedKeyUsage=clientAuth\n' > "$F/$1.ext"
+    openssl x509 -req -in "$F/$1.csr" -CA "$F/ca.pem" -CAkey "$F/ca.key" -CAcreateserial -days 2 -extfile "$F/$1.ext" -out "$F/$1.crt" 2> /dev/null
+}
+fpair sc stormcentral; fpair other storm-node-1
+sc() { code --cacert "$C/ca.crt" --cert "$F/sc.crt" --key "$F/sc.key" "$tls/api/v1/volumes?limit=1"; }
+other() { code --cacert "$C/ca.crt" --cert "$F/other.crt" --key "$F/other.key" "$tls/api/v1/volumes?limit=1"; }
+waitfor() { # wanted code, what: the engine looks at its files every few seconds
+    for _ in $(seq 40); do [ "$(sc)" = "$1" ] && return 0; sleep 0.5; done
+    fail "$2: CN stormcentral got $(sc), want $1"
+}
+[ "$(sc)" != 200 ] || fail "CN stormcentral is let in with no forge CA on the node"
+cp "$F/ca.pem" "$C/forge-ca.crt"; sleep 6
+[ "$(sc)" != 200 ] || fail "CN stormcentral is let in with forge's CA and no CRL: a missing CRL must fail closed"
+echo "   forge: no CA, then no CRL: CN stormcentral is refused"
+openssl ca -config "$F/ca.cnf" -gencrl -out "$C/forge.crl" 2> /dev/null
+waitfor 200 "forge's CA and CRL there, no restart"
+[ "$(other)" != 200 ] || fail "any other forge certificate is let in (got $(other))"
+[ "$(code --cacert "$C/ca.crt" --cert "$W/client.crt" --key "$W/client.key" "$tls/api/v1/volumes?limit=1")" = 200 ] \
+    || fail "the node CA's client certificate stopped working with forge's CA there"
+echo "   forge: CA + CRL: CN stormcentral admin, no restart; another CN nothing; the node CA's still works"
+openssl ca -config "$F/ca.cnf" -revoke "$F/sc.crt" 2> /dev/null
+openssl ca -config "$F/ca.cnf" -gencrl -out "$F/new.crl" 2> /dev/null
+mv "$F/new.crl" "$C/forge.crl"
+for _ in $(seq 40); do [ "$(sc)" != 200 ] && break; sleep 0.5; done
+[ "$(sc)" != 200 ] || fail "forge revoked CN stormcentral and it is still let in"
+echo "   forge: revoked by a new CRL: refused, no restart"
+kill -0 "$pid" 2>/dev/null || fail "the engine exited during the forge steps"
+grep -iE 'tls_admin|forge-ca|forge\.crl' "$W/engine.log" | cut -c1-200 | head -8 || true
+echo "engine-tls: PASS (no pair = plain; pair = https + plain, no restart; client cert, token, count; boot port verbs only; forge CN stormcentral only with CA + CRL, until revoked)"

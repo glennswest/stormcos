@@ -3768,6 +3768,12 @@ chmod 755 "$MNT/usr/bin/stormblock"
 # who is left, and at none past boot this becomes `required` and the key goes.
 # The boot port is plain for good: pre-boot firmware has no TLS (stormblock#524,
 # the owner's option A), and it serves the boot verbs alone.
+#
+# Forge's CA and CRL (#497, stormblock#379/#453): stormcert-forge-trust keeps
+# them in tier-0, and the engine takes each up when it appears (stormblock#483).
+# Only CN stormcentral from forge's CA is admin here; with either file absent no
+# forge certificate proves anything, which is every node today: forge's CRL
+# reaches a node only with stormcert#124.
 cat > "$MNT/etc/stormblock/stormblock.toml" << 'CONF'
 [management]
 listen_addr = "0.0.0.0:9090"
@@ -3777,6 +3783,9 @@ tls_key = "/etc/stormcert/stormblock.key"
 tls_client_ca = "/etc/stormcert/ca.crt"
 tls_mode = "optional"
 boot_listen = "0.0.0.0:9089"
+tls_admin_ca = "/etc/stormcert/forge-ca.crt"
+tls_admin_crl = "/etc/stormcert/forge.crl"
+tls_admin_subjects = ["stormcentral"]
 CONF
 seal "$MNT"
 stamp_golden stormblock "$GOLDEN_KEY" "stormblock@$(SRCKEY_PREFIX=SRCPROV_ srckey stormblock | tr -d ' ')"
