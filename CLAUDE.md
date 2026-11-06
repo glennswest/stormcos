@@ -367,6 +367,7 @@ fastetcd's corrupted DB from the first test is kept at
 - stormcos part = #227 (unit), blocked by stormlb's [api] 127.0.0.1:9103 (stormlb#30, idle since 10-10). Both ends are registry
   config (stormlb api.listen, stormcluster endpoint.stormlb_url) → master's two edits + goldens (commands on #227, 9110 if free).
   Then #227's unit + stage check. #49 --after #227 (token).
+  **11-06:** unchanged; #49 --after #227 (own token); master asked again.
 
 ### 2026-10-29 — #659 (P1): stormcluster may ask PID 1 to reboot
 
