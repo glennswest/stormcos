@@ -6932,12 +6932,12 @@ restart_after_stalled_secs = 600
 # else an empty one from the node CA). Both always exist, which matters:
 # rustkube's apiserver waits for every --client-crl-file at start (#260).
 #
-# No --crl-url yet: where a node fetches forge's CRL is not known on the node
-# (forge moves, #187; the claim leaves only forge's apiserver URL). Without
-# a CRL forge's CA stays out, failing closed for forge's certificates and
-# never for the node's own; it comes in once forge-trust can find the CRL
-# (stormcert, filed from #572). Long-running: it re-signs the node's empty
-# CRL at half its week and picks up forge's when it has one.
+# No --crl-url: forge moves (#187), so forge-trust derives it from the claim's url
+# (https://<forge>:9098/api/v1/crl/forge, stormcert#124) and keeps it for local
+# boots, checking the TLS against the claim's apiserver-ca.crt (stormcert#136).
+# Without a CRL forge's CA stays out, failing closed for forge's certificates and
+# never for the node's own. Long-running: it re-signs the node's empty CRL at half
+# its week and picks up forge's when it has one.
 [[process]]
 name = "stormcert-forge-trust"
 command = "/usr/bin/stormcert-agent"
