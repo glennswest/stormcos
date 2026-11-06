@@ -27,6 +27,11 @@ want = {"tls_cert": "/etc/stormcert/stormblock.crt", "tls_key": "/etc/stormcert/
         "tls_admin_subjects": ["stormcentral"]}
 bad = {k: m.get(k) for k, v in want.items() if m.get(k) != v}
 if bad: sys.exit(f"[management] differs: {bad}")
+k = tomllib.load(open(sys.argv[1], "rb"))["kernel"]
+want = {"client_cert": "/run/stormblock/system-data/identity/forge-node.crt.pem",
+        "client_key": "/run/stormblock/system-data/identity/forge-node.key.pem",
+        "forge_ca": "/run/stormblock/forge/apiserver-ca.crt"}
+if k != want: sys.exit(f"[kernel] differs (#571): {k}")
 PY
 sed -e "s#/etc/stormcert/#$C/#g" -e "s#0\.0\.0\.0:9090#127.0.0.1:$API#" -e "s#0\.0\.0\.0:9089#127.0.0.1:$BOOT#" \
     -e "s#^data_dir = .*#data_dir = \"$W/data\"#" "$conf" > "$W/config.toml"

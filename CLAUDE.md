@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-06 — #571 (P2): the ask for optional kernel images
+
+- stormblock#383 + stormpump#145 built. Doing: kernel-optional task (POST /api/v1/kernel/optional per image until present/ready), engine [kernel] client_cert/key on system-data identity (#486), forge_ca = apiserver-ca.crt (forge's engine serves its node CA's cert, stormcert#136); test + stage; VM ONLY="stormpump stormblock". Live needs enrolment (#490, #486).
+
 ### 2026-11-06 — #814 (P0): 12.62 tombstoned, no control plane — mine (#803)
 
 - 8bec319: `/pallets` rslave on stormcert + kubelet; /pallets is a link, stormpump's #61 check never matches, EAGAIN at every start (stormpump#213; fixed there 2b3fd64, #214). Done: volumes name /p, stage guard propagation-sources.py, VM PASS cb261ab, stages requested (`shipped` once its item was handed over; golden-stormpump-d8044defe3ba). Goldens 8bec319..61bfeaf carry the bad units. If the kubelet retries errno 11: drop hostroot rslave. Lesson: stage reads text; propagation needs a node.

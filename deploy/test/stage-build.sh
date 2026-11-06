@@ -271,12 +271,14 @@ case " $ONLY " in *" stormpump "*)
         done
     done
     echo "   PID 1's PATH (#587): $(ls "$RP" | wc -l) program(s): $(ls "$RP" | head -12 | tr '\n' ' ')"
-    for sc in static-pod:static-pod.sh boot-ok:boot-ok.sh; do
+    for sc in static-pod:static-pod.sh boot-ok:boot-ok.sh kernel-optional:kernel-optional.sh; do
         cmp -s "$OUT/stormpump/usr/libexec/stormcos/${sc%%:*}" "deploy/node/${sc#*:}" \
             || fail "stormpump: usr/libexec/stormcos/${sc%%:*} is not deploy/node/${sc#*:}"
     done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/static-pod-placer.sh || fail "static-pod under the golden's own busybox and PATH (#587)"
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/boot-ok.sh || fail "boot-ok under the golden's own busybox and PATH (#587)"
+    BB="$GBB" SCRIPT_PATH="$RP" deploy/test/kernel-optional.sh || fail "kernel-optional under the golden's own busybox and PATH (#571)"
+    golden_cat stormpump ./etc/stormpump/boot.d/66-kernel-optional | grep -q '^start   kernel-optional$' || fail "stormpump: no 66-kernel-optional unit (#571)"
     # install-config's pull secret reaches the registry, and nothing else of
     # /state/config does (#256): its own directory, read-only, and the env.
     allu=$(cat "$OUT"/stormpump/etc/stormpump/boot.d/*)

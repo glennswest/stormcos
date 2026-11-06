@@ -2196,6 +2196,7 @@ done
 # deploy/node/, stormcentral#515: a change to the script is said here too.)
 mkdir -p "$MNT/usr/libexec/stormcos"
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/boot-ok.sh" "$MNT/usr/libexec/stormcos/boot-ok"
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/kernel-optional.sh" "$MNT/usr/libexec/stormcos/kernel-optional"
 # The node status panel on tty8, Alt-F8 (#229, stormpanel#1, stormpump#81's
 # final layout). A host task, not a container: it draws on the GPU through
 # /dev/dri (simpledrm on the X9 blades), logs to /dev/kmsg because its stderr
@@ -2250,6 +2251,14 @@ spec    stormraid
 start   stormraid runs-from=/p/stormraid
 UNIT
 
+cat > "$MNT/etc/stormpump/boot.d/66-kernel-optional" << 'UNIT'
+# Ask the engine for the optional kernel images the node manifest names (#571,
+# stormblock#383). PID 1 mounts them once the engine holds them (stormpump#145).
+spec    kernel-optional
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/kernel-optional
+start   kernel-optional
+UNIT
 cat > "$MNT/etc/stormpump/boot.d/90-boot-ok" << 'UNIT'
 # Mark the booted pallet successful once the node is healthy (#130). Last,
 # because it waits on the node rather than anything waiting on it. It sleeps
@@ -3811,6 +3820,15 @@ boot_listen = "0.0.0.0:9089"
 tls_admin_ca = "/etc/stormcert/forge-ca.crt"
 tls_admin_crl = "/etc/stormcert/forge.crl"
 tls_admin_subjects = ["stormcentral"]
+
+# An optional kernel image from forge (#571, stormblock#383). The node's enrolled
+# pair is forge-enroll's, on kept data (#486). Forge's engine serves its node CA's
+# certificate, which is what apiserver-ca.crt holds, not the forge CA (stormcert#136).
+# All absent until the node has enrolled, and the engine answers 409 until then.
+[kernel]
+client_cert = "/run/stormblock/system-data/identity/forge-node.crt.pem"
+client_key = "/run/stormblock/system-data/identity/forge-node.key.pem"
+forge_ca = "/run/stormblock/forge/apiserver-ca.crt"
 CONF
 seal "$MNT"
 stamp_golden stormblock "$GOLDEN_KEY" "stormblock@$(SRCKEY_PREFIX=SRCPROV_ srckey stormblock | tr -d ' ')"
