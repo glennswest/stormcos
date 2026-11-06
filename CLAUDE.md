@@ -106,6 +106,11 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-06 — #828 (P0): forge1 12.58.5 warm reset, no modules (isolated session, checkout stormcos--veth)
+
+- **Cause:** not module loading. The warm reset booted kernel 7.2.15 (kernel1 v29, left by 12.61) under 12.58.5's 7.2.10 modules volume, so /lib/modules/<uname -r> does not exist: phase modules 1 ms, coldplug 0 devices (node's /api/v1/history/boots). v28 had tries=0: stormblock's rerank re-arms only pallets it copied, and boot-ok has never marked a pallet (0 marked, 182 404s across every bootlog) since mark_successful looks at drives only, not boot_disks. = stormblock#552 (+ stormuefi#70: the tie across disks, server8). pvetest1's VM is made fresh, so one pallet and no fallback.
+  Doing here: boot-ok refuses to mark a kernel with no modules and says so as an ERROR at start; a 404 on a pallet the engine lists is an ERROR, not "network boot"; nft_masq + kernel requirements + stage check for the pod network's modules. Then stormpump stage; #828 --after stormblock#552, stormuefi#70; proof (3 warm resets, forge1 + pvetest1) after those.
+
 ### 2026-11-06 — #538 (P2): nvme-fabrics at boot
 
 - modules-load + kernel-requirements + stage check; VM ONLY="modules stormpump" KERNEL=<current>. Live = /dev/nvme-fabrics on a node.
