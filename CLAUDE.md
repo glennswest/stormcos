@@ -108,7 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-06 — #38 (P1): fleet lifecycle — stormcos's share nearly done
 
-- API = cluster.storm.io CRs (stormcluster#12); #268, #278, #282, #659, #568 done here. stormcluster#21's worker join built, not on real nodes. Doing: #809 part 1 (PVC get/list in the role) + stage check. #809 part 2 (a start line for the storage role) needs: what serves. Then #38 closes on stormcentral#360's multi-node test (in an isolated session).
+- API = cluster.storm.io CRs (stormcluster#12); #268, #278, #282, #659, #568 done here. stormcluster#21's worker join built, not on real nodes. #809 part 1 VM PASS 6d3c158, apiserver stage requested; #809 --after stormcluster#85; #38 --after stormcentral#360. #809 part 2 (a start line for the storage role) needs: what serves. Then #38 closes on stormcentral#360's multi-node test (in an isolated session).
 
 ### 2026-11-06 — #817 (P1): release ISO size (isolated session, checkout stormcos--isosize)
 
