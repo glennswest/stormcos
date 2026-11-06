@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-06 — #137 (P3): catalog sources
+
+- Forge version fine (1837 items). Left: forge's stormcentral source = stormcentral#542's root step; node peer = stormblock-registry#156 (merge the forge it found; no env line, #271's forge-url is per site). #137 --after both, then check a node's catalog and close.
+
 ### 2026-11-06 — #571 (P2): the ask for optional kernel images
 
 - stormblock#383 + stormpump#145 built. Doing: kernel-optional task (POST /api/v1/kernel/optional per image until present/ready), engine [kernel] client_cert/key on system-data identity (#486), forge_ca = apiserver-ca.crt (forge's engine serves its node CA's cert, stormcert#136). VM PASS 02d7dd1; stages requested; #571 --after #486. Live needs enrolment (#490, #486).
