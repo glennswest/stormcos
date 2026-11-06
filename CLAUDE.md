@@ -533,7 +533,7 @@ fastetcd's corrupted DB from the first test is kept at
   **Closed 10-21:** VM PASS be5d7b5 (slab 14801/16384 MiB; env.d keys; 3G blank). HDD masters' values = stormcluster#73.
 
 ### 2026-10-21 — #647 (P2): 83 ublk mounts per boot — waiting on the owner
-  **Master 10-22: B** (one node log volume). **11-06:** mounts now pve 0.3-1.6 s, server1 11-13 s, server7 15.9 s; B ≈ 3 s on HDD (est.). Plan on #647 (node-logs blank at /l with dirs, drop 21 members, stage checks, master's registry step). Held until #826 is read on a release (too many boot changes in that one, and it is B's baseline); #647 --after #826, #826 --after-release rustkube-node>=cfb9471. B also needs: registry node-logs first, add-component.py + ADDING-A-COMPONENT. Lazy attach done (#826).
+  **Master 10-22: B** (one node log volume). **11-06:** mounts now pve 0.3-1.6 s, server1 11-13 s, server7 15.9 s; B ≈ 3 s on HDD (est.). Plan on #647 (node-logs blank at /l with dirs, drop 21 members, stage checks, master's registry step). Held until #826 is read on a release (too many boot changes in that one, and it is B's baseline); #647 --after #826, #826 seen on 12.64 (79 mounts, 0 failed), pod from a clone = rustkube-node#332, #826 --after it. B also needs: registry node-logs first, add-component.py + ADDING-A-COMPONENT. Lazy attach done (#826).
 
 - 84 mounts: 20 -logs (system half), 19 -data (data half), 4 optional. Lazy attach of the 4 optional = rustkube-node#294 (kubelet
   needs /pallets/<name> mounted today: local_path_in, golden_of). Logs: asked A merge into -data / B one /l volume on the system half
