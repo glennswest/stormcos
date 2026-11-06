@@ -46,9 +46,12 @@
 #   - 404 from the engine, and it does not list the pallet: the pallet is on no
 #     drive this node's engine holds. That is a network boot from a fresh clone,
 #     whose tries start again at every claim: nothing to mark.
-#   - 404 from the engine although it lists the pallet (#828, stormblock#552):
-#     it can read the disk the pallet is on and cannot mark it, so the pallet
-#     spends a try at every boot. An ERROR, not "nothing to mark".
+#   - 404 from the engine, which lists the pallet, on a boot whose slabs are
+#     remote (handover.json: nvme-tcp://): the same network boot, the clone
+#     read through its slab (12.64's first boot on pvetest1): nothing to mark.
+#   - 404 from the engine, which lists the pallet, on any other boot (#828,
+#     stormblock#552): it can read the local disk the pallet is on and cannot
+#     mark it, so the pallet spends a try at every boot. An ERROR.
 #   - 200: marked.
 #
 # stormpump restarts anything that exits, whatever its status (there is no
@@ -69,6 +72,7 @@ SETTLE="${BOOT_OK_SETTLE:-300}"
 STEP="${BOOT_OK_STEP:-5}"
 HEALTHD="${BOOT_OK_HEALTHD:-/run/stormpump/health.d}"
 MODULES="${BOOT_OK_MODULES:-/lib/modules}"
+HANDOVER="${BOOT_OK_HANDOVER:-/run/stormblock/handover.json}"
 
 log() { echo "boot-ok: $*"; }
 # The end of every path. BOOT_OK_ONESHOT=1 (the test) returns the status instead.
@@ -144,6 +148,13 @@ while :; do
 done
 log "$why"
 
+# This boot's slabs are remote: it was a claim, and the pallet is forge's clone.
+# Unreadable or absent says nothing, so a local disk that can't be marked still shows.
+network_boot() {
+    [ -r "$HANDOVER" ] || return 1
+    $bb tr -d ' \n' < "$HANDOVER" | $bb sed 's/.*"slabs":\[//; s/\].*//' | $bb grep -q 'nvme-tcp://'
+}
+
 # The token appears once the engine has started, which it has by now.
 auth=
 [ -r "$TOKEN" ] && auth="Authorization: Bearer $($bb cat "$TOKEN")"
@@ -159,8 +170,9 @@ fi
 case "$out" in
     *404*)
         # Listing reads the disks the slabs came from as well as the drives, so
-        # a pallet it shows is one the engine has and would not mark.
-        if $bb wget -q -T 30 -O /dev/null ${auth:+--header "$auth"} "$ENGINE/api/v1/pallets/$pallet" 2>/dev/null; then
+        # a pallet it shows on a boot from local slabs is one the engine has and
+        # would not mark. A network boot lists its clone the same way.
+        if ! network_boot && $bb wget -q -T 30 -O /dev/null ${auth:+--header "$auth"} "$ENGINE/api/v1/pallets/$pallet" 2>/dev/null; then
             log "ERROR: the engine lists pallet $pallet but answers 404 to marking it, so it spends a try at every boot and the loader will fall back to an older one (stormblock#552, stormcos#828)"
             : > "$marker"
             finish 0

@@ -79,7 +79,7 @@ run() {
     set +e
     OUT=$(PATH="$SCRIPT_PATH" BOOT_OK_BUSYBOX="$BB" BOOT_OK_ONESHOT=1 BOOT_OK_CMDLINE="$WORK/cmdline" BOOT_OK_ENGINE="http://127.0.0.1:$PORT" \
         BOOT_OK_TOKEN="$WORK/token.client" BOOT_OK_RUNDIR="$WORK/run" BOOT_OK_SETTLE="${SETTLE:-2}" BOOT_OK_STEP=1 \
-        BOOT_OK_HEALTHD="$WORK/healthd" BOOT_OK_MODULES="${MODULES_DIR:-$WORK/modules}" \
+        BOOT_OK_HEALTHD="$WORK/healthd" BOOT_OK_MODULES="${MODULES_DIR:-$WORK/modules}" BOOT_OK_HANDOVER="$WORK/handover.json" \
         "$BB" sh deploy/node/boot-ok.sh 2>&1)
     RC=$?
     set -e
@@ -188,7 +188,38 @@ grep -q "ERROR: the engine lists pallet $GUID but answers 404" <<< "$OUT" || fai
 ! grep -q 'network boot' <<< "$OUT" || fail "listed: called a network boot: $OUT"
 grep -q "^GET /api/v1/pallets/$GUID Bearer sekrit-token$" "$WORK/requests" || fail "listed: did not ask the engine with its token"
 [ -e "$WORK/run/boot-ok.$GUID" ] || fail "listed: no marker, so it would ask again all boot"
-rm -rf "$WORK/run" "$WORK/listed"
+rm -rf "$WORK/run"
+
+# The same on local slabs: still the error (the record's shape is stormblock's
+# to_vec_pretty, with a remote device elsewhere in it, which must not count).
+cat > "$WORK/handover.json" <<'J'
+{
+  "slabs": [
+    "/dev/sda"
+  ],
+  "devices": [ { "dev_id": 0, "name": "x", "uri": "nvme-tcp://elsewhere" } ]
+}
+J
+run "listed, local slabs" "$CMD"
+grep -q "ERROR: the engine lists pallet $GUID but answers 404" <<< "$OUT" || fail "local slabs: not said as an error: $OUT"
+rm -rf "$WORK/run"
+
+# A network boot lists its clone too (12.64's first boot on pvetest1, a false
+# ERROR on every install): nothing to mark, and no error.
+cat > "$WORK/handover.json" <<'J'
+{
+  "slabs": [
+    "nvme-tcp://192.0.2.1:4420/nqn.x:host:y?nsid=1"
+  ],
+  "devices": []
+}
+J
+run "listed, remote slabs" "$CMD"
+[ "$RC" = 0 ] || fail "remote slabs: want rc 0"
+grep -q 'network boot' <<< "$OUT" || fail "remote slabs: not said: $OUT"
+! grep -q 'ERROR' <<< "$OUT" || fail "remote slabs: called an error: $OUT"
+[ -e "$WORK/run/boot-ok.$GUID" ] || fail "remote slabs: no marker"
+rm -rf "$WORK/run" "$WORK/listed" "$WORK/handover.json"
 
 # #828: a kernel from another release's pallet, under this release's modules.
 # The engine and the apiserver answer on such a boot, so only this stops the

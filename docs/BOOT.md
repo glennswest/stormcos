@@ -103,9 +103,12 @@ pallet anyway when nothing is eligible, is stormuefi#65.
 - A 404 for a pallet the engine does not list means it is on no drive this
   node's engine holds. That is a network boot from a fresh clone, whose tries
   start again at every claim: nothing to mark.
-- A 404 for a pallet the engine **does** list is an **ERROR**: the engine can
-  read that disk and can't mark it, so the pallet spends a try at every boot
-  (#828, stormblock#552).
+- A 404 for a pallet the engine lists, on a boot whose slabs are remote
+  (`nvme-tcp://` in `/run/stormblock/handover.json`), is the same network boot:
+  the engine reads the clone through its slab. Nothing to mark.
+- A 404 for a pallet the engine lists on any other boot is an **ERROR**: the
+  engine can read that local disk and can't mark it, so the pallet spends a try
+  at every boot (#828, stormblock#552).
 - **A kernel with no modules is never marked** (#828). If
   `/lib/modules/$(uname -r)/modules.dep` is missing, the loader took a pallet
   from another release: the kernel isn't the one the release's modules volume

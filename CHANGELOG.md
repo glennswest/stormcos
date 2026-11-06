@@ -5,6 +5,7 @@
 ### 2026-11-06
 - **feat:** #354 the cluster's stormstorage at one address: `88-stormstorage-service.yaml` (a selectorless Service, the leader's rights on its Endpoints, ClusterMember reads), a `stormstorage-etcd` client pair, `start stormstorage roles=sno,master`. `deploy/test/stormstorage-service.sh` runs them against a real rustkube.
 - **feat:** #362 `stormcert-init` puts `CLUSTER_VIP` in the apiserver certificate's names, only when the stormd being staged fills it in `args` (stormd#72). `deploy/test/vip-san.sh` runs the image's own stormd and agent with and without a VIP.
+- **fix:** #828 boot-ok no longer logs an ERROR on an install's network boot: the engine lists the clone it reads through its slab, so a 404 on a listed pallet is an ERROR only when this boot's slabs aren't remote. 12.64's first boot on pvetest1 showed it; its reboot from disk logged `marked`.
 - **fix:** #828 boot-ok never marks a kernel with no modules, and says why as an ERROR at the start of the boot. A warm reset on forge1 booted the 7.2.15 pallet an earlier install left, under 12.58.5's 7.2.10 modules: no module loaded and Cilium crash-looped on `failed to add veth pair`. The ladder half is stormblock#552, stormuefi#70.
 - **fix:** #828 boot-ok reports a 404 on a pallet the engine lists as an ERROR, not "a network boot": across every recorded install it has never marked a pallet (0 marked, 182 404s), which is why tries run out.
 - **feat:** #828 `nft_masq` loads at boot; the pod network's modules are kernel requirements and a stage check.
