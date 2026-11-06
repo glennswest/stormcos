@@ -2824,6 +2824,7 @@ spec    rustkube-scheduler
 volume  kapi      /pallets/rustkube-apiserver
 volume  apipallets /pallets
 volume  kapilogs  /logs/rustkube-apiserver
+volume  stormcertsys /run/stormblock/system-data
 spec    stormcert
   domain    container
   root      kapi
@@ -2842,6 +2843,10 @@ spec    stormcert
   # and forge's CA never reached tier-0 (#486). `sbrun` is 00-stormblock's;
   # its directory always exists (the initramfs's handover.json is in it).
   mount     sbrun /run/stormblock ro
+  # Kept data for forge-enroll's key (#486): its state dir is under here, so a
+  # reinstall presents the same key. Optional (stormpump#172): on a diskless boot
+  # there is none, and forge-enroll keeps its key in /run and says so.
+  mount     stormcertsys /system-data optional
   logs      combined
   # The golden's stormcert-only config: config.toml less the apiserver, which
   # is a static pod (gen-stormcert-config.py).
@@ -6923,6 +6928,20 @@ command = "/usr/bin/stormcert-agent"
 # webpki checks a certificate against only the first CRL of its issuer, so an
 # empty node-CA client.crl ahead of crl/root.crl would hide every revocation.
 args = ["--tier0", "/data/stormcert", "forge-trust", "--node-crl", "/data/stormcert/crl/root.crl"]
+on_failure = "restart"
+on_exit = "restart"
+depends_on = ["stormcert-init"]
+
+# This node's certificate from the forge it booted from (#486, stormcert#79/#128).
+# Long-running, on every node: it reads /run/stormblock/forge at each step and
+# idles (status.json `no-forge`) while there is none, so nothing is wrong on a
+# node with no forge. It sends nothing to an apiserver that does not verify
+# against forge's CA. Serial and MACs come from /sys. --release is left out: argv
+# can't read /etc/stormcos/release and it only fills an annotation.
+[[process]]
+name = "stormcert-forge-enroll"
+command = "/usr/bin/stormcert-agent"
+args = ["--tier0", "/data/stormcert", "forge-enroll", "--state-dir", "/system-data/identity", "--node-name", "${NODE_NAME}"]
 on_failure = "restart"
 on_exit = "restart"
 depends_on = ["stormcert-init"]

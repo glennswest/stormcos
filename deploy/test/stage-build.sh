@@ -1422,6 +1422,21 @@ PY
     grep -q 'name: stormfn' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/98-stormfn.yaml" 2>/dev/null \
         || fail "no 98-stormfn.yaml in the apiserver's manifests.d (#636)"
     echo "   stormfn: kube-system/stormfn token minted (0600), RBAC shipped (#636)"
+    # The node's forge client (#486): the image's agent, no forge: not an error,
+    # and it says so where the node's panel reads it.
+    python3 - "$B" << 'PY' || fail "apiserver: no stormcert-forge-enroll as a long-running process with the kept state dir (#486)"
+import sys, tomllib
+c = tomllib.load(open(sys.argv[1] + "/etc/stormd/config.toml", "rb"))
+p = {x["name"]: x for x in c["process"]}["stormcert-forge-enroll"]
+assert p["on_exit"] == "restart" and p["on_failure"] == "restart", p
+a = p["args"]
+assert a[a.index("--state-dir") + 1] == "/system-data/identity" and "forge-enroll" in a, a
+PY
+    mkdir -p "$WORK/enroll-state" "$WORK/enroll-noforge"
+    if "$B/usr/bin/stormcert-agent" --tier0 "$T" forge-enroll --once --state-dir "$WORK/enroll-state" --forge-dir "$WORK/enroll-noforge" \
+            --node-name stage-node > "$WORK/enroll.log" 2>&1; then fail "forge-enroll --once passed with no forge (#486)"; fi
+    grep -q '"state": *"no-forge"' "$WORK/enroll-state/status.json" || fail "forge-enroll with no forge: status.json is not no-forge: $(cat "$WORK/enroll-state/status.json" 2>&1; tail -3 "$WORK/enroll.log")"
+    echo "   forge-enroll: long-running, kept state dir; with no forge it says no-forge, sends nothing (#486)"
     # The forge server's bearer and roles (#490).
     [ -s "$T/stormcert-forge.token" ] && [ "$(stat -c %a "$T/stormcert-forge.token")" = 600 ] || fail "no 0600 stormcert-forge.token (#490)"
     "$(dirname "$0")/forge-signer-check.py" "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/84-forge-signer.yaml" \

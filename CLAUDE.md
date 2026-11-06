@@ -263,6 +263,7 @@ fastetcd's corrupted DB from the first test is kept at
   can't seed forge's CA → fixing now (sbrun ro in the unit + stage check). Then: process in stormcert.toml, system-data identity/
   (own volume in 30-kube, optional), stage check, ENROLLMENT.md; #490 (forge side) separate.
   **10-28:** 5cbf7dd VM PASS (ONLY=stormpump stage + user-words; sbrun ro in the stormcert unit). Filed stormcert#128 (no priority yet; P0 for the master to set).
+  **11-06:** stormcert#128 done. Doing: stormcert-forge-enroll + optional system-data bind + stage check; VM ONLY="stormpump rustkube-apiserver". Left: identity/ created (stormcert), metric, TPM bind; live = #490 + stormcert#135/#136/#137.
   Status on #486; --after stormcert#128 (token).
   **11-06:** stormcert#128 still open (P1, no commits on it), nothing to change here until it lands; #486 --after it (own token); P0 asked of the master. Then the plan above: process in stormcert.toml, system-data identity/, stage check, ENROLLMENT.md.
 

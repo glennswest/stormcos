@@ -45,9 +45,12 @@ Status: **being built.** This page is how the pieces fit; each is an issue.
 
 **Where stormcos stands** (#486, 10-28): the `stormcert` unit binds the host's
 `/run/stormblock` read-only, so `stormcert-forge-trust` finds forge's CA in
-`/run/stormblock/forge` after a claim (checked by the stage). The client process
-itself waits on stormcert#128 (`forge-enroll` reading the url, CA and bootstrap
-token from that directory, idling while it is absent).
+`/run/stormblock/forge` after a claim (checked by the stage). The client,
+`stormcert-forge-enroll`, runs on every node (11-06): state dir
+`/system-data/identity`, idle with `no-forge` while there is no trust. Not
+there yet: a node's key is kept only once that directory exists (stormcert
+creates it); the TPM isn't bound in; its status is only in `status.json`, not a
+metric.
 
 **The forge side** (#490, 11-06): the roles and bearer are in the apiserver
 image (`84-forge-signer.yaml`, `stormcert-forge.token`), but `[forge]` is not set:
