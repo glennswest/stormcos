@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **docs:** #646 closed on 12.61's pve numbers (one init container, stale CNI config gone); what's left is on rustkube-node#293 and stormcos-cilium#38.
 - **docs:** #596 closed on 12.58's pve numbers; 12.61's new 5 s in the engine handover filed as stormblock#538.
 - **docs:** #802 work plan: admin login's components mapped, where the password is minted asked of the owner; nothing built yet.
 - **test:** #320 the apiserver stage checks the minted `stormconsole-client` pair as vmimages will read it: a client certificate of the node CA, subject CN stormconsole only, the user `89-vmimages-console.yaml` grants. SECURITY.md's 9099 row brought up to date (no shared token; the callers are the console, the test container and people, not the kubelet).

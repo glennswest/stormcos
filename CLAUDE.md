@@ -495,6 +495,7 @@ fastetcd's corrupted DB from the first test is kept at
   as upstream), stormcos-cilium (fold the 7 init containers; master's ask). VM ONLY=rustkube-node.
   **10-21:** VM PASS b3268b9 (applet run: removes 05-cilium, keeps 00-flowsdn, absent = exit 0). Filed rustkube-node#293 (P1),
   stormcos-cilium#39 (P2). Closes on the next pve install with this rustkube-node: no veth 'file exists'.
+  **Closed 11-06:** 12.61 pvetest1: one init, cilium → coredns 4.3-5.8 s on reboots (12.0 first boot), file exists 1 per boot (~0.5 s, on the first ADD; data on rkn#293), CNI time = stormcos-cilium#38/#626.
 
 ### 2026-10-21 — #635 (P1): fastetcd membership from env.d (stormcluster#21)
 
