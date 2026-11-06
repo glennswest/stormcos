@@ -335,6 +335,7 @@ fastetcd's corrupted DB from the first test is kept at
   (stormstorage#56, #354). No host firewall today (49152–49215 open), noted on #558. --after stormcluster#21, #354 (token).
 
 ### 2026-10-29 — #662 (P3): mTHP trial with #660's A/B; hugetlb = no pool reserved (policy, later)
+  **11-06:** no longer shared with #660 (would blur it); separate pair after it, master's. wait-owner --until they report.
 
 - thp_anon=64K:always needs measuring → share #660's A/B (B = loglevel=3 thp_anon=64K:always; boot metrics → #660, VM/stress →
   #662). hugetlb: stormvm supports hugepage guests per VM, but stormcos's cmdline reserves no pool (stormpump RESOURCES.md);
