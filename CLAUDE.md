@@ -109,6 +109,7 @@ fastetcd's corrupted DB from the first test is kept at
 ### 2026-11-07 — #837 (P0): forge-trust needs settrust (stormblock#555, v23.22.3)
 
 - Read: the engine's PUT /api/v1/forge/trust = `settrust` on forge; GET = `get` (name `trust`); PUT /api/v1/forge and DELETE stay `destroy`. stormcert only does those GET and PUT, and an ordinary `update` on forge reaches nothing it calls, so `update` leaves the role. Doing: role get + settrust, guard (settrust counts as a write, only this role names it), forge-trust-rbac.sh on a real rustkube (custom verb, SAR); VM ONLY=rustkube-apiserver; apiserver stage. Live also needs stormcert#144; #490 --after it.
+  **VM PASS 2e75b1f** (forge-trust-rbac.sh on real rustkube, storage-rbac, user-words, ONLY=rustkube-apiserver); stage c73f449ee420 requested; `shipped`. #490 --after stormblock#555, stormcert#144. On return: a first boot with [forge] logs `gave the storage engine forge's CA and bootstrap token`, no refusal, then #837 and #490's owner tests.
 
 ### 2026-11-06 — #833 (P1): Cluster CRD copy stale
 
