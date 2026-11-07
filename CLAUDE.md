@@ -108,7 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-07 — #241 (P2): no shared engine token — the last pieces
 
-- stormblock#382 + vco#47 closed (vco bf09484: other nodes' engines get [kube] tokenFile, else the pod SA path; node token never leaves). Found: registry vmimages [kube] has no tokenFile (so no bearer at all: it's a stormd service), and a worker's minted vmimages.token isn't the cluster's. Doing: 87 tokens Role + vmimages, worker-tokens-rbac.sh (issued, reviewed, storage-user, no destroy), docs; VM + ONLY=rustkube-apiserver; apiserver stage. Master's: vmimages [kube] tokenFile = "/data/stormcert/vmimages.token" + wait_for_files, stormcluster [service_tokens] accounts += vmimages, goldens. Live = a cross-node placement on the pvetest pair.
+- stormblock#382 + vco#47 closed (vco bf09484: other nodes' engines get [kube] tokenFile, else the pod SA path; node token never leaves). Found: registry vmimages [kube] has no tokenFile (so no bearer at all: it's a stormd service), and a worker's minted vmimages.token isn't the cluster's. **VM PASS 5362d80** (87 tokens Role + vmimages; worker-tokens-rbac on real rustkube: issued, reviewed, storage-user, destroy refused; storage-rbac, user-words, ONLY=rustkube-apiserver); stage 927bb3668d53 requested; registry lines noted to the master, wait-owner --action. Master's: vmimages [kube] tokenFile = "/data/stormcert/vmimages.token" + wait_for_files, stormcluster [service_tokens] accounts += vmimages, goldens. Live = a cross-node placement on the pvetest pair.
 
 ### 2026-11-07 — #391 (cadvisor reads workload identities, cadvisor#3)
 
