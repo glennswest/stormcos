@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-07 — #840 (P1): stormcluster reads DaemonSets (stormcluster#103)
+
+- A join's WaitDaemonPods step reads apps/daemonsets (get, list); without it a 403 lets the join through unchecked. Doing: the rule in stormcos:stormcluster, SAR checks in worker-tokens-rbac.sh (real rustkube: get/list allowed, create/delete/watch-free writes refused), VM + apiserver stage.
+
 ### 2026-11-07 — #838 (P0): a worker's storage services on cluster-issued tokens (stormblock#557 A, stormcluster#99)
 
 - Read: stormcluster e9d8d80 issues /data/stormcert/{stormcluster,stormdrive,stormstorage}.token + engine-cluster.json by TokenRequest at the cluster; needs `serviceaccounts/token` create, resourceNames stormblock/stormcluster/stormdrive/stormstorage, in stormcos:stormcluster. stormdrive (kube_token_file, read per call) and stormstorage ([kubernetes] token(), read per call) re-read; both bind /data/stormcert as a dir ro, so a rename shows: no restart. Engine unit unchanged; ADMIN_GATE=audit stays.

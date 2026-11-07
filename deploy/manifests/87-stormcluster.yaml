@@ -44,6 +44,11 @@ rules:
   - apiGroups: [""]
     resources: ["pods/eviction"]
     verbs: ["create"]
+  # A join is done once every DaemonSet that runs on the node has a Ready pod
+  # there, the pod network's agent among them (stormcluster#103, #840). Read only.
+  - apiGroups: ["apps"]
+    resources: ["daemonsets"]
+    verbs: ["get", "list"]
   # What a machine holds outside the system namespaces refuses its join, because
   # a join leaves this store behind (stormcluster#21, #809). Read only.
   - apiGroups: [""]

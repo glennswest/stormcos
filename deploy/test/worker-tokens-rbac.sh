@@ -11,6 +11,7 @@
 # objects go into a real one: stormcluster's identity gets those four and nothing
 # else, and what it gets is what the engine then accepts: stormblock's issued token
 # reviews stormdrive's and stormstorage's issued tokens, and both are storage-admin.
+# Also stormcluster's read of DaemonSets for a join's pod-network check (#840).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${KUBE_APISERVER_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
@@ -117,4 +118,11 @@ for sa in stormdrive stormstorage stormcluster; do
     [ "$(field status.allowed)" = true ] || fail "$sa is not storage-admin: $(cat "$W/body")"
 done
 echo "   the engine's checks with the issued tokens: stormblock reviews stormdrive, stormstorage, stormcluster; each is storage-admin"
+# A join's pod-network check reads DaemonSets (stormcluster#103, #840): get and
+# list, and no writes.
+sar() { code "$admin" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:kube-system:stormcluster\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:kube-system\"],\"resourceAttributes\":{\"group\":\"apps\",\"resource\":\"daemonsets\",\"namespace\":\"kube-system\",\"verb\":\"$1\"}}}" > /dev/null; field status.allowed; }
+for v in get list; do [ "$(sar $v)" = true ] || fail "stormcluster may not $v DaemonSets: $(cat "$W/body")"; done
+for v in create update patch delete; do [ "$(sar $v)" = false ] || fail "stormcluster may $v DaemonSets"; done
+c=$(code "$sc" GET /apis/apps/v1/namespaces/kube-system/daemonsets); [ "$c" = 200 ] || fail "stormcluster's own list of DaemonSets: HTTP $c: $(cat "$W/body")"
+echo "   DaemonSets: stormcluster may get and list them (its own list 200), not create, update, patch or delete (#840)"
 echo "worker-tokens-rbac: PASS"

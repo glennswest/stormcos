@@ -53,6 +53,9 @@ them over the node's in `/data/stormcert`, with `engine-cluster.json` for the
 engine. stormdrive and stormstorage read the file on each call and bind the
 directory, so a replaced token needs no restart. A release erases tier-0, and
 the node's mints make its own again.
+A join ends only once every DaemonSet that runs on the new node has a Ready pod
+there, the pod network's agent among them (stormcluster#103); stormcluster reads
+DaemonSets for it (get, list; #840).
 
 How a stormcos node that boots alone becomes one of several, without a second
 boot, and where each piece of the Kubernetes stack runs while that happens.
