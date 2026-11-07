@@ -109,6 +109,7 @@ fastetcd's corrupted DB from the first test is kept at
 ### 2026-11-07 — #840 (P1): stormcluster reads DaemonSets (stormcluster#103)
 
 - A join's WaitDaemonPods step reads apps/daemonsets (get, list); without it a 403 lets the join through unchecked. Doing: the rule in stormcos:stormcluster, SAR checks in worker-tokens-rbac.sh (real rustkube: get/list allowed, create/delete/watch-free writes refused), VM + apiserver stage.
+  **VM PASS d970d59** (get/list allowed, its own list 200, create/update/patch/delete refused; storage-rbac, user-words, ONLY=rustkube-apiserver); apiserver stage requested; closed. Live = stormcluster#103's WaitDaemonPods on stormcentral#360 (no 'not checked').
 
 ### 2026-11-07 — #838 (P0): a worker's storage services on cluster-issued tokens (stormblock#557 A, stormcluster#99)
 
