@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-07 — #241 (P2): no shared engine token — the last pieces
+
+- stormblock#382 + vco#47 closed (vco bf09484: other nodes' engines get [kube] tokenFile, else the pod SA path; node token never leaves). Found: registry vmimages [kube] has no tokenFile (so no bearer at all: it's a stormd service), and a worker's minted vmimages.token isn't the cluster's. Doing: 87 tokens Role + vmimages, worker-tokens-rbac.sh (issued, reviewed, storage-user, no destroy), docs; VM + ONLY=rustkube-apiserver; apiserver stage. Master's: vmimages [kube] tokenFile = "/data/stormcert/vmimages.token" + wait_for_files, stormcluster [service_tokens] accounts += vmimages, goldens. Live = a cross-node placement on the pvetest pair.
+
 ### 2026-11-07 — #391 (cadvisor reads workload identities, cadvisor#3)
 
 - cadvisor 34a152e reads /hostrun/rustkube/workloads by default; kubelet writes /run/rustkube/workloads (rkn#84). Doing: `mount hostrun /hostrun ro` in cadvisor's unit (40-services; hostrun is 30-kube's volume), stage check, METRICS row. **VM PASS 332ca62** (ONLY=stormpump stage + user-words); stage 84a946079a5b requested; `shipped`. Live: /api/v1.3/subcontainers/ shows io.kubernetes.pod.name on a /stormpump/w… container.

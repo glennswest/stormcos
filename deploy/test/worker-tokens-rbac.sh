@@ -61,10 +61,10 @@ objs = [{"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": "kube-sys
         {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": "default"}},
         {"apiVersion": "v1", "kind": "ServiceAccount", "metadata": {"name": "stormdrive", "namespace": "other"}},
         {"apiVersion": "v1", "kind": "ServiceAccount", "metadata": {"name": "default", "namespace": "kube-system"}}]
-for f in ("deploy/manifests/87-stormcluster.yaml", "deploy/manifests/88-storage-identities.yaml"):
+for f in ("deploy/manifests/87-stormcluster.yaml", "deploy/manifests/88-storage-identities.yaml", "deploy/manifests/98-vmimages.yaml"):
     objs += [o for o in yaml.safe_load_all(open(f)) if o]
 objs += [o for o in yaml.safe_load_all(open("deploy/manifests/47-storage-rbac.yaml"))
-         if o and o["kind"] == "ClusterRole" and o["metadata"]["name"] == "storage-admin"]
+         if o and o["kind"] == "ClusterRole" and o["metadata"]["name"] in ("storage-admin", "storage-user")]
 assert any(o["kind"] == "Role" and o["metadata"]["name"] == "stormcos:stormcluster-tokens" for o in objs), "no tokens Role in 87"
 path = lambda o: {
     "Namespace": "/api/v1/namespaces",
@@ -92,13 +92,13 @@ ok() { [ "$1" = 200 ] || [ "$1" = 201 ]; }
 c=$(code "$admin" POST "$KS/stormcluster/token" -d "$tr"); ok "$c" || fail "no token for stormcluster itself: HTTP $c"
 sc=$(field status.token)
 
-# What stormcluster issues for a worker: the four, each its own subject.
-for sa in stormblock stormcluster stormdrive stormstorage; do
+# What stormcluster issues for a worker: the five, each its own subject (vmimages: #241).
+for sa in stormblock stormcluster stormdrive stormstorage vmimages; do
     c=$(code "$sc" POST "$KS/$sa/token" -d "$tr")
     ok "$c" || fail "stormcluster may not issue $sa's token: HTTP $c: $(cat "$W/body")"
     field status.token > "$W/$sa.token"
 done
-echo "   stormcluster issues kube-system's stormblock, stormcluster, stormdrive and stormstorage tokens (7-day life)"
+echo "   stormcluster issues kube-system's stormblock, stormcluster, stormdrive, stormstorage and vmimages tokens (7-day life)"
 
 # And nothing else: another kube-system ServiceAccount, the same name elsewhere.
 c=$(code "$sc" POST "$KS/default/token" -d "$tr"); [ "$c" = 403 ] || fail "kube-system/default's token: HTTP $c, want 403"
@@ -120,6 +120,17 @@ for sa in stormdrive stormstorage stormcluster; do
     [ "$(field status.allowed)" = true ] || fail "$sa is not storage-admin: $(cat "$W/body")"
 done
 echo "   the engine's checks with the issued tokens: stormblock reviews stormdrive, stormstorage, stormcluster; each is storage-admin"
+# vmimages' issued token, as another node's engine sees a cross-node placement
+# (#241, vmcloud-image-operator#47, stormblock#382): reviewed as itself, allowed
+# the ordinary verbs (a clone is `update`), refused every destructive one.
+t=$(cat "$W/vmimages.token")
+c=$(code "$sb" POST /apis/authentication.k8s.io/v1/tokenreviews -d "{\"apiVersion\":\"authentication.k8s.io/v1\",\"kind\":\"TokenReview\",\"spec\":{\"token\":\"$t\"}}")
+{ [ "$c" = 201 ] || [ "$c" = 200 ]; } && [ "$(field status.authenticated)" = true ] \
+    && [ "$(field status.user.username)" = system:serviceaccount:kube-system:vmimages ] || fail "vmimages' issued token is not reviewed as vmimages: HTTP $c"
+vsar() { code "$sb" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:kube-system:vmimages\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:kube-system\"],\"resourceAttributes\":{\"group\":\"storage.storm.io\",\"resource\":\"volumes\",\"verb\":\"$1\"}}}" > /dev/null; field status.allowed; }
+for v in get list create update delete; do [ "$(vsar $v)" = true ] || fail "vmimages may not $v volumes on another node's engine"; done
+[ "$(vsar destroy)" != true ] || fail "vmimages reaches the engine's destructive verbs"
+echo "   another node's engine with vmimages' issued token: reviewed as vmimages, storage-user (get/list/create/update/delete), destroy refused"
 # stormcluster's other grants, by SubjectAccessReview: allowed <group> <resource> <verb>.
 allowed() { code "$admin" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:kube-system:stormcluster\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:kube-system\"],\"resourceAttributes\":{\"group\":\"$1\",\"resource\":\"$2\",\"namespace\":\"default\",\"verb\":\"$3\"}}}" > /dev/null; field status.allowed; }
 want() { local g="$1" r="$2" yes="$3" no="$4" v

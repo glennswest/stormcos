@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-07
+- **feat:** #241 stormcluster may issue kube-system/vmimages' token for a joined worker (87's tokens Role), so vmimages' placements on other nodes' engines carry a token the cluster's review accepts. worker-tokens-rbac.sh checks it on a real rustkube: issued, reviewed as vmimages, storage-user's verbs allowed, `destroy` refused. Registry lines for the master: vmimages `[kube] tokenFile`, stormcluster `service_tokens.accounts`.
 - **feat:** #391 cadvisor's unit binds the host's `/run` read-only at `/hostrun`, so cadvisor reads the kubelet's workload identity records (`/run/rustkube/workloads`, rustkube-node#84) and pods' series carry `io.kubernetes.*` labels (cadvisor#3). Stage check added; METRICS.md row.
 - **docs:** #13 closed as decided (owner, 2026-10-09, network-operator#30): network-operator stays standalone, for other rustkube clusters, and is not coming into the image. CLUSTER.md no longer lists it as missing, on the join path, as the reconciler of the cluster's network, or as a user of NetworkAttachmentDefinitions; the network ships as release manifests (Cilium or flowsdn).
 - **feat:** #856 stormraid v0.24.0's CRDs and controller role (stormraid#71): RaidBench kind, RaidSet `spec.scrubRequest` + `status.lastScrub`, and `spec.pi` (#598); the controller reads RaidBenches and writes their status only. storage-admin already covers RaidBench through its `*`. deploy/test/stormraid-crds.sh checks it on a real rustkube.

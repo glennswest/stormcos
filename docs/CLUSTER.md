@@ -47,8 +47,9 @@ as `kube-system/stormcluster` (`87-stormcluster.yaml`, its token minted into
 `/data/stormcert/stormcluster.token`; #278).
 On a joined worker the storage services use tokens the cluster issued, not the
 node's own (stormblock#557 option A, #838): stormcluster asks the cluster's
-apiserver for kube-system's stormblock, stormcluster, stormdrive and stormstorage
-tokens (a kube-system Role in `87-stormcluster.yaml`, only those four) and writes
+apiserver for kube-system's stormblock, stormcluster, stormdrive, stormstorage
+and vmimages tokens (a kube-system Role in `87-stormcluster.yaml`, only those
+five; vmimages for its placements on other nodes' engines, #241) and writes
 them over the node's in `/data/stormcert`, with `engine-cluster.json` for the
 engine. stormdrive and stormstorage read the file on each call and bind the
 directory, so a replaced token needs no restart. A release erases tier-0, and

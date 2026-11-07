@@ -84,8 +84,10 @@ subjects:
 ---
 # A joined worker's storage services on tokens issued at the cluster
 # (stormcluster#99, stormblock#557 option A, #838): stormcluster asks the
-# cluster's apiserver for these four ServiceAccounts' tokens and writes them into
-# the worker's tier-0. A Role in kube-system, not a rule in the ClusterRole: bound
+# cluster's apiserver for these ServiceAccounts' tokens and writes them into
+# the worker's tier-0. vmimages too (#241): a worker's own minted vmimages.token
+# is signed by its pre-join key, which other nodes' engines, reviewing at the
+# cluster, would refuse; it is storage-user, so it reaches no destructive verb. A Role in kube-system, not a rule in the ClusterRole: bound
 # cluster-wide it would also cover a ServiceAccount of the same name in any
 # namespace.
 apiVersion: rbac.authorization.k8s.io/v1
@@ -98,7 +100,7 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["serviceaccounts/token"]
-    resourceNames: ["stormblock", "stormcluster", "stormdrive", "stormstorage"]
+    resourceNames: ["stormblock", "stormcluster", "stormdrive", "stormstorage", "vmimages"]
     verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
