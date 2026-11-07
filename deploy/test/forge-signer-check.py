@@ -13,7 +13,7 @@ import yaml
 if sys.argv[1] == "--config":
     f = tomllib.load(open(sys.argv[2], "rb"))["forge"]
     t = sys.argv[3]
-    want = {"signer": "forge", "engine-url": "http://127.0.0.1:9090",
+    want = {"signer": "forge", "engine-url": "https://127.0.0.1:9090", "engine-ca-file": t + "/ca.crt",
             "engine-token-file": t + "/stormcert-forge.token", "apiserver-ca-file": t + "/ca.crt"}
     assert f == want, f
     sys.exit(0)

@@ -499,8 +499,13 @@ PY
     # API health (#458, stormpump#127): the engine and the registry declare a
     # real read each, and this stormpump parses the boot manifest with them (an
     # `api` line refuses the unit on a stormpump that predates #127).
-    golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock | grep -qx '  api       volumes http://127.0.0.1:9090/api/v1/volumes?limit=1 200 10 token=/run/stormblock/engine/api_token' \
-        || fail "00-stormblock: no API health probe on the engine's volumes (#458)"
+    golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock | grep -qx '  api       volumes https://127.0.0.1:9090/api/v1/volumes?limit=1 200 10 token=/run/stormblock/engine/api_token ca=/data/stormcert/ca.crt' \
+        || fail "00-stormblock: no https API health probe on the engine's volumes, verified against the node CA (#458, #374)"
+    _reg=$(golden_cat stormpump ./etc/stormpump/boot.d/10-registry)
+    grep -qx '  env       SBREGISTRY_STORMBLOCK_URL=https://127.0.0.1:9090' <<< "$_reg" && grep -qx '  env       SBREGISTRY_STORMBLOCK_CA_FILE=/etc/stormcert/ca.crt' <<< "$_reg" \
+        && grep -qx '  mount     stormcertdata /etc/stormcert ro' <<< "$_reg" || fail "10-registry: the engine is not https against the node CA with tier-0 bound (#374)"
+    ! grep -rq 'http://127.0.0.1:9090' "$OUT/stormpump/etc/stormpump/boot.d" || fail "stormpump: a boot.d unit still reaches the engine in plain (#374)"
+    echo "   engine callers in boot.d (#374): PID 1's api line and the registry over https against the node CA"
     golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  api       catalog http://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token' \
         || fail "10-registry: no API health probe on the registry's catalog (#458)"
     roles=$("$OUT/stormpump/sbin/init" --roles --boot "$OUT/stormpump/etc/stormpump/boot.d" \
@@ -2137,5 +2142,10 @@ case " $ONLY " in *" rustkube-node "*)
     grep -q '"--max-pods", "250"' <<< "$cfg" || fail "kubelet: no --max-pods 250 (#329)"
     "$OUT/rustkube-node/usr/bin/kubelet" --help 2>&1 | grep -q -- '--max-pods' || fail "kubelet: this kubelet has no --max-pods (rustkube-node#165, #329)"
     echo "   kubelet: --max-pods 250"
+    # The engine over https against the node CA (#374, rustkube-node#312).
+    grep -q '"--stormblock", "https://127.0.0.1:9090",' <<< "$cfg" && grep -q '"--stormblock-ca", "/data/stormcert/ca.crt",' <<< "$cfg" \
+        || fail "kubelet: the engine is not https against the node CA (#374)"
+    "$OUT/rustkube-node/usr/bin/kubelet" --help 2>&1 | grep -q -- '--stormblock-ca' || fail "kubelet: this kubelet has no --stormblock-ca (rustkube-node#312)"
+    echo "   kubelet: the engine at https://127.0.0.1:9090, verified against the node CA"
 esac
 echo "PASS: staged $(echo $ONLY | wc -w) golden(s) without root"

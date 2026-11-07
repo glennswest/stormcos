@@ -2244,7 +2244,7 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/static-pod.sh" "$MNT/usr/lib
 # and a stormbootx-stick one (/p/stormbootx-stick, #589), and the
 # snapshot-controller image its mount list carries (#357).
 # rustkube-node: clones what /etc/stormblock/carried lists with nothing mounted (cfb9471, #826).
-echo "@@SHIPS_WITH stormpump rustkube-node@>=golden-rustkube-node-53fe7e4a535e snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196"
+echo "@@SHIPS_WITH stormpump rustkube-node@>=golden-rustkube-node-53fe7e4a535e snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196 stormblock@>=golden-stormblock-9e36b0662d66 registry@>=golden-registry-ad86ad944865"
 # The node keeps its stormbootx boot stick current (#589, owner 2026-10-14):
 # a host task from the stormbootx-stick image member, once the network is up
 # and then daily. deploy/node/stormbootx-stick.sh says what it does and why;
@@ -2516,7 +2516,12 @@ spec    stormblock
   # lock, the one held through a six-minute build on 10-08 (stormblock#358).
   # PID 1 probes it (http only), says each change once and keeps it in
   # system-data. Never restarted: that takes every volume with it.
-  api       volumes http://127.0.0.1:9090/api/v1/volumes?limit=1 200 10 token=/run/stormblock/engine/api_token
+  # Over https against the node CA (#374, stormpump#200): the engine serves
+  # TLS once stormcert's pair exists (stormblock#483) and plain too while
+  # tls_mode is optional. PID 1's engine keeper follows this line's scheme and
+  # CA. Before the pair exists on a first boot the probe says `down` (tls:) for
+  # a moment; nothing waits on it.
+  api       volumes https://127.0.0.1:9090/api/v1/volumes?limit=1 200 10 token=/run/stormblock/engine/api_token ca=/data/stormcert/ca.crt
   argv      /usr/bin/stormblock adopt-ublk --api 0.0.0.0:9090 --data-dir /run/stormblock/engine
 start   stormblock
 UNIT
@@ -2538,7 +2543,12 @@ spec    registry
   root      reg
   profile   host
   mount     regdata /data
-  env       SBREGISTRY_STORMBLOCK_URL=http://127.0.0.1:9090
+  # The engine over https, verified against the node CA and nothing else
+  # (#374, stormblock-registry#149, registry >= v0.55.0). Tier-0 read-only for
+  # that file; the CA is re-read when it changes.
+  env       SBREGISTRY_STORMBLOCK_URL=https://127.0.0.1:9090
+  mount     stormcertdata /etc/stormcert ro
+  env       SBREGISTRY_STORMBLOCK_CA_FILE=/etc/stormcert/ca.crt
   # Where the engine sees this registry's blobs (#373): regdata is the
   # engine's /srv/registry (read-only), and the registry's data dir is
   # /data/sbregistry in its own /data, so its blobs are there under
@@ -6185,12 +6195,13 @@ apiserver-enforces = true
 # gives its engine the CA and a bootstrap token, which the engine hands to every
 # node booting from it. Its start needs no apiserver, so the CRL the apiserver
 # waits for is written first (stormcert#135). The engine is plain on loopback
-# while tls_mode is optional (#374); `required` moves this to https +
-# engine-ca-file. The bearer is kube-system/stormcert-forge (84-forge-signer.yaml),
+# over https against the node CA (#374); the engine also answers plain while
+# tls_mode is optional. The bearer is kube-system/stormcert-forge (84-forge-signer.yaml),
 # read on every call. apiserver-ca-file: this apiserver's certificate is from the
 # node CA, not the forge CA, so a booting node is told both, apart (stormcert#136).
 signer = "forge"
-engine-url = "http://127.0.0.1:9090"
+engine-url = "https://127.0.0.1:9090"
+engine-ca-file = "/data/stormcert/ca.crt"
 engine-token-file = "/data/stormcert/stormcert-forge.token"
 apiserver-ca-file = "/data/stormcert/ca.crt"
 CONF
@@ -7481,6 +7492,8 @@ STRICT
             # 93-snapshot-controller.yaml runs image /pallets/snapshot-controller
             # (#357): this golden ships with that pinned golden (stormcentral#668).
             echo "@@SHIPS_WITH rustkube-apiserver snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw"
+            # stormcert forge-trust reaches the engine over https (#374).
+            echo "@@SHIPS_WITH rustkube-apiserver stormblock@>=golden-stormblock-9e36b0662d66"
             # **The pod network's manifests are chosen by the node, not by this
             # build** (#261). One apiserver golden serves every flavor, but a
             # flavor carries only its own network's images: the flowsdn flavor
@@ -8134,6 +8147,8 @@ if ! wanted rustkube-node; then
     :
 elif [ -x "$STORMD_STATIC" ] && [ -d "$RUSTKUBE_NODE_SRC" ]; then
     echo "== rustkube-node — the kubelet and kube-proxy =="
+    # The kubelet reaches the engine over https (#374).
+    echo "@@SHIPS_WITH rustkube-node stormblock@>=golden-stormblock-9e36b0662d66"
     ( cd "$RUSTKUBE_NODE_SRC" && cargo build $(profile_flag "$RUSTKUBE_NODE_SRC") --quiet --locked --target x86_64-unknown-linux-musl )
     NB="$(target_dir "$RUSTKUBE_NODE_SRC")/x86_64-unknown-linux-musl/release"
     if [ -x "$NB/kubelet" ] && [ -x "$NB/kube-proxy" ]; then
@@ -8216,6 +8231,10 @@ args = [
   "--tls-private-key-file", "/data/stormcert/kubelet-serving.key",
   "--node-name", "${NODE_NAME}",
   "--registry", "http://127.0.0.1:5100",
+  # The engine over https, against the node CA (#374, rustkube-node#312); its
+  # stormvm-block paths read the same file by default (stormvm#110).
+  "--stormblock", "https://127.0.0.1:9090",
+  "--stormblock-ca", "/data/stormcert/ca.crt",
   # Pods per node: OpenShift's 250, not upstream's 110 (owner 2026-10-06,
   # rustkube#205, #329). A 100-Pod burst on pvetest1 waited ~60 s for slots at
   # 110. The kubelet writes it to the Node's capacity and allocatable pods
