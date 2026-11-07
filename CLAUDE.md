@@ -109,6 +109,7 @@ fastetcd's corrupted DB from the first test is kept at
 ### 2026-11-07 — #841 (P1): stormcluster's drain moves claims (stormcluster#104, #806 test 1)
 
 - Doing: stormcos:stormcluster PVC get/list/patch, PV get/list, storage.k8s.io csistoragecapacities get/list; 81 re-copied verbatim at stormcluster 4218823 (status.operation.progress on both kinds). Tests: worker-tokens-rbac.sh SARs (granted + no PV/PVC writes, no capacity writes), cluster-crd.sh keeps status.operation.progress; VM + ONLY=rustkube-apiserver stage. Live = stormcluster's drain-claims-understood on a release, then #806 test 1.
+  **VM PASS cc4772a** (SARs + stormcluster annotates a real claim, delete 403; Cluster status.operation.progress kept, both kinds' schemas have it; storage-rbac, user-words, ONLY=rustkube-apiserver). Stage 5a105a80398f requested; `shipped`.
 
 ### 2026-11-07 — #806 (P1): mobility tests on the two-node pair (isolated session, checkout stormcos--mobility)
 
