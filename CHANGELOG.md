@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-06
+- **fix:** #833 `81-cluster-storm-io-crd.yaml` copied again from stormcluster at 9037636: `Cluster` declares `spec.endpoint` and `spec.forge`, so a `Cluster` posted before stormcluster has applied its own schema keeps them (stormcluster#92). `deploy/test/cluster-crd.sh` writes one to a real rustkube; the stage checks the copy.
 - **feat:** #490 `[forge]` on the stormcert server of every SNO, now that its start needs no apiserver (stormcert#135) and nodes are told the apiserver's CA apart from the forge CA (stormcert#136). The stage runs the server on it with no apiserver.
 - **feat:** #354 the cluster's stormstorage at one address: `88-stormstorage-service.yaml` (a selectorless Service, the leader's rights on its Endpoints, ClusterMember reads), a `stormstorage-etcd` client pair, `start stormstorage roles=sno,master`. `deploy/test/stormstorage-service.sh` runs them against a real rustkube.
 - **feat:** #362 `stormcert-init` puts `CLUSTER_VIP` in the apiserver certificate's names, only when the stormd being staged fills it in `args` (stormd#72). `deploy/test/vip-san.sh` runs the image's own stormd and agent with and without a VIP.

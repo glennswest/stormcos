@@ -1177,6 +1177,14 @@ PY
     done
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '"kube-system/stormcluster"' \
         || fail "rustkube-apiserver: no sa-token mint for kube-system/stormcluster (#278)"
+    # What the schema does not declare is pruned as the object is written, so the
+    # copy must declare what stormcluster reads from a Cluster (#833).
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/81-cluster-storm-io-crd.yaml" << 'PY' || fail "81-cluster-storm-io-crd.yaml: a stale copy, Cluster's spec.endpoint or spec.forge would be pruned (#833)"
+import sys, yaml
+crd = next(d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["metadata"]["name"] == "clusters.cluster.storm.io")
+spec = crd["spec"]["versions"][0]["schema"]["openAPIV3Schema"]["properties"]["spec"]["properties"]
+assert {"paused", "forge", "endpoint"} <= set(spec), sorted(spec)
+PY
     # It writes the Node's KernelImageAvailable condition (stormcluster#47):
     # patch on nodes/status, which nodes alone does not grant (#568).
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/87-stormcluster.yaml" << 'PY' || fail "87-stormcluster.yaml: stormcluster cannot patch nodes/status (#568)"
