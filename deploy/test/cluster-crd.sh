@@ -61,4 +61,25 @@ assert s.get('forge') is True, s
 assert s.get('endpoint')=={'mode':'vip','vip':'192.0.2.96','port':7443,'vrid':51}, s
 assert 'notInTheSchema' not in s, ('pruning is off, so this test shows nothing', s)
 " || fail "the Cluster did not come back as written: $(cat "$W/body")"
-echo "cluster-crd: PASS (spec.endpoint and spec.forge kept, an undeclared field pruned)"
+# status.operation.progress: each claim's move state while a drain waits
+# (stormcluster#104, #841). Written through /status, as stormcluster does.
+python3 -I -c "
+import json,sys
+o=json.load(open('$W/body')); o['status']={'operation':{'progress':'c1: copying'}}
+json.dump(o,open('$W/st.json','w'))"
+c=$(code PUT "$C/cluster/status" --data-binary "@$W/st.json"); [ "$c" = 200 ] || fail "writing the Cluster's status: HTTP $c: $(cat "$W/body")"
+[ "$(code GET "$C/cluster")" = 200 ] || fail "reading it back: $(cat "$W/body")"
+python3 -I -c "
+import json
+s=json.load(open('$W/body')).get('status',{})
+assert s.get('operation',{}).get('progress')=='c1: copying', ('status.operation.progress pruned', s)
+" || fail "status.operation.progress did not come back: $(cat "$W/body")"
+python3 - deploy/manifests/81-cluster-storm-io-crd.yaml << 'PY' || fail "a kind's status.operation has no progress"
+import sys, yaml
+for d in yaml.safe_load_all(open(sys.argv[1])):
+    if not d: continue
+    for v in d["spec"]["versions"]:
+        op = v["schema"]["openAPIV3Schema"]["properties"]["status"]["properties"]["operation"]["properties"]
+        assert op.get("progress") == {"type": "string"}, (d["metadata"]["name"], op)
+PY
+echo "cluster-crd: PASS (spec.endpoint and spec.forge kept, status.operation.progress kept on both kinds, an undeclared field pruned)"

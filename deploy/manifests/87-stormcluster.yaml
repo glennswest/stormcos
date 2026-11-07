@@ -50,9 +50,21 @@ rules:
     resources: ["daemonsets"]
     verbs: ["get", "list"]
   # What a machine holds outside the system namespaces refuses its join, because
-  # a join leaves this store behind (stormcluster#21, #809). Read only.
+  # a join leaves this store behind (stormcluster#21, #809). A drain moves a pod's
+  # built-in stormblock claims to another node before it evicts the pod: it asks
+  # with the `storm.io/move-to` annotation on the claim (rustkube-node#338) and
+  # waits for `storm.io/move-state: synced` (stormcluster#104, #841). So patch,
+  # for the annotation; no create, update or delete.
   - apiGroups: [""]
     resources: ["persistentvolumeclaims"]
+    verbs: ["get", "list", "patch"]
+  # Where each claim's volume is (the PV's node affinity) and each node's room
+  # (CSIStorageCapacity), to pick the node a claim moves to (#841). Read only.
+  - apiGroups: [""]
+    resources: ["persistentvolumes"]
+    verbs: ["get", "list"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["csistoragecapacities"]
     verbs: ["get", "list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

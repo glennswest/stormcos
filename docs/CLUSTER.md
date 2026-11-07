@@ -56,6 +56,10 @@ the node's mints make its own again.
 A join ends only once every DaemonSet that runs on the new node has a Ready pod
 there, the pod network's agent among them (stormcluster#103); stormcluster reads
 DaemonSets for it (get, list; #840).
+A drain moves a pod's built-in stormblock claims to another node before it evicts
+the pod (stormcluster#104): it annotates the claim `storm.io/move-to` and waits for
+the kubelet's `storm.io/move-state: synced` (rustkube-node#338), reading PVs and
+CSIStorageCapacities to pick the node (patch on claims, reads only otherwise; #841).
 
 How a stormcos node that boots alone becomes one of several, without a second
 boot, and where each piece of the Kubernetes stack runs while that happens.

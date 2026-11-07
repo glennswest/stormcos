@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-07
+- **feat:** #841 stormcluster may patch claims and read PVs and CSIStorageCapacities, for a drain's claim moves (stormcluster#104); Cluster CRD re-copied at stormcluster 4218823 (`status.operation.progress`). Checked on a real rustkube (worker-tokens-rbac.sh, cluster-crd.sh).
 - **docs:** #806 claim movement decided (master, option A: the built-in claim itself moves). MOBILITY.md names the parts filed: rustkube-node#338/#339, stormstorage#106, stormcluster#104, stormcos_qa#84, stormblock#426.
 - **docs:** #362 closed: the API VIP answers over TLS verified against the node CA on pvetest1 + pvetest2 (stormcentral#360).
 - **docs:** #806 docs/MOBILITY.md: the five mobility tests (container, VM live and cold, claim across RAID sets, container + claim), what is built and what is missing for each, and their order.

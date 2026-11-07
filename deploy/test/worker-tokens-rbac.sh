@@ -11,7 +11,8 @@
 # objects go into a real one: stormcluster's identity gets those four and nothing
 # else, and what it gets is what the engine then accepts: stormblock's issued token
 # reviews stormdrive's and stormstorage's issued tokens, and both are storage-admin.
-# Also stormcluster's read of DaemonSets for a join's pod-network check (#840).
+# Also stormcluster's other grants: DaemonSets for a join's pod-network check (#840),
+# claims, PVs and node room for a drain's claim moves (#841).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${KUBE_APISERVER_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
@@ -57,6 +58,7 @@ import json, sys, yaml
 W = sys.argv[1]
 objs = [{"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": "kube-system"}},
         {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": "other"}},
+        {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": "default"}},
         {"apiVersion": "v1", "kind": "ServiceAccount", "metadata": {"name": "stormdrive", "namespace": "other"}},
         {"apiVersion": "v1", "kind": "ServiceAccount", "metadata": {"name": "default", "namespace": "kube-system"}}]
 for f in ("deploy/manifests/87-stormcluster.yaml", "deploy/manifests/88-storage-identities.yaml"):
@@ -118,11 +120,30 @@ for sa in stormdrive stormstorage stormcluster; do
     [ "$(field status.allowed)" = true ] || fail "$sa is not storage-admin: $(cat "$W/body")"
 done
 echo "   the engine's checks with the issued tokens: stormblock reviews stormdrive, stormstorage, stormcluster; each is storage-admin"
-# A join's pod-network check reads DaemonSets (stormcluster#103, #840): get and
-# list, and no writes.
-sar() { code "$admin" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:kube-system:stormcluster\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:kube-system\"],\"resourceAttributes\":{\"group\":\"apps\",\"resource\":\"daemonsets\",\"namespace\":\"kube-system\",\"verb\":\"$1\"}}}" > /dev/null; field status.allowed; }
-for v in get list; do [ "$(sar $v)" = true ] || fail "stormcluster may not $v DaemonSets: $(cat "$W/body")"; done
-for v in create update patch delete; do [ "$(sar $v)" = false ] || fail "stormcluster may $v DaemonSets"; done
+# stormcluster's other grants, by SubjectAccessReview: allowed <group> <resource> <verb>.
+allowed() { code "$admin" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:kube-system:stormcluster\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:kube-system\"],\"resourceAttributes\":{\"group\":\"$1\",\"resource\":\"$2\",\"namespace\":\"default\",\"verb\":\"$3\"}}}" > /dev/null; field status.allowed; }
+want() { local g="$1" r="$2" yes="$3" no="$4" v
+    for v in $yes; do [ "$(allowed "$g" "$r" "$v")" = true ] || fail "stormcluster may not $v ${g:-core}/$r: $(cat "$W/body")"; done
+    for v in $no; do [ "$(allowed "$g" "$r" "$v")" = false ] || fail "stormcluster may $v ${g:-core}/$r"; done; }
+# A join's pod-network check reads DaemonSets (stormcluster#103, #840).
+want apps daemonsets "get list" "create update patch delete"
 c=$(code "$sc" GET /apis/apps/v1/namespaces/kube-system/daemonsets); [ "$c" = 200 ] || fail "stormcluster's own list of DaemonSets: HTTP $c: $(cat "$W/body")"
 echo "   DaemonSets: stormcluster may get and list them (its own list 200), not create, update, patch or delete (#840)"
+# A drain's claim moves (stormcluster#104, #841): annotate a claim, read PVs and
+# each node's room; nothing more.
+want "" persistentvolumeclaims "get list patch" "create update delete"
+want "" persistentvolumes "get list" "create update patch delete"
+want storage.k8s.io csistoragecapacities "get list" "create update patch delete"
+for p in /api/v1/persistentvolumes /api/v1/persistentvolumeclaims /apis/storage.k8s.io/v1/csistoragecapacities; do
+    c=$(code "$sc" GET "$p"); [ "$c" = 200 ] || fail "stormcluster's own list of $p: HTTP $c: $(cat "$W/body")"
+done
+c=$(code "$admin" POST /api/v1/namespaces/default/persistentvolumeclaims -d '{"apiVersion":"v1","kind":"PersistentVolumeClaim","metadata":{"name":"c1"},"spec":{"accessModes":["ReadWriteOnce"],"resources":{"requests":{"storage":"1Mi"}}}}')
+[ "$c" = 201 ] || fail "making a claim: HTTP $c: $(cat "$W/body")"
+c=$(curl -s -o "$W/body" -w '%{http_code}' --cacert "$W/ca.crt" -H "Authorization: Bearer $sc" -H 'Content-Type: application/merge-patch+json' -X PATCH \
+    -d '{"metadata":{"annotations":{"storm.io/move-to":"node2"}}}' "$A/api/v1/namespaces/default/persistentvolumeclaims/c1")
+[ "$c" = 200 ] || fail "stormcluster annotating a claim: HTTP $c: $(cat "$W/body")"
+python3 -I -c "import json,sys; assert json.load(open(sys.argv[1]))['metadata']['annotations']['storm.io/move-to'] == 'node2'" "$W/body" \
+    || fail "the annotation did not stick: $(cat "$W/body")"
+c=$(code "$sc" DELETE /api/v1/namespaces/default/persistentvolumeclaims/c1); [ "$c" = 403 ] || fail "stormcluster deleting a claim: HTTP $c, want 403"
+echo "   claim moves: PVC get/list/patch (storm.io/move-to set on a real claim), PV and CSIStorageCapacity get/list; no other writes (#841)"
 echo "worker-tokens-rbac: PASS"
