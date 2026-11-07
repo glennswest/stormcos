@@ -3167,6 +3167,13 @@ spec    stormstorage
 # `/` with zero CPU and never found a workload, and since cadvisor c2e3c26 it
 # refuses to start without `cgroup.controllers` there (12.16: Failed on both
 # pve VMs). Read-only: it reads usage and watches for new cgroups (inotify).
+#
+# **The host's /run, read-only, at /hostrun** (#391, cadvisor#3). The kubelet
+# writes one identity record per workload in /run/rustkube/workloads/
+# (rustkube-node#84: namespace, pod, container, image, io.kubernetes.* labels),
+# and cadvisor reads /hostrun/rustkube/workloads by default, so pods' series get
+# their labels. The kubelet makes that directory after boot, so the parent is
+# bound (`hostrun`, 30-kube's volume). Without it, pods carry only `id`.
 volume  cadv      /pallets/cadvisor
 volume  cadvdata  /data/cadvisor
 volume  cadvlogs  /logs/cadvisor
@@ -3184,6 +3191,7 @@ spec    cadvisor
   mount     stormcertdata /data/stormcert ro
   mount     sbrun /run/stormblock ro
   mount     hostcg /sys/fs/cgroup ro
+  mount     hostrun /hostrun ro
   logs      combined
   argv      /stormd
 UNIT

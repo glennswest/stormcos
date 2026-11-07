@@ -20,7 +20,7 @@ plane), the check reads it instead.
 |---|---|---|---|
 | drives: SMART, temperature, wear, errors | stormdrive `:9092/metrics` (HTTPS from its node-CA pair since #352; reads need a credential once `allow_anonymous` goes, stormconsole#49) | **missing** (404) on 11.50; served since stormdrive#18 | — |
 | volumes, slabs, IO | stormblock `:9090/metrics` | guarded (engine token) | stormblock#197 (one gauge never set) |
-| workloads per container | cadvisor `:9096/metrics` | serves; **root cgroup only** | cadvisor#3 |
+| workloads per container | cadvisor `:9096/metrics` | serves every `/stormpump/w…` workload; pod labels from the kubelet's identity records (host `/run` read-only at `/hostrun`, #391, rustkube-node#84) | cadvisor#3 |
 | node and containers | kubelet `:10250/metrics`, `/metrics/cadvisor` | guarded (bearer) | rustkube-node#36 (done), #21 |
 | apiserver | `:6443/metrics` (needs a bearer with `get /metrics` since #384) | ok; unauthenticated on 11.50 | rustkube#90 |
 | controller-manager, scheduler | `:10257`, `:10259` (HTTPS, node-CA pairs; `/metrics` needs a bearer with `get /metrics`, ironprom's own `kube-system/ironprom` token bound to `system:monitoring`, #384) | ok, thin | rustkube#90 |

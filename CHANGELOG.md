@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-07
+- **feat:** #391 cadvisor's unit binds the host's `/run` read-only at `/hostrun`, so cadvisor reads the kubelet's workload identity records (`/run/rustkube/workloads`, rustkube-node#84) and pods' series carry `io.kubernetes.*` labels (cadvisor#3). Stage check added; METRICS.md row.
 - **docs:** #13 closed as decided (owner, 2026-10-09, network-operator#30): network-operator stays standalone, for other rustkube clusters, and is not coming into the image. CLUSTER.md no longer lists it as missing, on the join path, as the reconciler of the cluster's network, or as a user of NetworkAttachmentDefinitions; the network ships as release manifests (Cilium or flowsdn).
 - **feat:** #856 stormraid v0.24.0's CRDs and controller role (stormraid#71): RaidBench kind, RaidSet `spec.scrubRequest` + `status.lastScrub`, and `spec.pi` (#598); the controller reads RaidBenches and writes their status only. storage-admin already covers RaidBench through its `*`. deploy/test/stormraid-crds.sh checks it on a real rustkube.
 - **docs:** #191 the node-name fix is stormblock#560 (v23.25.1, closed); #191 waits for a release carrying it, then closes on pvetest1 + forge1 named from DNS. Nothing in stormcos.

@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-07 — #391 (cadvisor reads workload identities, cadvisor#3)
+
+- cadvisor 34a152e reads /hostrun/rustkube/workloads by default; kubelet writes /run/rustkube/workloads (rkn#84). Doing: `mount hostrun /hostrun ro` in cadvisor's unit (40-services; hostrun is 30-kube's volume), stage check, METRICS row; VM ONLY=stormpump; stormpump stage. Live: /api/v1.3/subcontainers/ shows io.kubernetes.pod.name on a /stormpump/w… container.
+
 ### 2026-11-07 — #13: network-operator not integrated (decided)
 
 - Owner 10-09 (network-operator#30): standalone; stormcos's network = release manifests (Cilium render / flowsdn). CLUSTER.md's 6 network-operator passages brought to that; **VM PASS c0bd060** (user-words); closed. Nothing to build.

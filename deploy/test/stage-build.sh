@@ -475,6 +475,10 @@ PY
         grep -qx 'volume  hostcg    /sys/fs/cgroup' <<< "$units" && grep -qx '  mount     hostcg /sys/fs/cgroup ro' <<< "$cu" \
             || fail "cadvisor: no read-only bind of the host's /sys/fs/cgroup (#520, #543)"
         echo "   cadvisor: the host's cgroup2 tree bound read-only"
+        grep -qx 'volume  hostrun    /run' <<< "$units" && grep -qx '  mount     hostrun /hostrun ro' <<< "$cu" \
+            || fail "cadvisor: no read-only bind of the host's /run at /hostrun (#391, cadvisor#3)"
+        ! grep -Eq '^  mount +hostrun /hostrun( rw)?$' <<< "$cu" || fail "cadvisor: /hostrun must be read-only (#391)"
+        echo "   cadvisor: the host's /run bound read-only at /hostrun (workload identities, #391)"
     fi
     # Forge reads boot overrides from this node's stormipmi (#493, stormblock#354).
     golden_cat stormpump ./etc/stormpump/boot.d/00-stormblock | grep -qx '  env       STORMBLOCK_BOOT_OVERRIDE_URL=http://127.0.0.1:9097' \
