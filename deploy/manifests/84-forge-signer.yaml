@@ -69,8 +69,12 @@ subjects:
   - { apiGroup: rbac.authorization.k8s.io, kind: User, name: "stormcert:csr-signer" }
 ---
 # Its bearer for the storage engine: PUT and GET /api/v1/forge/trust, which the
-# engine reviews as `forge` in storage.storm.io (stormblock#381). Minted into
-# tier-0 as stormcert-forge.token.
+# engine reviews on `forge` in storage.storm.io (stormblock#381). The PUT sets the
+# CA and bootstrap token every booting node is handed, so it has a verb of its own,
+# `settrust` (stormblock#555, v23.22.3; an older engine reviews it as `destroy` and
+# refuses it). Not `update`, which storage-user holds on all of storage.storm.io.
+# Turning forge off and DELETE of the trust stay `destroy`, which this role lacks.
+# Minted into tier-0 as stormcert-forge.token.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -88,7 +92,7 @@ metadata:
 rules:
   - apiGroups: ["storage.storm.io"]
     resources: ["forge"]
-    verbs: ["get", "update"]
+    verbs: ["get", "settrust"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

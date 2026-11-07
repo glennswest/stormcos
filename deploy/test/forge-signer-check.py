@@ -35,4 +35,4 @@ assert c[0]["resourceNames"] == ["storm.io/forge-client"], c
 r = d[("Role", "stormcos:forge-bootstrap-tokens")]
 assert r["metadata"]["namespace"] == "kube-system" and r["rules"][0]["verbs"] == ["create"], r
 t = d[("ClusterRole", "stormcos:forge-trust")]["rules"]
-assert t == [{"apiGroups": ["storage.storm.io"], "resources": ["forge"], "verbs": ["get", "update"]}], t
+assert t == [{"apiGroups": ["storage.storm.io"], "resources": ["forge"], "verbs": ["get", "settrust"]}], t

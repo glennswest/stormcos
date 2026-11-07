@@ -68,10 +68,10 @@ CONTROLLERS = {
     "stormdrive-controller": ({"drives", "drives/status", "driveoperations/status", "drivepolicies/status"},
                               {"drives"}),
     # The forge server gives its engine forge's trust (#490, stormcert#81): that
-    # one resource, never a delete.
+    # one resource, never a delete, and never destroy (stormblock#555).
     "stormcos:forge-trust": ({"forge"}, set()),
 }
-WRITES = {"create", "update", "patch", "delete", "deletecollection", "*"}
+WRITES = {"create", "update", "patch", "delete", "deletecollection", "settrust", "*"}
 for name, (allowed, deletable) in CONTROLLERS.items():
     for rule in rules(name):
         verbs, res, groups = set(rule.get("verbs", [])), set(rule.get("resources", [])), set(rule.get("apiGroups", []))
@@ -86,7 +86,18 @@ for name, (allowed, deletable) in CONTROLLERS.items():
     ok(f"controller {name}: writes only {sorted(allowed)}, deletes {sorted(deletable) or 'nothing'}")
 
 # No other role writes storage.storm.io (a wildcard group counts).
-WRITE = {"*", "create", "update", "patch", "delete", "deletecollection"}
+WRITE = {"*", "create", "update", "patch", "delete", "deletecollection", "settrust"}
+# What every booting node trusts (#837, stormblock#555): only the forge role names
+# settrust, on forge only, and it has no way to turn forge off. storage-admin has
+# it through its `*`.
+for name, r in roles.items():
+    for rule in r.get("rules", []):
+        if rule.get("apiGroups") and set(rule["apiGroups"]) & {"storage.storm.io", "*"} and "settrust" in rule.get("verbs", []):
+            if name != "stormcos:forge-trust" or rule.get("resources") != ["forge"]:
+                bad(f"ClusterRole {name} may set forge's trust: {rule}")
+            elif set(rule["verbs"]) & {"destroy", "update", "*"}:
+                bad(f"stormcos:forge-trust has more than get and settrust: {rule}")
+ok("settrust: named only by stormcos:forge-trust, on forge")
 for name, r in roles.items():
     # stormupdate applies a whole release's cluster objects, of any kind
     # (stormcentral#239), so its own role (stormupdate's rbac.yaml, verbatim)

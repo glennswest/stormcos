@@ -58,6 +58,9 @@ it mints the forge CA, signs `storm.io/forge-node` and `storm.io/forge-client` C
 and gives its engine the CA, a bootstrap token and, apart, the CA its apiserver's
 certificate chains to. `[attestation]` stays out until the engine requires TLS
 (#374): approvals go on ids alone, and stormcert warns. Not yet run on a node.
+Giving the engine its trust needs stormblock v23.22.3 or later, which reviews that
+`PUT /api/v1/forge/trust` as `settrust` on `forge`, the verb `stormcos:forge-trust`
+holds (#837, stormblock#555). An older engine refuses it with a 403.
 
 rustkube already serves `certificatesigningrequests` (create, approval,
 status) and its controller-manager signs only the `kubernetes.io/*` signers,

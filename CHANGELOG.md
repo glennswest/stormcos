@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-07
+- **fix:** #837 `stormcos:forge-trust` holds `get` and `settrust` on `forge`, not `update`: stormblock v23.22.3 reviews `PUT /api/v1/forge/trust` as `settrust` (stormblock#555). storage-rbac.sh counts `settrust` as a write that only this role may name; `deploy/test/forge-trust-rbac.sh` checks the role on a real rustkube.
+
 ### 2026-11-06
 - **fix:** #833 `81-cluster-storm-io-crd.yaml` copied again from stormcluster at 9037636: `Cluster` declares `spec.endpoint` and `spec.forge`, so a `Cluster` posted before stormcluster has applied its own schema keeps them (stormcluster#92). `deploy/test/cluster-crd.sh` writes one to a real rustkube; the stage checks the copy.
 - **feat:** #490 `[forge]` on the stormcert server of every SNO, now that its start needs no apiserver (stormcert#135) and nodes are told the apiserver's CA apart from the forge CA (stormcert#136). The stage runs the server on it with no apiserver.
