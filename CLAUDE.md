@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-07 — #13: network-operator not integrated (decided)
+
+- Owner 10-09 (network-operator#30): standalone; stormcos's network = release manifests (Cilium render / flowsdn). CLUSTER.md's 6 network-operator passages brought to that; user-words on a VM, then close #13. Nothing to build.
+
 ### 2026-11-07 — #856 (P1): stormraid v0.24.0 CRDs + role (stormraid#71, blocks stormraid#49)
 
 - 94-stormraid-crds.yaml = v0.24.0 deploy/crds.yaml (3751fc6) + addon label: RaidBench, RaidSet scrubRequest/lastScrub, pi (#598). Controller role = its rbac.yaml (raidbenches read, raidbenches/status). storage-admin's `*` already covers RaidBench. Found: storage-user (vmimages) has create on `*` in the group, so could make a RaidSet/RaidBench: own issue. Doing: deploy/test/stormraid-crds.sh (real rustkube: fields kept, controller 403 on make/delete, storage-admin 201), storage-rbac, VM + ONLY=rustkube-apiserver; apiserver stage.

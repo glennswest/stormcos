@@ -97,7 +97,7 @@ nothing is installed, and nothing pulls at boot.
 | `rustkube-node` | kubelet + CNI plumbing (its image also holds a `kube-proxy` binary, which nothing starts: Cilium replaces it, and the flowsdn flavor handles Services itself) | every profile but `node` |
 | *(no CSI driver)* | PVCs are the built-in `stormblock` StorageClass (the cluster default, `deploy/manifests/45-storageclass.yaml`): `rustkube-node`'s kubelet clones a sealed blank on the engine next door (minting one for a size class the image does not ship) and attaches it over ublk. A `CSIDriver` object, `stormblock.storm.io` with `attachRequired: false` (`46-csidriver.yaml`), tells the attach-detach controller to skip VolumeAttachments and, with `storageCapacity: true` (#151), has the scheduler place an unbound claim only where the node publishes room for it; there is no CSI driver process. **No CSI driver or sidecars on a node, by design**: they'd be five upstream images pulled into every node, which §What would destroy this rules out | always, as part of `rustkube-node` |
 | `cadvisor` | container metrics | `sno` and `bastion` |
-| `network-operator` | reconciles Cilium from a `Network` CR | *not in the image* (see What is missing) |
+| `network-operator` | reconciles Cilium from a `Network` CR | **never in the image** (owner, 2026-10-09, network-operator#30): it is for other rustkube clusters; stormcos ships its network as manifests in the release (Cilium from stormcos-cilium's render, or flowsdn) |
 | `system-operator` | day-1 storage sizing, device claim, node events | *not in the image* (see What is missing) |
 | `stormcluster` | the day-2 operator: discovery, form, join, split (:9102) | every profile |
 
@@ -186,8 +186,8 @@ No datastore, so nothing to reconcile:
 
 1. `stormcos join <endpoint> --token <t> --role worker`
 2. Verify the endpoint's identity against the token's CA pin.
-3. Stop `fastetcd`, `rustkube-apiserver`, `-controller-manager`, `-scheduler`,
-   `network-operator`.
+3. Stop `fastetcd`, `rustkube-apiserver`, `-controller-manager` and
+   `-scheduler`.
 4. Point `rustkube-node` at the cluster endpoint and restart it.
 5. The node registers itself; the cluster schedules to it.
 
@@ -260,13 +260,11 @@ agree, and a node that has not joined has no cluster to agree with.
 - **Unjoined**, containers run on the host's network — which is what stormpump
   already does with `profile host`. A single-node cluster needs no overlay, and
   giving it one would be work undone at the first join.
-- **On joining**, the node reads the cluster's `Network` CR and
-  `network-operator` brings Cilium up to match. The choice — native routing,
-  VXLAN, eBPF host routing, masquerading — lives in that CR, once, in the
-  cluster.
-- **The first control-plane node** picks it: `stormcos init --network native`
-  writes the CR. Changing it later is a `Network` CR edit and a rolling
-  reconcile, which is the operator's job and not a reinstall.
+- **On joining**, the node runs the cluster's network, which comes with the
+  release: Cilium (manifests rendered by stormcos-cilium) or flowsdn, its
+  settings in those manifests, once, for the cluster. No operator reconciles it
+  from a CR: network-operator stays outside stormcos (owner, 2026-10-09,
+  network-operator#30), and the network is moving to flowsdn.
 
 The node image therefore carries the Cilium container and no opinion about how
 it is configured.
@@ -371,11 +369,11 @@ CRDs, 2026-09-30, #80, and against `deploy/manifests/*crd*.yaml`, 2026-10-09):
 | `CiliumLoadBalancerIPPool` (`cilium.io/v2`), `CiliumL2AnnouncementPolicy` (`cilium.io/v2alpha1`) | Cilium (v1.20.2, verbatim) | LoadBalancer addresses and their ARP answers | **in the release**, cilium flavor only (`56-cilium-lb-crds.yaml`, #215) |
 | `RaidSet`, `RaidPool`, `RaidSpares`, `RaidBench` (`storage.storm.io/v1alpha1`) | stormraid | RAID sets on a node's drives; a RaidSet's `spec.scrubRequest` asks for a full scrub, a RaidBench benchmarks (and overwrites) drives, both run by the node's daemon (stormraid#71, #856) | **in the release** (`94-stormraid-crds.yaml`, #293); the controller runs on every node (60-stormraid) |
 | `Drive`, `DriveOperation`, `DrivePolicy` (`storage.storm.io`) | stormdrive (its controller on every node) | a `Drive` per physical drive on the node; a `DriveOperation` formats (with T10 PI `protection`), enrols or closes one, a storage-admin write; a `DrivePolicy` does it by node selector | **in the release** (`82-stormdrive-crds.yaml` from stormdrive v0.31.0, its role `83-stormdrive.yaml`, #369); the controller is on (`[kubernetes] controller = true`) |
-| `NetworkAttachmentDefinition` (`k8s.cni.cncf.io/v1`) | the Multus/OpenShift standard | an extra network for a pod (`k8s.v1.cni.cncf.io/networks`) or a VM (KubeVirt `multus` network) | **in the release** (`97-network-attachment-crd.yaml`, #249); acted on by rustkube-node, stormvm and network-operator once they land |
+| `NetworkAttachmentDefinition` (`k8s.cni.cncf.io/v1`) | the Multus/OpenShift standard | an extra network for a pod (`k8s.v1.cni.cncf.io/networks`) or a VM (KubeVirt `multus` network) | **in the release** (`97-network-attachment-crd.yaml`, #249); acted on by rustkube-node and stormvm once they land |
 | `ClusterUpdate` (`stormupdate.storm.io`) | stormupdate | one action upgrades the cluster to a release, node by node | **in the release** (`99-stormupdate.yaml`, #208); stormupdate on every node |
 | `CertificateSigningRequest` signers `kubernetes.io/kube-apiserver-client`, `…-client-kubelet`, `kubernetes.io/kubelet-serving` | stormcert's external signer (the node CA) | the test runner's and kubelets' certificates; the controller-manager leaves these signerNames (`--csr-external-signer-names`) | **in the release** (`84-csr-signer.yaml`, `/etc/stormcert-server.toml`, #286); no signing Policies yet (stormcert#129) |
 | stormfn's RBAC (`kube-system/stormfn`) | stormfn | its identity on the node | **in the apiserver image** (`98-stormfn.yaml`, token `stormfn.token`, #636); the service itself waits on the registry switch |
-| `Network` (`network.storm.io`) | `network-operator` | CNI style and its parameters | **exists** (CRD in network-operator); network-operator has no image in the release yet |
+| `Network` (`network.storm.io`) | `network-operator` | CNI style and its parameters | **not in stormcos** (network-operator#30): the CRD and operator are for other rustkube clusters |
 | `WanderingVolume` (`stormblock.io/v1alpha1`) | `stormblock-operator` (stormblock-csi repo) | a volume that follows its workload (wandering RAID1) | **exists** as a CRD; the operator is not in the image. `VolumePolicy` is gone (stormblock-csi#17, #365): bandwidth class and copy count are StorageClass parameters |
 | `StormVolume`, `StormSnapshot` | `stormblock-operator` | volumes and snapshots as objects, beyond a PVC | *design*: no CRD anywhere |
 | `StormTemplate` | `stormblock-operator` | sealed filesystem templates and their standing clones | *design*: no CRD anywhere |
@@ -394,7 +392,8 @@ policy.
 
 Repos that exist and are not yet integrated into the image:
 
-- `network-operator`, `system-operator`: no image in the release yet.
+- `system-operator`: no image in the release yet. (`network-operator` is not
+  coming: it stays standalone, network-operator#30.)
   (`rustkube-node`, `rustkube`'s control plane, `fastetcd` and `cadvisor` are
   images in every release now.)
 - `stormblock-csi`: not in the image **by design**. It's an optional CSI driver
