@@ -505,7 +505,9 @@ PY
     grep -qx '  env       SBREGISTRY_STORMBLOCK_URL=https://127.0.0.1:9090' <<< "$_reg" && grep -qx '  env       SBREGISTRY_STORMBLOCK_CA_FILE=/etc/stormcert/ca.crt' <<< "$_reg" \
         && grep -qx '  mount     stormcertdata /etc/stormcert ro' <<< "$_reg" || fail "10-registry: the engine is not https against the node CA with tier-0 bound (#374)"
     ! grep -rq 'http://127.0.0.1:9090' "$OUT/stormpump/etc/stormpump/boot.d" || fail "stormpump: a boot.d unit still reaches the engine in plain (#374)"
-    echo "   engine callers in boot.d (#374): PID 1's api line and the registry over https against the node CA"
+    awk '$1 == "spec" && $2 == "stormvm" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' "$OUT"/stormpump/etc/stormpump/boot.d/* | grep -qx '  env       STORMBLOCK_URL=https://127.0.0.1:9090' \
+        || fail "stormvm: the engine is not https (#374, stormvm#110)"
+    echo "   engine callers in boot.d (#374): PID 1's api line, the registry and stormvm over https against the node CA"
     golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  api       catalog http://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token' \
         || fail "10-registry: no API health probe on the registry's catalog (#458)"
     roles=$("$OUT/stormpump/sbin/init" --roles --boot "$OUT/stormpump/etc/stormpump/boot.d" \
