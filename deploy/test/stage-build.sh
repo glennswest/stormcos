@@ -1594,6 +1594,22 @@ PY
     done
     [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-cadvisor.yaml" ] || fail "96-cadvisor.yaml is not in the apiserver's manifests (#143)"
     echo "   cadvisor (#143 step 1): cadvisor.token, cadvisor-scraper.token, a :9096 serving pair from the node CA; 96-cadvisor.yaml shipped"
+    # Step 2 (#143): with CADVISOR_TLS=1 the apiserver reads cadvisor over https
+    # as cadvisor-scraper and the route is back; without it, neither (a reader
+    # on https against a plain cadvisor empties metrics.k8s.io).
+    _cfg="$OUT/rustkube-apiserver/etc/stormd/config.toml"
+    _route="$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/85-cadvisor-route.yaml"
+    if [ "${CADVISOR_TLS:-0}" = 1 ]; then
+        for _f in '"--cadvisor-scheme", "https",' '"--cadvisor-ca-file", "/data/stormcert/ca.crt",' '"--cadvisor-token-file", "/data/stormcert/cadvisor-scraper.token",'; do
+            grep -qF "$_f" "$_cfg" || fail "CADVISOR_TLS=1: the apiserver has no $_f (#143)"
+        done
+        grep -q 'storm.io/backend-protocol: https' "$_route" 2>/dev/null || fail "CADVISOR_TLS=1: no https cadvisor route (#143)"
+        echo "   cadvisor (#143 step 2, on): apiserver --cadvisor-scheme https + node CA + cadvisor-scraper.token; route over https"
+    else
+        ! grep -q -- '--cadvisor-' "$_cfg" || fail "the apiserver reads cadvisor over https while cadvisor is plain (#143)"
+        [ ! -e "$_route" ] || fail "cadvisor is routed while it is plain and anonymous (#143)"
+        echo "   cadvisor (#143 step 2, off): the apiserver reads it plain, no route"
+    fi
     [ -s "$T/stormupdate.token" ] && [ "$(stat -c %a "$T/stormupdate.token")" = 600 ] || fail "no 0600 stormupdate.token (#208)"
     [ -s "$T/stormoptions.token" ] && [ "$(stat -c %a "$T/stormoptions.token")" = 600 ] || fail "no 0600 stormoptions.token (#346)"
     [ -s "$T/ssh-keys.token" ] && [ "$(stat -c %a "$T/ssh-keys.token")" = 600 ] || fail "no 0600 ssh-keys.token (#521)"

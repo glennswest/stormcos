@@ -4806,6 +4806,20 @@ PY
     echo "   stormcert-init: --ip takes \${CLUSTER_VIP}, empty until a master's env.d sets it"
     return $rc
 }
+# cadvisor TLS + review auth (#143 step 2, cadvisor#27), off until one release
+# turns it on everywhere at once: cadvisor's own argv (registry, the master's:
+# --tls-cert-file/--tls-key-file /data/stormcert/cadvisor.{crt,key}, --auth-mode
+# review, --kube-* with cadvisor.token) and its readers, here: the apiserver's
+# metrics.k8s.io scrape (rustkube --cadvisor-*), and the router. An https reader
+# against a plain cadvisor, or the other way round, leaves `kubectl top` empty.
+CADVISOR_TLS="${CADVISOR_TLS:-0}"
+cadvisor_tls_apiserver() { # <config.toml>
+    [ "$CADVISOR_TLS" = 1 ] || return 0
+    local old='  "--manifest-dir", "/etc/kubernetes/manifests.d"'
+    [ "$(grep -cxF "$old" "$1")" = 1 ] || { echo "cadvisor_tls_apiserver: the apiserver's --manifest-dir line is not as expected" >&2; return 1; }
+    sed -i 's|^  "--manifest-dir", "/etc/kubernetes/manifests.d"|  "--cadvisor-scheme", "https",\n  "--cadvisor-ca-file", "/data/stormcert/ca.crt",\n  "--cadvisor-token-file", "/data/stormcert/cadvisor-scraper.token",\n&|' "$1"
+    echo "   cadvisor (#143): the apiserver reads cadvisor over https as kube-system/cadvisor-scraper"
+}
 STORMD_API_TLS="${STORMD_API_TLS:-0}"
 stormd_api_tls() { # <config.toml>
     [ "$STORMD_API_TLS" = 1 ] || return 0
@@ -7339,6 +7353,7 @@ CONF
         else
             sed -i 's|APISERVER_EXTRA||' "$stage/etc/stormd/config.toml"
         fi
+        cadvisor_tls_apiserver "$stage/etc/stormd/config.toml" || exit 1
         # The cluster manifests the apiserver applies at startup.
         #
         # **They ship inside the apiserver's own golden**, not beside it. The
@@ -7487,6 +7502,11 @@ STRICT
                     *)  cp "$_m" "$stage/etc/kubernetes/manifests.d/" ;;
                 esac
             done
+            # cadvisor's route, only once it serves TLS with review auth (#143).
+            if [ "$CADVISOR_TLS" = 1 ]; then
+                cp "$MANIFESTS_DIR/../cadvisor-tls/85-cadvisor-route.yaml" "$stage/etc/kubernetes/manifests.d/" || exit 1
+                echo "   cadvisor (#143): routed as cadvisor.storm1.g8.lo over https"
+            fi
             # The site's LoadBalancer pool (#215): a CiliumLoadBalancerIPPool
             # stormpump writes at first boot from install-config's
             # networking.loadBalancerPool into /state/config/lb-pool.yaml (the
