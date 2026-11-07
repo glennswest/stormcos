@@ -1,0 +1,65 @@
+# cadvisor checks its callers (#143, owner (A); cadvisor#27): each bearer is a
+# caller's own ServiceAccount token, reviewed at the apiserver, and a scrape
+# needs `get nodes/metrics` (the kubelet's /metrics/cadvisor attribute, which
+# also covers cadvisor's /metrics and /api/...). No shared token file.
+# Step 1: identities only. Nothing presents or reviews these until cadvisor's
+# argv turns review on and its scrapers move to https (step 2 on #143).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cadvisor
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+# cadvisor's reviews: create TokenReviews and SubjectAccessReviews, nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:cadvisor-auth-delegator
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - { kind: ServiceAccount, name: cadvisor, namespace: kube-system }
+---
+# The apiserver's identity when it reads each node's cadvisor for metrics.k8s.io
+# (rustkube --cadvisor-token-file).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cadvisor-scraper
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:node-metrics
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["nodes/metrics"]
+    verbs: ["get"]
+---
+# Who may read a node's cadvisor: the node's scraper (ironprom) and the
+# apiserver's metrics reader. stormcentral's test Job (cadvisor#19) gets it
+# through its own test/requires.toml, not here.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:node-metrics
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:node-metrics
+subjects:
+  - { kind: ServiceAccount, name: ironprom, namespace: kube-system }
+  - { kind: ServiceAccount, name: cadvisor-scraper, namespace: kube-system }

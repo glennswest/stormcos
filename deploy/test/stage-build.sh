@@ -1579,6 +1579,21 @@ PY
     # sectionsystems' Event identity (#227): token minted; get nodes, create events in default.
     [ -s "$T/sectionsystems.token" ] && [ "$(stat -c %a "$T/sectionsystems.token")" = 600 ] || fail "no 0600 sectionsystems.token (#227)"
     [ -s "$T/vmimages.token" ] && [ "$(stat -c %a "$T/vmimages.token")" = 600 ] || fail "no 0600 vmimages.token (#241)"
+    # cadvisor review auth, step 1 (#143, cadvisor#27): its own token, the
+    # apiserver's scraper token, and a :9096 serving pair from the node CA.
+    for t in cadvisor cadvisor-scraper; do
+        [ -s "$T/$t.token" ] && [ "$(stat -c %a "$T/$t.token")" = 600 ] || fail "no 0600 $t.token (#143)"
+    done
+    f="$T/cadvisor.crt"
+    [ -s "$f" ] && [ -s "$T/cadvisor.key" ] || fail "no cadvisor serving pair (#143)"
+    openssl verify -CAfile "$T/ca.crt" "$f" > /dev/null || fail "cadvisor.crt does not verify against the node CA (#143)"
+    openssl x509 -in "$f" -noout -purpose | grep -q '^SSL server : Yes' || fail "cadvisor.crt is not a server certificate (#143)"
+    _s=$(openssl x509 -in "$f" -noout -ext subjectAltName)
+    for want in DNS:localhost "IP Address:127.0.0.1" "IP Address:192.0.2.10"; do
+        grep -q "$want" <<< "$_s" || fail "cadvisor.crt has no $want: $_s"
+    done
+    [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-cadvisor.yaml" ] || fail "96-cadvisor.yaml is not in the apiserver's manifests (#143)"
+    echo "   cadvisor (#143 step 1): cadvisor.token, cadvisor-scraper.token, a :9096 serving pair from the node CA; 96-cadvisor.yaml shipped"
     [ -s "$T/stormupdate.token" ] && [ "$(stat -c %a "$T/stormupdate.token")" = 600 ] || fail "no 0600 stormupdate.token (#208)"
     [ -s "$T/stormoptions.token" ] && [ "$(stat -c %a "$T/stormoptions.token")" = 600 ] || fail "no 0600 stormoptions.token (#346)"
     [ -s "$T/ssh-keys.token" ] && [ "$(stat -c %a "$T/ssh-keys.token")" = 600 ] || fail "no 0600 ssh-keys.token (#521)"

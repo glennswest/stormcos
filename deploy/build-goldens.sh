@@ -6426,6 +6426,35 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# cadvisor's own token (#143, cadvisor#27, 96-cadvisor.yaml): it reviews each
+# caller's bearer (TokenReview + SubjectAccessReview, system:auth-delegator).
+# Nothing reads it until cadvisor's argv turns review on (step 2 on #143).
+[[process]]
+name = "stormcert-sa-cadvisor"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/cadvisor",
+  "--out", "/data/stormcert/cadvisor.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
+# The apiserver's token for scraping each node's cadvisor (metrics.k8s.io,
+# rustkube --cadvisor-token-file; #143): get nodes/metrics only.
+[[process]]
+name = "stormcert-sa-cadvisor-scraper"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/cadvisor-scraper",
+  "--out", "/data/stormcert/cadvisor-scraper.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # sectionsystems' token (#227, 96-sectionsystems.yaml): the Event on its Node
 # after each verification pass (get nodes, create events in default).
 [[process]]
@@ -6713,6 +6742,21 @@ args = [
   "--tier0", "/data/stormcert",
   "serving",
   "--cn", "kube-scheduler-serving",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+# cadvisor's :9096 serving pair (#143, cadvisor#27): the node CA, for the
+# node's name and address and loopback. Unused until its argv names it.
+[[process]]
+name = "stormcert-serving-cadvisor"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "cadvisor",
   "--dns", "${NODE_NAME},localhost",
   "--ip", "${NODE_IP},127.0.0.1",
   "--out-dir", "/data/stormcert",
