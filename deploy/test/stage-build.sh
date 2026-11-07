@@ -1531,12 +1531,12 @@ PY
 import sys, yaml
 d = sys.argv[1]
 crds = {x["metadata"]["name"] for x in yaml.safe_load_all(open(f"{d}/94-stormraid-crds.yaml")) if x}
-assert crds == {"raidsets.storage.storm.io", "raidpools.storage.storm.io", "raidspares.storage.storm.io"}, crds
+assert crds == {"raidsets.storage.storm.io", "raidpools.storage.storm.io", "raidspares.storage.storm.io", "raidbenches.storage.storm.io"}, crds
 docs = [x for x in yaml.safe_load_all(open(f"{d}/94-stormraid.yaml")) if x]
 b = next(x for x in docs if x["kind"] == "ClusterRoleBinding" and x["roleRef"]["name"] == "stormraid-controller")
 assert {"kind": "ServiceAccount", "name": "stormraid", "namespace": "kube-system"} in b["subjects"], b
 PY
-    echo "   stormraid: token minted; 3 CRDs and the controller role in manifests.d"
+    echo "   stormraid: token minted; 4 CRDs (RaidBench, #856) and the controller role in manifests.d"
     # stormdrive's controller (#369): its three CRDs, DriveOperation's format
     # step with `protection` (stormdrive#85; a schema without it prunes it),
     # and its role bound to the identity whose token it presents.

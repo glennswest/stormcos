@@ -45,7 +45,9 @@ stormblock and the console:
   RaidSet controller runs as `kube-system/stormraid` with stormraid's
   `stormraid-controller` role (`94-stormraid.yaml`, #293): status, finalizers,
   and adopting a set it finds on its drives. Creating, growing, replacing or
-  deleting a set is a person's write, so `storage-admin`.
+  deleting a set is a person's write, so `storage-admin`. So is making a
+  RaidBench, which overwrites the drives it names (#856): the controller only
+  reads it and writes its results.
 
 `deploy/test/storage-rbac.sh` checks the two roles, that neither aggregates,
 that each controller role reaches only its own kinds and never deletes, and

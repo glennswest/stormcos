@@ -59,8 +59,11 @@ for n in ("storage-admin", "storage-viewer", "storage-user"):
 # Reads are not limited, and rules outside storage.storm.io (a node's labels,
 # Events) are allowed as long as they do not reach it through a wildcard.
 CONTROLLERS = {
+    # It only reads RaidBenches and reports on them (#856): making one, which
+    # overwrites drives, is storage-admin's.
     "stormraid-controller": ({"raidsets", "raidpools", "raidspares",
-                              "raidsets/status", "raidpools/status", "raidspares/status"}, set()),
+                              "raidsets/status", "raidpools/status", "raidspares/status",
+                              "raidbenches/status"}, set()),
     # stormdrive keeps this node's Drive objects, the inventory of its drives:
     # a drive that leaves the node is deleted (stormdrive#45, #369). It only
     # reads DriveOperations: creating one, which formats or closes a drive,

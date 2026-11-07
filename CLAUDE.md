@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-07 — #856 (P1): stormraid v0.24.0 CRDs + role (stormraid#71, blocks stormraid#49)
+
+- 94-stormraid-crds.yaml = v0.24.0 deploy/crds.yaml (3751fc6) + addon label: RaidBench, RaidSet scrubRequest/lastScrub, pi (#598). Controller role = its rbac.yaml (raidbenches read, raidbenches/status). storage-admin's `*` already covers RaidBench. Found: storage-user (vmimages) has create on `*` in the group, so could make a RaidSet/RaidBench: own issue. Doing: deploy/test/stormraid-crds.sh (real rustkube: fields kept, controller 403 on make/delete, storage-admin 201), storage-rbac, VM + ONLY=rustkube-apiserver; apiserver stage.
+
 ### 2026-11-07 — #191 (P0): node name from DHCP/DNS (isolated session, checkout stormcos--nodename)
 
 - 12.64 consoles (pvetest1, forge1): "no option 12", "no PTR record", then storm-<mac>. microdns answers the PTRs (pvetest1/forge1.g16.lo, A confirmed). Cause: stormblock /init `sed 's/.*name = \(.*\)\.$/…'` needs a trailing dot; busybox 1.37 nslookup prints none (proved on a build VM). Filed stormblock#560; option 12 = microdns#14 (open, no session). Nothing in stormcos. #191 --after stormblock#560; master asked for its priority. On return: pvetest1 + forge1 on a release with the fix show `name from DNS`, Nodes pvetest1/forge1; close.

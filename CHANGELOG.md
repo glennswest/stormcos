@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-07
+- **feat:** #856 stormraid v0.24.0's CRDs and controller role (stormraid#71): RaidBench kind, RaidSet `spec.scrubRequest` + `status.lastScrub`, and `spec.pi` (#598); the controller reads RaidBenches and writes their status only. storage-admin already covers RaidBench through its `*`. deploy/test/stormraid-crds.sh checks it on a real rustkube.
 - **docs:** #191 the node-name fix is stormblock#560 (v23.25.1, closed); #191 waits for a release carrying it, then closes on pvetest1 + forge1 named from DNS. Nothing in stormcos.
 - **feat:** #841 stormcluster may patch claims and read PVs and CSIStorageCapacities, for a drain's claim moves (stormcluster#104); Cluster CRD re-copied at stormcluster 4218823 (`status.operation.progress`). Checked on a real rustkube (worker-tokens-rbac.sh, cluster-crd.sh).
 - **docs:** #806 claim movement decided (master, option A: the built-in claim itself moves). MOBILITY.md names the parts filed: rustkube-node#338/#339, stormstorage#106, stormcluster#104, stormcos_qa#84, stormblock#426.

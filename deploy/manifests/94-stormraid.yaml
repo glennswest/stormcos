@@ -4,9 +4,10 @@
 # their RaidSet/RaidPool/RaidSpare objects (94-stormraid-crds.yaml). It runs as
 # kube-system/stormraid, whose token the apiserver golden mints into tier-0,
 # /data/stormcert/stormraid.token (0600). Its role is stormraid's own
-# deploy/rbac.yaml (v0.16.0, verbatim but for the addon label): read the
+# deploy/rbac.yaml (v0.24.0, 3751fc6, verbatim but for the addon label): read the
 # objects, keep their status and finalizer, and create one only to adopt a set
-# found on its drives. Changing storage is a person's write, authorised by
+# found on its drives. A RaidBench (#856, stormraid#71) it only reads and
+# reports on: making one overwrites drives, so that is storage-admin's. Changing storage is a person's write, authorised by
 # 47-storage-rbac.yaml's `storage-admin`; the daemon's HTTP API only reads
 # under --kube.
 apiVersion: v1
@@ -28,7 +29,10 @@ rules:
     resources: ["raidsets", "raidpools", "raidspares"]
     verbs: ["get", "list", "watch", "create", "patch", "update"]
   - apiGroups: ["storage.storm.io"]
-    resources: ["raidsets/status", "raidpools/status", "raidspares/status"]
+    resources: ["raidbenches"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["storage.storm.io"]
+    resources: ["raidsets/status", "raidpools/status", "raidspares/status", "raidbenches/status"]
     verbs: ["get", "patch", "update"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
