@@ -79,10 +79,25 @@ Missing for test 4 whatever is decided:
   stormblock#373: retier holds the volume manager for the whole move.
 - **stormraid#49:** forge1's set is not brought up yet (P1).
 
-**How a claim moves is a question for the owner**, posted on #806: move the
-built-in claim itself (mirror to B and onto a named set, then rebind; a drain
-does it), or move only stormblock-csi claims and leave built-in claims pinned.
-The issues to file depend on the answer.
+**Decided (master for the owner, 2026-11-07, option A): the built-in claim
+itself moves.** The volume is mirrored to the target node (stormstorage#44),
+onto a named set if asked (stormblock#426). The pod is stopped for the
+cut-over, and the pause is measured. The claim is rebound to the target, and
+the pod starts there. A drain asks for the move instead of only evicting.
+stormblock-csi classes (option C) can follow once stormblock-csi ships (#820).
+Filed:
+- **rustkube-node#338:** move a bound built-in claim (PVC annotation
+  `storm.io/move-to`, mirror while the pod runs, `synced`, cut over on release,
+  rebind under the same PVC name, start on B). Tests 1, 5.
+- **rustkube-node#339:** a stopped VM's disks move to another node, so it
+  starts there. Test 3.
+- **stormstorage#106:** migrate onto a named slab, drive or set on the target,
+  and of a detached volume. Tests 3, 4, 5.
+- **stormcluster#104:** the drain moves a pod's built-in claims, waits for
+  `synced`, then evicts. Test 1.
+- **stormblock#426** (commented): the named target also when a leg is created.
+- **stormcos_qa#84:** the mobility suite (a test whose mechanism is missing is
+  reported as skipped with its issue).
 
 ### Where the tests run
 
@@ -99,9 +114,9 @@ two-node cluster:
 ## Order
 
 1. #682 (kubelet settings) → test 2 on pvetest1/2 (no other missing part).
-2. The owner's answer on how claims move → file the move on its owners
-   (rustkube-node, stormstorage, stormblock) → tests 1, 3, 5.
-3. stormblock#426 + stormraid#49 → test 4 on forge1's set, then between nodes'
+2. rustkube-node#338 + stormcluster#104 → tests 1, 5; rustkube-node#339 →
+   test 3 (stormstorage#106 for a detached volume).
+3. stormblock#426 + stormstorage#106 + stormraid#49 → test 4 on forge1's set, then between nodes'
    pools.
-4. stormcos_qa suite + stormcentral#1271 / #1161 → all five run every release,
+4. stormcos_qa#84 + stormcentral#1271 / #1161 → all five run every release,
    then on hardware.

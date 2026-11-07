@@ -109,7 +109,8 @@ fastetcd's corrupted DB from the first test is kept at
 ### 2026-11-07 — #806 (P1): mobility tests on the two-node pair (isolated session, checkout stormcos--mobility)
 
 - Read: stormcentral#360 closed (pvetest1+2 cluster-test passes). docs/MOBILITY.md maps the 5 tests. VM live migration built (rustkube#184, rkn#40, stormvm#30), not wired: #682 (kubelet --stormstorage, token, cluster migration pair). Claims are node-local (rkn#68 decision): nothing moves a drained pod's claim or a stopped VM's disks; stormblock-csi not in any release (#820). Test 4 needs stormblock#426 (named target) + stormraid#49. Runner: stormcentral#1271 (two-node), #1161 (drain fault).
-  Doing: question on #806 (A move built-in claims via stormstorage#44 mirror + rebind, drain does it, rec. / B stormblock-csi claims only); wait-owner. After the answer: file the move on its owners, a stormcos_qa mobility suite; #806 --after them + #682.
+  Asked: question on #806 (A move built-in claims via stormstorage#44 mirror + rebind, drain does it, rec. / B stormblock-csi claims only); wait-owner. After the answer: file the move on its owners, a stormcos_qa mobility suite; #806 --after them + #682.
+  **Master: A.** Filed rustkube-node#338 (claim move), #339 (stopped VM disks), stormstorage#106 (named placement, detached), stormcluster#104 (drain moves), stormcos_qa#84 (suite); stormblock#426 commented. #806 --after them + #682, stormblock#426, stormraid#49, stormcentral#1271, #1161; priorities asked of the master. On return: run the suite on the pvetest pair, numbers on #806, close.
 
 ### 2026-11-07 — #840 (P1): stormcluster reads DaemonSets (stormcluster#103)
 
