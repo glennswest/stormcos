@@ -109,6 +109,7 @@ fastetcd's corrupted DB from the first test is kept at
 ### 2026-11-06 — #833 (P1): Cluster CRD copy stale
 
 - Copy from stormcluster at 9037636 (spec.endpoint, spec.forge, storage fields). deploy/test/cluster-crd.sh on a real rustkube + stage check; VM ONLY=rustkube-apiserver + user-words. Then the apiserver stage.
+  **VM PASS 18f96d4** (real rustkube keeps endpoint + forge, prunes an undeclared field; stage; user-words). Apiserver stage requested; `shipped`. Live = stormcentral#360 posting spec.endpoint.
 
 ### 2026-11-06 — #828 (P0): forge1 12.58.5 warm reset, no modules (isolated session, checkout stormcos--veth)
 
