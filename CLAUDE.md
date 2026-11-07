@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-07 — #191 (P0): node name from DHCP/DNS — cause found
+
+- Boot logs: no option 12 (microdns#14), and the initramfs says no PTR though stormbootx names the node from reverse DNS. DNS answers fine (raw query). BusyBox v1.37.0 prints `name = x.g16.lo` without a trailing dot (od -c on a build VM); stormblock's sed needs one, its test stub prints one. Filed stormblock#559 (P0 asked); #191 --after it. Close on a release: pvetest1/forge1 named so.
+
 ### 2026-11-07 — #47 (P2): joining nodes — join shown, master reboot not
 
 - stormcentral#360's passes (objects, VIP, worker reboot) cover the join. Left: a worker keeps the API through a master reboot via the VIP = two masters → step added to stormcentral#1272; #47 --after it. Done-when said blades; these are pve VMs (said on #47).
