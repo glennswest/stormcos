@@ -111,7 +111,7 @@ fastetcd's corrupted DB from the first test is kept at
 - cadvisor b837b78: --tls-cert-file/--tls-key-file --auth-mode review --kube-apiserver/--kube-ca-file/--kube-token-file; refuses to start on missing files; /healthz anonymous; scrapers need get nodes/metrics. rustkube apiserver has --cadvisor-scheme/-ca-file/-token-file (http default).
   Step 1 (now, inert): mints stormcert-serving-cadvisor + sa tokens cadvisor, cadvisor-scraper (the apiserver's), 96-cadvisor.yaml (SA cadvisor → auth-delegator rules; nodes/metrics get → ironprom, cadvisor-scraper), real-rustkube test, stage check; VM ONLY=rustkube-apiserver; stage.
   **Step 1 VM PASS 3c417b2** (cadvisor-rbac on real rustkube, 3 mints exit 0, pair verifies; storage-rbac, user-words); stage d610ed0ae07c requested.
-  Step 2 built behind CADVISOR_TLS (off): apiserver flags + route; stage checks both. Doing: VM stage apiserver both ways. Then registry line to the master; on its cadvisor golden G: default 1 + @@SHIPS_WITH rustkube-apiserver cadvisor@>=G + ironprom job https, one commit.
+  Step 2 built behind CADVISOR_TLS (off): apiserver flags + route; **VM PASS 05760ff** both ways (#883/#878 = my checks, closed). Registry argv line with the master (wait-owner --action); on its cadvisor golden G: default 1 + @@SHIPS_WITH rustkube-apiserver cadvisor@>=G + ironprom job https, one commit.
   Step 2 (one release, master's registry argv + health_scheme https + wait_for_files): apiserver --cadvisor-scheme https + ca + token, ironprom cadvisor job https + ironprom.token, 85-routes cadvisor back (backend-protocol https). Live: anon 401, unbound SA 403, ironprom + kubectl top.
 
 ### 2026-11-07 — #638 (P2): stormgit as an option — the role
