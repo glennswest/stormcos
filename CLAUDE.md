@@ -110,6 +110,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 - Read: stormcluster e9d8d80 issues /data/stormcert/{stormcluster,stormdrive,stormstorage}.token + engine-cluster.json by TokenRequest at the cluster; needs `serviceaccounts/token` create, resourceNames stormblock/stormcluster/stormdrive/stormstorage, in stormcos:stormcluster. stormdrive (kube_token_file, read per call) and stormstorage ([kubernetes] token(), read per call) re-read; both bind /data/stormcert as a dir ro, so a rename shows: no restart. Engine unit unchanged; ADMIN_GATE=audit stays.
   Doing: rule in 87, deploy/test/worker-tokens-rbac.sh on a real rustkube (stormcluster gets the four, refused others; issued stormdrive/stormstorage tokens pass the engine's TokenReview + storage-admin SAR), VM + ONLY=rustkube-apiserver stage, apiserver stage. Done when = stormcentral#360's two-node test.
+  **VM PASS ec92330** (worker-tokens-rbac on real rustkube: the four issued, default + other/stormdrive 403, issued tokens reviewed + storage-admin; storage-rbac, user-words, ONLY=rustkube-apiserver). #839 = my test taking only 201 (rustkube answers 200), closed itself. Stage b97ff2a5379f requested; `shipped`. Live = stormcentral#360: a worker's stormdrive format + stormstorage array call reviewed at the cluster.
 
 ### 2026-11-07 — #837 (P0): forge-trust needs settrust (stormblock#555, v23.22.3)
 
