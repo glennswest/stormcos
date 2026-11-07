@@ -80,4 +80,4 @@ irondirectory and its operator follow the same shape once they are components.
 | Acceptance on a test machine (short/medium/long) | stormcos-options#1 | open |
 | nextnfs and its operator as components | #140 | in the image: members `nextnfs` and `nfsop` (system slab, no blanks, nothing in boot.d), mounted optionally at `/pallets/nextnfs` and `/pallets/nfsop`; registry `start = false` |
 | rocketsmbd and smbop in the image | #390 | done the same way |
-| stormgit in the image (stormfn's git server) | #638 | done the same way; its catalog entry (`deploy/stormgit.yaml`, admin Secret first) is stormcos-options' |
+| stormgit in the image (stormfn's git server) | #638 | done the same way; its catalog entry (admin Secret first) is in stormoptions (stormcos-options#15); stormoptions' role makes its 20Gi claim (`persistentvolumeclaims` get/create/patch, no delete) |

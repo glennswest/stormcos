@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-07
+- **fix:** #638 stormoptions' role may get, create and patch PersistentVolumeClaims, a kind its catalog applies (stormgit's 20Gi `stormgit-data`, stormcos-options#15); without it enabling stormgit failed on a 403. No delete: an option's claim outlives it. deploy/test/stormoptions-rbac.sh checks every applied kind on a real rustkube.
 - **feat:** #241 stormcluster may issue kube-system/vmimages' token for a joined worker (87's tokens Role), so vmimages' placements on other nodes' engines carry a token the cluster's review accepts. worker-tokens-rbac.sh checks it on a real rustkube: issued, reviewed as vmimages, storage-user's verbs allowed, `destroy` refused. Registry lines for the master: vmimages `[kube] tokenFile`, stormcluster `service_tokens.accounts`.
 - **feat:** #391 cadvisor's unit binds the host's `/run` read-only at `/hostrun`, so cadvisor reads the kubelet's workload identity records (`/run/rustkube/workloads`, rustkube-node#84) and pods' series carry `io.kubernetes.*` labels (cadvisor#3). Stage check added; METRICS.md row.
 - **docs:** #13 closed as decided (owner, 2026-10-09, network-operator#30): network-operator stays standalone, for other rustkube clusters, and is not coming into the image. CLUSTER.md no longer lists it as missing, on the join path, as the reconciler of the cluster's network, or as a user of NetworkAttachmentDefinitions; the network ships as release manifests (Cilium or flowsdn).

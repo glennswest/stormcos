@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# stormoptions' role against a real rustkube (#638, #346, stormcos-options#15).
+#
+#   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build deploy/test/stormoptions-rbac.sh
+#
+# stormoptions applies a catalog entry's objects itself, as kube-system/stormoptions:
+# Namespace, CRD, ServiceAccount, (Cluster)Role, (Cluster)RoleBinding, ConfigMap,
+# Secret, PersistentVolumeClaim, Service, Deployment (its README). Every kind it
+# may apply must be one the shipped role lets it get, create and patch, or the
+# option goes Failed on a 403. stormgit's claim is the case this was written for.
+# It also creates stormgit's objects as stormoptions, and may not delete a claim.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+: "${KUBE_APISERVER_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
+: "${FASTETCD_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
+W=$(mktemp -d "${TMPDIR:-/tmp}/sorbac.XXXXXX")
+pids=()
+trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$W"' EXIT
+fail() { echo "FAIL: stormoptions-rbac: $*" >&2; tail -20 "$W/apiserver.log" >&2 || true; exit 1; }
+
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$W/ca.key" -out "$W/ca.crt" -days 2 -subj /CN=ca 2>/dev/null
+openssl req -newkey rsa:2048 -nodes -keyout "$W/s.key" -out "$W/s.csr" -subj /CN=localhost 2>/dev/null
+printf 'subjectAltName=IP:127.0.0.1,DNS:localhost\n' > "$W/s.ext"
+openssl x509 -req -in "$W/s.csr" -CA "$W/ca.crt" -CAkey "$W/ca.key" -CAcreateserial -days 2 -extfile "$W/s.ext" -out "$W/s.crt" 2>/dev/null
+tok() { head -c 24 /dev/urandom | base64 | tr -d '/+='; }
+admin=$(tok) so=$(tok)
+{ printf '%s,admin,admin,"system:masters"\n' "$admin"
+  printf '%s,system:serviceaccount:kube-system:stormoptions,stormoptions,"system:serviceaccounts"\n' "$so"; } > "$W/tokens.csv"
+
+"$FASTETCD_BIN" --name t --data-dir "$W/etcd" --listen-client-urls http://127.0.0.1:32479 \
+    --advertise-client-urls http://127.0.0.1:32479 --listen-peer-urls http://127.0.0.1:32480 \
+    --listen-metrics-url 127.0.0.1:32481 > "$W/fastetcd.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 150); do (exec 3<>/dev/tcp/127.0.0.1/32479) 2>/dev/null && break; sleep 0.2; done
+"$KUBE_APISERVER_BIN" --bind-addr 127.0.0.1 --secure-port 36543 --tls-cert-file "$W/s.crt" --tls-private-key-file "$W/s.key" \
+    --client-ca-file "$W/ca.crt" --token-auth-file "$W/tokens.csv" --etcd-servers http://127.0.0.1:32479 \
+    --anonymous-auth false > "$W/apiserver.log" 2>&1 &
+pids+=($!)
+A=https://127.0.0.1:36543
+code() { local t="$1" m="$2" p="$3"; shift 3
+    curl -s -o "$W/body" -w '%{http_code}' --cacert "$W/ca.crt" -H "Authorization: Bearer $t" -H 'Content-Type: application/json' -X "$m" "$@" "$A$p"; }
+field() { python3 -I -c "import json,sys; o=json.load(open('$W/body'))
+for k in sys.argv[1].split('.'): o=o.get(k,{}) if isinstance(o,dict) else {}
+print(str(o).lower() if isinstance(o,bool) else o)" "$1"; }
+for _ in $(seq 360); do [ "$(code "$admin" GET /readyz)" = 200 ] && break; sleep 1; done
+[ "$(code "$admin" GET /readyz)" = 200 ] || fail "the apiserver never became ready"
+
+python3 - deploy/manifests/98-stormoptions.yaml "$W" << 'PY' || fail "cannot split the manifest"
+import json, sys, yaml
+P = {"ServiceAccount": "/api/v1/namespaces/kube-system/serviceaccounts",
+     "ClusterRole": "/apis/rbac.authorization.k8s.io/v1/clusterroles",
+     "ClusterRoleBinding": "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings"}
+with open(f"{sys.argv[2]}/paths", "w") as out:
+    for i, d in enumerate(o for o in yaml.safe_load_all(open(sys.argv[1])) if o):
+        json.dump(d, open(f"{sys.argv[2]}/o{i}.json", "w")); print(i, P[d["kind"]], file=out)
+PY
+while read -r i p; do
+    c=$(code "$admin" POST "$p" --data-binary "@$W/o$i.json"); [ "$c" = 201 ] || fail "applying $p: HTTP $c: $(cat "$W/body")"
+done < "$W/paths"
+
+# Every kind stormoptions' README says it applies: get, create and patch.
+sar() { code "$admin" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:kube-system:stormoptions\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:kube-system\"],\"resourceAttributes\":{\"group\":\"$1\",\"resource\":\"$2\",\"namespace\":\"stormgit\",\"verb\":\"$3\"}}}" > /dev/null; field status.allowed; }
+for gr in :namespaces apiextensions.k8s.io:customresourcedefinitions :serviceaccounts \
+          rbac.authorization.k8s.io:clusterroles rbac.authorization.k8s.io:roles \
+          rbac.authorization.k8s.io:clusterrolebindings rbac.authorization.k8s.io:rolebindings \
+          :configmaps :secrets :persistentvolumeclaims :services apps:deployments; do
+    for v in get create patch; do
+        [ "$(sar "${gr%%:*}" "${gr#*:}" "$v")" = true ] || fail "stormoptions may not $v ${gr#*:}: an option applying one goes Failed"
+    done
+done
+echo "   stormoptions may get, create and patch every kind it applies (12, persistentvolumeclaims included)"
+[ "$(sar "" persistentvolumeclaims delete)" != true ] || fail "stormoptions may delete a claim: an option's data must outlive it"
+echo "   and may not delete a claim"
+
+# stormgit's entry as stormoptions applies it: Namespace, first-run Secret, claim, Service, Deployment.
+c=$(code "$so" POST /api/v1/namespaces -d '{"apiVersion":"v1","kind":"Namespace","metadata":{"name":"stormgit"}}'); [ "$c" = 201 ] || fail "Namespace stormgit: HTTP $c: $(cat "$W/body")"
+N=/api/v1/namespaces/stormgit
+c=$(code "$so" POST "$N/secrets" -d '{"apiVersion":"v1","kind":"Secret","metadata":{"name":"stormgit-admin"},"stringData":{"password":"x"}}'); [ "$c" = 201 ] || fail "Secret stormgit-admin: HTTP $c: $(cat "$W/body")"
+c=$(code "$so" POST "$N/persistentvolumeclaims" -d '{"apiVersion":"v1","kind":"PersistentVolumeClaim","metadata":{"name":"stormgit-data"},"spec":{"accessModes":["ReadWriteOnce"],"storageClassName":"stormblock","resources":{"requests":{"storage":"20Gi"}}}}')
+[ "$c" = 201 ] || fail "the claim stormgit-data: HTTP $c: $(cat "$W/body")"
+c=$(code "$so" POST "$N/services" -d '{"apiVersion":"v1","kind":"Service","metadata":{"name":"stormgit"},"spec":{"selector":{"app":"stormgit"},"ports":[{"name":"http","port":80,"targetPort":3000}]}}'); [ "$c" = 201 ] || fail "Service stormgit: HTTP $c: $(cat "$W/body")"
+c=$(code "$so" POST /apis/apps/v1/namespaces/stormgit/deployments -d '{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"stormgit"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"stormgit"}},"template":{"metadata":{"labels":{"app":"stormgit"}},"spec":{"containers":[{"name":"stormgit","image":"stormgit","command":["/usr/sbin/stormgit"]}]}}}}')
+[ "$c" = 201 ] || fail "Deployment stormgit: HTTP $c: $(cat "$W/body")"
+c=$(code "$so" DELETE "$N/persistentvolumeclaims/stormgit-data"); [ "$c" = 403 ] || fail "stormoptions deleted the claim: HTTP $c, want 403"
+echo "   stormgit's objects made as stormoptions (Namespace, stormgit-admin, the 20Gi claim, Service, Deployment); its claim's delete refused"
+echo "stormoptions-rbac: PASS"

@@ -40,6 +40,11 @@ rules:
   - apiGroups: [""]
     resources: ["serviceaccounts", "configmaps", "secrets", "services"]
     verbs: ["get", "create", "patch"]
+  # A catalog entry's claim, e.g. stormgit's 20Gi `stormgit-data` (#638,
+  # stormcos-options#15). No delete: claims are kept when an option goes.
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "create", "patch"]
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["list"]
