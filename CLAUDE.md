@@ -108,7 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-07 — #391 (cadvisor reads workload identities, cadvisor#3)
 
-- cadvisor 34a152e reads /hostrun/rustkube/workloads by default; kubelet writes /run/rustkube/workloads (rkn#84). Doing: `mount hostrun /hostrun ro` in cadvisor's unit (40-services; hostrun is 30-kube's volume), stage check, METRICS row; VM ONLY=stormpump; stormpump stage. Live: /api/v1.3/subcontainers/ shows io.kubernetes.pod.name on a /stormpump/w… container.
+- cadvisor 34a152e reads /hostrun/rustkube/workloads by default; kubelet writes /run/rustkube/workloads (rkn#84). Doing: `mount hostrun /hostrun ro` in cadvisor's unit (40-services; hostrun is 30-kube's volume), stage check, METRICS row. **VM PASS 332ca62** (ONLY=stormpump stage + user-words); stage 84a946079a5b requested; `shipped`. Live: /api/v1.3/subcontainers/ shows io.kubernetes.pod.name on a /stormpump/w… container.
 
 ### 2026-11-07 — #13: network-operator not integrated (decided)
 
