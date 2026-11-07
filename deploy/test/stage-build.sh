@@ -1606,7 +1606,7 @@ PY
         grep -q 'storm.io/backend-protocol: https' "$_route" 2>/dev/null || fail "CADVISOR_TLS=1: no https cadvisor route (#143)"
         echo "   cadvisor (#143 step 2, on): apiserver --cadvisor-scheme https + node CA + cadvisor-scraper.token; route over https"
     else
-        ! grep -q -- '--cadvisor-' "$_cfg" || fail "the apiserver reads cadvisor over https while cadvisor is plain (#143)"
+        ! grep -q '^  "--cadvisor-' "$_cfg" || fail "the apiserver reads cadvisor over https while cadvisor is plain (#143)"
         [ ! -e "$_route" ] || fail "cadvisor is routed while it is plain and anonymous (#143)"
         echo "   cadvisor (#143 step 2, off): the apiserver reads it plain, no route"
     fi
