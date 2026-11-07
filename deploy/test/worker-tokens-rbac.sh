@@ -83,13 +83,16 @@ done < "$W/paths"
 tr='{"apiVersion":"authentication.k8s.io/v1","kind":"TokenRequest","spec":{"expirationSeconds":604800}}'
 KS=/api/v1/namespaces/kube-system/serviceaccounts
 # stormcluster's own token, as the node's mint gives it (the admin asks here).
-c=$(code "$admin" POST "$KS/stormcluster/token" -d "$tr"); [ "$c" = 201 ] || fail "no token for stormcluster itself: HTTP $c: $(cat "$W/body")"
+# rustkube answers a TokenRequest 200 (upstream 201); either is a token. A
+# failure says the status only: the body is a token.
+ok() { [ "$1" = 200 ] || [ "$1" = 201 ]; }
+c=$(code "$admin" POST "$KS/stormcluster/token" -d "$tr"); ok "$c" || fail "no token for stormcluster itself: HTTP $c"
 sc=$(field status.token)
 
 # What stormcluster issues for a worker: the four, each its own subject.
 for sa in stormblock stormcluster stormdrive stormstorage; do
     c=$(code "$sc" POST "$KS/$sa/token" -d "$tr")
-    [ "$c" = 201 ] || fail "stormcluster may not issue $sa's token: HTTP $c: $(cat "$W/body")"
+    ok "$c" || fail "stormcluster may not issue $sa's token: HTTP $c: $(cat "$W/body")"
     field status.token > "$W/$sa.token"
 done
 echo "   stormcluster issues kube-system's stormblock, stormcluster, stormdrive and stormstorage tokens (7-day life)"
@@ -106,9 +109,9 @@ sb=$(cat "$W/stormblock.token")
 for sa in stormdrive stormstorage stormcluster; do
     t=$(cat "$W/$sa.token")
     c=$(code "$sb" POST /apis/authentication.k8s.io/v1/tokenreviews -d "{\"apiVersion\":\"authentication.k8s.io/v1\",\"kind\":\"TokenReview\",\"spec\":{\"token\":\"$t\"}}")
-    [ "$c" = 201 ] || [ "$c" = 200 ] || fail "the engine's TokenReview of $sa: HTTP $c: $(cat "$W/body")"
-    [ "$(field status.authenticated)" = true ] || fail "$sa's issued token does not authenticate: $(cat "$W/body")"
-    [ "$(field status.user.username)" = "system:serviceaccount:kube-system:$sa" ] || fail "$sa's token is someone else: $(cat "$W/body")"
+    [ "$c" = 201 ] || [ "$c" = 200 ] || fail "the engine's TokenReview of $sa: HTTP $c"
+    [ "$(field status.authenticated)" = true ] || fail "$sa's issued token does not authenticate"
+    [ "$(field status.user.username)" = "system:serviceaccount:kube-system:$sa" ] || fail "$sa's token is someone else"
     c=$(code "$sb" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:kube-system:$sa\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:kube-system\"],\"resourceAttributes\":{\"group\":\"storage.storm.io\",\"resource\":\"slabs\",\"verb\":\"destroy\"}}}")
     [ "$c" = 201 ] || [ "$c" = 200 ] || fail "the engine's SAR for $sa: HTTP $c: $(cat "$W/body")"
     [ "$(field status.allowed)" = true ] || fail "$sa is not storage-admin: $(cat "$W/body")"
