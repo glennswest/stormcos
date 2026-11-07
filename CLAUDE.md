@@ -106,6 +106,12 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-07 — #143 (P1): cadvisor TLS + review auth (owner A; cadvisor#27 done, b837b78)
+
+- cadvisor b837b78: --tls-cert-file/--tls-key-file --auth-mode review --kube-apiserver/--kube-ca-file/--kube-token-file; refuses to start on missing files; /healthz anonymous; scrapers need get nodes/metrics. rustkube apiserver has --cadvisor-scheme/-ca-file/-token-file (http default).
+  Step 1 (now, inert): mints stormcert-serving-cadvisor + sa tokens cadvisor, cadvisor-scraper (the apiserver's), 96-cadvisor.yaml (SA cadvisor → auth-delegator rules; nodes/metrics get → ironprom, cadvisor-scraper), real-rustkube test, stage check; VM ONLY=rustkube-apiserver; stage.
+  Step 2 (one release, master's registry argv + health_scheme https + wait_for_files): apiserver --cadvisor-scheme https + ca + token, ironprom cadvisor job https + ironprom.token, 85-routes cadvisor back (backend-protocol https). Live: anon 401, unbound SA 403, ironprom + kubectl top.
+
 ### 2026-11-07 — #638 (P2): stormgit as an option — the role
 
 - stormcos-options#15 closed (catalog stormgit, first-run Secrets; image d5ee21c71b3c). Found: stormcos:stormoptions has no persistentvolumeclaims, so stormgit's claim would 403 (option Failed). Doing: PVC get/create/patch, stormoptions-rbac.sh (every kind its README applies; stormgit's objects as the SA; no claim delete), docs. **VM PASS c6c1a13** (stormoptions-rbac on real rustkube, storage-rbac, user-words, ONLY=rustkube-apiserver); stage 14f6d6df1712 requested; `shipped` (proof: Option stormgit carried, not Unavailable). Live: enable stormgit, pod + PVC, /healthz.
