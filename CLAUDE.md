@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-07 — #841 (P1): stormcluster's drain moves claims (stormcluster#104, #806 test 1)
+
+- Doing: stormcos:stormcluster PVC get/list/patch, PV get/list, storage.k8s.io csistoragecapacities get/list; 81 re-copied verbatim at stormcluster 4218823 (status.operation.progress on both kinds). Tests: worker-tokens-rbac.sh SARs (granted + no PV/PVC writes, no capacity writes), cluster-crd.sh keeps status.operation.progress; VM + ONLY=rustkube-apiserver stage. Live = stormcluster's drain-claims-understood on a release, then #806 test 1.
+
 ### 2026-11-07 — #806 (P1): mobility tests on the two-node pair (isolated session, checkout stormcos--mobility)
 
 - Read: stormcentral#360 closed (pvetest1+2 cluster-test passes). docs/MOBILITY.md maps the 5 tests. VM live migration built (rustkube#184, rkn#40, stormvm#30), not wired: #682 (kubelet --stormstorage, token, cluster migration pair). Claims are node-local (rkn#68 decision): nothing moves a drained pod's claim or a stopped VM's disks; stormblock-csi not in any release (#820). Test 4 needs stormblock#426 (named target) + stormraid#49. Runner: stormcentral#1271 (two-node), #1161 (drain fault).
