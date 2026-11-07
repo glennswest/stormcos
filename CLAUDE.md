@@ -1527,6 +1527,7 @@ tests with sc-build, and says what's ready on the issue. (Until 09-26 it was
   the spec), stormd#43 (env_default stormd). #362 --after all three.
   **11-06:** caps + tier-0 true. SAN: stormd expands only NODE_* (stormd#72), stormcluster writes the wrong spec since #559 (stormcluster#90). #362 --after both. Then --ip ...,${CLUSTER_VIP} + env_default on stormcert-init + stage with and without.
   **11-06 later:** both closed. cluster_vip_san (asks the staged stormd by running it, else leaves the line), vip-san.sh; VM PASS aa799d8; stage requested; #362 --after stormcentral#360. Closes on https://<vip>:7443 verifying on a real pair.
+  **Closed 11-07:** stormcentral#360's form step: /readyz 200 at https://192.168.16.96:7443, TLS verified against the node's CA (run c9aafb939f, 12.65); the same check passed in the closing runs (12.70 b8a2d7f96a, 12.71-flowsdn dc28256b39).
 
 ### 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000. 2026-10-07 — test/performance crawl since 10-05
 
