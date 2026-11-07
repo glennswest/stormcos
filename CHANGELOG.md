@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-07
+- **feat:** #838 stormcluster may issue kube-system's stormblock, stormcluster, stormdrive and stormstorage tokens (`serviceaccounts/token` create, those names only, a kube-system Role) for a joined worker (stormcluster#99, stormblock#557 option A); deploy/test/worker-tokens-rbac.sh on a real rustkube. CLUSTER.md.
 - **fix:** #837 `stormcos:forge-trust` holds `get` and `settrust` on `forge`, not `update`: stormblock v23.22.3 reviews `PUT /api/v1/forge/trust` as `settrust` (stormblock#555). storage-rbac.sh counts `settrust` as a write that only this role may name; `deploy/test/forge-trust-rbac.sh` checks the role on a real rustkube.
 
 ### 2026-11-06

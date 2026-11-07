@@ -6,7 +6,8 @@
 # Its token is minted on the node by the apiserver golden
 # (`stormcert-agent sa-token --serviceaccount kube-system/stormcluster`) into
 # /data/stormcert/stormcluster.token (0600), which stormcluster mounts
-# read-only, and its config names it as `kube.token_file`.
+# read-only, and its config names it as `kube.token_file`. On a joined worker
+# stormcluster replaces those files with tokens the cluster issued (#838).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -59,6 +60,41 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
   name: stormcos:stormcluster
+subjects:
+  - kind: ServiceAccount
+    name: stormcluster
+    namespace: kube-system
+---
+# A joined worker's storage services on tokens issued at the cluster
+# (stormcluster#99, stormblock#557 option A, #838): stormcluster asks the
+# cluster's apiserver for these four ServiceAccounts' tokens and writes them into
+# the worker's tier-0. A Role in kube-system, not a rule in the ClusterRole: bound
+# cluster-wide it would also cover a ServiceAccount of the same name in any
+# namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:stormcluster-tokens
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["stormblock", "stormcluster", "stormdrive", "stormstorage"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:stormcluster-tokens
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:stormcluster-tokens
 subjects:
   - kind: ServiceAccount
     name: stormcluster
