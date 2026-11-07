@@ -108,7 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-07 — #638 (P2): stormgit as an option — the role
 
-- stormcos-options#15 closed (catalog stormgit, first-run Secrets; image d5ee21c71b3c). Found: stormcos:stormoptions has no persistentvolumeclaims, so stormgit's claim would 403 (option Failed). Doing: PVC get/create/patch, stormoptions-rbac.sh (every kind its README applies; stormgit's objects as the SA; no claim delete), docs; VM + ONLY=rustkube-apiserver; apiserver stage; `shipped` (proof: stormgit Option Available). Live: enable stormgit, pod + PVC, /healthz.
+- stormcos-options#15 closed (catalog stormgit, first-run Secrets; image d5ee21c71b3c). Found: stormcos:stormoptions has no persistentvolumeclaims, so stormgit's claim would 403 (option Failed). Doing: PVC get/create/patch, stormoptions-rbac.sh (every kind its README applies; stormgit's objects as the SA; no claim delete), docs. **VM PASS c6c1a13** (stormoptions-rbac on real rustkube, storage-rbac, user-words, ONLY=rustkube-apiserver); stage 14f6d6df1712 requested; `shipped` (proof: Option stormgit carried, not Unavailable). Live: enable stormgit, pod + PVC, /healthz.
 
 ### 2026-11-07 — #241 (P2): no shared engine token — the last pieces
 
