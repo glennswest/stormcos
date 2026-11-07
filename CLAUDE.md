@@ -110,6 +110,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 - 12.64 consoles (pvetest1, forge1): "no option 12", "no PTR record", then storm-<mac>. microdns answers the PTRs (pvetest1/forge1.g16.lo, A confirmed). Cause: stormblock /init `sed 's/.*name = \(.*\)\.$/…'` needs a trailing dot; busybox 1.37 nslookup prints none (proved on a build VM). Filed stormblock#560; option 12 = microdns#14 (open, no session). Nothing in stormcos. #191 --after stormblock#560; master asked for its priority. On return: pvetest1 + forge1 on a release with the fix show `name from DNS`, Nodes pvetest1/forge1; close.
   **11-07 14:45Z:** stormblock#560 closed (v23.25.1 d4d70a79 parse; v23.26.0 72b7e06a boot-record hostname). Newest installs (pvetest1 14:26Z, pvetest2 13:36Z) predate it, still storm-00310x. #191 --after-release stormblock>=d4d70a79. On return: read /var/lib/stormcentral/bootlog/<machine>-*/console.log for the name line, Nodes pvetest1/forge1; close.
+  **11-07 15:15Z:** 12.74 initramfs = stormblock a4dabc6 (before the fix); 12.75 = 72b7e06 (has it), not installed anywhere yet. Master asked for a pvetest1 12.75 install; #191 wait-owner --until pvetest1 boots 12.75+. On return: same console check, close.
 
 ### 2026-11-07 — #191 (P0): node name from DHCP/DNS — cause found
 
