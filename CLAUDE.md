@@ -106,6 +106,11 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-07 — #838 (P0): a worker's storage services on cluster-issued tokens (stormblock#557 A, stormcluster#99)
+
+- Read: stormcluster e9d8d80 issues /data/stormcert/{stormcluster,stormdrive,stormstorage}.token + engine-cluster.json by TokenRequest at the cluster; needs `serviceaccounts/token` create, resourceNames stormblock/stormcluster/stormdrive/stormstorage, in stormcos:stormcluster. stormdrive (kube_token_file, read per call) and stormstorage ([kubernetes] token(), read per call) re-read; both bind /data/stormcert as a dir ro, so a rename shows: no restart. Engine unit unchanged; ADMIN_GATE=audit stays.
+  Doing: rule in 87, deploy/test/worker-tokens-rbac.sh on a real rustkube (stormcluster gets the four, refused others; issued stormdrive/stormstorage tokens pass the engine's TokenReview + storage-admin SAR), VM + ONLY=rustkube-apiserver stage, apiserver stage. Done when = stormcentral#360's two-node test.
+
 ### 2026-11-07 — #837 (P0): forge-trust needs settrust (stormblock#555, v23.22.3)
 
 - Read: the engine's PUT /api/v1/forge/trust = `settrust` on forge; GET = `get` (name `trust`); PUT /api/v1/forge and DELETE stay `destroy`. stormcert only does those GET and PUT, and an ordinary `update` on forge reaches nothing it calls, so `update` leaves the role. Doing: role get + settrust, guard (settrust counts as a write, only this role names it), forge-trust-rbac.sh on a real rustkube (custom verb, SAR); VM ONLY=rustkube-apiserver; apiserver stage. Live also needs stormcert#144; #490 --after it.
