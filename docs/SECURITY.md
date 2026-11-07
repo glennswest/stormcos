@@ -183,6 +183,10 @@ start on a missing pair and the pair is minted under stormcert's stormd
 (stormd#71), and because the console needs `[node_tls]` in the registry first
 (the master's step). `deploy/test/stormd-tls.sh` runs a first boot with it on.
 
+## The node host firewall (stormfw, #558, #877)
+
+The policy is a `HostFirewallPolicy`. stormfw renders it into the network backend's cluster-wide policy, and a boot-time eBPF program holds it until the backend enforces. The apiserver image ships the CRD, the default policy and stormfw's identity. The default policy is in **audit**: it guards engine 9090, registry 5100, cilium-health 4240 and envoy 9964 to nodes, metrics 9096/9104 to the cluster, and VM migration 49152–49215 to nodes, and it counts what enforce would drop without dropping anything. sshd 22 stays unguarded until a site names its admin network in the policy. stormfw itself, its boot unit and the backend switches are not on the node yet (#877).
+
 ## What an attacker on the node's network gets today
 
 - **The datastore,** on a release older than #146: fastetcd on `:2379`,

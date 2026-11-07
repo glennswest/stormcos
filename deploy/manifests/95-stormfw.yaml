@@ -1,0 +1,82 @@
+# stormfw's identity on the node (#877, stormcos#558, stormfw#1): it watches
+# HostFirewallPolicies, renders each into the network backend's cluster-wide
+# policy and keeps the policy's status. Its token is minted per node into tier-0
+# (stormfw.token) and named by the kubeconfig in its image.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormfw
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:stormfw
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["stormfw.storm.io"]
+    resources: ["hostfirewallpolicies"]
+    verbs: ["get", "list", "watch"]
+  # A merge patch, then a get and replace if the server refuses the patch.
+  - apiGroups: ["stormfw.storm.io"]
+    resources: ["hostfirewallpolicies/status"]
+    verbs: ["get", "patch", "update"]
+  # What it renders, by backend: create, replace, and delete what no policy owns.
+  - apiGroups: ["cilium.io"]
+    resources: ["ciliumclusterwidenetworkpolicies"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+  - apiGroups: ["flowsdn.io"]
+    resources: ["flowsdnclusterwidenetworkpolicies"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+  # Which backend: the one whose policy CRD exists.
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:stormfw
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:stormfw
+subjects:
+  - { kind: ServiceAccount, name: stormfw, namespace: kube-system }
+---
+# Cilium's own switches (enable-host-firewall, policy-audit-mode): read only, and
+# only that ConfigMap.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:stormfw-cilium-config
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["cilium-config"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:stormfw-cilium-config
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:stormfw-cilium-config
+subjects:
+  - { kind: ServiceAccount, name: stormfw, namespace: kube-system }

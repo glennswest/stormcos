@@ -106,6 +106,13 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-07 — #877 (P1): stormfw on the node (stormcos#558, stormfw#1 at c54e8c3)
+
+- Part 1 (now, inert): 95-stormfw-crd.yaml (verbatim + label), 95-stormfw-default.yaml (audit, EnsureExists, no admin CIDR), 95-stormfw.yaml (SA + role from its controller's calls), stormfw.token mint; stormfw-rbac.sh on real rustkube; VM ONLY=rustkube-apiserver; stage.
+  File: stormfw (deploy/build-golden.sh for a `tree` golden: static bin + /opt/stormfw/bpf/stormfw-boot; registry kind tree = master's), stormcos-cilium (enable-host-firewall + policy-audit-mode: cluster-wide audit also stops pod NetworkPolicies = owner question), flowsdn (kubernetes.host-firewall: audit).
+  Part 2 (after the golden): member + optional mount, boot.d host task (CAP_BPF, NET_ADMIN, host net) with wrapper computing STORMFW_NODE_CIDR from the uplink, pod CIDR per flavour, kubeconfig (127.0.0.1:6443, ca.crt, tokenFile stormfw.token), stage check; live = hfp default READY true + the backend policy.
+  Finding for enforce: default policy lets 9090/5100 from nodes only, but stormcentral/forge reach node engines and push test images to :5100 from outside; tell stormfw.
+
 ### 2026-11-07 — #143 (P1): cadvisor TLS + review auth (owner A; cadvisor#27 done, b837b78)
 
 - cadvisor b837b78: --tls-cert-file/--tls-key-file --auth-mode review --kube-apiserver/--kube-ca-file/--kube-token-file; refuses to start on missing files; /healthz anonymous; scrapers need get nodes/metrics. rustkube apiserver has --cadvisor-scheme/-ca-file/-token-file (http default).

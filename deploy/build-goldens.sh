@@ -6470,6 +6470,21 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# stormfw's token (#877, 95-stormfw.yaml): the node host firewall's controller
+# (HostFirewallPolicies to the backend's cluster-wide policy). Its image's
+# kubeconfig names it as a tokenFile.
+[[process]]
+name = "stormcert-sa-stormfw"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormfw",
+  "--out", "/data/stormcert/stormfw.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # sectionsystems' token (#227, 96-sectionsystems.yaml): the Event on its Node
 # after each verification pass (get nodes, create events in default).
 [[process]]

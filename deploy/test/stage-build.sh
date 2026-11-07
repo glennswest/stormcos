@@ -1581,7 +1581,7 @@ PY
     [ -s "$T/vmimages.token" ] && [ "$(stat -c %a "$T/vmimages.token")" = 600 ] || fail "no 0600 vmimages.token (#241)"
     # cadvisor review auth, step 1 (#143, cadvisor#27): its own token, the
     # apiserver's scraper token, and a :9096 serving pair from the node CA.
-    for t in cadvisor cadvisor-scraper; do
+    for t in cadvisor cadvisor-scraper stormfw; do
         [ -s "$T/$t.token" ] && [ "$(stat -c %a "$T/$t.token")" = 600 ] || fail "no 0600 $t.token (#143)"
     done
     f="$T/cadvisor.crt"

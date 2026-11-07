@@ -1,0 +1,54 @@
+# The node host firewall's default policy (#877, stormcos#558): stormfw's
+# deploy/default-policy.yaml at c54e8c3 (`stormfw default-policy --mode audit`,
+# no admin network), with the addon label. In audit nothing is dropped: stormfw
+# and the backend count what enforce would drop. EnsureExists, not Reconcile: a
+# site adds its admin network (sshd 22 is unguarded without one) or moves it to
+# enforce by editing it, and a restart must not put this text back.
+apiVersion: stormfw.storm.io/v1alpha1
+kind: HostFirewallPolicy
+metadata:
+  name: default
+  labels:
+    addonmanager.kubernetes.io/mode: EnsureExists
+spec:
+  mode: audit
+  ingress:
+  - name: engine
+    ports:
+    - protocol: TCP
+      port: 9090
+    from:
+    - entity: nodes
+  - name: registry
+    ports:
+    - protocol: TCP
+      port: 5100
+    from:
+    - entity: nodes
+  - name: metrics
+    ports:
+    - protocol: TCP
+      port: 9096
+    - protocol: TCP
+      port: 9104
+    from:
+    - entity: cluster
+  - name: cilium-health
+    ports:
+    - protocol: TCP
+      port: 4240
+    from:
+    - entity: nodes
+  - name: envoy-metrics
+    ports:
+    - protocol: TCP
+      port: 9964
+    from:
+    - entity: nodes
+  - name: vm-migration
+    ports:
+    - protocol: TCP
+      port: 49152
+      endPort: 49215
+    from:
+    - entity: nodes
