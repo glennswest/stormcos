@@ -108,7 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-07 — #13: network-operator not integrated (decided)
 
-- Owner 10-09 (network-operator#30): standalone; stormcos's network = release manifests (Cilium render / flowsdn). CLUSTER.md's 6 network-operator passages brought to that; user-words on a VM, then close #13. Nothing to build.
+- Owner 10-09 (network-operator#30): standalone; stormcos's network = release manifests (Cilium render / flowsdn). CLUSTER.md's 6 network-operator passages brought to that; **VM PASS c0bd060** (user-words); closed. Nothing to build.
 
 ### 2026-11-07 — #856 (P1): stormraid v0.24.0 CRDs + role (stormraid#71, blocks stormraid#49)
 
