@@ -16,6 +16,10 @@
 # MISSING  anything else; the line names the issue that owns the gap
 #
 # Exit 1 while anything is MISSING. docs/METRICS.md is the same table in prose.
+#
+# EXPECT_MTU=9000 also requires a NIC at that MTU in cadvisor's
+# machine_nic_mtu_bytes (#637, cadvisor#29): the site's jumbo frames applied.
+# LEVELS=<regex> probes only the levels whose name matches.
 set -uo pipefail
 NODE="${NODE:?set NODE to the address of the node}"
 
@@ -57,6 +61,7 @@ trap 'rm -f "$body"' EXIT
 while IFS='|' read -r level url auth owner; do
     level=$(echo $level); url=$(echo $url); auth=$(echo $auth); owner=$(echo $owner)
     [ -n "$url" ] || continue
+    [ -z "${LEVELS:-}" ] || [[ "$level" =~ $LEVELS ]] || continue
     hdr=()
     case "$auth" in
         kubelet) [ -n "${KUBELET_TOKEN:-}" ] && hdr=(-H "Authorization: Bearer $KUBELET_TOKEN") ;;
@@ -96,6 +101,17 @@ while IFS='|' read -r level url auth owner; do
         else
             printf 'MISSING  %-32s %-42s %s  [%s]\n' "$level" "$url" "no per-container series (${ids:-0} besides the root)" "$owner"
             missing=$((missing + 1))
+        fi
+        # Each NIC's MTU and speed (#637, cadvisor#29): one series per device.
+        nics=$(grep -E '^machine_nic_mtu_bytes\{' "$body" 2>/dev/null | sed -E 's/.*device="([^"]*)".* ([0-9]+)$/\1=\2/' | sort | tr '\n' ' ')
+        if [ -z "$nics" ]; then
+            printf 'MISSING  %-32s %-42s %s  [%s]\n' "NIC MTU (cadvisor)" "$url" "no machine_nic_mtu_bytes" "cadvisor#29"
+            missing=$((missing + 1))
+        elif [ -n "${EXPECT_MTU:-}" ] && ! grep -qE "=${EXPECT_MTU}( |$)" <<< "$nics"; then
+            printf 'MISSING  %-32s %-42s %s  [%s]\n' "NIC MTU (cadvisor)" "$url" "no NIC at MTU $EXPECT_MTU: $nics" "#637: the lease's MTU (stormpump#184) or the reservation"
+            missing=$((missing + 1))
+        else
+            printf 'ok       %-32s %-42s %s\n' "NIC MTU (cadvisor)" "$url" "$nics"
         fi
     fi
 done <<< "$ENDPOINTS"

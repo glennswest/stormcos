@@ -645,7 +645,8 @@ fastetcd's corrupted DB from the first test is kept at
 
 - DHCP side done (master set mtu 9000 on g16 reservations). Boot log = stormpump#184 (lease MTU applied silently, network.rs ~1417);
   metrics = cadvisor#29 (MTU in machine info, no gauge). Then METRICS.md row + check-metrics line. #637 --after both (token).
-  **11-06:** reservations inherit the pool's 9000 (pvetest2); boot log shows each NIC's MTU; metric still missing. #637 --after cadvisor#29, stormpump#184 (own token). Then METRICS row + check-metrics.
+  **11-06:** reservations inherit the pool's 9000 (pvetest2); boot log shows each NIC's MTU; metric still missing.
+  **11-07:** cadvisor#29 done (32b167d: machine_nic_mtu_bytes/speed). Doing: check-metrics NIC line + EXPECT_MTU, LEVELS filter, check-metrics-nic.sh stand-in test, METRICS row; VM. pvetest1 12.7x boot log: stormpump's NIC table with mtu, `mtu 9000 on stormbr0 (from DHCP)`; forge1 flow-over path MTU 9000. stormpump#184 = done in effect (comment there). Live: check-metrics with EXPECT_MTU=9000 on a release with cadvisor >= 32b167d (`shipped`). #637 --after cadvisor#29, stormpump#184 (own token). Then METRICS row + check-metrics.
 
 ### 2026-10-21 — #646 (P1): cilium bring-up 19–40 s; veth 'file exists' ×17
 
