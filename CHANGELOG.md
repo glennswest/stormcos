@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-07
+- **docs:** #806 docs/MOBILITY.md: the five mobility tests (container, VM live and cold, claim across RAID sets, container + claim), what is built and what is missing for each, and their order.
 - **docs:** #38 closed: fleet lifecycle through cluster.storm.io verified by stormcentral#360's multi-node test on both flavours.
 - **feat:** #840 stormcluster may get and list apps/daemonsets, for a join's pod-network check (stormcluster#103); checked on a real rustkube in worker-tokens-rbac.sh.
 - **feat:** #838 stormcluster may issue kube-system's stormblock, stormcluster, stormdrive and stormstorage tokens (`serviceaccounts/token` create, those names only, a kube-system Role) for a joined worker (stormcluster#99, stormblock#557 option A); deploy/test/worker-tokens-rbac.sh on a real rustkube. CLUSTER.md.
