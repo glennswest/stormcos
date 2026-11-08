@@ -1683,6 +1683,13 @@ import sys, yaml
 svc = next(d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["kind"] == "Service" and d["metadata"]["name"] == "kube-dns")
 assert any(p.get("port") == 9153 and p.get("protocol", "TCP") == "TCP" for p in svc["spec"]["ports"]), svc["spec"]["ports"]
 PY
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/80-coredns.yaml" << 'PY' || fail "80-coredns.yaml: CoreDNS has no /health liveness and /ready readiness (#377)"
+import sys, yaml
+c = next(d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["kind"] == "Deployment")["spec"]["template"]["spec"]["containers"][0]
+assert c["livenessProbe"]["httpGet"] == {"path": "/health", "port": 8080, "scheme": "HTTP"}, c.get("livenessProbe")
+assert c["readinessProbe"]["httpGet"] == {"path": "/ready", "port": 8181, "scheme": "HTTP"}, c.get("readinessProbe")
+PY
+    echo "   coredns (#377): liveness /health :8080, readiness /ready :8181"
     # The engine's serving pair (#374): from the node CA, serverAuth, for the
     # node's address and loopback; 0600 key; no engine config names it yet.
     # (These pairs carry no EKU extension: -purpose is what says server.)
@@ -2150,4 +2157,13 @@ case " $ONLY " in *" rustkube-node "*)
     "$OUT/rustkube-node/usr/bin/kubelet" --help 2>&1 | grep -q -- '--stormblock-ca' || fail "kubelet: this kubelet has no --stormblock-ca (rustkube-node#312)"
     echo "   kubelet: the engine at https://127.0.0.1:9090, verified against the node CA"
 esac
+# CoreDNS's probes against the staged binary and the shipped Corefile (#377).
+case " $ONLY " in *" coredns "*) [ -x "$OUT/coredns/stormcoredns" ] || fail "coredns: no stormcoredns at the golden's root ($OUT/coredns)" ;; esac
+if [ -x "$OUT/coredns/stormcoredns" ]; then
+    if [ -n "${KUBE_APISERVER_BIN:-}" ] && [ -n "${FASTETCD_BIN:-}" ]; then
+        "$(dirname "$0")/coredns-probes.sh" "$OUT/coredns/stormcoredns" || fail "coredns-probes failed (#377)"
+    else
+        echo "   coredns-probes: skipped (no SC_TOOLS apiserver; SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd runs it)"
+    fi
+fi
 echo "PASS: staged $(echo $ONLY | wc -w) golden(s) without root"

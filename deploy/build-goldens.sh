@@ -7497,6 +7497,8 @@ STRICT
             echo "@@SHIPS_WITH rustkube-apiserver snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw"
             # stormcert forge-trust reaches the engine over https (#374).
             echo "@@SHIPS_WITH rustkube-apiserver stormblock@>=golden-stormblock-9e36b0662d66"
+            # coredns probes (#377): /health stays 200 across a reload only from stormcoredns 395e2a4 (#6).
+            echo "@@SHIPS_WITH rustkube-apiserver coredns@>=golden-coredns-fce7aecdebe1"
             # **The pod network's manifests are chosen by the node, not by this
             # build** (#261). One apiserver golden serves every flavor, but a
             # flavor carries only its own network's images: the flowsdn flavor

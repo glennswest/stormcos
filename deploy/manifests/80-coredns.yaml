@@ -7,9 +7,12 @@
 # `/coredns` is a link to `/stormcoredns`, so the manifest reads the same
 # either way.
 #
-# Before adding a liveness probe on :8080 `/health`: after a reload with
-# `lameduck 5s` it stays 503 (stormcoredns#6), so a probe would restart the
-# pod after every ConfigMap edit until that is fixed.
+# Probed as upstream's coredns.yaml (#377): liveness on :8080 `/health`, which
+# stays 200 across a reload (lameduck applies only at exit, stormcoredns#6 since
+# 395e2a4), and readiness on :8181 `/ready`, 503 until the kubernetes plugin has
+# synced with the API, so the Service only sends queries to a CoreDNS that can
+# answer for the cluster. deploy/test/coredns-probes.sh runs both against the
+# image's binary and this Corefile.
 #
 # A cluster without DNS is one almost no workload runs on: a Service is
 # reachable by name or it may as well not have one.
@@ -140,6 +143,20 @@ spec:
         - containerPort: 53
           name: dns-tcp
           protocol: TCP
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 60
+          timeoutSeconds: 5
+          successThreshold: 1
+          failureThreshold: 5
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8181
+            scheme: HTTP
         volumeMounts:
         - name: config-volume
           mountPath: /etc/coredns
