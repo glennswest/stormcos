@@ -31,7 +31,7 @@ cf = next(d for d in docs if d["kind"] == "ConfigMap")["data"]["Corefile"]
 c = next(d for d in docs if d["kind"] == "Deployment")["spec"]["template"]["spec"]["containers"][0]
 lv, rd = c["livenessProbe"]["httpGet"], c["readinessProbe"]["httpGet"]
 assert (lv["path"], lv["port"], rd["path"], rd["port"]) == ("/health", 8080, "/ready", 8181), (lv, rd)
-assert "\n        health {" in cf and "\n        ready\n" in cf and ".:53 {" in cf, cf
+assert "\n    health {" in cf and "\n    ready\n" in cf and cf.startswith(".:53 {"), cf
 open(f"{sys.argv[2]}/Corefile.shipped", "w").write(cf)
 PY
 corefile() { # <kubeconfig>
