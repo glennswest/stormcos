@@ -108,7 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-07 — #377 (P2): CoreDNS liveness + readiness
 
-- stormcoredns#6 closed (395e2a4, 10-07: /health 200 across reloads); 12.75 carries golden-coredns-fce7aecdebe1 (staged after it). Doing: upstream probes in 80-coredns.yaml, SHIPS_WITH rustkube-apiserver coredns >= fce7aecdebe1, stage check, coredns-probes.sh (real binary + shipped Corefile + real rustkube), VM. #897 = same (stormcoredns's), close with #377.
+- stormcoredns#6 closed (395e2a4, 10-07: /health 200 across reloads); 12.75 carries golden-coredns-fce7aecdebe1 (staged after it). Doing: upstream probes in 80-coredns.yaml, SHIPS_WITH rustkube-apiserver coredns >= fce7aecdebe1, stage check, coredns-probes.sh (real binary + shipped Corefile + real rustkube). **VM PASS 9826279** (ready once synced + answering, /health 200 across a reload; /ready 200 with no apiserver = stormcoredns#33, reported); apiserver stage 5ba44a907cec; `shipped` (proof: pod has /health probe). #897 = dup; its close was refused here (not handed), left for the owner.
 
 ### 2026-11-07 — #877 (P1): stormfw on the node (stormcos#558, stormfw#1 at c54e8c3)
 
