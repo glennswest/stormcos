@@ -106,6 +106,11 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-10 — #904 (P0?): 12.74.6-flowsdn install never reported 'disk laid'
+
+- Not the apiserver: it answered at 15:06 (boot-ok "the apiserver answers"; pods.log shows it serving until 15:36). Cause: the flow-over's one short NVMe/TCP read (wanted 1048576, got 4096) from the appliance, never retried → "Local boot: /dev/sda is left unbootable — 1 extent(s) did not move" → no install report → 1800 s. Filed stormblock#574 (retry, reconnect, re-run unmoved extents, report a failure). 12.74.6 cilium passed: one read, not the flavour.
+  The issue's "apiserver-listening exits ×10" = stormd's sleep capped at 60 s (stormd#67): a restart a minute, stopped at 10. Fix here: restart_window_secs = 30 + stage check. Doing: VM ONLY=rustkube-apiserver; stage; #904 --after stormblock#574, then a 12.74.6-flowsdn (or later) pvetest2 install.
+
 ### 2026-11-10 — #902 (P1): install-time storage layout (owner 11-10, via the master)
 
 - Contract docs/STORAGE-LAYOUT.md: per drive ESP + boot pallets + system region (mirror:N, stormblock) + data region (one stormraid set, p=1); install-config `storage:` (drives, format, system_mirror, system_size, data_raid); 8 steps. Filed storminstall#30, stormblock#573, stormdrive#136, stormraid#72, stormuefi#74, stormconsole#328, stormcentral#1318; P1 asked of the master; #902 --after them. Done when forge1 boots each drive and degraded.

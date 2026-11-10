@@ -1801,6 +1801,8 @@ for pair, secret in want.items():
     assert names.index(p["name"]) > names.index("stormcert-renew"), "a writer before renew holds it back (#582)"
 g = by["apiserver-listening"]
 assert g["command"] == "/usr/bin/sleep" and g["ready_probe"] == {"type": "tcp", "port": 6443, "interval_secs": 2}, g
+# #904: sleep stops at 60 s (stormd#67); a window shorter than that never reaches max_restarts.
+assert g.get("restart_window_secs", 3600) < 60, ("apiserver-listening is stopped after 10 minutes of 60 s exits (#904)", g)
 assert names.index("apiserver-listening") > names.index("stormcert-renew"), "the gate before renew (#582)"
 print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/usr + cilium-certs token; after renew, once :6443 listens (#582)")
 ' || fail "rustkube-apiserver: Cilium's TLS Secrets are not written (#327, #579)"

@@ -7297,12 +7297,20 @@ depends_on = ["stormcert-init", "stormcert-sa"]
 # whose ready_probe is the apiserver's port. Waiting there also keeps a
 # writer whose pair failed to mint (an ignored one-shot never satisfies a
 # dependency) from ever holding back renew.
+#
+# stormd's sleep applet stops at 60 s whatever it is asked (stormd#67), so
+# this exits cleanly once a minute and is restarted. Counted against the
+# default 10 restarts an hour, it was stopped after ten minutes ("max restarts
+# exceeded … apiserver-listening"), which read as the apiserver failing when it
+# had been up for ten minutes (#904). A 30 s window never holds two of its
+# restarts, so it is never stopped; drop this once stormd#67 lifts the cap.
 [[process]]
 name = "apiserver-listening"
 command = "/usr/bin/sleep"
 args = ["2147483647"]
 on_failure = "restart"
 on_exit = "restart"
+restart_window_secs = 30
 ready_probe = { type = "tcp", port = 6443, interval_secs = 2 }
 
 [[process]]
