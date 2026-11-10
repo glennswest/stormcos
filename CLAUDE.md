@@ -106,6 +106,11 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-10 — #647 (P2): (B) one node-logs volume
+
+- Built + VM PASS on branch `wip/647-node-logs` (1eea1a9, 650c456): image.toml 19 -logs → node-logs:/l, node-logs blank (16 dirs from the units' /logs/<svc>), add-component.py, check-boot-starts, cmdline-fits, stage check, docs. Reverted on main (b5c7532, 881f45a): a required member with no golden would not compose, and a stormpump staged from main meanwhile would bind directories of a volume no release has. Main keeps only the node-logs recipe (a1e025a, missing `fi` fixed cf36d64).
+  wait-owner --action: master registers node-logs (special, stormcos, node-logs@system1), drops 19 <svc>-logs from goldens/placement/logs_size, stages node-logs. On return: merge the branch, @@SHIPS_WITH stormpump node-logs@>=<golden>, stage stormpump, measure `N volume(s) mounted` on pvetest1 + an X9.
+
 ### 2026-11-10 — #881 (P?): minismbd presents the boot-helper goldens (stormipmi#41) — waiting on the owner
 
 - Found: boothelper rows (stormbootx iso, nic-drivers tree, stormbootx-rustnic, baremetalservices iso+img, stormbootx-arm64) are media/tree with no placement: on no node; names change per build, so no static [[process.golden]] in minismbd's service golden. Asked: (A) carry in every release / (B) stormipmi pulls from forge on demand + stormd golden PUT + minismbd entries (rec.) / (C) forge-only share. wait-owner. Nothing built.
