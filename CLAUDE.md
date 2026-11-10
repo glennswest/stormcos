@@ -108,6 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-10 — #914 (P3): RoCE on the X9 ConnectX-3 (rocketsmbd#19, nextnfs#110)
 
+- **Paused 11-10 for P0 #904.** Pushed (softdep, kernel-requirements, stage check). VM KERNEL=7.3.3-200.fc44 ONLY="modules gpu misc stormpump" was running (tmp/sc914.log): on return read it (CIFS_SMB_DIRECT=y on fc44 is the unverified one), then stage stormpump + modules, comment, `shipped`/hold. Filed rustkube-node#348, stormcentral#1330.
 - Here: softdep mlx4_core post: mlx4_en mlx4_ib ib_uverbs rdma_ucm; kernel-requirements (INFINIBAND, USER_ACCESS, ADDR_TRANS, MLX4_INFINIBAND, CIFS_SMB_DIRECT=y); stage check (verbs modules in the core). Doing: VM KERNEL=7.3.3-200.fc44 ONLY="modules gpu misc stormpump". Then file: rustkube-node (/dev/infiniband + memlock for a pod that asks), stormcentral (machine capability roce:mlx4_0); test images' rdma-core = rocketsmbd/nextnfs. Live = an X9 on stormcos with `rdma link` ACTIVE (after #211).
 
 ### 2026-11-10 — #685 (P0?): stage build failures: fedora-base fc45 + inodes; irondirectory F44 box vs fips-base 43
