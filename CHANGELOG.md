@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-10
+- **docs:** #54 closed: a host-network pod gets its own identity from the node's metadata service (its pod token, forwarded by stormimds and reviewed by the kubelet), shown by stormimds#19's `node` suite on both pvetest machines (12.78.1); nothing in stormcos changed.
 - **fix:** #935 stormoptions' role holds `bind` on `clusterroles`/`roles`, where the escalation check looks for it, instead of on the bindings: every catalog entry's ClusterRoleBinding (nextnfs' `nfsop`) was refused for granting rules stormoptions does not hold. stormoptions-rbac.sh now makes a ClusterRole and a Role with such rules and a binding to each, as stormoptions.
 - **fix:** #930 the cloud-hypervisor golden carries its UEFI firmware `CLOUDHV.fd` (edk2 `ch-1e1b96f126`, the release cloud-hypervisor v53.0's own tests use), pinned in upstream-pins.txt and refused at any other sha256, at `/pallets/cloud-hypervisor/CLOUDHV.fd` where stormvm's `--kernel` names it; UEFI guests on cloud-hypervisor exited "Cannot open kernel file" without it. A stage check covers it.
 - **docs:** #93 SCALE.md: 256 TiB ext4 is clean in the engine at stormblock v24.1.1 (files into a clone, fsck before and after; stormblock#512 fixed). 1 PiB in the engine stays unmeasured: past the engine's 40 min on directory-backed drives, filed as #927. `tools/pb-scale` gains `FS_BACKING` for the fs engine.

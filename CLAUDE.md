@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-10 — #54 (P3): metadata identity for host-network pods — closed
+
+- Every piece elsewhere (rustkube#182, rustkube-node#119/#122/#342, stormimds#12, our #330). stormimds#19 closed 11-10: `stormcentral test run stormimds node` on pvetest1 12.78.1 (e58b870236) and pvetest2 12.78.1-flowsdn (dc5cc038e5), 3/0/0 each: a host-network pod's own SA token → its own instance-id/storm.pod; no token → 404. Nothing in stormcos changed. Real-VMI half = stormimds#24. **Closed 11-10.**
+
 ### 2026-11-10 — #935 (P1): stormoptions' `bind` on the wrong resource (blocks nextnfs-operator#17)
 
 - The escalation check wants `bind` on the referenced (cluster)role, not on the binding: every catalog ClusterRoleBinding is 403 (nextnfs shared run on pvetest2). Doing: move `bind` to the clusterroles/roles rule; stormoptions-rbac.sh applies, as stormoptions, a ClusterRole + Role with a rule it does not hold and a binding to each (MANIFEST= override for a negative control on the old rules); VM + ONLY=rustkube-apiserver; apiserver stage; `shipped`.
