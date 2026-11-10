@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-10
+- **fix:** #916 fedora-base and fips-base name their two repositories with `--repofrompath` and use only those (`--repo`), as the kernel fetch does. A reposdir of their own still lost to the platform stage host's repositories under `--use-host-config` (fc45 again at 2abd1df).
 - **fix:** #685/#916 fedora-base and fips-base's repo file names the release itself (`fedora-44`, `updates-released-f44`, the release's key) instead of `$releasever`, with an empty `varsdir`: the platform's stage host still substituted its own release (fc45) from a vars file of its own.
 - **fix:** #914 drops CONFIG_CIFS_SMB_DIRECT from kernel-requirements: Fedora 44's 7.3.3 kernel leaves it unset, so requiring it refused every kernel stage after ea4099f.
 - **feat:** #914 RoCE on the ConnectX-3: mlx4_core's softdep also loads mlx4_ib, ib_uverbs and rdma_ucm (only where the card is), kernel-requirements gain the verbs, rdma_cm and SMB Direct options, and the stage checks the verbs modules are in the core image.

@@ -3929,29 +3929,23 @@ FEDORA_RELEASE="${FEDORA_RELEASE:-44}"
 # stage on a box whose repo files point elsewhere installed fc45 packages under
 # --releasever 43 and ran the image out of inodes. Only fedora + updates, each
 # verified with the release's own key from the host's fedora-gpg-keys.
-fedora_reposdir() { # <dir>
-    # The release is written in, not `$releasever`: the platform's stage host
-    # substituted its own (fc45) even with --releasever (#685, #916), from a vars
-    # file dnf reads there. reposdir and an empty varsdir keep the box out of it.
-    mkdir -p "$1/repos" "$1/vars"
-    local r=$FEDORA_RELEASE a
+# Exactly two repositories for the release, by --repofrompath + --repo, as the
+# kernel fetch does: --repo makes dnf use only those, whatever the box has.
+# A reposdir of our own was not enough (#916): on the platform's stage host,
+# with --use-host-config, its own repositories still won and installed fc45.
+# Signed by the release's key from the box's fedora-gpg-keys.
+fedora_repo_args() {
+    local r=$FEDORA_RELEASE a key
     a=$(uname -m)
-    cat > "$1/repos/stormcos-fedora.repo" << REPO
-[fedora]
-name=Fedora $r
-metalink=https://mirrors.fedoraproject.org/metalink?repo=fedora-$r&arch=$a
-enabled=1
-gpgcheck=1
-gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$r-$a
-[updates]
-name=Fedora $r updates
-metalink=https://mirrors.fedoraproject.org/metalink?repo=updates-released-f$r&arch=$a
-enabled=1
-gpgcheck=1
-gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$r-$a
-REPO
-    [ -s "/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$r-$a" ] || {
-        echo "   no Fedora $r key on this box (/etc/pki/rpm-gpg, fedora-gpg-keys)" >&2; return 1; }
+    key="/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$r-$a"
+    [ -s "$key" ] || { echo "   no Fedora $r key on this box ($key, fedora-gpg-keys)" >&2; return 1; }
+    FEDORA_REPO_ARGS=(
+        "--repofrompath=stormcos-fedora,https://download.fedoraproject.org/pub/fedora/linux/releases/$r/Everything/$a/os/"
+        "--repofrompath=stormcos-updates,https://download.fedoraproject.org/pub/fedora/linux/updates/$r/Everything/$a/"
+        --repo=stormcos-fedora --repo=stormcos-updates
+        --setopt=stormcos-fedora.gpgcheck=1 "--setopt=stormcos-fedora.gpgkey=file://$key"
+        --setopt=stormcos-updates.gpgcheck=1 "--setopt=stormcos-updates.gpgkey=file://$key"
+    )
 }
 # Every package in <root> is from release $FEDORA_RELEASE: none from another fcNN.
 fedora_release_only() { # <root> <what>
@@ -4002,14 +3996,14 @@ if ! golden_unchanged fedora-base "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden fedora-base 384M ro)
 # The host's dnf, its own state kept off the host: cache and persistdir on the
 # build's drive, and no countme (the host's /var/lib/dnf is not ours to write).
-# --use-host-config so dnf reads repo files from this box, not the empty root;
-# reposdir points it at fedora_reposdir's, not the box's own (#685).
+# --use-host-config for the box's dnf settings; the repositories are only
+# fedora_repo_args' two (#685, #916).
 FEDORA_DNF="${TMPDIR:-/tmp}/fedora-dnf"
 mkdir -p "$FEDORA_DNF/cache" "$FEDORA_DNF/persist"
-fedora_reposdir "$FEDORA_DNF/dnfcfg" || exit 1
+fedora_repo_args || exit 1
 # shellcheck disable=SC2086
 dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config \
-     --setopt=reposdir="$FEDORA_DNF/dnfcfg/repos" --setopt=varsdir="$FEDORA_DNF/dnfcfg/vars" \
+     "${FEDORA_REPO_ARGS[@]}" \
      --setopt=install_weak_deps=False --setopt=countme=0 \
      --setopt=cachedir="$FEDORA_DNF/cache" --setopt=persistdir="$FEDORA_DNF/persist" \
      install $FEDORA_PACKAGES > "$FEDORA_DNF/dnf.log" 2>&1 || {
@@ -7761,10 +7755,10 @@ if ! golden_unchanged fips-base "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden fips-base 160M ro)
 FIPS_DNF="${TMPDIR:-/tmp}/fips-dnf"
 mkdir -p "$FIPS_DNF/cache" "$FIPS_DNF/persist"
-fedora_reposdir "$FIPS_DNF/dnfcfg" || exit 1
+fedora_repo_args || exit 1
 # shellcheck disable=SC2086
 dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config \
-     --setopt=reposdir="$FIPS_DNF/dnfcfg/repos" --setopt=varsdir="$FIPS_DNF/dnfcfg/vars" \
+     "${FEDORA_REPO_ARGS[@]}" \
      --setopt=install_weak_deps=False --setopt=tsflags=nodocs --setopt=countme=0 \
      --setopt=cachedir="$FIPS_DNF/cache" --setopt=persistdir="$FIPS_DNF/persist" \
      install $FIPS_PACKAGES > "$FIPS_DNF/dnf.log" 2>&1 || {
