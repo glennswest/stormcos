@@ -108,7 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-10 — #902 (P1): install-time storage layout (owner 11-10, via the master)
 
-- Contract docs/STORAGE-LAYOUT.md: per drive ESP + boot pallets + system region (mirror:N, stormblock) + data region (one stormraid set, p=1); install-config `storage:` (drives, format, system_mirror, system_size, data_raid); 8 steps. Doing: file storminstall, stormblock, stormdrive (format CLI w/o k8s), stormraid (set over partitions, create/assemble in initramfs), stormuefi (every ESP), stormconsole, stormcentral (forge1 test installs); P1 asked of the master; #902 --after them. Done when forge1 boots each drive and degraded.
+- Contract docs/STORAGE-LAYOUT.md: per drive ESP + boot pallets + system region (mirror:N, stormblock) + data region (one stormraid set, p=1); install-config `storage:` (drives, format, system_mirror, system_size, data_raid); 8 steps. Filed storminstall#30, stormblock#573, stormdrive#136, stormraid#72, stormuefi#74, stormconsole#328, stormcentral#1318; P1 asked of the master; #902 --after them. Done when forge1 boots each drive and degraded.
 
 ### 2026-11-07 — #377 (P2): CoreDNS liveness + readiness
 

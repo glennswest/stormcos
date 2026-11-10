@@ -90,13 +90,13 @@ destructive verb (#250), never automatic.
 
 | piece | issue |
 |---|---|
-| `storage:` in the install-config schema, the TUI's choices | storminstall (filed with #902) |
-| steps 1, 3–5, 7–8: select, partition, every-drive ESP, mirrored system slab, data slab on the set | stormblock (filed with #902) |
-| step 2: a format CLI the initramfs can run (fast, then full; block size, PI; ETA) | stormdrive (filed with #902) |
-| steps 6–7: a set over partitions (the data regions), created and assembled in the initramfs | stormraid (filed with #902) |
-| step 4: boot entries for every ESP, the next copy on failure | stormuefi (filed with #902) |
-| the console's install and node pages offer the choices and show the layout | stormconsole (filed with #902) |
-| test installs pass `storage:` (forge1: 4 × 10 TB SAS, the defaults) and check step 8 | stormcentral (filed with #902) |
+| `storage:` in the install-config schema, the TUI's choices | storminstall#30 |
+| steps 1, 3–5, 7–8: select, partition, every-drive ESP, mirrored system slab, data slab on the set | stormblock#573 |
+| step 2: a format CLI the initramfs can run (fast, then full; block size, PI; ETA) | stormdrive#136 |
+| steps 6–7: a set over partitions (the data regions), created and assembled in the initramfs | stormraid#72 |
+| step 4: boot entries for every ESP, the next copy on failure | stormuefi#74 |
+| the console's install and node pages offer the choices and show the layout | stormconsole#328 |
+| test installs pass `storage:` (forge1: 4 × 10 TB SAS, the defaults) and check step 8 | stormcentral#1318 |
 
 **Done when** forge1 is installed with the defaults. All four drives get:
 - the ESP;
