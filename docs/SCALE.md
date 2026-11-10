@@ -52,22 +52,21 @@ Sizes are `u64` bytes everywhere, and 16 EiB is not the wall. The walls are
 | restart: clone and mirror still there | yes, RSS 92 MiB = 2.3 MiB/PiB | yes | — |
 | data actually stored | 58 MiB | 55 MiB | (memory) |
 
-**Drive-size filesystems** (`FS_DRIVE=1P FS_ENGINE_SIZES="256T"`, 16 GB VM, 4
-runs at 4c671ac and 0b18fa0): a 256 TiB ext4 template formats and seals in
-600–614 s at a ~14 GiB peak, and its clone checks clean (fsck exit 0, 94.8 s).
-**Writing 256 small files into it corrupts it**: the write answers
-`clean: false`, then fsck finds every inode's checksum wrong, `i_blocks` values
-that are other data, and no directories (exit 4). 64 TiB is clean with the
-same steps. Filed as **stormblock#512**.
+**Drive-size filesystems** (`FS_DRIVE=1P FS_ENGINE_SIZES="256T" FS_CAP=1500`,
+16 GB VM). On 10-29 (stormblock v23.2.0, 4 runs) a 256 TiB clone checked clean
+but writing 256 small files into it corrupted it (every inode checksum wrong,
+fsck exit 4): **stormblock#512**, fixed in v24.0.1 by mkfs-ext4 v4.1.3 (meta_bg
+group descriptors where the layout puts them). **Re-run on 11-10 at stormblock
+v24.1.1: clean.** Template 647 s at a 14 GiB peak (12.1 GiB stored), clone
+7.7 s, fsck 99 s, 256 files 149 s, snapshot 9.6 s, fsck after the writes 114 s,
+no problems.
 
-**1 PiB in the engine is not measured yet.** With `FS_ENGINE_SIZES="1024T"`
-(the fstemplates API takes no `P`) on 1 PiB in-memory drives, the engine was
-killed by the kernel (SIGKILL, the OOM killer) about 4 min into the format, on
-a 16 GB build VM: in-memory emulated drives keep everything written in RAM,
-and 256 TiB's template already wrote 12.4 GiB. It needs directory-backed
-drives (`BACKING=1`, no longer superlinear since stormblock#300) and a run of
-its own. The formatter alone does 1 PiB in core in 258 s at a 1 GiB peak
-(stormblock#300's own check).
+**1 PiB in the engine is not measured yet (#927).** In memory it is killed for
+lack of RAM on a 16 GB VM (the template wrote 12.4 GiB at 256 TiB). On
+directory-backed drives (`FS_BACKING=1`) the format was still running when the
+engine's 40-minute budget ended, twice, and a build VM's job ends at the hour;
+it needs a place where a run may take hours. The formatter alone does 1 PiB in
+core in 258 s at a 1 GiB peak (stormblock#300's own check).
 
 What changed since 10-06: the metadata work (stormblock#155–#158) took the
 formatted floor from 129 to 1.2 MiB/PiB and the restart from 22 minutes to 3.5
