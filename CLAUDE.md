@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-10 — #881 (P?): minismbd presents the boot-helper goldens (stormipmi#41) — waiting on the owner
+
+- Found: boothelper rows (stormbootx iso, nic-drivers tree, stormbootx-rustnic, baremetalservices iso+img, stormbootx-arm64) are media/tree with no placement: on no node; names change per build, so no static [[process.golden]] in minismbd's service golden. Asked: (A) carry in every release / (B) stormipmi pulls from forge on demand + stormd golden PUT + minismbd entries (rec.) / (C) forge-only share. wait-owner. Nothing built.
+
 ### 2026-11-10 — #914 (P3): RoCE on the X9 ConnectX-3 (rocketsmbd#19, nextnfs#110)
 
 - **Paused 11-10 for P0 #904.** Pushed (softdep, kernel-requirements, stage check). VM KERNEL=7.3.3-200.fc44 ONLY="modules gpu misc stormpump" was running (tmp/sc914.log): on return read it (CIFS_SMB_DIRECT=y on fc44 is the unverified one), then stage stormpump + modules, comment, `shipped`/hold. Filed rustkube-node#348, stormcentral#1330.
