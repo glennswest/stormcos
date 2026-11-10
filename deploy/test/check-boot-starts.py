@@ -37,8 +37,6 @@ for e in entries:
     for short, long in LINKS.items():
         if path.startswith(short):
             path = long + path[len(short):]
-        elif path == short.rstrip("/"):
-            path = long.rstrip("/")
     mounted.add(path)
 
 volumes, specs, starts = {}, {}, []
@@ -72,8 +70,7 @@ for unit, name in starts:
         path = volumes.get(v)
         if path is None:
             missing.append(f"{v} (no volume line)")
-        # /logs/<svc> is a directory of node-logs, mounted whole at /l (#647).
-        elif GOLDEN.match(path) and path not in mounted and not (path.startswith("/logs/") and "/logs" in mounted):
+        elif GOLDEN.match(path) and path not in mounted:
             missing.append(f"{v} -> {path}")
     if missing:
         print(f"FAIL {unit}: start {name}: not in the image: {', '.join(missing)}")

@@ -8388,7 +8388,7 @@ service_golden() {
     # bare `cd: …/no-source/<name>` that said nothing of why (#502).
     if [ ! -d "$src" ]; then
         echo "   $name: a service golden, built by stormcentral (component build $name), not by this build: no source at $src"
-        echo "   (its -data blank is this build's: ONLY=\"$name-data\"; its logs are a directory in node-logs)"
+        echo "   (its -data/-logs blanks are this build's: ONLY=\"$name-data $name-logs\")"
         return 1
     fi
     ( cd "$src" && cargo build $(profile_flag "$src") --quiet --locked --target x86_64-unknown-linux-musl )
@@ -8836,10 +8836,10 @@ fi
 #
 # One per service that keeps state, because a container's data is its own.
 #
-# `-data` is what the service writes; its directory in node-logs is what stormd
-# writes about it (#647). Logs stay off the data volume, because they are meant
-# to be handled on their own: replaced per install, and scraped into a
-# must-gather before that.
+# `-data` is what the service writes; `-logs` is what stormd writes about it.
+# Separate volumes rather than a directory inside the data one, because the log
+# volume is meant to be handled on its own: rotated per boot, and scraped into
+# a must-gather before it is reused.
 #
 # One writer each, always. A single shared log volume would be several
 # containers writing one ext4 filesystem at once, which corrupts it — the same
@@ -8970,7 +8970,7 @@ fi   # wanted cni-bin
 #                                      configmaps), the kubelet's state; data
 #                                      slab, as everything a node writes
 #   pod-logs     → /var/log/pods      container logs; system slab, per boot
-#                                      like node-logs
+#                                      like every service's -logs
 #
 # Journaled ext4 (blank kind). Sparse, so the size costs nothing until it is
 # written; how a node grows one past it is #122's question.
@@ -8978,25 +8978,6 @@ wanted kubelet-data && echo "== kubelet data =="
 blank_golden kubelet-data 4G
 wanted pod-logs && echo "== pod logs =="
 blank_golden pod-logs 2G
-
-# Every service's logs in one volume at /l (#647, owner B): a directory per
-# service whose unit binds `/logs/<svc>`, read from the units' own `volume`
-# lines in this script, so a new service's directory follows its unit. A bind
-# whose source is missing stops the container, so they are made here, in the
-# golden. Replaced by an install, like pod-logs (the system half).
-NODE_LOGS_DIRS=$(grep -oE '^volume +[a-z0-9]+ +/logs/[a-z0-9-]+$' "$0" | awk '{print $3}' | sed 's|^/logs/||' | sort -u | tr '\n' ' ')
-if wanted node-logs; then
-    echo "== node logs: ${NODE_LOGS_DIRS% } =="
-    _key="node-logs 2G dirs $(printf '%s' "$NODE_LOGS_DIRS" | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
-    if ! golden_unchanged node-logs "$_key"; then
-        [ -n "$NODE_LOGS_DIRS" ] || { echo "   node-logs: no /logs/<svc> volume found in the units" >&2; exit 1; }
-        MNT=$(mkfs_golden node-logs 2G) || exit 1
-        for _d in $NODE_LOGS_DIRS; do mkdir -p "$MNT/$_d"; done
-        seal "$MNT"
-        stamp_golden node-logs "$_key" "blank ext4 2G, a directory per service: $NODE_LOGS_DIRS"
-        report node-logs
-    fi
-fi
 
 # The network agents' host directories, off the root (#470). The root is
 # mounted read-only, and 12.08 showed what still wrote to it (#500): the CNI
@@ -9076,22 +9057,24 @@ blank_golden fastetcd-data 1G
 wanted fastetcd-backup && echo "== fastetcd backups =="
 blank_golden fastetcd-backup 3G
 
-# No per-component -logs volumes (#647): the control plane's logs are its pods'
-# (pod-logs), and rustkube-node's unit binds its directory in node-logs.
+for who in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
+    wanted "$who-logs" && echo "== $who logs =="
+    blank_golden "$who-logs" 64M
+done
 fi
 
-# The web services keep state on every profile — a storage node is precisely
-# the machine whose drive history matters.
+# The web services keep state as well as logs, and both on every profile — a
+# storage node is precisely the machine whose drive history matters.
 #
-# One volume each for state. A volume is attached and mounted once; two mounts
-# of one ext4 device by separate containers would corrupt it. Logs are the
-# other way round on purpose (#647): one node-logs volume, mounted once at /l by
-# the initramfs, and each unit binds its own directory of that one mount.
+# One writer each. A single shared volume would be several containers writing
+# one ext4 filesystem at once, which corrupts it: the rule that governs every
+# other volume on this node.
 for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd; do
     var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
     [ -n "${!var:-}" ] || continue
-    wanted "$who-data" && echo "== $who data =="
+    wanted_any "$who-data" "$who-logs" && echo "== $who data and logs =="
     blank_golden "$who-data" 64M
+    blank_golden "$who-logs" 64M
 done
 
 echo

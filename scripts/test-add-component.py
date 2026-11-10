@@ -78,22 +78,22 @@ def test_generates_and_validates(stormpump):
     check("4 boot.d spec", "spec    mything" in bg)
     check("5 start line", "start   mything" in bg)
     check("6 service_golden", "service_golden mything 32M" in bg)
-    # Exact lines: "drop_stale_golden mything" is a prefix of the other,
-    # so a substring count proves nothing.
+    # Exact lines: "drop_stale_golden mything" is a prefix of the other two,
+    # so a substring count here reads 3 and proves nothing.
     drops = set(re.findall(r"^\s*drop_stale_golden (mything\S*)$", bg, re.M))
-    check("6 else branch drops both",
-          drops == {"mything", "mything-data"}, sorted(drops))
+    check("6 else branch drops all three",
+          drops == {"mything", "mything-data", "mything-logs"}, sorted(drops))
     check("7 blanks loop", re.search(r"^for who in .*\bmything; do$", bg, re.M) is not None)
     check("7b carried under ONLY", re.search(r"^    for _svc in .*\bmything; do$", bg, re.M) is not None)
     check("8 system1 service member",
           '{ name = "mything", role = "service", kind = "raw", file = "build/goldens/mything.img" },' in it)
-    check("9 no -logs member (#647: a directory in node-logs)", "mything-logs" not in it and "mything-logs" not in bg)
+    check("9 system1 logs member", '{ name = "mything-logs", role = "logs"' in it)
     check("10 data1 data member", '{ name = "mything-data", role = "data"' in it)
-    check("11 slab.golden",
-          'from = "pallet:system1/mything"' in it)
+    check("11 slab.golden x2",
+          'from = "pallet:system1/mything"' in it and 'from = "pallet:system1/mything-logs"' in it)
     check("12 data_slab.golden", 'from = "pallet:data1/mything-data"' in it)
     check("13 cmdline mounts",
-          "mything:/p/mything,mything-data:/d/mything" in it and "mything-logs" not in it)
+          "mything:/p/mything,mything-data:/d/mything,mything-logs:/l/mything" in it)
 
     # The traps, restated as assertions: -data must be in the data halves and
     # nowhere near the system ones.

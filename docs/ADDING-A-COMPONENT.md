@@ -45,8 +45,7 @@ why a sno can become any node type without being rebuilt.
 **`service_golden` is the common case and the rest of this document.** It is
 also the one that does the most for you: it builds the musl binary, stages a
 `stormdbase` root, writes the service's config and a `stormd` config to
-supervise it, and creates the `-data` volume. Its logs are a directory in the
-node's one `node-logs` volume (#647).
+supervise it, and creates the `-data` and `-logs` volumes.
 
 If you are adding a released image instead, the only decisions are a line in
 `deploy/pinned-images.txt` — **by digest, never a tag** — and a
@@ -57,26 +56,23 @@ looked exactly like success.
 
 ---
 
-## The name pair
+## The name triple
 
-A service is two goldens, and they do not go to the same place:
+A service is three goldens, and they do not all go to the same place:
 
 | Golden | Holds | Pallet | Slab | Mounted at |
 |---|---|---|---|---|
 | `<name>` | the binary and its config — read-only | `system1` | `[[slab.golden]]` | `/pallets/<name>` |
+| `<name>-logs` | what it writes to `/var/log/stormd` | `system1` | `[[slab.golden]]` | `/logs/<name>` |
 | `<name>-data` | its state, in `/var/lib/<name>` | **`data1`** | **`[[data_slab.golden]]`** | `/data/<name>` |
-
-What it writes to `/var/log/stormd` goes to `/logs/<name>`, a directory in
-`node-logs` (system1, mounted once at `/l`, #647). The directory is made from the
-unit's `volume … /logs/<name>` line, so there is nothing to add for it.
 
 ### The two traps
 
 Both are about `-data`, both are invisible until a node boots, and neither is
 guessable.
 
-**1. `-data` goes in a different pallet from the code.** `<name>` is
-`system1`; `<name>-data` is `data1`. Put `-data` in
+**1. `-data` goes in a different pallet from the code.** `<name>` and
+`<name>-logs` are `system1`; `<name>-data` is `data1`. Put `-data` in
 `system1` and **the next install destroys the service's state**, because the
 system slab is the part an install re-clones and the data slab is the part it
 keeps. That is the entire reason the data slab exists (stormpump#12).
@@ -89,10 +85,8 @@ The rule underneath both: **a volume that cannot be recreated does not live in
 the half that gets re-cloned.**
 
 One more that is not a trap but a rule: **one writer per volume.** Several
-containers mounting one ext4 device at once corrupts it. That is why every
-service gets its own `-data`. Logs are the other way round: `node-logs` is
-mounted once, by the initramfs, and each unit binds its own directory of that
-one mount.
+containers writing one ext4 filesystem at once corrupts it. That is why every
+service gets its own `-data` and `-logs` rather than sharing.
 
 ---
 
@@ -124,7 +118,7 @@ scripts/add-component.py mything --port 9300 --health /healthz --optional
 ```
 
 `--optional` makes every edit **except the start line** (§5). The golden, the
-`spec` stanza and the `-data` blank are all in every standard image,
+`spec` stanza and the `-data`/`-logs` blanks are all in every standard image,
 and nothing runs it. A node that should run it is given
 
 ```
@@ -222,6 +216,7 @@ listen = "0.0.0.0:9300"' /healthz
 else
     drop_stale_golden mything
     drop_stale_golden mything-data
+    drop_stale_golden mything-logs
 fi
 ```
 
@@ -229,8 +224,8 @@ fi
 its golden behind and the image carries something no longer built from
 anything — which is the class of failure the build audit exists to catch.
 
-**7 — the blanks loop**. This is what actually *cuts* the `-data`
-filesystem:
+**7 — the blanks loop**. This is what actually *cuts* the `-data` and
+`-logs` filesystems:
 
 ```bash
 for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster mything; do
@@ -261,10 +256,11 @@ the golden a one-word name or add it to the loop by hand instead.
 
 ### `deploy/image.toml`
 
-**8 — member of `system1`**:
+**8, 9 — members of `system1`**:
 
 ```toml
-{ name = "mything", role = "service", kind = "raw", file = "build/goldens/mything.img" },
+{ name = "mything",      role = "service", kind = "raw", file = "build/goldens/mything.img" },
+{ name = "mything-logs", role = "logs",    kind = "raw", file = "build/goldens/mything-logs.img" },
 ```
 
 **10 — member of `data1`** — *not* `system1`:
@@ -279,6 +275,10 @@ the golden a one-word name or add it to the loop by hand instead.
 [[slab.golden]]
 name = "mything"
 from = "pallet:system1/mything"
+
+[[slab.golden]]
+name = "mything-logs"
+from = "pallet:system1/mything-logs"
 ```
 
 **12 — the data slab** — *not* `[[slab.golden]]`:
@@ -289,11 +289,11 @@ name = "mything-data"
 from = "pallet:data1/mything-data"
 ```
 
-**And the mounts.** Two entries in `[mounts]` (`/etc/stormblock/mounts`):
+**And the cmdline.** Three mounts appended to `rd.stormblock.mount=` on the
+single `cmdline` line:
 
 ```
-mything:/p/mything
-mything-data:/d/mything
+,mything:/p/mything,mything-data:/d/mything,mything-logs:/l/mything
 ```
 
 Short paths on purpose: the stormpump root links `pallets -> p`, `data -> d`

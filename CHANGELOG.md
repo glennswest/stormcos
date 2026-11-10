@@ -3,7 +3,6 @@
 ## [Unreleased]
 
 ### 2026-11-10
-- **feat:** #647 (owner B) one `node-logs` volume at `/l` (system half, 2 GiB thin, a directory per service, read from the units' own `volume … /logs/<svc>` lines) replaces the 19 per-service `-logs` volumes, so 19 fewer mounts per boot. The units are unchanged (they bind `/logs/<svc>`). The five control-plane `-logs` were unused since #559, so they just go. `add-component.py` no longer makes `-logs`, and check-boot-starts takes `/l` as covering `/logs/<svc>`. A stage check covers the mount list and the directories. Ships once the registry has `node-logs` (master).
 - **fix:** #916 fedora-base and fips-base name their two repositories with `--repofrompath` and use only those (`--repo`), as the kernel fetch does. A reposdir of their own still lost to the platform stage host's repositories under `--use-host-config` (fc45 again at 2abd1df).
 - **fix:** #685/#916 fedora-base and fips-base's repo file names the release itself (`fedora-44`, `updates-released-f44`, the release's key) instead of `$releasever`, with an empty `varsdir`: the platform's stage host still substituted its own release (fc45) from a vars file of its own.
 - **fix:** #914 drops CONFIG_CIFS_SMB_DIRECT from kernel-requirements: Fedora 44's 7.3.3 kernel leaves it unset, so requiring it refused every kernel stage after ea4099f.
