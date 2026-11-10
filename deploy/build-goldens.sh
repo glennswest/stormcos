@@ -8979,6 +8979,25 @@ blank_golden kubelet-data 4G
 wanted pod-logs && echo "== pod logs =="
 blank_golden pod-logs 2G
 
+# Every service's logs in one volume at /l (#647, owner B), staged ahead of
+# the switch (wip/647-node-logs), which needs this golden first: a directory per
+# service whose unit binds `/logs/<svc>`, read from the units' own `volume`
+# lines in this script, so a new service's directory follows its unit. A bind
+# whose source is missing stops the container, so they are made here, in the
+# golden. Replaced by an install, like pod-logs (the system half).
+NODE_LOGS_DIRS=$(grep -oE '^volume +[a-z0-9]+ +/logs/[a-z0-9-]+$' "$0" | awk '{print $3}' | sed 's|^/logs/||' | sort -u | tr '\n' ' ')
+if wanted node-logs; then
+    echo "== node logs: ${NODE_LOGS_DIRS% } =="
+    _key="node-logs 2G dirs $(printf '%s' "$NODE_LOGS_DIRS" | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
+    if ! golden_unchanged node-logs "$_key"; then
+        [ -n "$NODE_LOGS_DIRS" ] || { echo "   node-logs: no /logs/<svc> volume found in the units" >&2; exit 1; }
+        MNT=$(mkfs_golden node-logs 2G) || exit 1
+        for _d in $NODE_LOGS_DIRS; do mkdir -p "$MNT/$_d"; done
+        seal "$MNT"
+        stamp_golden node-logs "$_key" "blank ext4 2G, a directory per service: $NODE_LOGS_DIRS"
+        report node-logs
+    fi
+
 # The network agents' host directories, off the root (#470). The root is
 # mounted read-only, and 12.08 showed what still wrote to it (#500): the CNI
 # config (Cilium's agent and flowsdn's install-cni write the host's
