@@ -36,8 +36,7 @@ for f in glob.glob("deploy/static-pods/*.yaml"):
 RETAINED = {"/logs/fastetcd", "/logs/rustkube-controller-manager", "/logs/rustkube-scheduler"}
 used |= RETAINED
 SYSTEM = {"/opt/cni/bin", "/etc/cni/net.d", "/var/lib/flowsdn", "/var/lib/kubelet", "/var/log/pods", "/usr/lib/kernel",
-          "/state", "/etc/stormcos/release",
-          "/l"}  # node-logs: every service's logs, a directory each (#647)
+          "/state", "/etc/stormcos/release"}
 LINK = {"/p/": "/pallets/", "/d/": "/data/", "/l/": "/logs/"}
 fails = 0
 def ok(m): print(f"   [ok] {m}")
