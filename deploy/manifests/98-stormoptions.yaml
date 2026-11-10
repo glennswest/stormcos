@@ -7,7 +7,7 @@
 # server-side apply: namespaces, CRDs, service accounts, roles and bindings,
 # config maps, secrets, services and deployments, plus reading the pods and
 # deployments it starts. Applying the catalog's ClusterRoles needs `escalate`
-# and `bind`: an option's operator is granted what it needs, and stormoptions
+# and binding them needs `bind`, both on clusterroles/roles (#935): an option's operator is granted what it needs, and stormoptions
 # is the installer that grants it. This is an installer's role, not a
 # workload's; it reaches no storage.storm.io.
 apiVersion: v1
@@ -53,10 +53,12 @@ rules:
     verbs: ["get", "create", "patch"]
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources: ["clusterroles", "roles"]
-    verbs: ["get", "create", "patch", "escalate"]
+    verbs: ["get", "create", "patch", "escalate", "bind"]
+  # `bind` is checked on the role a binding refers to, never on the binding
+  # (#935): here it would let nothing be bound.
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources: ["clusterrolebindings", "rolebindings"]
-    verbs: ["get", "create", "patch", "bind"]
+    verbs: ["get", "create", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

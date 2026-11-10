@@ -9,8 +9,13 @@
 # may apply must be one the shipped role lets it get, create and patch, or the
 # option goes Failed on a 403. stormgit's claim is the case this was written for.
 # It also creates stormgit's objects as stormoptions, and may not delete a claim.
+# And it binds what it grants (#935): a ClusterRole and a Role with a rule it
+# does not hold itself, and a binding to each, all made as stormoptions, as
+# nextnfs' entry does (`bind` is checked on the role, not on the binding).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# MANIFEST= another copy of the role, for a negative control (#935).
+MANIFEST=${MANIFEST:-deploy/manifests/98-stormoptions.yaml}
 : "${KUBE_APISERVER_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
 : "${FASTETCD_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
 W=$(mktemp -d "${TMPDIR:-/tmp}/sorbac.XXXXXX")
@@ -45,7 +50,7 @@ print(str(o).lower() if isinstance(o,bool) else o)" "$1"; }
 for _ in $(seq 360); do [ "$(code "$admin" GET /readyz)" = 200 ] && break; sleep 1; done
 [ "$(code "$admin" GET /readyz)" = 200 ] || fail "the apiserver never became ready"
 
-python3 - deploy/manifests/98-stormoptions.yaml "$W" << 'PY' || fail "cannot split the manifest"
+python3 - "$MANIFEST" "$W" << 'PY' || fail "cannot split the manifest"
 import json, sys, yaml
 P = {"ServiceAccount": "/api/v1/namespaces/kube-system/serviceaccounts",
      "ClusterRole": "/apis/rbac.authorization.k8s.io/v1/clusterroles",
@@ -83,4 +88,16 @@ c=$(code "$so" POST /apis/apps/v1/namespaces/stormgit/deployments -d '{"apiVersi
 [ "$c" = 201 ] || fail "Deployment stormgit: HTTP $c: $(cat "$W/body")"
 c=$(code "$so" DELETE "$N/persistentvolumeclaims/stormgit-data"); [ "$c" = 403 ] || fail "stormoptions deleted the claim: HTTP $c, want 403"
 echo "   stormgit's objects made as stormoptions (Namespace, stormgit-admin, the 20Gi claim, Service, Deployment); its claim's delete refused"
+# A catalog operator's grants (#935): rules stormoptions does not hold, and bindings to them.
+held=$(sar nextnfs.storm.io nfsservers get)
+[ "$held" != true ] || fail "stormoptions already holds nfsservers get: the escalation case below proves nothing"
+c=$(code "$so" POST /apis/rbac.authorization.k8s.io/v1/clusterroles -d '{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"ClusterRole","metadata":{"name":"nfsop"},"rules":[{"apiGroups":["nextnfs.storm.io"],"resources":["nfsservers"],"verbs":["get","list","watch","patch"]}]}')
+[ "$c" = 201 ] || fail "ClusterRole nfsop (rules it does not hold, escalate): HTTP $c: $(cat "$W/body")"
+c=$(code "$so" POST /apis/rbac.authorization.k8s.io/v1/clusterrolebindings -d '{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"ClusterRoleBinding","metadata":{"name":"nfsop"},"roleRef":{"apiGroup":"rbac.authorization.k8s.io","kind":"ClusterRole","name":"nfsop"},"subjects":[{"kind":"ServiceAccount","name":"nfsop","namespace":"stormgit"}]}')
+[ "$c" = 201 ] || fail "ClusterRoleBinding nfsop (bind): HTTP $c: $(cat "$W/body")"
+c=$(code "$so" POST /apis/rbac.authorization.k8s.io/v1/namespaces/stormgit/roles -d '{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"Role","metadata":{"name":"nfsop"},"rules":[{"apiGroups":["nextnfs.storm.io"],"resources":["nfsexports"],"verbs":["get","create"]}]}')
+[ "$c" = 201 ] || fail "Role nfsop (rules it does not hold): HTTP $c: $(cat "$W/body")"
+c=$(code "$so" POST /apis/rbac.authorization.k8s.io/v1/namespaces/stormgit/rolebindings -d '{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"RoleBinding","metadata":{"name":"nfsop"},"roleRef":{"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":"nfsop"},"subjects":[{"kind":"ServiceAccount","name":"nfsop","namespace":"stormgit"}]}')
+[ "$c" = 201 ] || fail "RoleBinding nfsop (bind): HTTP $c: $(cat "$W/body")"
+echo "   a ClusterRole and a Role with rules stormoptions does not hold, and a binding to each, made as stormoptions"
 echo "stormoptions-rbac: PASS"

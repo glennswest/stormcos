@@ -81,3 +81,4 @@ irondirectory and its operator follow the same shape once they are components.
 | nextnfs and its operator as components | #140 | in the image: members `nextnfs` and `nfsop` (system slab, no blanks, nothing in boot.d), mounted optionally at `/pallets/nextnfs` and `/pallets/nfsop`; registry `start = false` |
 | rocketsmbd and smbop in the image | #390 | done the same way |
 | stormgit in the image (stormfn's git server) | #638 | done the same way; its catalog entry (admin Secret first) is in stormoptions (stormcos-options#15); stormoptions' role makes its 20Gi claim (`persistentvolumeclaims` get/create/patch, no delete) |
+| An option operator's ClusterRole/Role and its binding | #935 | done: stormoptions holds `escalate` and `bind` on `clusterroles`/`roles` (Kubernetes checks `bind` on the referenced role, not on the binding); stormoptions-rbac.sh binds rules it does not hold itself |
