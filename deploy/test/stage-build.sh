@@ -328,7 +328,7 @@ case " $ONLY " in *" stormpump "*)
     done
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx "snapshot-controller:/p/snapshot-controller" \
         || fail "stormpump: /etc/stormblock/mounts lacks snapshot-controller:/p/snapshot-controller (#357)"
-    echo "   12 optional images carried, not mounted, no boot.d spec or start (#826, #820)"
+    echo "   14 optional images carried, not mounted, no boot.d spec or start (#826, #820)"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
     # has) is exactly image.toml's [mounts] for that edition (#259 phase 2).
