@@ -109,6 +109,7 @@ fastetcd's corrupted DB from the first test is kept at
 ### 2026-11-10 — #935 (P1): stormoptions' `bind` on the wrong resource (blocks nextnfs-operator#17)
 
 - The escalation check wants `bind` on the referenced (cluster)role, not on the binding: every catalog ClusterRoleBinding is 403 (nextnfs shared run on pvetest2). Doing: move `bind` to the clusterroles/roles rule; stormoptions-rbac.sh applies, as stormoptions, a ClusterRole + Role with a rule it does not hold and a binding to each (MANIFEST= override for a negative control on the old rules); VM + ONLY=rustkube-apiserver; apiserver stage; `shipped`.
+  **VM PASS 8a7d534** (stormoptions-rbac: ClusterRole/Role with rules it does not hold + both bindings, 201 as stormoptions; storage-rbac, user-words, ONLY=rustkube-apiserver); negative control with the old rules = the issue's 403 on ClusterRoleBinding nfsop. Stage 7a04608d9411 requested; `shipped` (proof: role has bind on clusterroles/roles). Live = nextnfs-operator#17's shared run.
 
 ### 2026-11-10 — #930 (P3): CLOUDHV.fd in the cloud-hypervisor golden (stormvm#1)
 
