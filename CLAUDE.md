@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-10 — #902 (P1): install-time storage layout (owner 11-10, via the master)
+
+- Contract docs/STORAGE-LAYOUT.md: per drive ESP + boot pallets + system region (mirror:N, stormblock) + data region (one stormraid set, p=1); install-config `storage:` (drives, format, system_mirror, system_size, data_raid); 8 steps. Doing: file storminstall, stormblock, stormdrive (format CLI w/o k8s), stormraid (set over partitions, create/assemble in initramfs), stormuefi (every ESP), stormconsole, stormcentral (forge1 test installs); P1 asked of the master; #902 --after them. Done when forge1 boots each drive and degraded.
+
 ### 2026-11-07 — #377 (P2): CoreDNS liveness + readiness
 
 - stormcoredns#6 closed (395e2a4, 10-07: /health 200 across reloads); 12.75 carries golden-coredns-fce7aecdebe1 (staged after it). Doing: upstream probes in 80-coredns.yaml, SHIPS_WITH rustkube-apiserver coredns >= fce7aecdebe1, stage check, coredns-probes.sh (real binary + shipped Corefile + real rustkube). **VM PASS 9826279** (ready once synced + answering, /health 200 across a reload; /ready 200 with no apiserver = stormcoredns#33, reported); apiserver stage 5ba44a907cec; `shipped` (proof: pod has /health probe). #897 = dup; its close was refused here (not handed), left for the owner.

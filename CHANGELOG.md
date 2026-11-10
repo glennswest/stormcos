@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-10
+- **docs:** #902 docs/STORAGE-LAYOUT.md, the install-time storage layout (owner 2026-11-10): every drive formatted first, the ESP and system mirrored across the drives, the rest one stormraid set at parity 1; install-config `storage:` and the order of the steps, with each piece's owner.
 - **docs:** #877 decided (B): Cilium nodes run no host firewall during stormfw's audit phase (Cilium's audit mode is cluster-wide and would stop every pod NetworkPolicy); SECURITY.md says so.
 
 ### 2026-11-07
