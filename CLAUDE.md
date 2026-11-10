@@ -626,6 +626,7 @@ fastetcd's corrupted DB from the first test is kept at
   1024T: engine SIGKILLed (OOM, in-memory drives on 16 GB) → needs BACKING=1 run; engine-death tail added 3b2d57a. Status on #93.
   Filed stormblock#513 (full-drive RAM re-measure). #93 stays open --after stormblock#512, #513 (token).
   **11-06:** neither moved; #93 --after both (own token), priorities asked of the master. Then FS_DRIVE=1P pb-scale at the fixing stormblock, SCALE.md.
+  **11-10:** stormblock#512 closed (v24.0.1: mkfs-ext4 v4.1.3 meta_bg descriptors; bare + volume 256T clean in stormblock's own check), #513 closed. Doing: pb-scale at STORMBLOCK_REV=v24.1.1, B1 FS_DRIVE=1P FS_ENGINE_SIZES=256T (files into the clone, fsck), B2 1024T BACKING=1 (16 GB VMs); then SCALE.md, close or name what's left (#307 restart, mkfs.ext4.rs#12 bigalloc).
 
 ### 2026-10-29 — #678 (P0): kernel → 7.2.13-200.fc44: passt, qemu
 
