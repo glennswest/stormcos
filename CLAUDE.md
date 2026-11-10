@@ -234,6 +234,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-06 — #826, #820: carried, not mounted
 
+- **Closed 11-10:** rkn#332 medium 3de88a5e17 (pvetest3, 12.74): nextnfs listed in carried, not mounted, pod Succeeded on its own clone root; on-no-list image ErrImagePull. With 12.64's 79 mounts + nothing attached at boot, all three done-when checks hold.
 - rkn#294 done (cfb9471). 12.63 passed both pve (#814, #812 closed). Doing: [mounts] carried -> /etc/stormblock/carried, 5 servers moved, 7 csi images added, stage. VM PASS 080794a (79 mounts); @@SHIPS_WITH rustkube-node >= 53fe7e4a535e; stormpump stage requested. Needs: registry start=false + goldens/placement for the 7 (master); stormcos-options#16 (catalog entry); #538. #820 --after those.
 
 ### 2026-11-06 — #820 (P3): carry stormblock-csi
