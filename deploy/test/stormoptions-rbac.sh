@@ -9,6 +9,9 @@
 # may apply must be one the shipped role lets it get, create and patch, or the
 # option goes Failed on a 403. stormgit's claim is the case this was written for.
 # It also creates stormgit's objects as stormoptions, and may not delete a claim.
+# And stormblock-csi's entry (stormcos-options#16, #933): a DaemonSet, a
+# CSIDriver, a StorageClass, a MutatingWebhookConfiguration and a
+# VolumeSnapshotClass (on the snapshot CRDs stormcos ships), made as stormoptions.
 # And it binds what it grants (#935): a ClusterRole and a Role with a rule it
 # does not hold itself, and a binding to each, all made as stormoptions, as
 # nextnfs' entry does (`bind` is checked on the role, not on the binding).
@@ -68,12 +71,14 @@ sar() { code "$admin" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d
 for gr in :namespaces apiextensions.k8s.io:customresourcedefinitions :serviceaccounts \
           rbac.authorization.k8s.io:clusterroles rbac.authorization.k8s.io:roles \
           rbac.authorization.k8s.io:clusterrolebindings rbac.authorization.k8s.io:rolebindings \
-          :configmaps :secrets :persistentvolumeclaims :services apps:deployments; do
+          :configmaps :secrets :persistentvolumeclaims :services apps:deployments \
+          apps:daemonsets storage.k8s.io:csidrivers storage.k8s.io:storageclasses \
+          admissionregistration.k8s.io:mutatingwebhookconfigurations snapshot.storage.k8s.io:volumesnapshotclasses; do
     for v in get create patch; do
         [ "$(sar "${gr%%:*}" "${gr#*:}" "$v")" = true ] || fail "stormoptions may not $v ${gr#*:}: an option applying one goes Failed"
     done
 done
-echo "   stormoptions may get, create and patch every kind it applies (12, persistentvolumeclaims included)"
+echo "   stormoptions may get, create and patch every kind it applies (17 = stormcos-options' KINDS, persistentvolumeclaims and stormblock-csi's included)"
 [ "$(sar "" persistentvolumeclaims delete)" != true ] || fail "stormoptions may delete a claim: an option's data must outlive it"
 echo "   and may not delete a claim"
 
@@ -100,4 +105,26 @@ c=$(code "$so" POST /apis/rbac.authorization.k8s.io/v1/namespaces/stormgit/roles
 c=$(code "$so" POST /apis/rbac.authorization.k8s.io/v1/namespaces/stormgit/rolebindings -d '{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"RoleBinding","metadata":{"name":"nfsop"},"roleRef":{"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":"nfsop"},"subjects":[{"kind":"ServiceAccount","name":"nfsop","namespace":"stormgit"}]}')
 [ "$c" = 201 ] || fail "RoleBinding nfsop (bind): HTTP $c: $(cat "$W/body")"
 echo "   a ClusterRole and a Role with rules stormoptions does not hold, and a binding to each, made as stormoptions"
+# stormblock-csi's kinds (#933), as stormoptions applies them; the snapshot CRDs are stormcos's own (91).
+python3 - deploy/manifests/91-volumesnapshot-crds.yaml "$W" << 'PY2' || fail "cannot split the snapshot CRDs"
+import json, sys, yaml
+n = 0
+for d in (o for o in yaml.safe_load_all(open(sys.argv[1])) if o):
+    json.dump(d, open(f"{sys.argv[2]}/crd{n}.json", "w")); n += 1
+print(n, file=open(f"{sys.argv[2]}/crds", "w"))
+PY2
+for i in $(seq 0 $(( $(cat "$W/crds") - 1 ))); do
+    c=$(code "$admin" POST /apis/apiextensions.k8s.io/v1/customresourcedefinitions --data-binary "@$W/crd$i.json"); [ "$c" = 201 ] || fail "snapshot CRD $i: HTTP $c: $(cat "$W/body")"
+done
+for _ in $(seq 60); do [ "$(code "$admin" GET /apis/snapshot.storage.k8s.io/v1/volumesnapshotclasses)" = 200 ] && break; sleep 1; done
+mk() { local what="$1" p="$2" body="$3"
+    c=$(code "$so" POST "$p" -d "$body"); [ "$c" = 201 ] || fail "$what as stormoptions: HTTP $c: $(cat "$W/body")"
+    c=$(code "$so" GET "$p/$(python3 -I -c 'import json,sys; print(json.loads(sys.argv[1])["metadata"]["name"])' "$body")"); [ "$c" = 200 ] || fail "reading $what back as stormoptions: HTTP $c"; }
+mk DaemonSet /apis/apps/v1/namespaces/stormgit/daemonsets '{"apiVersion":"apps/v1","kind":"DaemonSet","metadata":{"name":"stormblock-csi-node"},"spec":{"selector":{"matchLabels":{"app":"csi-node"}},"template":{"metadata":{"labels":{"app":"csi-node"}},"spec":{"containers":[{"name":"node","image":"stormblock-csi","command":["/usr/sbin/stormblock-csi"]}]}}}}'
+mk CSIDriver /apis/storage.k8s.io/v1/csidrivers '{"apiVersion":"storage.k8s.io/v1","kind":"CSIDriver","metadata":{"name":"csi.stormblock.storm.io"},"spec":{"attachRequired":false,"podInfoOnMount":true}}'
+mk StorageClass /apis/storage.k8s.io/v1/storageclasses '{"apiVersion":"storage.k8s.io/v1","kind":"StorageClass","metadata":{"name":"stormblock-csi"},"provisioner":"csi.stormblock.storm.io","volumeBindingMode":"WaitForFirstConsumer"}'
+mk VolumeSnapshotClass /apis/snapshot.storage.k8s.io/v1/volumesnapshotclasses '{"apiVersion":"snapshot.storage.k8s.io/v1","kind":"VolumeSnapshotClass","metadata":{"name":"stormblock-csi"},"driver":"csi.stormblock.storm.io","deletionPolicy":"Delete"}'
+# Last, and selecting nothing that exists, so it never sits in this apiserver's way.
+mk MutatingWebhookConfiguration /apis/admissionregistration.k8s.io/v1/mutatingwebhookconfigurations '{"apiVersion":"admissionregistration.k8s.io/v1","kind":"MutatingWebhookConfiguration","metadata":{"name":"stormblock-csi"},"webhooks":[{"name":"pods.csi.stormblock.storm.io","admissionReviewVersions":["v1"],"sideEffects":"None","failurePolicy":"Ignore","clientConfig":{"service":{"namespace":"stormgit","name":"stormgit","path":"/mutate"}},"objectSelector":{"matchLabels":{"stormoptions-rbac-test":"none"}},"rules":[{"apiGroups":[""],"apiVersions":["v1"],"operations":["CREATE"],"resources":["pods"]}]}]}'
+echo "   stormblock-csi's DaemonSet, CSIDriver, StorageClass, VolumeSnapshotClass and MutatingWebhookConfiguration made and read back as stormoptions"
 echo "stormoptions-rbac: PASS"

@@ -5,7 +5,9 @@
 # Its rules, read from stormcos-options' code (2026-10-09, for #76): its Option
 # CRD and objects, and what an enabled option's operator needs installed, by
 # server-side apply: namespaces, CRDs, service accounts, roles and bindings,
-# config maps, secrets, services and deployments, plus reading the pods and
+# config maps, secrets, claims, services, deployments, and a CSI driver
+# option's daemon sets, CSI drivers, storage and snapshot classes and
+# mutating webhooks (#933), plus reading the pods and
 # deployments it starts. Applying the catalog's ClusterRoles needs `escalate`
 # and binding them needs `bind`, both on clusterroles/roles (#935): an option's operator is granted what it needs, and stormoptions
 # is the installer that grants it. This is an installer's role, not a
@@ -50,6 +52,24 @@ rules:
     verbs: ["list"]
   - apiGroups: ["apps"]
     resources: ["deployments"]
+    verbs: ["get", "create", "patch"]
+  # A CSI driver option's kinds (stormblock-csi, stormcos-options#16; #933):
+  # its node plugin, read for Ready; its driver and class; its webhook (an
+  # installer that may install a mutating webhook may change any object the
+  # webhook selects: the catalog is the release's, stormoptions applies only
+  # what an entry names); its snapshot class. Applied, never deleted: only a
+  # purge removes the option's namespace.
+  - apiGroups: ["apps"]
+    resources: ["daemonsets"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["csidrivers", "storageclasses"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: ["admissionregistration.k8s.io"]
+    resources: ["mutatingwebhookconfigurations"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: ["snapshot.storage.k8s.io"]
+    resources: ["volumesnapshotclasses"]
     verbs: ["get", "create", "patch"]
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources: ["clusterroles", "roles"]
