@@ -3930,23 +3930,28 @@ FEDORA_RELEASE="${FEDORA_RELEASE:-44}"
 # --releasever 43 and ran the image out of inodes. Only fedora + updates, each
 # verified with the release's own key from the host's fedora-gpg-keys.
 fedora_reposdir() { # <dir>
-    mkdir -p "$1"
-    cat > "$1/stormcos-fedora.repo" << REPO
+    # The release is written in, not `$releasever`: the platform's stage host
+    # substituted its own (fc45) even with --releasever (#685, #916), from a vars
+    # file dnf reads there. reposdir and an empty varsdir keep the box out of it.
+    mkdir -p "$1/repos" "$1/vars"
+    local r=$FEDORA_RELEASE a
+    a=$(uname -m)
+    cat > "$1/repos/stormcos-fedora.repo" << REPO
 [fedora]
-name=Fedora \$releasever
-metalink=https://mirrors.fedoraproject.org/metalink?repo=fedora-\$releasever&arch=\$basearch
+name=Fedora $r
+metalink=https://mirrors.fedoraproject.org/metalink?repo=fedora-$r&arch=$a
 enabled=1
 gpgcheck=1
-gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-\$releasever-\$basearch
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$r-$a
 [updates]
-name=Fedora \$releasever updates
-metalink=https://mirrors.fedoraproject.org/metalink?repo=updates-released-f\$releasever&arch=\$basearch
+name=Fedora $r updates
+metalink=https://mirrors.fedoraproject.org/metalink?repo=updates-released-f$r&arch=$a
 enabled=1
 gpgcheck=1
-gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-\$releasever-\$basearch
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$r-$a
 REPO
-    [ -s "/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$FEDORA_RELEASE-$(uname -m)" ] || {
-        echo "   no Fedora $FEDORA_RELEASE key on this box (/etc/pki/rpm-gpg, fedora-gpg-keys)" >&2; return 1; }
+    [ -s "/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$r-$a" ] || {
+        echo "   no Fedora $r key on this box (/etc/pki/rpm-gpg, fedora-gpg-keys)" >&2; return 1; }
 }
 # Every package in <root> is from release $FEDORA_RELEASE: none from another fcNN.
 fedora_release_only() { # <root> <what>
@@ -4001,10 +4006,10 @@ MNT=$(mkfs_golden fedora-base 384M ro)
 # reposdir points it at fedora_reposdir's, not the box's own (#685).
 FEDORA_DNF="${TMPDIR:-/tmp}/fedora-dnf"
 mkdir -p "$FEDORA_DNF/cache" "$FEDORA_DNF/persist"
-fedora_reposdir "$FEDORA_DNF/repos" || exit 1
+fedora_reposdir "$FEDORA_DNF/dnfcfg" || exit 1
 # shellcheck disable=SC2086
 dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config \
-     --setopt=reposdir="$FEDORA_DNF/repos" \
+     --setopt=reposdir="$FEDORA_DNF/dnfcfg/repos" --setopt=varsdir="$FEDORA_DNF/dnfcfg/vars" \
      --setopt=install_weak_deps=False --setopt=countme=0 \
      --setopt=cachedir="$FEDORA_DNF/cache" --setopt=persistdir="$FEDORA_DNF/persist" \
      install $FEDORA_PACKAGES > "$FEDORA_DNF/dnf.log" 2>&1 || {
@@ -7756,10 +7761,10 @@ if ! golden_unchanged fips-base "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden fips-base 160M ro)
 FIPS_DNF="${TMPDIR:-/tmp}/fips-dnf"
 mkdir -p "$FIPS_DNF/cache" "$FIPS_DNF/persist"
-fedora_reposdir "$FIPS_DNF/repos" || exit 1
+fedora_reposdir "$FIPS_DNF/dnfcfg" || exit 1
 # shellcheck disable=SC2086
 dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config \
-     --setopt=reposdir="$FIPS_DNF/repos" \
+     --setopt=reposdir="$FIPS_DNF/dnfcfg/repos" --setopt=varsdir="$FIPS_DNF/dnfcfg/vars" \
      --setopt=install_weak_deps=False --setopt=tsflags=nodocs --setopt=countme=0 \
      --setopt=cachedir="$FIPS_DNF/cache" --setopt=persistdir="$FIPS_DNF/persist" \
      install $FIPS_PACKAGES > "$FIPS_DNF/dnf.log" 2>&1 || {
