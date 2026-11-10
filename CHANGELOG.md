@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-10
+- **docs:** #877 decided (B): Cilium nodes run no host firewall during stormfw's audit phase (Cilium's audit mode is cluster-wide and would stop every pod NetworkPolicy); SECURITY.md says so.
+
 ### 2026-11-07
 - **feat:** #377 CoreDNS gets upstream's probes: liveness on :8080 `/health` (200 across a reload since stormcoredns#6, 395e2a4) and readiness on :8181 `/ready` (503 until the kubernetes plugin has synced). The apiserver golden ships with coredns >= golden-coredns-fce7aecdebe1. deploy/test/coredns-probes.sh runs the staged binary on the shipped Corefile against a real rustkube: not ready with no apiserver but alive, ready once synced and answering, /health 200 throughout a reload.
 - **feat:** #374 step 4, callers set in this repo move to the engine over https against the node CA: PID 1's `api` line (`ca=/data/stormcert/ca.crt`, stormpump#200), the registry unit (`SBREGISTRY_STORMBLOCK_URL=https://…`, `SBREGISTRY_STORMBLOCK_CA_FILE`, tier-0 bound read-only), the kubelet (`--stormblock https://127.0.0.1:9090 --stormblock-ca`), stormvm (`STORMBLOCK_URL`, stormvm >= golden-stormvm-0c64dda8e77b) and stormcert forge-trust (`engine-ca-file`). Each golden ships with stormblock >= golden-stormblock-9e36b0662d66 (the engine's TLS config); stormpump with registry >= v0.55.0. Stage checks: no boot.d unit reaches the engine in plain.

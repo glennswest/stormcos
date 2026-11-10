@@ -114,6 +114,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 - Part 1 (now, inert): 95-stormfw-crd.yaml (verbatim + label), 95-stormfw-default.yaml (audit, EnsureExists, no admin CIDR), 95-stormfw.yaml (SA + role from its controller's calls), stormfw.token mint. **VM PASS da8bcc8** (stormfw-rbac on real rustkube, storage-rbac, user-words, ONLY=rustkube-apiserver); stage build 2abb9c04da7a.
   Filed: stormfw#3, flowsdn#402; question on #877 (Cilium audit, rec. B); wait-owner. Was: stormfw (deploy/build-golden.sh for a `tree` golden: static bin + /opt/stormfw/bpf/stormfw-boot; registry kind tree = master's), stormcos-cilium (enable-host-firewall + policy-audit-mode: cluster-wide audit also stops pod NetworkPolicies = owner question), flowsdn (kubernetes.host-firewall: audit).
+  **11-10 decided (B)** (master for the owner): no Cilium host firewall during audit; Cilium enable-host-firewall (no audit mode) only in the enforce release, filed then on stormcos-cilium. #877 --after stormfw#3, flowsdn#402.
   Part 2 (after the golden): member + optional mount, boot.d host task (CAP_BPF, NET_ADMIN, host net) with wrapper computing STORMFW_NODE_CIDR from the uplink, pod CIDR per flavour, kubeconfig (127.0.0.1:6443, ca.crt, tokenFile stormfw.token), stage check; live = hfp default READY true + the backend policy.
   Finding for enforce: default policy lets 9090/5100 from nodes only, but stormcentral/forge reach node engines and push test images to :5100 from outside; tell stormfw.
 
