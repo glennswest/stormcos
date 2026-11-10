@@ -1951,13 +1951,18 @@ mkdir -p "$MNT/var/lib/kubelet"
 # the 7.2.8 modules for the NICs the fleet and its likely additions carry
 # (mlx4, mlx5, ixgbe, i40e, ice, bnxt, tg3, igb, e1000e, r8169, virtio_net):
 # only mlx4 splits its network half into a second module that nothing loads.
-# mlx4_ib is not wanted: no InfiniBand.
+# Its verbs half, mlx4_ib, is loaded too (#914): RoCE on the X9 blades'
+# ConnectX-3 for SMB Direct and NFS-over-RDMA (owner on rocketsmbd#19). RoCE runs
+# on the Ethernet port; there is no InfiniBand fabric.
 mkdir -p "$MNT/etc/modprobe.d"
 cat > "$MNT/etc/modprobe.d/stormcos.conf" <<'MODPROBE'
 # ConnectX-3: mlx4_core claims the PCI ID (15b3:1003/1007); its Ethernet ports
 # are mlx4_en, which binds only to the auxiliary device mlx4_core creates at
 # the end of its probe. Without this the port never appears (#211, #280).
-softdep mlx4_core post: mlx4_en
+# RoCE (#914): mlx4_ib is the card's verbs device, ib_uverbs gives
+# /dev/infiniband/uverbs*, rdma_ucm /dev/infiniband/rdma_cm (it pulls rdma_cm,
+# iw_cm, ib_core). Only with the card: a node without a ConnectX-3 loads none.
+softdep mlx4_core post: mlx4_en mlx4_ib ib_uverbs rdma_ucm
 # Sound is not in the server image (#254: it is the optional `wireless` set),
 # but modules.alias still maps the HDA controller and the PC speaker to it, so
 # coldplug asked for them and logged "would not load" on every pve boot

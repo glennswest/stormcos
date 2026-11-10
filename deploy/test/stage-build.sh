@@ -425,8 +425,8 @@ PY
     grep -qE '^FLOOR="\$\{TIMESYNC_FLOOR:-[0-9]{10}\}"$' "$OUT/stormpump/usr/libexec/stormcos/timesync" \
         || fail "stormpump: timesync's build-date floor was not filled in (#213)"
     # The ConnectX-3 Ethernet driver is asked for by name (#211): no modalias loads it.
-    golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx 'softdep mlx4_core post: mlx4_en' \
-        || fail "stormpump: no mlx4_core -> mlx4_en softdep (#280)"
+    golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx 'softdep mlx4_core post: mlx4_en mlx4_ib ib_uverbs rdma_ucm' \
+        || fail "stormpump: no mlx4_core -> mlx4_en + RoCE verbs softdep (#280, #914)"
     golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'mlx4_en' \
         || fail "stormpump: mlx4_en not in modules-load.d (#211)"
     for m in nvme-fabrics nvme-tcp; do
@@ -797,6 +797,12 @@ PY
         grep -qE " \./lib/modules/$kv/kernel/$m\.ko(\.xz|\.zst)?$" <<< "$ml" \
             || fail "modules: no kernel/$m in the core golden (#519)"
     done
+    # RoCE on the ConnectX-3 (#914), in the core: the softdep loads these.
+    for m in drivers/infiniband/hw/mlx4/mlx4_ib drivers/infiniband/core/ib_uverbs drivers/infiniband/core/rdma_ucm drivers/infiniband/core/rdma_cm drivers/infiniband/core/ib_core; do
+        grep -qE " \./lib/modules/$kv/kernel/$m\.ko(\.xz|\.zst)?$" <<< "$ml" \
+            || fail "modules: no kernel/$m in the core golden (#914)"
+    done
+    echo "   modules: RoCE verbs in the core (mlx4_ib, ib_uverbs, rdma_ucm, rdma_cm, ib_core)"
     # NFSv4.1, which nextnfs serves: its session code is in nfsv4.ko (the 7.2
     # kernels have no CONFIG_NFS_V4_1 to check).
     python3 - "$OUT/modules/lib/modules/$kv/kernel/fs/nfs" << 'PY' || fail "modules: nfsv4.ko has no NFSv4.1 session code (#519)"

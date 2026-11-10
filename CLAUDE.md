@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-10 — #914 (P3): RoCE on the X9 ConnectX-3 (rocketsmbd#19, nextnfs#110)
+
+- Here: softdep mlx4_core post: mlx4_en mlx4_ib ib_uverbs rdma_ucm; kernel-requirements (INFINIBAND, USER_ACCESS, ADDR_TRANS, MLX4_INFINIBAND, CIFS_SMB_DIRECT=y); stage check (verbs modules in the core). Doing: VM KERNEL=7.3.3-200.fc44 ONLY="modules gpu misc stormpump". Then file: rustkube-node (/dev/infiniband + memlock for a pod that asks), stormcentral (machine capability roce:mlx4_0); test images' rdma-core = rocketsmbd/nextnfs. Live = an X9 on stormcos with `rdma link` ACTIVE (after #211).
+
 ### 2026-11-10 — #685 (P0?): stage build failures: fedora-base fc45 + inodes; irondirectory F44 box vs fips-base 43
 
 - fedora-base: the platform stage installed fc45 under --releasever 43 (--use-host-config took the box's repo files) and ran out of inodes; build VMs today resolve 43 fine (diagnostic run). Fix: own repos (fedora + updates metalinks, release key), fedora_release_only guard. irondirectory: box is F44, fips-base 43 → FEDORA_RELEASE 44 (kernel/qemu/passt already fc44). **Closed 11-10:** VM PASS (fedora-base fc44 only, fips-base openssl 3.5.9 fips.so, irondirectory 4 daemons + golden-e2e); stages 35e37e2385a9 / 3edb59c45a64 / 1ac5b7c0fae2 / e90b4e37e7e3. #915 = my ONLY.

@@ -63,3 +63,11 @@ CONFIG_NFT_MASQ            y|m  flowsdn's masquerade rule
 CONFIG_NETFILTER_XT_MATCH_SOCKET  y|m  Cilium's L7 proxy (xt_socket)
 CONFIG_NETFILTER_XT_TARGET_TPROXY y|m  Cilium's L7 proxy (xt_TPROXY)
 CONFIG_NETFILTER_XT_TARGET_CT     y|m  Cilium's NOTRACK rules (xt_CT)
+
+# RoCE on the ConnectX-3 (#914): verbs from user space and the RDMA connection
+# manager, and the SMB Direct client used to test rocketsmbd#19.
+CONFIG_INFINIBAND              y|m  RoCE verbs (#914)
+CONFIG_INFINIBAND_USER_ACCESS  y|m  /dev/infiniband/uverbs* (#914)
+CONFIG_INFINIBAND_ADDR_TRANS   y    rdma_cm (#914)
+CONFIG_MLX4_INFINIBAND         y|m  mlx4_ib, the ConnectX-3's verbs (#914)
+CONFIG_CIFS_SMB_DIRECT         y    cifs `rdma` mounts (rocketsmbd#19)
