@@ -109,6 +109,7 @@ fastetcd's corrupted DB from the first test is kept at
 ### 2026-11-10 — #933 (P?): stormoptions' role lacks the stormblock-csi entry's kinds (stormcos-options#16)
 
 - Read stormcos-options d6ad96b src/manifest.rs KINDS (+ DaemonSet, CSIDriver, StorageClass, MutatingWebhookConfiguration, VolumeSnapshotClass) and reconcile.rs (get_opt + server-side apply; only delete = its own namespace). Doing: get/create/patch on those 5 in 98-stormoptions.yaml; stormoptions-rbac.sh's kind list = KINDS (17), and the csi objects made as stormoptions (snapshot CRDs applied first); VM + ONLY=rustkube-apiserver; apiserver stage (same as #935's: request one after). Live = no 'not allowed to get daemonsets' in stormoptions' log; stormcos-options#16 medium.
+  **VM PASS a64e6b3** (stormoptions-rbac on real rustkube: 17 kinds get/create/patch, stormblock-csi's DaemonSet/CSIDriver/StorageClass/VolumeSnapshotClass/MutatingWebhookConfiguration made + read back as stormoptions; storage-rbac, user-words, ONLY=rustkube-apiserver). Stage 055a957b6de1 requested (carries #935 too); `shipped`.
 
 ### 2026-11-10 — #54 (P3): metadata identity for host-network pods — closed
 
