@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-10 — #907 (P0): kernel → 7.3.3-200.fc44: passt, qemu
+
+- Same fc44; neither recipe reads KERNEL (build VM's signed Fedora packages; qemu = QEMU_MODULES); the wave restages them (as #767). New minor 7.3, so also KERNEL=7.3.3-200.fc44 ONLY=modules (kernel-requirements). Doing: VM stage ONLY="qemu passt modules"; close if PASS.
+
 ### 2026-11-10 — #904 (P0?): 12.74.6-flowsdn install never reported 'disk laid'
 
 - Not the apiserver: it answered at 15:06 (boot-ok "the apiserver answers"; pods.log shows it serving until 15:36). Cause: the flow-over's one short NVMe/TCP read (wanted 1048576, got 4096) from the appliance, never retried → "Local boot: /dev/sda is left unbootable — 1 extent(s) did not move" → no install report → 1800 s. Filed stormblock#574 (retry, reconnect, re-run unmoved extents, report a failure). 12.74.6 cilium passed: one read, not the flavour.
