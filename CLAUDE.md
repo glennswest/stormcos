@@ -108,7 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-10 — #907 (P0): kernel → 7.3.3-200.fc44: passt, qemu
 
-- Same fc44; neither recipe reads KERNEL (build VM's signed Fedora packages; qemu = QEMU_MODULES); the wave restages them (as #767). New minor 7.3, so also KERNEL=7.3.3-200.fc44 ONLY=modules (kernel-requirements). Doing: VM stage ONLY="qemu passt modules"; close if PASS.
+- Same fc44; neither recipe reads KERNEL (build VM's signed Fedora packages; qemu = QEMU_MODULES); the wave restages them (as #767). New minor 7.3, so also KERNEL=7.3.3-200.fc44 ONLY=modules (kernel-requirements). **Closed 11-10:** VM PASS (KERNEL=7.3.3-200.fc44 ONLY="qemu passt modules gpu misc": qemu 10.2.2-1.fc44 85 signed, passt own loader, 33/33 kernel options, 3311/14/1464 modules). #908 = my ONLY, closed itself.
 
 ### 2026-11-10 — #904 (P0?): 12.74.6-flowsdn install never reported 'disk laid'
 
