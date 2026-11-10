@@ -629,6 +629,7 @@ fastetcd's corrupted DB from the first test is kept at
   **11-06:** neither moved; #93 --after both (own token), priorities asked of the master. Then FS_DRIVE=1P pb-scale at the fixing stormblock, SCALE.md.
   **11-10:** stormblock#512 closed (v24.0.1: mkfs-ext4 v4.1.3 meta_bg descriptors; bare + volume 256T clean in stormblock's own check), #513 closed. Doing: pb-scale at STORMBLOCK_REV=v24.1.1, B1 FS_DRIVE=1P FS_ENGINE_SIZES=256T (files into the clone, fsck), B2 1024T BACKING=1 (16 GB VMs); then SCALE.md, close or name what's left (#307 restart, mkfs.ext4.rs#12 bigalloc).
   **Paused 11-10 for P0 #904.** First runs failed on my settings (256T: FS_CAP 600 < 600 s format; 1P: fs engine forced in-memory → -9). Fixed: FS_BACKING knob (70e9bb3). Reruns launched: tmp/pb93b-256.log (FS_CAP=1500), tmp/pb93b-1p.log (FS_BACKING=1, FS_CAP=2700). On return read them, SCALE.md, close/name what's left.
+  **Closed 11-10:** 256T PASS at v24.1.1 (647 s, clone/files/fsck clean); 1 PiB past ENGINE_S twice → #927 (P3). SCALE.md updated. #926/#920 = my runs, closed.
 
 ### 2026-10-29 — #678 (P0): kernel → 7.2.13-200.fc44: passt, qemu
 
