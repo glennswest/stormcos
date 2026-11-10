@@ -121,6 +121,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-10 — #904 (P0?): 12.74.6-flowsdn install never reported 'disk laid'
 
+- **11-10 later:** stormblock#574 closed (v24.1.0 96802672: initiator checks CID/offset/length, reconnect + retry; flow-over retries unmoved extents; install reports `failed`). #904 --after-release stormblock>=96802672 (CLI here lacks --after-install); master asked for a flowsdn pvetest2 install of it. On return: that install's console (flow-over complete, nothing left; reported; apiserver-listening never stopped), close.
 - Not the apiserver: it answered at 15:06 (boot-ok "the apiserver answers"; pods.log shows it serving until 15:36). Cause: the flow-over's one short NVMe/TCP read (wanted 1048576, got 4096) from the appliance, never retried → "Local boot: /dev/sda is left unbootable — 1 extent(s) did not move" → no install report → 1800 s. Filed stormblock#574 (retry, reconnect, re-run unmoved extents, report a failure). 12.74.6 cilium passed: one read, not the flavour.
   The issue's "apiserver-listening exits ×10" = stormd's sleep capped at 60 s (stormd#67): a restart a minute, stopped at 10. Fix here: restart_window_secs = 30 + stage check; **VM PASS 12a73ee**; apiserver stage 775f35de6b0c. #904 --after stormblock#574 (P0 asked); then a flowsdn install on pvetest2 = the proof.
 
