@@ -8997,6 +8997,7 @@ if wanted node-logs; then
         stamp_golden node-logs "$_key" "blank ext4 2G, a directory per service: $NODE_LOGS_DIRS"
         report node-logs
     fi
+fi
 
 # The network agents' host directories, off the root (#470). The root is
 # mounted read-only, and 12.08 showed what still wrote to it (#500): the CNI
