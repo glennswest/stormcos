@@ -108,7 +108,7 @@ fastetcd's corrupted DB from the first test is kept at
 
 ### 2026-11-10 — #922: carry irondirectory + dirop (irondirectory-operator#1)
 
-- image.toml members + slab + carried (as nextnfs/nfsop), stage loop, OPTIONS.md. Registry: irondirectory has no placement (master: irondirectory@system1); dirop placed, first golden requested (ecf417b5aab3). Doing: VM ONLY=stormpump; stormpump stage; `shipped` (proof: Option irondirectory not Unavailable). Done-when's live run = irondirectory-operator#1 short.
+- image.toml members + slab + carried (as nextnfs/nfsop), stage loop, OPTIONS.md. Registry: irondirectory has no placement (master: irondirectory@system1); dirop placed, first golden requested (ecf417b5aab3). VM PASS; stormpump stage 2bdf8d616167; wait-owner --action (irondirectory placement). On return: `shipped` (proof: Option irondirectory not Unavailable). Done-when's live run = irondirectory-operator#1 short.
 
 ### 2026-11-10 — #647 (P2): (B) one node-logs volume
 
