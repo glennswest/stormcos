@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-10
+- **feat:** #922 the release carries irondirectory and dirop, its operator, like nextnfs/nfsop: optional system1 members, in `carried` (not mounted at boot), nothing in boot.d. stormoptions starts dirop when the irondirectory option is enabled. The stage check covers both.
 - **chore:** #647's switch to `node-logs` moved to branch `wip/647-node-logs` until the registry has `node-logs` (a required member with no golden would not compose, and a stormpump staged from main meanwhile would bind directories of a volume no release has). Main keeps only the `node-logs` blank's recipe, so it can be staged first.
 - **fix:** #916 fedora-base and fips-base name their two repositories with `--repofrompath` and use only those (`--repo`), as the kernel fetch does. A reposdir of their own still lost to the platform stage host's repositories under `--use-host-config` (fc45 again at 2abd1df).
 - **fix:** #685/#916 fedora-base and fips-base's repo file names the release itself (`fedora-44`, `updates-released-f44`, the release's key) instead of `$releasever`, with an empty `varsdir`: the platform's stage host still substituted its own release (fc45) from a vars file of its own.

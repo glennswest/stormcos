@@ -297,6 +297,13 @@ members = [
   # the stormgit option is enabled (stormcos-options); the kubelet roots it at
   # /pallets/stormgit. Registry `start = false`.
   { name = "stormgit", role = "service", kind = "raw", file = "build/goldens/stormgit.img" },
+  # irondirectory and dirop (its operator), the same way (#922): stormoptions
+  # starts dirop as a Deployment when the irondirectory option is enabled
+  # (image `dirop`, /usr/sbin/dirop), and dirop's member pods run image
+  # `irondirectory` (fips-base, the four daemons, fastetcd). Registry
+  # `start = false`.
+  { name = "irondirectory", role = "service", kind = "raw", file = "build/goldens/irondirectory.img" },
+  { name = "dirop", role = "service", kind = "raw", file = "build/goldens/dirop.img" },
   # stormblock-csi, its operator and the CSI sidecars (#820): carried, not mounted,
   # off until stormoptions applies their manifests.
   { name = "stormblock-csi", role = "service", kind = "raw", file = "build/goldens/stormblock-csi.img" },
@@ -898,6 +905,14 @@ tier = "hot"
   from = "pallet:system1/smbop"
 
   [[slab.golden]]
+  name = "irondirectory"
+  from = "pallet:system1/irondirectory"
+
+  [[slab.golden]]
+  name = "dirop"
+  from = "pallet:system1/dirop"
+
+  [[slab.golden]]
   name = "stormgit"
   from = "pallet:system1/stormgit"
 
@@ -1038,6 +1053,8 @@ carried = [
   "rocketsmbd:/p/rocketsmbd",
   "smbop:/p/smbop",
   "stormgit:/p/stormgit",
+  "irondirectory:/p/irondirectory",
+  "dirop:/p/dirop",
   "stormblock-csi:/p/stormblock-csi",
   "stormblock-operator:/p/stormblock-operator",
   "csi-provisioner:/p/csi-provisioner",

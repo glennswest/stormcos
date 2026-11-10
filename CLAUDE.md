@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-10 — #922: carry irondirectory + dirop (irondirectory-operator#1)
+
+- image.toml members + slab + carried (as nextnfs/nfsop), stage loop, OPTIONS.md. Registry: irondirectory has no placement (master: irondirectory@system1); dirop placed, first golden requested (ecf417b5aab3). Doing: VM ONLY=stormpump; stormpump stage; `shipped` (proof: Option irondirectory not Unavailable). Done-when's live run = irondirectory-operator#1 short.
+
 ### 2026-11-10 — #647 (P2): (B) one node-logs volume
 
 - Built + VM PASS on branch `wip/647-node-logs` (1eea1a9, 650c456): image.toml 19 -logs → node-logs:/l, node-logs blank (16 dirs from the units' /logs/<svc>), add-component.py, check-boot-starts, cmdline-fits, stage check, docs. Reverted on main (b5c7532, 881f45a): a required member with no golden would not compose, and a stormpump staged from main meanwhile would bind directories of a volume no release has. Main keeps only the node-logs recipe (a1e025a, missing `fi` fixed cf36d64).
