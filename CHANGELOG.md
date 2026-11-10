@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-10
+- **fix:** #914 drops CONFIG_CIFS_SMB_DIRECT from kernel-requirements: Fedora 44's 7.3.3 kernel leaves it unset, so requiring it refused every kernel stage after ea4099f.
 - **feat:** #914 RoCE on the ConnectX-3: mlx4_core's softdep also loads mlx4_ib, ib_uverbs and rdma_ucm (only where the card is), kernel-requirements gain the verbs, rdma_cm and SMB Direct options, and the stage checks the verbs modules are in the core image.
 - **fix:** #685 fedora-base and fips-base install from Fedora's own `fedora` + `updates` repositories for `FEDORA_RELEASE`, verified with its key, not the build host's repo files (a stage on a box whose repos pointed elsewhere installed fc45 under release 43 and ran out of inodes), and refuse a package from another release. `FEDORA_RELEASE` 43 → 44: the kernel's, qemu's and passt's release and the build VMs', which irondirectory needs, since it links fips-base's glibc and OpenSSL on the box.
 - **fix:** #904 the apiserver gate `apiserver-listening` gets a 30 s restart window. stormd's sleep stops at 60 s (stormd#67), so it was restarted every minute and stopped after ten, reading as an apiserver that never listened. The 12.74.6-flowsdn install failed on something else: one short NVMe/TCP read in the flow-over was never retried, so the disk was left unbootable and the install never reported (stormblock#574).
