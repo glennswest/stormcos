@@ -16,7 +16,7 @@ What it will not let you do, because each is invisible until a node boots:
 
   * a name that does not uppercase into a shell variable — `my-thing` becomes
     `MY-THING_BUILT`, the blanks loop's guard never matches, and the `-data`
-    and `-logs` filesystems are silently never cut
+    filesystem is silently never cut
   * `-data` in the system pallet or the system slab, which is how the next
     install destroys the service's state
   * a name or port already taken
@@ -73,7 +73,6 @@ else
     echo "== {name} — SKIPPED: no source at ${UPPER}_SRC =="
     drop_stale_golden {name}
     drop_stale_golden {name}-data
-    drop_stale_golden {name}-logs
 fi
 
 '''
@@ -90,7 +89,7 @@ def shell_var(name):
     build-goldens.sh computes it as `tr '[:lower:]' '[:upper:]'` on the
     component name. A hyphen survives that and produces something that is not
     an identifier, so `${!var}` never expands, the loop's guard never matches
-    and the -data/-logs blanks are never cut. check-image-spec.py cannot see
+    and the -data blank is never cut. check-image-spec.py cannot see
     it: the spec is correct, the golden is simply never made.
     """
     return name.upper()
@@ -169,8 +168,8 @@ def edit_build_goldens(src_text, c):
 
     # 5 — the start line. Declaring a spec does not run it.
     #
-    # An optional component stops here: it is bundled — golden, spec, -data
-    # and -logs are all in the image — and runs only on a node that is given
+    # An optional component stops here: it is bundled — golden, spec and -data
+    # are all in the image — and runs only on a node that is given
     # `start <name>`, the same "promotion is more start lines" rule as every
     # role. Leaving the line out is the whole of "off by default"; nothing
     # else in the image changes.
@@ -199,7 +198,8 @@ def edit_build_goldens_rest(t, c):
                               health=c["health"]) + anchor,
         "service_golden call")
 
-    # 7 — the loop that actually cuts the -data and -logs filesystems.
+    # 7 — the loop that actually cuts the -data filesystem. Its logs are a
+    # directory in node-logs, made from the unit's `volume … /logs/<name>` (#647).
     m = re.search(r'^for who in ([a-z0-9 ]*stormdrive[a-z0-9 ]*); do$', t, re.M)
     if not m:
         die("could not find the service blanks loop")
@@ -221,12 +221,12 @@ def edit_image_toml(src_text, c):
     t = src_text
     name = c["name"]
 
-    # 8, 9 — the code and its logs, in the system pallet.
+    # 8, 9 — the code in the system pallet. No -logs member (#647): its logs
+    # are a directory in node-logs.
     i, k = insert_before_closing_bracket(t, 'name          = "system1"', "system1")
     members = (
         f'  # {name} — TODO: say what this is.\n'
-        f'  {{ name = "{name}", role = "service", kind = "raw", file = "build/goldens/{name}.img" }},\n'
-        f'  {{ name = "{name}-logs", role = "logs", kind = "raw", file = "build/goldens/{name}-logs.img" }},'
+        f'  {{ name = "{name}", role = "service", kind = "raw", file = "build/goldens/{name}.img" }},'
     )
     t = t[:k] + "\n" + members + t[k:]
 
@@ -242,10 +242,7 @@ def edit_image_toml(src_text, c):
     t = insert_after_last_block(t, "[slab]", "[[slab.golden]]", (
         f'  [[slab.golden]]\n'
         f'  name = "{name}"\n'
-        f'  from = "pallet:system1/{name}"\n\n'
-        f'  [[slab.golden]]\n'
-        f'  name = "{name}-logs"\n'
-        f'  from = "pallet:system1/{name}-logs"\n'
+        f'  from = "pallet:system1/{name}"\n'
     ), "slab.golden")
 
     # 12 — the DATA slab. Separately spelled, same reason as the pallet split.
@@ -259,7 +256,7 @@ def edit_image_toml(src_text, c):
     # not match a slab golden makes stormblock exit in early boot, which means
     # no root device either: the node dies entirely for a missing log volume.
     anchor = " ip=dhcp rw\" }"
-    mounts = f",{name}:/p/{name},{name}-data:/d/{name},{name}-logs:/l/{name}"
+    mounts = f",{name}:/p/{name},{name}-data:/d/{name}"
     t = replace_once(t, anchor, mounts + anchor, "cmdline mounts")
     return t
 
@@ -314,7 +311,7 @@ def main():
                     default=os.environ.get("STORMCOS_SRC", _repo_root()),
                     help="checkout holding deploy/build-goldens.sh (default: this repo)")
     ap.add_argument("--optional", action="store_true",
-                    help="bundle it (golden, spec, -data, -logs) but write no start line: "
+                    help="bundle it (golden, spec, -data) but write no start line: "
                          "off by default, enabled per node with `start <name>`")
     ap.add_argument("--write", action="store_true",
                     help="apply the edits (default is to print the diff and change nothing)")
@@ -327,7 +324,7 @@ def main():
             extra = (f"\n         '{name}' would make the blanks loop derive "
                      f"{shell_var(name)}_BUILT,\n"
                      f"         which is not a shell variable — the guard never matches,\n"
-                     f"         the -data and -logs filesystems are never cut, and\n"
+                     f"         the -data filesystem is never cut, and\n"
                      f"         check-image-spec.py cannot see it because the spec is fine.")
         die(f"name must be lowercase letters and digits, starting with a letter.{extra}")
 

@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-10 — #647 (P2): (B) one node-logs volume
+
+- Holds cleared (#814's release passed, #826 seen on nodes). Done here: image.toml 19 -logs → node-logs:/l (members, slab, mounts), node-logs blank (2G, dirs from the units' /logs/<svc> volume lines), -logs blanks out of the loops, add-component.py + test, check-boot-starts (/l covers /logs/<svc>), stage check, docs. Doing: VM (stage stormpump + node-logs, cmdline-fits, slab-fits, check-image-spec, test-add-component, user-words). Then the master: component add node-logs (special, stormcos, node-logs@system1) + drop -logs from 19 components' goldens/placement/logs_size; stage node-logs; then stormpump stage with @@SHIPS_WITH node-logs; measure mounts on pvetest1 + an X9 against #647's table.
+
 ### 2026-11-10 — #881 (P?): minismbd presents the boot-helper goldens (stormipmi#41) — waiting on the owner
 
 - Found: boothelper rows (stormbootx iso, nic-drivers tree, stormbootx-rustnic, baremetalservices iso+img, stormbootx-arm64) are media/tree with no placement: on no node; names change per build, so no static [[process.golden]] in minismbd's service golden. Asked: (A) carry in every release / (B) stormipmi pulls from forge on demand + stormd golden PUT + minismbd entries (rec.) / (C) forge-only share. wait-owner. Nothing built.

@@ -202,6 +202,9 @@ members = [
   { name = "cni-bin", role = "data", kind = "raw", file = "build/goldens/cni-bin.img" },
   # Container logs at /var/log/pods, off the root (#231). Per boot, like -logs.
   { name = "pod-logs", role = "logs", kind = "raw", file = "build/goldens/pod-logs.img" },
+  # Every service's logs in one volume at /l, a directory each (#647, owner B):
+  # one mount where there were 21 per-service `-logs`. Per boot, like pod-logs.
+  { name = "node-logs", role = "logs", kind = "raw", file = "build/goldens/node-logs.img" },
   # The network agents' writable host directories, off the read-only root
   # (#470): the CNI config every network writes, and flowsdn's state. System
   # slab, like cni-bin: an install replaces them with the network it brings.
@@ -212,9 +215,7 @@ members = [
   # The other two are carried and started with the control plane, the same way
   # this image already treats fastetcd.
   { name = "stormdrive", role = "service", kind = "raw", file = "build/goldens/stormdrive.img" },
-  { name = "stormdrive-logs", role = "logs", kind = "raw", file = "build/goldens/stormdrive-logs.img" },
   { name = "stormstorage", role = "service", kind = "raw", file = "build/goldens/stormstorage.img" },
-  { name = "stormstorage-logs", role = "logs", kind = "raw", file = "build/goldens/stormstorage-logs.img" },
   # stormconsole is back as of v0.3.0 — stormconsole#3 is closed. It exited 1 a
   # few seconds after start and was restarted forever, because its stormd
   # supervises the inner process for minutes before giving up, so stormpump
@@ -223,7 +224,6 @@ members = [
   # It now declares `no_restart_exit_codes = [78]`, so a deliberate refusal to
   # run is not retried as though it were a crash.
   { name = "stormconsole", role = "service", kind = "raw", file = "build/goldens/stormconsole.img" },
-  { name = "stormconsole-logs", role = "logs", kind = "raw", file = "build/goldens/stormconsole-logs.img" },
   # The hypervisor. One static binary, so a machine domain — which runs in the
   # node's mount view rather than a chroot — can exec it straight out of the
   # pallet. qemu would need its whole shared-library closure on the node.
@@ -240,42 +240,31 @@ members = [
   # stick from stormcentral's signed release; a host task runs it.
   { name = "stormbootx-stick", role = "service", kind = "raw", file = "build/goldens/stormbootx-stick.img" },
   { name = "cadvisor", role = "service", kind = "raw", file = "build/goldens/cadvisor.img" },
-  { name = "cadvisor-logs", role = "logs", kind = "raw", file = "build/goldens/cadvisor-logs.img" },
   # stormlb — the router: the L7 Host-header demux over HTTPRoutes that
   # docs/routing.md names as the one missing piece of inbound. The wildcard
   # *.storm1.<zone> resolves to the node and this is what answers.
   { name = "stormlb", role = "service", kind = "raw", file = "build/goldens/stormlb.img" },
-  { name = "stormlb-logs", role = "logs", kind = "raw", file = "build/goldens/stormlb-logs.img" },
   # vmimages — the cloud-image catalogue and golden lifecycle: which public
   # cloud images exist, which the fleet has goldened, and which nodes carry
   # a local copy. Runs where the control plane runs.
   { name = "vmimages", role = "service", kind = "raw", file = "build/goldens/vmimages.img" },
-  { name = "vmimages-logs", role = "logs", kind = "raw", file = "build/goldens/vmimages-logs.img" },
   # stormvm — runs VirtualMachineInstances (qemu / cloud-hypervisor) for the kubelet.
   { name = "stormvm", role = "service", kind = "raw", file = "build/goldens/stormvm.img" },
-  { name = "stormvm-logs", role = "logs", kind = "raw", file = "build/goldens/stormvm-logs.img" },
   # stormimds — the instance metadata service VMs and pods read (cloud-init, identity).
   { name = "stormimds", role = "service", kind = "raw", file = "build/goldens/stormimds.img" },
-  { name = "stormimds-logs", role = "logs", kind = "raw", file = "build/goldens/stormimds-logs.img" },
   # stormipmi — bare-metal host management (metal3 BareMetalHost, Redfish,
   # IPMI, SOL). Optional: in the image, started only where a node says so.
   { name = "stormipmi", role = "service", kind = "raw", file = "build/goldens/stormipmi.img" },
-  { name = "stormipmi-logs", role = "logs", kind = "raw", file = "build/goldens/stormipmi-logs.img" },
   # stormrdp: RDP to every VM this node runs, firmware and boot included (#69).
   { name = "stormrdp", role = "service", kind = "raw", file = "build/goldens/stormrdp.img" },
-  { name = "stormrdp-logs", role = "logs", kind = "raw", file = "build/goldens/stormrdp-logs.img" },
   # stormcluster: the day-2 cluster operator, on every node (#47, #210).
   { name = "stormcluster", role = "service", kind = "raw", file = "build/goldens/stormcluster.img" },
-  { name = "stormcluster-logs", role = "logs", kind = "raw", file = "build/goldens/stormcluster-logs.img" },
   # stormupdate: the cluster updater on every node (#208, stormupdate#1).
   { name = "stormupdate", role = "service", kind = "raw", file = "build/goldens/stormupdate.img" },
-  { name = "stormupdate-logs", role = "logs", kind = "raw", file = "build/goldens/stormupdate-logs.img" },
   # stormoptions: the options operator on the control plane (#346, #128).
   { name = "stormoptions", role = "service", kind = "raw", file = "build/goldens/stormoptions.img" },
-  { name = "stormoptions-logs", role = "logs", kind = "raw", file = "build/goldens/stormoptions-logs.img" },
   # minismbd: read-only SMB for BMC virtual media, on every SNO (#364, #269).
   { name = "minismbd", role = "service", kind = "raw", file = "build/goldens/minismbd.img" },
-  { name = "minismbd-logs", role = "logs", kind = "raw", file = "build/goldens/minismbd-logs.img" },
   # stormpanel: the graphical node status panel on tty8 (#229, stormpanel#1).
   # A binaries golden (bin/stormpanel, static musl), run on the host as a
   # task from /pallets/stormpanel; no data or logs of its own.
@@ -354,14 +343,9 @@ members = [
   # The logs stay here and `fastetcd-data` does not: a log is about one boot of
   # one image and is meant to be replaced with it, while the datastore is the
   # cluster. `fastetcd-data`'s blank is in `data1` (#12).
-  { name = "fastetcd-logs", role = "logs", kind = "raw", file = "build/goldens/fastetcd-logs.img" },
-  { name = "rustkube-apiserver-logs", role = "logs", kind = "raw", file = "build/goldens/rustkube-apiserver-logs.img" },
-  { name = "rustkube-controller-manager-logs", role = "logs", kind = "raw", file = "build/goldens/rustkube-controller-manager-logs.img" },
-  { name = "rustkube-scheduler-logs", role = "logs", kind = "raw", file = "build/goldens/rustkube-scheduler-logs.img" },
   # The node agent — the kubelet and kube-proxy. The one component that talks
   # to this node's engine rather than only to the apiserver.
   { name = "rustkube-node", role = "node", kind = "raw", file = "build/goldens/rustkube-node.img" },
-  { name = "rustkube-node-logs", role = "logs", kind = "raw", file = "build/goldens/rustkube-node-logs.img" },
 ]
 
 [[pallet]]
@@ -382,9 +366,9 @@ members = [
 # ServiceAccount signing key's neighbour, takes the whole cluster's tokens
 # with it.
 #
-# The rule for reading this list: a `-data` or state blank is here; a `-logs`
-# volume is not, because a log is about one boot of one image and is meant to
-# be replaced with it. `cni-bin` is not either — it ships filled with the
+# The rule for reading this list: a `-data` or state blank is here; the logs
+# volume (`node-logs`, #647) is not, because a log is about one boot of one
+# image and is meant to be replaced with it. `cni-bin` is not either — it ships filled with the
 # release's pinned plugins (#495), so it is derived from the image.
 #
 # **Its own pallet, not part of system1, and that is the point.** A pallet is a
@@ -515,7 +499,7 @@ tier = "hot"
   name = "fastetcd-backup"
   from = "pallet:data1/fastetcd-backup"
 
-  # What each service keeps. `-logs` deliberately stays in the system slab.
+  # What each service keeps. Its logs stay in the system slab (`node-logs`, #647).
   [[data_slab.golden]]
   name = "stormblock-data"
   from = "pallet:data1/stormblock-data"
@@ -657,6 +641,10 @@ tier = "hot"
   from = "pallet:system1/pod-logs"
 
   [[slab.golden]]
+  name = "node-logs"
+  from = "pallet:system1/node-logs"
+
+  [[slab.golden]]
   name = "cni-netd"
   from = "pallet:system1/cni-netd"
 
@@ -711,9 +699,6 @@ tier = "hot"
   name = "stormdrive"
   from = "pallet:system1/stormdrive"
 
-  [[slab.golden]]
-  name = "stormdrive-logs"
-  from = "pallet:system1/stormdrive-logs"
 
   [[slab.golden]]
   name = "cadvisor"
@@ -735,33 +720,21 @@ tier = "hot"
   name = "stormbootx-stick"
   from = "pallet:system1/stormbootx-stick"
 
-  [[slab.golden]]
-  name = "cadvisor-logs"
-  from = "pallet:system1/cadvisor-logs"
 
   [[slab.golden]]
   name = "stormconsole"
   from = "pallet:system1/stormconsole"
 
-  [[slab.golden]]
-  name = "stormconsole-logs"
-  from = "pallet:system1/stormconsole-logs"
 
   [[slab.golden]]
   name = "stormstorage"
   from = "pallet:system1/stormstorage"
 
-  [[slab.golden]]
-  name = "stormstorage-logs"
-  from = "pallet:system1/stormstorage-logs"
 
   [[slab.golden]]
   name = "stormlb"
   from = "pallet:system1/stormlb"
 
-  [[slab.golden]]
-  name = "stormlb-logs"
-  from = "pallet:system1/stormlb-logs"
 
   # The control plane. Cloned on every node, started on the ones that are
   # promoted. The datastore's own volume is in the data slab, not here.
@@ -781,101 +754,59 @@ tier = "hot"
   name = "rustkube-scheduler"
   from = "pallet:kube1/rustkube-scheduler"
 
-  [[slab.golden]]
-  name = "fastetcd-logs"
-  from = "pallet:kube1/fastetcd-logs"
 
-  [[slab.golden]]
-  name = "rustkube-apiserver-logs"
-  from = "pallet:kube1/rustkube-apiserver-logs"
 
-  [[slab.golden]]
-  name = "rustkube-controller-manager-logs"
-  from = "pallet:kube1/rustkube-controller-manager-logs"
 
-  [[slab.golden]]
-  name = "rustkube-scheduler-logs"
-  from = "pallet:kube1/rustkube-scheduler-logs"
 
   [[slab.golden]]
   name = "rustkube-node"
   from = "pallet:kube1/rustkube-node"
 
-  [[slab.golden]]
-  name = "rustkube-node-logs"
-  from = "pallet:kube1/rustkube-node-logs"
 
   [[slab.golden]]
   name = "vmimages"
   from = "pallet:system1/vmimages"
 
-  [[slab.golden]]
-  name = "vmimages-logs"
-  from = "pallet:system1/vmimages-logs"
 
   [[slab.golden]]
   name = "stormvm"
   from = "pallet:system1/stormvm"
 
-  [[slab.golden]]
-  name = "stormvm-logs"
-  from = "pallet:system1/stormvm-logs"
 
   [[slab.golden]]
   name = "stormimds"
   from = "pallet:system1/stormimds"
 
-  [[slab.golden]]
-  name = "stormimds-logs"
-  from = "pallet:system1/stormimds-logs"
 
   [[slab.golden]]
   name = "stormipmi"
   from = "pallet:system1/stormipmi"
 
-  [[slab.golden]]
-  name = "stormipmi-logs"
-  from = "pallet:system1/stormipmi-logs"
 
   [[slab.golden]]
   name = "stormrdp"
   from = "pallet:system1/stormrdp"
 
-  [[slab.golden]]
-  name = "stormrdp-logs"
-  from = "pallet:system1/stormrdp-logs"
 
   [[slab.golden]]
   name = "stormcluster"
   from = "pallet:system1/stormcluster"
 
-  [[slab.golden]]
-  name = "stormcluster-logs"
-  from = "pallet:system1/stormcluster-logs"
 
   [[slab.golden]]
   name = "stormupdate"
   from = "pallet:system1/stormupdate"
 
-  [[slab.golden]]
-  name = "stormupdate-logs"
-  from = "pallet:system1/stormupdate-logs"
 
   [[slab.golden]]
   name = "stormoptions"
   from = "pallet:system1/stormoptions"
 
-  [[slab.golden]]
-  name = "stormoptions-logs"
-  from = "pallet:system1/stormoptions-logs"
 
   [[slab.golden]]
   name = "minismbd"
   from = "pallet:system1/minismbd"
 
-  [[slab.golden]]
-  name = "minismbd-logs"
-  from = "pallet:system1/minismbd-logs"
 
   [[slab.golden]]
   name = "stormpanel"
@@ -971,58 +902,40 @@ list = [
   "rustkube-scheduler:/p/rustkube-scheduler",
   "fastetcd-data:/d/fastetcd",
   "fastetcd-backup:/d/fe-backup",
-  "fastetcd-logs:/l/fastetcd",
-  "rustkube-apiserver-logs:/l/rustkube-apiserver",
-  "rustkube-controller-manager-logs:/l/rustkube-controller-manager",
-  "rustkube-scheduler-logs:/l/rustkube-scheduler",
+  "node-logs:/l",
   "rustkube-node:/p/rustkube-node",
-  "rustkube-node-logs:/l/rustkube-node",
   "stormdrive:/p/stormdrive",
   "stormdrive-data:/d/stormdrive",
-  "stormdrive-logs:/l/stormdrive",
   "cadvisor:/p/cadvisor",
   "cadvisor-data:/d/cadvisor",
-  "cadvisor-logs:/l/cadvisor",
   "stormconsole:/p/stormconsole",
   "stormconsole-data:/d/stormconsole",
-  "stormconsole-logs:/l/stormconsole",
   "stormstorage:/p/stormstorage",
   "stormstorage-data:/d/stormstorage",
-  "stormstorage-logs:/l/stormstorage",
   "stormlb:/p/stormlb",
   "stormlb-data:/d/stormlb",
-  "stormlb-logs:/l/stormlb",
   "cloud-hypervisor:/p/cloud-hypervisor",
   "qemu:/p/qemu",
   "passt:/p/passt",
   "stormbootx-stick:/p/stormbootx-stick",
   "vmimages:/p/vmimages",
   "vmimages-data:/d/vmimages",
-  "vmimages-logs:/l/vmimages",
   "stormvm:/p/stormvm",
   "stormvm-data:/d/stormvm",
-  "stormvm-logs:/l/stormvm",
   "stormimds:/p/stormimds",
   "stormimds-data:/d/stormimds",
-  "stormimds-logs:/l/stormimds",
   "stormipmi:/p/stormipmi",
   "stormipmi-data:/d/stormipmi",
-  "stormipmi-logs:/l/stormipmi",
   "stormrdp:/p/stormrdp",
   "stormrdp-data:/d/stormrdp",
-  "stormrdp-logs:/l/stormrdp",
   "stormcluster:/p/stormcluster",
   "stormcluster-data:/d/stormcluster",
-  "stormcluster-logs:/l/stormcluster",
   "stormupdate:/p/stormupdate",
   "stormupdate-data:/d/stormupdate",
-  "stormupdate-logs:/l/stormupdate",
   "stormoptions:/p/stormoptions",
   "stormoptions-data:/d/stormoptions",
-  "stormoptions-logs:/l/stormoptions",
   "minismbd:/p/minismbd",
   "minismbd-data:/d/minismbd",
-  "minismbd-logs:/l/minismbd",
   "stormpanel:/p/stormpanel",
   "snapshot-controller:/p/snapshot-controller",
   "stormraid:/p/stormraid",

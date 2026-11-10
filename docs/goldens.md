@@ -57,7 +57,7 @@ immutable and nodes clone it copy-on-write. There are three kinds:
 |---|---|---|
 | service | `stormlb` | one static binary and its data |
 | `-data` | `stormlb-data` | state that must survive an install |
-| `-logs` | `stormlb-logs` | logs |
+| `node-logs` | `node-logs` | every service's logs, a directory each (#647) |
 
 The split matters: **`-data` goes in the data slab, never the system one.**
 The system pallet is replaced wholesale by the next install, so state placed
@@ -154,7 +154,7 @@ the question asked when something is wrong.
 | `cni-bin` (`/opt/cni/bin`) | 256M | system |
 | `cni-netd` (`/etc/cni/net.d`, #470) | 16M | system |
 | `flowsdn-state` (`/var/lib/flowsdn`, flowsdn edition, #470) | 64M | system |
-| `<service>-logs`, and the control plane's `-logs` | 64M | system |
+| `node-logs`, a directory per service (#647) | 2G | system |
 
 ### 3. Manifest, ledger, audit
 
@@ -529,7 +529,7 @@ python3 deploy/check-image-spec.py # image.toml is self-consistent
 ## Adding a component
 
 Use `scripts/add-component.py` — there are fourteen edit sites across
-two files and the `-data`/`-logs` placement traps above are easy to get wrong.
+two files and the `-data` placement traps above are easy to get wrong.
 `scripts/test-add-component.py` checks the generator still matches the shape
 the tree already uses.
 

@@ -228,7 +228,7 @@ size in slots, not what it occupies, so the size must hold them all;
 | `stormblock-state` | 64 MiB | not mounted (the engine reads it itself) | data |
 | `pod-logs` | 2 GiB | `/var/log/pods` | system |
 | `cni-bin` | 256 MiB | `/opt/cni/bin` | system |
-| each service's `-logs` | 64 MiB | `/l/<service>` | system |
+| `node-logs` | 2 GiB | `/l` (a directory per service, `/l/<service>`, #647) | system |
 
 All are thin: the size costs nothing until written. On an installed node the
 data slab grows to the rest of the disk, so 16 GiB is only the image's share.

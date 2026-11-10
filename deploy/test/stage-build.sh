@@ -328,6 +328,21 @@ case " $ONLY " in *" stormpump "*)
     done
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx "snapshot-controller:/p/snapshot-controller" \
         || fail "stormpump: /etc/stormblock/mounts lacks snapshot-controller:/p/snapshot-controller (#357)"
+    # One node-logs volume at /l, no per-service -logs (#647, owner B).
+    golden_cat stormpump ./etc/stormblock/mounts | grep -qx "node-logs:/l" \
+        || fail "stormpump: /etc/stormblock/mounts lacks node-logs:/l (#647)"
+    ! golden_cat stormpump ./etc/stormblock/mounts | grep -qE -- "-logs:/l/" \
+        || fail "stormpump: a per-service -logs mount is still listed (#647)"
+    # Every unit's /logs/<svc> is a directory the node-logs golden carries
+    # (a missing bind source stops the container).
+    _ld=$(cat "$OUT"/stormpump/etc/stormpump/boot.d/* | grep -oE '^volume +[a-z0-9]+ +/logs/[a-z0-9-]+$' | awk '{print $3}' | sed 's|^/logs/||' | sort -u)
+    [ -n "$_ld" ] || fail "stormpump: no unit binds a /logs/<svc> directory (#647)"
+    if [ -d "$OUT/node-logs" ]; then
+        for _d in $_ld; do [ -d "$OUT/node-logs/$_d" ] || fail "node-logs has no $_d/, which a unit binds (#647)"; done
+        echo "   node-logs: $(echo $_ld | wc -w) service directories, each one a unit binds; mounted once at /l"
+    else
+        echo "   node-logs: mounted at /l; units bind $(echo $_ld | wc -w) directories of it (stage node-logs to check them)"
+    fi
     echo "   12 optional images carried, not mounted, no boot.d spec or start (#826, #820)"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
