@@ -11,4 +11,8 @@
 #
 # name  tag  commit  asset-url  sha256  release-notes
 cloud-hypervisor  v53.0  9ed824d6d08df3e96f7d5f50795d9449ac99f431  https://github.com/cloud-hypervisor/cloud-hypervisor/releases/download/v53.0/cloud-hypervisor-static  448af3d4e59b22c2987f7df94c213ad40fb53a10d437e42b5ee6c4fce7c29ecc  https://github.com/cloud-hypervisor/cloud-hypervisor/releases/tag/v53.0
+# cloud-hypervisor's UEFI firmware (#930): edk2's CloudHv build, the release
+# cloud-hypervisor v53.0's own tests use (scripts/test-util.sh OVMF_FW_TAG).
+# stormvm boots a UEFI guest with --kernel /pallets/cloud-hypervisor/CLOUDHV.fd.
+cloud-hypervisor-firmware  ch-1e1b96f126  1e1b96f1264a9c9532cbeb053c8c05885a7d2c78  https://github.com/cloud-hypervisor/edk2/releases/download/ch-1e1b96f126/CLOUDHV.fd  9fb511fc0dd423d90a79615a90a8ace9b9e078b4a115ea2c459e0ac2f4e60218  https://github.com/cloud-hypervisor/edk2/releases/tag/ch-1e1b96f126
 cni-plugins  v1.9.1  adc3e6b5b581638afbd194cf2e9319ecbb0151a1  https://github.com/containernetworking/plugins/releases/download/v1.9.1/cni-plugins-linux-amd64-v1.9.1.tgz  b98f74a0f8522f0a83867178729c1aa70f2158f90c45a2ca8fa791db1c76b303  https://github.com/containernetworking/plugins/releases/tag/v1.9.1

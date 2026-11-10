@@ -5999,16 +5999,21 @@ if wanted cloud-hypervisor; then
 echo "== cloud-hypervisor — the VMM, upstream's release as pinned =="
 CHV_OUT=$(mktemp -d)
 if "$(dirname "$0")/members/cloud-hypervisor.sh" "$CHV_OUT" "$ASSET_CACHE"; then
-CHV_PROV=$(cat "$CHV_OUT/.provenance")
-GOLDEN_KEY="chv $(sha256sum "$CHV_OUT/cloud-hypervisor" | cut -d' ' -f1)@$(recipe_at $LINENO)"
+CHV_PROV=$(sed -n 1p "$CHV_OUT/.provenance")   # the binary's line; the firmware's is line 2 (#930)
+GOLDEN_KEY="chv $(sha256sum "$CHV_OUT/cloud-hypervisor" | cut -d' ' -f1) fw $(sha256sum "$CHV_OUT/CLOUDHV.fd" | cut -d' ' -f1)@$(recipe_at $LINENO)"
 if ! golden_unchanged cloud-hypervisor "$GOLDEN_KEY"; then
     CHV_MNT=$(mkfs_golden cloud-hypervisor 32M ro)
     cp "$CHV_OUT/cloud-hypervisor" "$CHV_MNT/cloud-hypervisor"
     chmod 755 "$CHV_MNT/cloud-hypervisor"
+    # Its UEFI firmware (#930): stormvm boots a UEFI guest with
+    # --kernel /pallets/cloud-hypervisor/CLOUDHV.fd; without it every disk or
+    # cloud-image guest exits "Cannot open kernel file".
+    install -m 644 "$CHV_OUT/CLOUDHV.fd" "$CHV_MNT/CLOUDHV.fd"
     # Where it came from, inside the golden too (as qemu's share/qemu-rpms.tsv): tag,
     # commit, asset and sha256 travel with the bytes (#447).
     cp "$CHV_OUT/.provenance" "$CHV_MNT/PROVENANCE"
     record_asset binary cloud-hypervisor "$CHV_MNT/cloud-hypervisor" "$CHV_PROV"
+    record_asset firmware CLOUDHV.fd "$CHV_MNT/CLOUDHV.fd" "$(sed -n 2p "$CHV_OUT/.provenance")"
     seal "$CHV_MNT"
     golden_source cloud-hypervisor "$CHV_PROV"
     read -r _ _chvtag _chvcommit _chvurl _chvsha _ <<< "$(awk '!/^#/ && $1 == "cloud-hypervisor"' "$(dirname "$0")/upstream-pins.txt")"

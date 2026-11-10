@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-10 — #930 (P3): CLOUDHV.fd in the cloud-hypervisor golden (stormvm#1)
+
+- Pinned edk2 ch-1e1b96f126 (commit 1e1b96f1264a, CLOUDHV.fd sha256 9fb511fc…, from GitHub's asset digest) = cloud-hypervisor v53.0's scripts/test-util.sh OVMF_FW_TAG. Member script fetches both, PROVENANCE 2 lines, golden key covers the fd, stage check (sha + provenance). Doing: VM ONLY=cloud-hypervisor; stage; `shipped` (proof: stormvm's display-vm-running = stormvm#1).
+
 ### 2026-11-10 — #922: carry irondirectory + dirop (irondirectory-operator#1)
 
 - image.toml members + slab + carried (as nextnfs/nfsop), stage loop, OPTIONS.md. Registry: irondirectory has no placement (master: irondirectory@system1); dirop placed, first golden requested (ecf417b5aab3). VM PASS; stormpump stage 2bdf8d616167; wait-owner --action (irondirectory placement). On return: `shipped` (proof: Option irondirectory not Unavailable). Done-when's live run = irondirectory-operator#1 short.

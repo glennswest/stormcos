@@ -959,6 +959,13 @@ case " $ONLY " in *" cloud-hypervisor "*)
     [ -x "$b" ] || fail "cloud-hypervisor: no binary in the golden"
     [ "$(sha256sum "$b" | cut -d' ' -f1)" = "$_sha" ] || fail "cloud-hypervisor: binary is not the pinned asset $_sha"
     grep -q "cloud-hypervisor@$_commit ($_tag" "$OUT/cloud-hypervisor/PROVENANCE" 2>/dev/null || fail "cloud-hypervisor: no PROVENANCE in the golden (#447)"
+    # Its UEFI firmware (#930), as pinned, where stormvm's --kernel names it.
+    read -r _ftag _fcommit _ _fsha _ <<< "$(awk '!/^#/ && $1 == "cloud-hypervisor-firmware" { print $2, $3, $4, $5, $6 }' deploy/upstream-pins.txt)"
+    _fw="$OUT/cloud-hypervisor/CLOUDHV.fd"
+    [ -f "$_fw" ] || fail "cloud-hypervisor: no CLOUDHV.fd in the golden; UEFI guests cannot boot (#930)"
+    [ "$(sha256sum "$_fw" | cut -d' ' -f1)" = "$_fsha" ] || fail "cloud-hypervisor: CLOUDHV.fd is not the pinned $_fsha (#930)"
+    grep -q "cloud-hypervisor-firmware@$_fcommit ($_ftag" "$OUT/cloud-hypervisor/PROVENANCE" || fail "cloud-hypervisor: CLOUDHV.fd has no provenance line (#930)"
+    echo "   cloud-hypervisor: CLOUDHV.fd $_ftag, the pinned sha256, beside the binary (#930)"
     file "$b" | grep -q 'statically linked\|static-pie linked' || fail "cloud-hypervisor: not static: $(file "$b")"
     v=$("$b" --version 2>&1 | head -1)
     grep -q "${_tag#v}" <<< "$v" || fail "cloud-hypervisor: --version says '$v', pinned $_tag"
