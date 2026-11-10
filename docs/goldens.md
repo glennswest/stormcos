@@ -366,7 +366,7 @@ step that failed:
 | `STAGE_IN` | stage mode: golden inputs the platform mounted (stormd, fedora-base, CLI goldens) |
 | `STORMD_STATIC` | a stormd binary to use instead of compiling one (stage mode: from `STAGE_IN`) |
 | `KERNEL` | `keep` (default: the tree a previous run fetched), `running` (the build host's own), a Fedora releasever, or an exact n-v-r (`7.2.9-200.fc44`, fetched from that release's repos) |
-| `FEDORA_RELEASE` | fedora-base's Fedora release (default 43) |
+| `FEDORA_RELEASE` | fedora-base's and fips-base's Fedora release (default 44: the kernel's and the build VMs', #685); installed from Fedora's own `fedora` + `updates` for it, never the build host's repo files |
 | `ABSENT` | under `ONLY`: services the release does not carry (empty by default) |
 | `USE_UPSTREAM_COREDNS=1` | skip stormcoredns; builds nothing in its place, so the release has no cluster DNS |
 | `STAGE_ASSET_CACHE` | stage mode: where downloaded assets are cached (default `~/.cache/stormcos-assets`) |
@@ -407,7 +407,7 @@ SSH_PUBKEY_FILE=<keys> KERNEL=keep EDITION=cilium PROFILE=sno \
   `bin/stormd`, mounted read-only by the platform) stormd is never compiled here.
 - **fedora is fedora-base plus four files.** `fedora-base` is Fedora's own
   packages, installed by `dnf5 --installroot` straight into the golden
-  (release `FEDORA_RELEASE`, default 43; the list in `FEDORA_PACKAGES`), built
+  (release `FEDORA_RELEASE`, default 44; the list in `FEDORA_PACKAGES`), built
   once and reused. `fedora` is a copy-on-write **clone** of it (`@@NEED` kind
   `clone`), with the platform's CLIs (stormblock, sbregistry, stormdrive, sc)
   copied into `/usr/local/bin` from their own goldens, which the platform

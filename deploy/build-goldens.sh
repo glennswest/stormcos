@@ -3915,7 +3915,40 @@ fi   # wanted registry
 #
 # The platform's CLIs are not in here: the `fedora` golden below is this one
 # plus their goldens, so a new `sc` or stormblock never rebuilds the userland.
-FEDORA_RELEASE="${FEDORA_RELEASE:-43}"
+# The Fedora release of the node's userland (fedora-base, fips-base): the
+# release the kernel set, qemu and passt are from, and the build VMs run (#685:
+# irondirectory's daemons are built on the box and link fips-base's glibc and
+# OpenSSL, so the two must be one release). FEDORA_RELEASE=<n> stages another.
+FEDORA_RELEASE="${FEDORA_RELEASE:-44}"
+# Fedora's own repositories for that release, not the build host's (#685): a
+# stage on a box whose repo files point elsewhere installed fc45 packages under
+# --releasever 43 and ran the image out of inodes. Only fedora + updates, each
+# verified with the release's own key from the host's fedora-gpg-keys.
+fedora_reposdir() { # <dir>
+    mkdir -p "$1"
+    cat > "$1/stormcos-fedora.repo" << REPO
+[fedora]
+name=Fedora \$releasever
+metalink=https://mirrors.fedoraproject.org/metalink?repo=fedora-\$releasever&arch=\$basearch
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-\$releasever-\$basearch
+[updates]
+name=Fedora \$releasever updates
+metalink=https://mirrors.fedoraproject.org/metalink?repo=updates-released-f\$releasever&arch=\$basearch
+enabled=1
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-\$releasever-\$basearch
+REPO
+    [ -s "/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$FEDORA_RELEASE-$(uname -m)" ] || {
+        echo "   no Fedora $FEDORA_RELEASE key on this box (/etc/pki/rpm-gpg, fedora-gpg-keys)" >&2; return 1; }
+}
+# Every package in <root> is from release $FEDORA_RELEASE: none from another fcNN.
+fedora_release_only() { # <root> <what>
+    local other
+    other=$(rpm --root "$1" -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}\n' 2>/dev/null | grep -E '\.fc[0-9]+' | grep -v "\.fc$FEDORA_RELEASE\b" | head -5)
+    [ -z "$other" ] || { echo "   $2: packages from another Fedora release than $FEDORA_RELEASE: $other" >&2; return 1; }
+}
 # kmod, pciutils and ethtool because this is the container you get into when
 # hardware has not come up, and without them the questions you need to ask
 # cannot be asked: `lsmod` to see whether a driver loaded, `lspci` to see
@@ -3959,12 +3992,14 @@ if ! golden_unchanged fedora-base "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden fedora-base 384M ro)
 # The host's dnf, its own state kept off the host: cache and persistdir on the
 # build's drive, and no countme (the host's /var/lib/dnf is not ours to write).
-# --use-host-config for the repository definitions: the root being installed
-# has none until fedora-release is in it.
+# --use-host-config so dnf reads repo files from this box, not the empty root;
+# reposdir points it at fedora_reposdir's, not the box's own (#685).
 FEDORA_DNF="${TMPDIR:-/tmp}/fedora-dnf"
 mkdir -p "$FEDORA_DNF/cache" "$FEDORA_DNF/persist"
+fedora_reposdir "$FEDORA_DNF/repos" || exit 1
 # shellcheck disable=SC2086
 dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config \
+     --setopt=reposdir="$FEDORA_DNF/repos" \
      --setopt=install_weak_deps=False --setopt=countme=0 \
      --setopt=cachedir="$FEDORA_DNF/cache" --setopt=persistdir="$FEDORA_DNF/persist" \
      install $FEDORA_PACKAGES > "$FEDORA_DNF/dnf.log" 2>&1 || {
@@ -3974,6 +4009,7 @@ dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config
 # logs, and the rpm database's lock and temp files.
 rm -rf "$MNT/var/cache/dnf" "$MNT/var/cache/libdnf5" "$MNT/var/log/dnf5.log"* "$MNT/var/lib/dnf" 2>/dev/null
 rm -rf "$FEDORA_DNF"
+fedora_release_only "$MNT" fedora-base || exit 1
 ssh-keygen -A -f "$MNT" >/dev/null 2>&1 || true
 mkdir -p "$MNT/usr/local/bin" "$MNT/usr/local/sbin"
 echo "  packages:    $(printf '%s' "$FEDORA_PACKAGES" | wc -w) asked, $(ls "$MNT/usr/lib/sysimage/rpm" >/dev/null 2>&1 && rpm --root "$MNT" -qa 2>/dev/null | wc -l) installed"
@@ -7715,14 +7751,17 @@ if ! golden_unchanged fips-base "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden fips-base 160M ro)
 FIPS_DNF="${TMPDIR:-/tmp}/fips-dnf"
 mkdir -p "$FIPS_DNF/cache" "$FIPS_DNF/persist"
+fedora_reposdir "$FIPS_DNF/repos" || exit 1
 # shellcheck disable=SC2086
 dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config \
+     --setopt=reposdir="$FIPS_DNF/repos" \
      --setopt=install_weak_deps=False --setopt=tsflags=nodocs --setopt=countme=0 \
      --setopt=cachedir="$FIPS_DNF/cache" --setopt=persistdir="$FIPS_DNF/persist" \
      install $FIPS_PACKAGES > "$FIPS_DNF/dnf.log" 2>&1 || {
     tail -20 "$FIPS_DNF/dnf.log" >&2
     echo "   fips-base: dnf could not install $FIPS_PACKAGES" >&2; exit 1; }
 rm -rf "$MNT/var/cache/dnf" "$MNT/var/cache/libdnf5" "$MNT/var/log/dnf5.log"* "$MNT/var/lib/dnf" "$FIPS_DNF" 2>/dev/null
+fedora_release_only "$MNT" fips-base || exit 1
 [ -f "$MNT/usr/lib64/ossl-modules/fips.so" ] || {
     echo "   fips-base: Fedora $FEDORA_RELEASE's openssl-libs has no ossl-modules/fips.so" >&2; exit 1; }
 echo "   fips-base: $(rpm --root "$MNT" -q openssl-libs glibc 2>/dev/null | tr '\n' ' ')"

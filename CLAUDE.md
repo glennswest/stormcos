@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-10 — #685 (P0?): stage build failures: fedora-base fc45 + inodes; irondirectory F44 box vs fips-base 43
+
+- fedora-base: the platform stage installed fc45 under --releasever 43 (--use-host-config took the box's repo files) and ran out of inodes; build VMs today resolve 43 fine (diagnostic run). Fix: own repos (fedora + updates metalinks, release key), fedora_release_only guard. irondirectory: box is F44, fips-base 43 → FEDORA_RELEASE 44 (kernel/qemu/passt already fc44). Doing: VM ONLY="fedora-base fips-base irondirectory fedora"; then stages.
+
 ### 2026-11-10 — #907 (P0): kernel → 7.3.3-200.fc44: passt, qemu
 
 - Same fc44; neither recipe reads KERNEL (build VM's signed Fedora packages; qemu = QEMU_MODULES); the wave restages them (as #767). New minor 7.3, so also KERNEL=7.3.3-200.fc44 ONLY=modules (kernel-requirements). **Closed 11-10:** VM PASS (KERNEL=7.3.3-200.fc44 ONLY="qemu passt modules gpu misc": qemu 10.2.2-1.fc44 85 signed, passt own loader, 33/33 kernel options, 3311/14/1464 modules). #908 = my ONLY, closed itself.
