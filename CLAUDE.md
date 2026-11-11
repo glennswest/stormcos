@@ -106,6 +106,11 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-10 — #227 (P3): sectionsystems' node unit on every node
+
+- 9103 clash gone: stormlb#30 moved its API to 127.0.0.1:9109 (e8dee08, golden-stormlb-2d03e5032e58; metrics auto:9111). stormcluster still dials 9103 by default = stormcluster#110 (open): stormlb's own pairing, not this unit's. New: stormfn's code listens 0.0.0.0:9109 (stormfn README; not a service yet) = next clash, to file on stormlb.
+- Registry sectionsystems: kind service, port 9103, config set, **goldens [] placement []** → a required member would not compose (#647's lesson). So: branch wip/227-sectionsystems (members sectionsystems/-data/-logs, unit as sketched + /etc/stormcert ro for engine.ca_file (sectionsystems#12), `start sectionsystems` on every profile, preflight/ABSENT/blanks loops, stand-in service_golden, harness source, stage check, @@SHIPS_WITH stormpump stormlb@>=golden-stormlb-2d03e5032e58); VM stage ONLY=stormpump + slab/cmdline fits. Then wait-owner --action: registry goldens/placement/wait_for_files + build; on return merge, stage stormpump, `shipped`.
+
 ### 2026-11-10 — #933 (P?): stormoptions' role lacks the stormblock-csi entry's kinds (stormcos-options#16)
 
 - Read stormcos-options d6ad96b src/manifest.rs KINDS (+ DaemonSet, CSIDriver, StorageClass, MutatingWebhookConfiguration, VolumeSnapshotClass) and reconcile.rs (get_opt + server-side apply; only delete = its own namespace). Doing: get/create/patch on those 5 in 98-stormoptions.yaml; stormoptions-rbac.sh's kind list = KINDS (17), and the csi objects made as stormoptions (snapshot CRDs applied first); VM + ONLY=rustkube-apiserver; apiserver stage (same as #935's: request one after). Live = no 'not allowed to get daemonsets' in stormoptions' log; stormcos-options#16 medium.
