@@ -407,7 +407,7 @@ Work that does not exist anywhere yet:
 - The steps above on a real node: stormcluster plans and journals them, but
   the node lifecycle API it calls (#38) and the joined node's endpoint
   (`endpoint.mode`, #47) do not exist yet. stormlb's VIP API does
-  (stormlb#16, loopback `127.0.0.1:9103` in its config); the cluster API VIP
+  (stormlb#16, loopback `127.0.0.1:9109` since stormlb#30); the cluster API VIP
   on the masters is #362.
 - The bootstrap-only check that makes refusing a lossy join possible.
 - A registry operator and its CRs.

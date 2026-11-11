@@ -180,8 +180,8 @@ Each build is kept in `build/ledger/<timestamp>-<commit>.tsv`, and
 
 The manifest also ships *inside the release* as a sealed volume
 (`/etc/stormcos/release/manifest.json`), so a node **can** verify itself
-against it. Nothing on a node does yet: that verifier is #49 (sectionsystems,
-waiting on where it lives), with `sc verify` as its front (#45).
+against it. That verifier is sectionsystems (#49), on every node once the
+registry places its image (#227), with `sc verify` as its front (#45).
 
 ### 4. Compose
 
