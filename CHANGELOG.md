@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-12
+- **docs:** #881 owner chose fetch-on-demand for boot helpers; stormd#73 and stormipmi#103 filed, #881 held after them (work plan).
+
 ### 2026-11-11
 - **docs:** #666 closed: the aarch64 kernel set (golden-*-09971dc84255) and its initramfs are sealed by stormcentral (stormcentral#1153) from this recipe's GOLDEN_ARCH=aarch64 path.
 
