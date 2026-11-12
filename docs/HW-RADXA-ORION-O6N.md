@@ -101,7 +101,7 @@ the umbrella. Each piece is its own issue, in the order a boot needs them:
 
 | Piece | Issue | What |
 |---|---|---|
-| Kernel goldens | stormcos#666 (recipe done), stormcentral#1153 (staging them), stormblock#514 (initramfs) | Fedora's signed aarch64 kernel: kernel-rpms, modules, gpu, misc via `GOLDEN_ARCH=aarch64`; `r8169` + linux-firmware `rtl_nic`, ACPI boot; the initramfs from an aarch64 stormblock |
+| Kernel goldens | done: stormcos#666, stormcentral#1153, stormblock#514 (golden-*-09971dc84255 at 7.2.15-200.fc44, initramfs blob-f5d91ab282a5d3a8) | Fedora's signed aarch64 kernel: kernel-rpms, modules, gpu, misc via `GOLDEN_ARCH=aarch64`; `r8169` + linux-firmware `rtl_nic`, ACPI boot; the initramfs from an aarch64 stormblock |
 | Arch dimension | stormcentral#1118 | aarch64 goldens of every component (`aarch64-unknown-linux-musl`, cross-built on buildbox2 first), an arm64 build path, an arm64 release flavour from `release wave` |
 | Boot path | stormbootx#172 | stormbootx-arm64 from a USB stick or UEFI HTTP boot (no TFTP), our Realtek driver in the arm64 media |
 | UEFI NIC driver | stormnic-realtek#2 | build for `aarch64-unknown-uefi`; confirm the NIC chip |

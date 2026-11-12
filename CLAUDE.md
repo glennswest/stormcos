@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-11 — #666 (P1): aarch64 kernel goldens — closed
+
+- stormcentral#1153 closed 11-12 (f0cab225, 74fbb9ff): `component stage modules --arch aarch64` ran this recipe with GOLDEN_ARCH=aarch64 and sealed golden-{kernel-rpms,modules,gpu,misc}-09971dc84255 (7.2.15-200.fc44, beside the x86_64 set; seen in `component images`); `component initramfs --arch aarch64` sealed blob-f5d91ab282a5d3a8 + vmlinuz blob-c7eb3b40209f1b63 from that modules golden (stormblock#514's script, every ELF aarch64). Registry lists no `arches` for kernel-rpms yet (master's, for the kernel-bump restage): noted to the master. Board = stormbootx#172, umbrella #665. **Closed 11-11.**
+
 ### 2026-11-10 — #227 (P3): sectionsystems' node unit on every node
 
 - 9103 clash gone: stormlb#30 moved its API to 127.0.0.1:9109 (e8dee08, golden-stormlb-2d03e5032e58; metrics auto:9111). stormcluster still dials 9103 by default = stormcluster#110 (open): stormlb's own pairing, not this unit's. New: stormfn's code listens 0.0.0.0:9109 (stormfn README; not a service yet) = next clash, to file on stormlb.

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-11
+- **docs:** #666 closed: the aarch64 kernel set (golden-*-09971dc84255) and its initramfs are sealed by stormcentral (stormcentral#1153) from this recipe's GOLDEN_ARCH=aarch64 path.
+
 ### 2026-11-10
 - **fix:** #933 stormoptions' role covers the stormblock-csi catalog entry's kinds (stormcos-options#16): get/create/patch on `apps/daemonsets`, `storage.k8s.io/csidrivers` and `storageclasses`, `admissionregistration.k8s.io/mutatingwebhookconfigurations` and `snapshot.storage.k8s.io/volumesnapshotclasses`, no delete. Observing the entry's node DaemonSet was a 403 on every reconcile tick (12.78.2), and enabling it could never apply. stormoptions-rbac.sh checks all 17 kinds stormoptions applies and makes each of the entry's objects as stormoptions.
 - **docs:** #54 closed: a host-network pod gets its own identity from the node's metadata service (its pod token, forwarded by stormimds and reviewed by the kubelet), shown by stormimds#19's `node` suite on both pvetest machines (12.78.1); nothing in stormcos changed.
