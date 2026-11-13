@@ -106,6 +106,10 @@ fastetcd's corrupted DB from the first test is kept at
 
 ## Next — in order
 
+### 2026-11-13 — #458 (P0): API health — stormcos's part live; services' rows elsewhere
+
+- stormd#69 + #525 closed. 12.78.14 on pvetest1/2/3: console snapshot source=summary (health.json), 8 APIs healthy (PID 1 engine + registry; kubelet; stormcert's apiserver/cm/scheduler/fastetcd/stormcert). No service rows: each service's own declaration is open (cadvisor#25, minismbd#22, stormcluster#56, stormconsole#150, stormdrive#91, stormimds#22, stormipmi#90, stormlb#32, stormrdp#41, stormstorage#82, stormupdate#21, stormvm#90, vco#49; P2/P3). Nothing in stormcos. #458 --after all 13; master asked to raise them or let #458 close. On return: snapshot on a node shows service rows, close.
+
 ### 2026-11-11 — #666 (P1): aarch64 kernel goldens — closed
 
 - stormcentral#1153 closed 11-12 (f0cab225, 74fbb9ff): `component stage modules --arch aarch64` ran this recipe with GOLDEN_ARCH=aarch64 and sealed golden-{kernel-rpms,modules,gpu,misc}-09971dc84255 (7.2.15-200.fc44, beside the x86_64 set; seen in `component images`); `component initramfs --arch aarch64` sealed blob-f5d91ab282a5d3a8 + vmlinuz blob-c7eb3b40209f1b63 from that modules golden (stormblock#514's script, every ELF aarch64). Registry lists no `arches` for kernel-rpms yet (master's, for the kernel-bump restage): noted to the master. Board = stormbootx#172, umbrella #665. **Closed 11-11.**

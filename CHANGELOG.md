@@ -5,6 +5,9 @@
 ### 2026-11-13
 - **docs:** refreshed from the code since 2026-11-06: goldens.md (cloud-hypervisor's `CLOUDHV.fd`, #930), BOOT.md (RoCE softdep and requirements, #914), BOOT-TIMING.md (`apiserver-listening` restart window, #904), STORAGE.md (`node-logs` recipe, #647), CLUSTER.md (worker tokens, stormstorage Service, VIP in the certificate, Cluster CRD, forge-trust verbs; "What is missing" brought to what stormcentral#360 showed and to the carried stormblock-csi images), CLAUDE.md's status header.
 
+### 2026-11-13
+- **docs:** #458 work plan: stormcos's API health part seen live on 12.78.14 (console reads health.json); held after the services' own API declarations.
+
 ### 2026-11-12
 - **docs:** #881 owner chose fetch-on-demand for boot helpers; stormd#73 and stormipmi#103 filed, #881 held after them (work plan).
 
