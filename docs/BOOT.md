@@ -369,7 +369,13 @@ its L7 proxy need, the VM modules (`vhost`, `vhost_net`, `vhost_vsock`, `tun`,
 a kernel panic leaves its last dmesg in UEFI variables for the next boot to
 read from `/sys/fs/pstore`; collecting it is stormpump#128), and **`mlx4_en`** (#211): a Mellanox ConnectX-3 binds `mlx4_core` from its
 modalias, but the Ethernet half has none, so on the X9 blades the card was in
-`lspci` and its port never appeared. A module whose hardware is absent loads
+`lspci` and its port never appeared. **RoCE** (#914): `mlx4_core`'s `softdep ... post:` in modprobe.d also loads `mlx4_ib`,
+`ib_uverbs` and `rdma_ucm`, so the card's verbs and the RDMA connection manager
+come up with it (only where the card is); kernel-requirements name
+`INFINIBAND`, `INFINIBAND_USER_ACCESS`, `INFINIBAND_ADDR_TRANS` and
+`MLX4_INFINIBAND`, and the stage checks the verbs modules are in the core image.
+`CIFS_SMB_DIRECT` is not required: Fedora 44's kernel leaves it unset. Giving a
+pod `/dev/infiniband` is rustkube-node#348. A module whose hardware is absent loads
 and binds nothing. `stage-build.sh` checks `mlx4_en` is listed. The initramfs
 half was stormblock#250 (closed). stormpump brings every undeclared, idle NIC
 link-up as well as the ones the node manifest names (stormpump#73, `wake_undeclared`

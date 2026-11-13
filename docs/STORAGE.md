@@ -229,6 +229,7 @@ size in slots, not what it occupies, so the size must hold them all;
 | `pod-logs` | 2 GiB | `/var/log/pods` | system |
 | `cni-bin` | 256 MiB | `/opt/cni/bin` | system |
 | each service's `-logs` | 64 MiB | `/l/<service>` | system |
+| `node-logs` (recipe only, #647) | 2 GiB | `/l`, a directory per service | system. Built by `build-goldens.sh` (`ONLY=node-logs`) but not in the release: the switch from 19 `-logs` to this one volume waits on its registry entry (branch `wip/647-node-logs`) |
 
 All are thin: the size costs nothing until written. On an installed node the
 data slab grows to the rest of the disk, so 16 GiB is only the image's share.

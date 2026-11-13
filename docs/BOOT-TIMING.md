@@ -205,6 +205,13 @@ stormd processes in PID 1's containers rather than kubelet pods, and nothing
 kills fastetcd while it opens its store, however long that takes. stage-build
 checks that no control-plane golden has one.
 
+**`apiserver-listening` (#904):** the gate that holds the stormd processes
+needing the apiserver is a `sleep` loop on :6443. stormd caps a restart's sleep
+at 60 s (stormd#67), so it was restarted a minute apart and stopped after ten,
+which read as an apiserver that never listened. Its `restart_window_secs` is
+30 s now, and the stage checks it. (The 12.74.6-flowsdn install that showed it
+failed on something else: stormblock#574, a short NVMe/TCP read in the flow-over.)
+
 **Reading SOL arrival times:** the engine and every unit log to ttyS0 at
 115200 baud, and the console fell up to 8 s behind the node on the reboot.
 A phase timed by arrival is late by the backlog. Prefer a line's own stamp

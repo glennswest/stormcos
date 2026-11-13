@@ -253,6 +253,32 @@ person asks for it through `sc node join` (sc#19), not a `stormcos token`
 command. Nothing about it is in an image, so a node's identity is not decided
 before it boots — which is the point.
 
+### Where the cluster's pieces meet in the image
+
+- **Worker tokens (#838, #241):** `stormcos:stormcluster` may create
+  `serviceaccounts/token` for exactly `stormblock`, `stormcluster`, `stormdrive`,
+  `stormstorage` and `vmimages` (resourceNames) in `kube-system`, so the cluster
+  issues a joined worker's storage tokens to
+  `/data/stormcert/<name>.token` instead of a shared secret. It also gets
+  DaemonSets get/list (#840, the join's `WaitDaemonPods`), PVC get/list/patch and
+  PV get/list (#841, a drain moves claims) and `nodes/status` patch (#568).
+  `deploy/test/worker-tokens-rbac.sh` checks this on a real rustkube.
+- **stormstorage at one address (#354):** `88-stormstorage-service.yaml` makes a
+  selectorless `stormblock-system/stormstorage` Service on :9093. stormstorage
+  runs under stormd, not in a pod, so its elected leader writes the Endpoints
+  itself (`[store] publish_service`); the manifest ships none, and grants that
+  namespace's `endpoints` get/create/update plus read of `clustermembers`.
+  On a single node nothing writes or reads it.
+- **API VIP in the certificate (#362):** the apiserver's serving certificate
+  names `${CLUSTER_VIP}` (empty until stormcluster writes it to the master's
+  `env.d/stormcert`). It is added only when the staged stormd fills that variable
+  in an argument (stormd#72); otherwise the line is left alone.
+- **Cluster CRD (#833):** `81-cluster-storm-io-crd.yaml` is stormcluster's own
+  copy (spec.endpoint, spec.forge, status.operation.progress). A new schema reaches
+  a kept store only with the apiserver image; `cluster-crd.sh` checks it.
+- **Forge trust (#837):** `stormcos:forge-trust` holds `get` and `settrust` on
+  `forge` (the engine's PUT `/api/v1/forge/trust`), not `update`.
+
 ## Choosing the network
 
 CNI is a **cluster** property, not a node property: nodes in one cluster must
@@ -398,17 +424,21 @@ Repos that exist and are not yet integrated into the image:
   coming: it stays standalone, network-operator#30.)
   (`rustkube-node`, `rustkube`'s control plane, `fastetcd` and `cadvisor` are
   images in every release now.)
-- `stormblock-csi`: not in the image **by design**. It's an optional CSI driver
-  with its own non-default class; node PVCs are the kubelet's built-in
-  `stormblock` class.
+- `stormblock-csi`: an optional CSI driver with its own non-default class; node
+  PVCs are the kubelet's built-in `stormblock` class. It, its operator and the
+  five CSI sidecars are carried in the image but not mounted or started
+  (`[mounts] carried`, #820); stormoptions applies them when the catalog entry is
+  enabled (its role covers the entry's kinds, #933).
 
 Work that does not exist anywhere yet:
 
-- The steps above on a real node: stormcluster plans and journals them, but
-  the node lifecycle API it calls (#38) and the joined node's endpoint
-  (`endpoint.mode`, #47) do not exist yet. stormlb's VIP API does
-  (stormlb#16, loopback `127.0.0.1:9103` in its config); the cluster API VIP
-  on the masters is #362.
+- Promote to master and a worker keeping the API through a master reboot are
+  not shown yet (stormcentral#1272, #47). The worker path (form, join, one API
+  through the VIP, pod + claim + VM on the worker, reboot and rejoin, release to
+  SNO, dissolve) passed twice on the pvetest pair (stormcentral#360, 12.70 and
+  12.71-flowsdn); the VIP is in the apiserver's certificate (#362). stormlb's
+  API moved to `127.0.0.1:9109` (stormlb#30); stormcluster still dials 9103
+  by default (stormcluster#110).
 - The bootstrap-only check that makes refusing a lossy join possible.
 - A registry operator and its CRs.
 - fastetcd learner-then-promote as a single supported operation rather than two

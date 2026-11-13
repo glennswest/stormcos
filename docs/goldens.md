@@ -214,7 +214,12 @@ gate reads, `source <TAB> <golden> <TAB> fedora|upstream|ours <TAB> k=v;…`
 - **upstream release:** cloud-hypervisor, `deploy/members/cloud-hypervisor.sh`
   takes the static asset pinned in `deploy/upstream-pins.txt` (tag, the tag's
   commit, URL, sha256) and refuses any other bytes; the same line rides in the
-  golden as `PROVENANCE`.
+  golden as `PROVENANCE`. It also carries upstream's UEFI firmware
+  `CLOUDHV.fd` (#930: edk2 `ch-1e1b96f126`, the release cloud-hypervisor v53.0's
+  own tests use), pinned and sha256-checked the same way, at
+  `/pallets/cloud-hypervisor/CLOUDHV.fd`, where stormvm's `--kernel` names it;
+  without it a UEFI guest exits "Cannot open kernel file". `PROVENANCE` has a
+  line per asset, and the stage checks the firmware's sha256 and its line.
   **cni-bin** (#495) the same way: `deploy/members/cni-plugins.sh` takes
   containernetworking/plugins' static tarball (and also refuses a dynamically
   linked plugin), and the cni-bin golden carries them, so `/opt/cni/bin` has
