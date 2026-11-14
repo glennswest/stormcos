@@ -7,6 +7,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-14 — #960 (P1): ship stormport + NetworkPort (stormpump#236)
 
 - stormpump main has PID 1's ports.json/ports.d, `stormport` (workspace member), deploy/crds.yaml + rbac.yaml. Doing: /usr/lib/stormport root in the stormpump golden + 62-stormport unit (ro run, rw ports.d, tier-0 ro, 127.0.0.1:9112: loopback, #81), CRD + role copies, sa-token mint, ironprom job, check-metrics/METRICS rows; stage checks (unit binds, binary from its root serves series, token, manifests) + stormport-rbac.sh on real rustkube. VM: ONLY="stormpump rustkube-apiserver" + stormport-rbac + user-words. Then stages stormpump + apiserver, `shipped` (proof: np listed); close on forge1 (np list, spec.fec rs → UP, series).
+  **VM PASS a16ed3a** (stage: unit binds, shipped binary from its root serves /healthz + series, token, manifests; stormport-rbac on real rustkube) + a2fdbbb (stormcentral:checks list networkports). Stages stormpump bf985759b898, apiserver ae6082ab1243; `shipped` (proof api networkports kind NetworkPort). Closes itself on the proof; forge1 spec.fec live = #959 (+ stormpump#235).
 
 ### 2026-11-14 — #959 (P1): NIC settings, state and counters at runtime
 
