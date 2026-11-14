@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-14
+- **docs:** #959 NIC.md: runtime NIC settings, state and counters, who builds what (stormpump#236 NetworkPort CRD + metrics, stormconsole#336 Network page + graphs, stormcentral#1397 testhost nic); stormcos copies the CRD and adds RBAC, token, ironprom job after stormpump#236.
 - **feat:** #958 one node setting for each host port's FEC: `/etc/stormcos/port-fec.toml` in the stormpump image (`fec_by_speed = { 25000 = "rs" }`, `[port]` exceptions), read by stormpump's runtime pin (stormpump#235; owner chose A, the OS owns the host port). kernel-requirements add `ETHTOOL_NETLINK`, `MLX5_CORE`, `MLX5_CORE_EN`; stage checks the file parses and that `mlx5_core` is in the core modules. BOOT.md "Each host port's FEC".
 
 ### 2026-11-13
