@@ -4,6 +4,11 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-13 — #958 (P1): FEC fixed at runtime + one speed→FEC setting — waiting on the owner
+
+- Owner chose (flowsdn#409 B): one stormcos table, written into stormboot.conf and flowsdn's config; the OS fixes a cable plugged after boot. Found: forge1 (the done-when machine) is a **cilium** node, so flowsdn#409's monitor never runs there; host ports and the console are stormpump's (flowsdn#408's finding); stormbootx already reads `fec_pin = auto` + `fec_table.<speed>` (#203). Asked on #958: A stormpump fixes FEC in every flavour (rec.) / B flowsdn + forge1 reinstalled flowsdn / C both. wait-owner. Nothing built.
+  After the answer (either way): image.toml `[network] fec_by_speed` → `/etc/stormcos/fec-by-speed.toml` in the stormpump golden + stage check; kernel requirement ETHTOOL_NETLINK and mlx5_core in the core modules; file the media writer (stormboot.conf `fec_pin = auto` + `fec_table.<speed>`), the fixer (stormpump under A, flowsdn#409 under B) and flowsdn's reader; #958 --after them; live = forge1 replugs.
+
 ### 2026-11-13 — #458 (P0): API health — stormcos's part live; services' rows elsewhere
 
 - stormd#69 + #525 closed. 12.78.14 on pvetest1/2/3: console snapshot source=summary (health.json), 8 APIs healthy (PID 1 engine + registry; kubelet; stormcert's apiserver/cm/scheduler/fastetcd/stormcert). No service rows: each service's own declaration is open (cadvisor#25, minismbd#22, stormcluster#56, stormconsole#150, stormdrive#91, stormimds#22, stormipmi#90, stormlb#32, stormrdp#41, stormstorage#82, stormupdate#21, stormvm#90, vco#49; P2/P3). Nothing in stormcos. #458 --after all 13; master asked to raise them or let #458 close. On return: snapshot on a node shows service rows, close.

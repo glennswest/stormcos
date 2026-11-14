@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### 2026-11-13
+- **docs:** #958 work plan: runtime FEC fix waits on the owner (forge1 is a cilium node, so flowsdn#409's monitor would not run there; stormpump recommended).
+
+### 2026-11-13
 - **docs:** refreshed from the code since 2026-11-06: goldens.md (cloud-hypervisor's `CLOUDHV.fd`, #930), BOOT.md (RoCE softdep and requirements, #914), BOOT-TIMING.md (`apiserver-listening` restart window, #904), STORAGE.md (`node-logs` recipe, #647), CLUSTER.md (worker tokens, stormstorage Service, VIP in the certificate, Cluster CRD, forge-trust verbs; "What is missing" brought to what stormcentral#360 showed and to the carried stormblock-csi images), CLAUDE.md's status header.
 
 ### 2026-11-13
