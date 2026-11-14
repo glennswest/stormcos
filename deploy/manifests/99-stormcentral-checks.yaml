@@ -55,6 +55,12 @@ rules:
   - apiGroups: ["storm.io"]
     resources: ["cloudimages", "cloudimageplacements"]
     verbs: ["list"]
+  # Host ports (#960, stormcentral#1397): `testhost nic` and the verdicts' port
+  # lines read each node's NetworkPorts. Read only: setting a port is a
+  # person's write.
+  - apiGroups: ["network.storm.io"]
+    resources: ["networkports"]
+    verbs: ["list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

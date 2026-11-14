@@ -1716,7 +1716,8 @@ want = {("url", "/readyz", "get"), ("", "nodes", "list"), ("", "pods/log", "get"
         ("apps", "daemonsets", "list"), ("apps", "deployments", "list"),
         ("kubevirt.io", "virtualmachines", "create"), ("kubevirt.io", "virtualmachines", "delete"),
         ("kubevirt.io", "virtualmachineinstances", "get"),
-        ("storm.io", "cloudimages", "list"), ("storm.io", "cloudimageplacements", "list")}
+        ("storm.io", "cloudimages", "list"), ("storm.io", "cloudimageplacements", "list"),
+        ("network.storm.io", "networkports", "list")}
 want |= {("", "namespaces", v) for v in ("list", "create", "delete")}
 want |= {("", "pods", v) for v in ("list", "get", "create", "delete")}
 want |= {("", "persistentvolumeclaims", v) for v in ("get", "create", "delete")}
