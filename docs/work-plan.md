@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-14 — #960 (P1): ship stormport + NetworkPort (stormpump#236)
+
+- stormpump main has PID 1's ports.json/ports.d, `stormport` (workspace member), deploy/crds.yaml + rbac.yaml. Doing: /usr/lib/stormport root in the stormpump golden + 62-stormport unit (ro run, rw ports.d, tier-0 ro, 127.0.0.1:9112: loopback, #81), CRD + role copies, sa-token mint, ironprom job, check-metrics/METRICS rows; stage checks (unit binds, binary from its root serves series, token, manifests) + stormport-rbac.sh on real rustkube. VM: ONLY="stormpump rustkube-apiserver" + stormport-rbac + user-words. Then stages stormpump + apiserver, `shipped` (proof: np listed); close on forge1 (np list, spec.fec rs → UP, series).
+
 ### 2026-11-14 — #959 (P1): NIC settings, state and counters at runtime
 
 - Owner: card settings + stats/counters for all cards, UI + graphs over ironprom (cadvisor's store), no preboot tool. Model = stormdrive's Drive (CRD in the component's repo, copied verbatim here). Filed stormpump#236 (NetworkPort CRD + controller + per-port metrics; after #235), stormconsole#336 (Network page + metrics panel), stormcentral#1397 (testhost nic + verdict lines). docs/NIC.md = who does what. #959 --after stormpump#236; priorities asked of the master.

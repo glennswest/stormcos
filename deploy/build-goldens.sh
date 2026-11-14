@@ -2286,6 +2286,55 @@ spec    stormraid
 start   stormraid runs-from=/p/stormraid
 UNIT
 
+# stormport (#960, stormpump#236, #959): each host port's NetworkPort object and
+# its metrics. Built with stormpump (the workspace's `cargo build` above), so it
+# ships in this golden, paired with the PID 1 that writes ports.json and reads
+# ports.d. PID 1 stays every port's one writer (#958): stormport only hands a
+# NetworkPort's spec to /run/stormpump/ports.d/<ifname> and reports status.
+# A root of its own here, /usr/lib/stormport: the binary, the libraries it
+# links (from this build box, as for /sbin/init) and the directories its binds
+# land on, so its container sees only what it is given.
+STORMPORT_BIN="$(dirname "$STORMPUMP_BIN")/stormport"
+[ -x "$STORMPORT_BIN" ] || { echo "stormport: not built at $STORMPORT_BIN (stormpump >= #236 needed)" >&2; exit 1; }
+SPR="$MNT/usr/lib/stormport"
+mkdir -p "$SPR/usr/bin" "$SPR/lib64" "$SPR/proc" "$SPR/sys" "$SPR/dev" "$SPR/tmp" \
+    "$SPR/run/stormpump" "$SPR/data/stormcert" "$SPR/etc" "$SPR/var/log/stormd"
+install -m 755 "$STORMPORT_BIN" "$SPR/usr/bin/stormport"
+for lib in $(ldd "$STORMPORT_BIN" | grep -o '/[^ ]*\.so[^ ]*'); do
+    cp -L "$lib" "$SPR/lib64/" 2>/dev/null || true
+done
+cp -L /lib64/ld-linux-x86-64.so.2 "$SPR/lib64/" 2>/dev/null || true
+cat > "$MNT/etc/stormpump/boot.d/62-stormport" << 'UNIT'
+# stormport (#960, stormpump#236): one NetworkPort per host port, its spec
+# handed to PID 1, its status and the ports' metrics. Its own volume names:
+# this file must not lean on another's block.
+volume  stport      /usr/lib/stormport
+volume  stportrun   /run/stormpump
+volume  stportd     /run/stormpump/ports.d
+volume  stportcert  /data/stormcert
+spec    stormport
+  domain    container
+  root      stport
+  # Host networking: the apiserver on 127.0.0.1:6443 and its own :9112.
+  profile   host
+  # The node's name is the kernel's hostname (PID 1 set it).
+  share     uts
+  # PID 1's ports.json, read-only, and first: binds go on in the order written,
+  # so ports.d is bound read-write over it. Binding ports.d is the permission
+  # to set ports; requests/ (reboot, restart) stays read-only.
+  mount     stportrun /run/stormpump ro
+  mount     stportd /run/stormpump/ports.d
+  # The node CA and its token (kube-system/stormport, 99-stormport.yaml),
+  # minted by the apiserver golden. The token is re-read on every call, and
+  # until the apiserver answers stormport serves metrics only.
+  mount     stportcert /data/stormcert ro
+  logs      combined
+  # Metrics on loopback: the node's ironprom scrapes 127.0.0.1:9112 (#64), and
+  # no plaintext anonymous listener on the node's address (#81).
+  argv      /usr/bin/stormport --apiserver https://127.0.0.1:6443 --ca /data/stormcert/ca.crt --token-file /data/stormcert/stormport.token --listen 127.0.0.1:9112
+start   stormport
+UNIT
+
 cat > "$MNT/etc/stormpump/boot.d/66-kernel-optional" << 'UNIT'
 # Ask the engine for the optional kernel images the node manifest names (#571,
 # stormblock#383). PID 1 mounts them once the engine holds them (stormpump#145).
@@ -6499,6 +6548,20 @@ args = [
   "--tier0", "/data/stormcert",
   "sa-token", "--serviceaccount", "kube-system/stormraid",
   "--out", "/data/stormcert/stormraid.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
+# stormport's token (#960, 99-stormport.yaml): each node's NetworkPort
+# controller (stormpump#236) as kube-system/stormport.
+[[process]]
+name = "stormcert-sa-stormport"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormport",
+  "--out", "/data/stormcert/stormport.token",
 ]
 on_failure = "ignore"
 on_exit = "stop"

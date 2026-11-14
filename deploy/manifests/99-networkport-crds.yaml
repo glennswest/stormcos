@@ -1,0 +1,138 @@
+# NetworkPort (#960, #959, stormpump#236): network.storm.io/v1alpha1, one per
+# host port. Copied from stormpump's deploy/crds.yaml at 43b3e23, verbatim but for
+# the addon label. Re-copy it when stormpump changes the file. Who may change a
+# port is whoever may write a NetworkPort's spec; the node's controller's own
+# role is 99-stormport.yaml.
+# stormpump's Kubernetes kind (#236, stormcos#959): one NetworkPort per
+# physical host port. stormcos copies this file verbatim into the
+# apiserver's manifests, as it does stormdrive's Drive.
+#
+# - Cluster-scoped: a port is hardware, it belongs to no namespace.
+# - Named `<node>-<ifname>`, labelled network.storm.io/node and
+#   network.storm.io/ifname. The node's stormport creates it.
+# - spec is what is wanted. A field left out is left as the port has it,
+#   and the node's /etc/stormcos/port-fec.toml decides the FEC. stormport
+#   hands spec to PID 1 (/run/stormpump/ports.d/<ifname>), which is the
+#   port's one writer (stormcos#958) and applies it live, with no reboot.
+#   Today only `fec` is applied; the rest is accepted and reported in the
+#   Applied condition as `not applied yet`.
+# - status is the port as the node reads it: link, speed, FEC, module,
+#   driver and firmware, the last change and who made it, and the counters.
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+  name: networkports.network.storm.io
+spec:
+  group: network.storm.io
+  scope: Cluster
+  names:
+    kind: NetworkPort
+    plural: networkports
+    singular: networkport
+    shortNames: [np]
+    categories: [network]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - { name: Node, type: string, jsonPath: .spec.node }
+        - { name: Interface, type: string, jsonPath: .spec.ifname }
+        - { name: Link, type: string, jsonPath: .status.link }
+        - { name: Speed, type: integer, jsonPath: .status.speed }
+        - { name: FEC, type: string, jsonPath: .status.fec.active }
+        - { name: Want, type: string, jsonPath: .status.fec.want }
+        - { name: Module, type: string, jsonPath: .status.module.part }
+        - { name: Applied, type: string, jsonPath: ".status.conditions[?(@.type==\"Applied\")].status" }
+        - { name: MAC, type: string, jsonPath: .spec.mac, priority: 1 }
+        - { name: Firmware, type: string, jsonPath: .status.driver.firmware, priority: 1 }
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: A physical port on a node. Its spec is applied live by the node's PID 1 (stormpump), the port's one writer.
+          properties:
+            spec:
+              type: object
+              required: [node, ifname]
+              properties:
+                node: { type: string, description: The node the port is on. }
+                ifname: { type: string, description: The interface name on that node. }
+                mac: { type: string, nullable: true, description: The port's MAC, as the node read it. }
+                fec:
+                  type: string
+                  enum: [rs, baser, off, llrs, auto]
+                  description: Forward error correction. Overrides the node's port-fec.toml for this port. Applied today.
+                autoneg: { type: boolean, description: Not applied yet. }
+                speed: { type: integer, minimum: 10, description: "Mb/s. Not applied yet." }
+                mtu: { type: integer, minimum: 68, maximum: 65535, description: Not applied yet. }
+                pause:
+                  type: object
+                  description: Not applied yet.
+                  properties:
+                    rx: { type: boolean }
+                    tx: { type: boolean }
+                rings:
+                  type: object
+                  description: Ring sizes. Not applied yet.
+                  properties:
+                    rx: { type: integer, minimum: 1 }
+                    tx: { type: integer, minimum: 1 }
+                offloads:
+                  type: object
+                  description: "Feature name -> on (true) or off (false): tso, gro, lro, rx-checksum, … Not applied yet."
+                  additionalProperties: { type: boolean }
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+              properties:
+                observedGeneration: { type: integer }
+                present: { type: boolean }
+                link: { type: string, enum: [up, down] }
+                speed: { type: integer, nullable: true }
+                supportedSpeed: { type: integer, nullable: true }
+                fec:
+                  type: object
+                  properties:
+                    want: { type: string, nullable: true, description: "The mode the port is held to, or unmanaged." }
+                    source: { type: string, nullable: true, description: "spec, port (port-fec.toml's [port]) or table (its fec_by_speed)." }
+                    configured: { type: string, nullable: true }
+                    active: { type: string, nullable: true }
+                pause:
+                  type: object
+                  properties:
+                    rx: { type: boolean, nullable: true }
+                    tx: { type: boolean, nullable: true }
+                module:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                  description: "present, kind, identifier, vendor, part, serial, compliance, lengthM, temperatureC, rxPowerMw, txPowerMw."
+                driver:
+                  type: object
+                  properties:
+                    name: { type: string, nullable: true }
+                    version: { type: string, nullable: true }
+                    firmware: { type: string, nullable: true }
+                    bus: { type: string, nullable: true }
+                lastChange:
+                  type: object
+                  nullable: true
+                  x-kubernetes-preserve-unknown-fields: true
+                  description: "at, setting, from, to, source, by (the spec's object and generation), error."
+                counters:
+                  type: object
+                  additionalProperties: { type: integer }
+                  description: "rxPackets, txBytes, rxCrcErrors, fecCorrectedBlocks, fecUncorrectableBlocks, pauseRxFrames, …"
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type: { type: string }
+                      status: { type: string }
+                      reason: { type: string }
+                      message: { type: string }

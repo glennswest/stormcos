@@ -1,0 +1,46 @@
+# stormport's identity (#960, stormpump#236): each node's NetworkPort
+# controller runs as kube-system/stormport, whose token the apiserver golden
+# mints into tier-0 (/data/stormcert/stormport.token, 0600). Copied from
+# stormpump's deploy/rbac.yaml at 43b3e23, verbatim but for the addon label: it
+# creates a node's objects, hands their spec to PID 1 and keeps their status.
+# No delete: an object for a port that is gone is kept (Absent).
+# stormport's permissions (#236): what each node's stormport needs, and no
+# more. Bind stormport-controller to the identity in its token file (or its
+# ServiceAccount). Changing a port is a person's write of a NetworkPort's
+# spec, decided by the release's network-admin role, not by this one.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+  name: stormport-controller
+rules:
+  - apiGroups: ["network.storm.io"]
+    resources: ["networkports"]
+    verbs: ["get", "list", "watch", "create", "patch"]
+  - apiGroups: ["network.storm.io"]
+    resources: ["networkports/status"]
+    verbs: ["get", "patch"]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+  name: stormport
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+  name: stormport-controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormport-controller
+subjects:
+  - kind: ServiceAccount
+    name: stormport
+    namespace: kube-system

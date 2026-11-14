@@ -49,6 +49,13 @@ scrape_configs:
     static_configs:
       - targets: ["127.0.0.1:9096"]
 
+  # Host ports (#960, stormpump#236): link, speed, FEC and its corrected and
+  # uncorrectable blocks, rx/tx, errors, drops, pause, module temperature and
+  # power, per port (node, ifname, mac). cadvisor sees only namespaces.
+  - job_name: stormport
+    static_configs:
+      - targets: ["127.0.0.1:9112"]
+
   # The kubelet: node metrics and its cadvisor view, under upstream's paths.
   - job_name: kubelet
     scheme: https

@@ -609,6 +609,36 @@ PY
     done
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx 'stormraid:/p/stormraid' || fail "stormraid: not in the mount list (#293)"
     echo "   stormraid: host task on every node, sysfs scan, node name from the kernel, its own token"
+    # stormport on every node (#960, stormpump#236): its own root, binds in
+    # order (/run/stormpump ro, then ports.d rw), tier-0 read-only, loopback
+    # metrics. Then the shipped binary run from that root, with its own loader,
+    # on a ports.json like PID 1's: /healthz and the port's series.
+    spu=$(golden_cat stormpump ./etc/stormpump/boot.d/62-stormport) || fail "stormport: no boot.d unit (#960)"
+    grep -qx 'start   stormport' <<< "$spu" || fail "stormport: not started (#960)"
+    m=$(grep '^  mount ' <<< "$spu" | tr -s ' ')
+    [ "$m" = "$(printf ' mount stportrun /run/stormpump ro\n mount stportd /run/stormpump/ports.d\n mount stportcert /data/stormcert ro')" ] \
+        || fail "stormport: its binds are not exactly /run/stormpump ro, then ports.d rw, then tier-0 ro (#960): $m"
+    grep -qE '^volume +stportd +/run/stormpump/ports.d$' <<< "$spu" || fail "stormport: ports.d is not its own volume (#960)"
+    grep -qE '^  argv +/usr/bin/stormport .*--token-file /data/stormcert/stormport.token .*--listen 127.0.0.1:9112$' <<< "$spu" \
+        || fail "stormport: argv lacks its token or the loopback listener (#960)"
+    SPR="$OUT/stormpump/usr/lib/stormport"
+    [ -x "$SPR/usr/bin/stormport" ] && [ -e "$SPR/lib64/ld-linux-x86-64.so.2" ] || fail "stormport: no binary or loader in its root (#960)"
+    for d in proc sys dev tmp run/stormpump data/stormcert; do [ -d "$SPR/$d" ] || fail "stormport: its root has no /$d to bind on (#960)"; done
+    spw=$(mktemp -d "${TMPDIR:-/tmp}/sport.XXXXXX"); mkdir -p "$spw/ports.d"
+    printf '%s\n' '{"ports":[{"name":"ens1f0np0","mac":"e8:eb:d3:94:a2:80","link":true,"speed":25000,"supported_speed":25000,"fec_want":"rs","fec_source":"table","fec_configured":"rs","fec_active":"rs","counters":{"rx_packets":5,"fec_corrected_blocks":7}}]}' > "$spw/ports.json"
+    "$SPR/lib64/ld-linux-x86-64.so.2" --library-path "$SPR/lib64" "$SPR/usr/bin/stormport" --node n1 --no-kube \
+        --ports-json "$spw/ports.json" --ports-d "$spw/ports.d" --listen 127.0.0.1:19112 > "$spw/log" 2>&1 &
+    sppid=$!
+    for _ in $(seq 50); do curl -sf http://127.0.0.1:19112/healthz > "$spw/h" 2>/dev/null && grep -q ok "$spw/h" && break; sleep 0.2; done
+    sleep 1.5
+    curl -sf http://127.0.0.1:19112/metrics > "$spw/m" || { kill $sppid; cat "$spw/log" >&2; fail "stormport: no /metrics from the shipped binary (#960)"; }
+    kill $sppid 2>/dev/null || true
+    grep -q ok "$spw/h" || fail "stormport: /healthz did not answer ok (#960)"
+    for want in 'storm_port_link_up{.*ifname="ens1f0np0".*} 1' 'storm_port_speed_mbps{.*} 25000' 'storm_port_fec_active{.*fec="rs".*} 1' 'storm_port_fec_corrected_blocks_total{.*} 7'; do
+        grep -qE "^$want" "$spw/m" || { cat "$spw/m" >&2; fail "stormport: /metrics lacks $want (#960)"; }
+    done
+    rm -rf "$spw"
+    echo "   stormport: unit (own root, ports.json ro + ports.d rw, tier-0 ro, :9112 loopback); the shipped binary serves /healthz and the port's FEC/link/counter series"
     # stormupdate on every node (#208): its unit with the reboot requests, /p
     # shared, tier-0 and the engine token, started everywhere.
     if ! case " $absent " in *" stormupdate "*) true ;; *) false ;; esac; then
@@ -1560,6 +1590,12 @@ b = next(d for d in docs if d["kind"] == "ClusterRoleBinding" and d["roleRef"]["
 assert {"kind": "ServiceAccount", "name": "stormstorage", "namespace": "kube-system"} in b["subjects"], b
 PY
     echo "   storage identities: stormblock, stormdrive, stormstorage tokens minted; 88-storage-identities.yaml"
+    # The NetworkPort controller (#960): its token, the CRD and its role.
+    [ -s "$T/stormport.token" ] && [ "$(stat -c %a "$T/stormport.token")" = 600 ] || fail "no 0600 stormport.token (#960)"
+    for f in 99-networkport-crds.yaml 99-stormport.yaml; do
+        [ -e "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/$f" ] || fail "apiserver: $f not in manifests.d (#960)"
+    done
+    echo "   stormport: token minted (0600); NetworkPort CRD and stormport-controller in manifests.d"
     # The RaidSet controller (#293): its token, CRDs and role.
     [ -s "$T/stormraid.token" ] && [ "$(stat -c %a "$T/stormraid.token")" = 600 ] || fail "no 0600 stormraid.token (#293)"
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" << 'PY' || fail "stormraid CRDs or controller role missing (#293)"

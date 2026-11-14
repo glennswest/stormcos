@@ -34,6 +34,7 @@ apiserver                      | https://$NODE:6443/metrics               | kube
 controller-manager             | https://$NODE:10257/metrics              | kube    | rustkube#90
 scheduler                      | https://$NODE:10259/metrics              | kube    | rustkube#90
 datastore (fastetcd)           | http://$NODE:2381/metrics                | open    | stormcos#242
+host ports (stormport)         | http://$NODE:9112/metrics                | open    | loopback only (stormport --listen 127.0.0.1): the node scraper reads it, #960
 VMs (stormvm)                  | http://$NODE:9095/metrics                | open    | loopback only (stormvm --addr): the node scraper reads it, stormcentral#90
 network: cilium agent          | http://$NODE:9962/metrics                | open    | loopback only since #482
 network: cilium operator       | https://$NODE:9963/metrics               | open    | mTLS since #482; Secrets + client pair = #327
