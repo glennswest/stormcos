@@ -4,7 +4,9 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
-### 2026-11-13 — #958 (P1): FEC fixed at runtime + one speed→FEC setting — waiting on the owner
+### 2026-11-13 — #958 (P1): FEC fixed at runtime + one speed→FEC setting
+
+- **11-14 owner: A** (OS owns the host port; widened into #959), rule 25G → RS, table only an override. Filed stormpump#235 (the runtime pin + console lines + /run/stormpump/ports.json). Doing: port-fec.toml in the stormpump golden, kernel reqs ETHTOOL_NETLINK/MLX5_CORE/_EN, stage checks; VM KERNEL=<current> ONLY="modules gpu misc stormpump"; stage stormpump; #958 --after stormpump#235. Live = forge1 replug x2.
 
 - Owner chose (flowsdn#409 B): one stormcos table, written into stormboot.conf and flowsdn's config; the OS fixes a cable plugged after boot. Found: forge1 (the done-when machine) is a **cilium** node, so flowsdn#409's monitor never runs there; host ports and the console are stormpump's (flowsdn#408's finding); stormbootx already reads `fec_pin = auto` + `fec_table.<speed>` (#203). Asked on #958: A stormpump fixes FEC in every flavour (rec.) / B flowsdn + forge1 reinstalled flowsdn / C both. wait-owner. Nothing built.
   After the answer (either way): image.toml `[network] fec_by_speed` → `/etc/stormcos/fec-by-speed.toml` in the stormpump golden + stage check; kernel requirement ETHTOOL_NETLINK and mlx5_core in the core modules; file the media writer (stormboot.conf `fec_pin = auto` + `fec_table.<speed>`), the fixer (stormpump under A, flowsdn#409 under B) and flowsdn's reader; #958 --after them; live = forge1 replugs.

@@ -381,6 +381,35 @@ half was stormblock#250 (closed). stormpump brings every undeclared, idle NIC
 link-up as well as the ones the node manifest names (stormpump#73, `wake_undeclared`
 in its `network.rs`), so an unconfigured port still reports link.
 
+## Each host port's FEC (#958)
+
+A 25G port whose FEC differs from the switch's never links, so it has no
+negotiated speed to go by. The rule (owner, 2026-11-13: "RS is the 25gig
+standard") is **25G → RS** (IEEE 802.3by Clause 108), pinned by our end and
+never left to the switch, which is not changed. It is one node setting, in the
+stormpump golden at `/etc/stormcos/port-fec.toml`:
+
+```toml
+fec_by_speed = { 25000 = "rs" }   # Mb/s -> rs | baser | off | auto
+[port]                            # exceptions by MAC or interface name
+```
+
+Two writers, each for its own time, both following this rule:
+- **At boot,** stormbootx pins every ConnectX port that has a cable (`fec_pin`,
+  stormbootx#186/#203; under `auto` its own default is the same standard).
+- **While the node runs,** stormpump (PID 1, which owns the host ports in every
+  network flavour) pins a port when a module is present or plugged in, or its
+  link drops. It keys on the port's highest *supported* speed, writes the FEC
+  over ethtool-netlink, brings the link up and says each step on the console.
+  There is no reboot. This is stormpump#235, the first slice of #959 (NIC
+  settings and counters as CRDs). flowsdn reports the ports and re-joins them
+  (flowsdn#408/#409) and never writes the FEC.
+
+A speed not in the table is left alone. kernel-requirements name
+`ETHTOOL_NETLINK`, `MLX5_CORE` and `MLX5_CORE_EN`. The stage checks that the file
+parses to 25000 → rs with no exceptions, and that `mlx5_core` is in the core
+modules.
+
 ## Which image a machine boots
 
 A machine has to be told, and the honest question is where that decision lives.

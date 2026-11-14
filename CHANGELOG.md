@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-14
+- **feat:** #958 one node setting for each host port's FEC: `/etc/stormcos/port-fec.toml` in the stormpump image (`fec_by_speed = { 25000 = "rs" }`, `[port]` exceptions), read by stormpump's runtime pin (stormpump#235; owner chose A, the OS owns the host port). kernel-requirements add `ETHTOOL_NETLINK`, `MLX5_CORE`, `MLX5_CORE_EN`; stage checks the file parses and that `mlx5_core` is in the core modules. BOOT.md "Each host port's FEC".
+
 ### 2026-11-13
 - **docs:** #958 work plan: runtime FEC fix waits on the owner (forge1 is a cilium node, so flowsdn#409's monitor would not run there; stormpump recommended).
 

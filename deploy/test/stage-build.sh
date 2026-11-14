@@ -432,6 +432,12 @@ PY
     for m in nvme-fabrics nvme-tcp; do
         golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx "$m" || fail "stormpump: $m not in modules-load.d (#538)"
     done
+    # The port FEC setting (#958): 25G -> RS, parsed as stormpump will read it.
+    golden_cat stormpump ./etc/stormcos/port-fec.toml > "${TMPDIR:-/tmp}/port-fec.toml" \
+        || fail "stormpump: no /etc/stormcos/port-fec.toml (#958)"
+    python3 -c 'import sys,tomllib; t=tomllib.load(open(sys.argv[1],"rb")); assert t["fec_by_speed"]=={"25000":"rs"}, t; assert t.get("port",{})=={}, t' "${TMPDIR:-/tmp}/port-fec.toml" \
+        || fail "stormpump: port-fec.toml is not fec_by_speed = { 25000 = \"rs\" } with no port keys (#958)"
+    echo "   stormpump: port-fec.toml: 25000 -> rs, no exceptions (#958)"
     golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'efi_pstore' \
         || fail "stormpump: efi_pstore not in modules-load.d (#461)"
     for m in nfs nfsv4 tls; do
@@ -803,6 +809,11 @@ PY
             || fail "modules: no kernel/$m in the core golden (#914)"
     done
     echo "   modules: RoCE verbs in the core (mlx4_ib, ib_uverbs, rdma_ucm, rdma_cm, ib_core)"
+    # forge1's ConnectX-4 Lx (#958): mlx5_core in the core, so the port exists
+    # for stormpump's FEC pin on every node that has the card.
+    grep -qE " \./lib/modules/$kv/kernel/drivers/net/ethernet/mellanox/mlx5/core/mlx5_core\.ko(\.xz|\.zst)?$" <<< "$ml" \
+        || fail "modules: no mlx5_core in the core golden (#958)"
+    echo "   modules: mlx5_core in the core (#958)"
     # NFSv4.1, which nextnfs serves: its session code is in nfsv4.ko (the 7.2
     # kernels have no CONFIG_NFS_V4_1 to check).
     python3 - "$OUT/modules/lib/modules/$kv/kernel/fs/nfs" << 'PY' || fail "modules: nfsv4.ko has no NFSv4.1 session code (#519)"

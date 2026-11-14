@@ -71,3 +71,10 @@ CONFIG_INFINIBAND              y|m  RoCE verbs (#914)
 CONFIG_INFINIBAND_USER_ACCESS  y|m  /dev/infiniband/uverbs* (#914)
 CONFIG_INFINIBAND_ADDR_TRANS   y    rdma_cm (#914)
 CONFIG_MLX4_INFINIBAND         y|m  mlx4_ib, the ConnectX-3's verbs (#914)
+
+# Host ports' FEC at runtime (#958, stormpump#235): stormpump reads and sets
+# each port's FEC and link modes over ethtool-netlink, with no ethtool binary.
+# ConnectX-4 Lx (forge1) is mlx5_core with its Ethernet half built in.
+CONFIG_ETHTOOL_NETLINK     y    stormpump's FEC pin (ETHTOOL_MSG_FEC_SET, LINKMODES_GET)
+CONFIG_MLX5_CORE           y|m  ConnectX-4/5/6 (forge1's 25G ports)
+CONFIG_MLX5_CORE_EN        y    mlx5's Ethernet ports

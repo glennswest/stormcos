@@ -1971,6 +1971,24 @@ softdep mlx4_core post: mlx4_en mlx4_ib ib_uverbs rdma_ucm
 blacklist snd_hda_intel
 blacklist snd_pcsp
 MODPROBE
+# Each host port's FEC (#958, stormpump#235): the one node setting both boot
+# and runtime follow. stormpump pins it on a module insert or a link flap, with
+# no reboot; stormbootx pins the same at boot (`fec_pin`, its own default is the
+# standard). The owner: "RS is the 25gig standard", so 25G -> RS (802.3by
+# Clause 108) is the default, pinned by our end, never left to the switch. Keyed
+# by the port's highest *supported* speed, never the negotiated one (a wrong FEC
+# has no link). A speed not listed is left alone; [port] keys are exceptions.
+mkdir -p "$MNT/etc/stormcos"
+cat > "$MNT/etc/stormcos/port-fec.toml" <<'PORTFEC'
+# Each host port's FEC, pinned by the OS (stormpump) when a module is present or
+# plugged in, or the link drops (stormcos#958). Speeds are Mb/s; values are
+# rs | baser | off | auto. A speed not listed is left alone ("unmanaged").
+fec_by_speed = { 25000 = "rs" }
+
+# Exceptions, by MAC or interface name, over the table:
+[port]
+# "e8:eb:d3:94:a2:80" = "rs"
+PORTFEC
 mkdir -p "$MNT/etc/modules-load.d"
 cat > "$MNT/etc/modules-load.d/stormcos.conf" <<'MODULES'
 # Pod interfaces: every container gets one end of a veth pair.
