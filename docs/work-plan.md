@@ -4,6 +4,12 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-15 — #968 (P1): maint container replaces the fedora golden as the ssh landing
+
+- Read: the master's contract (packages, host /dev /sys /proc + module tree, caps, sc/stormblock/stormdrive/sbregistry, vendored sas3flash/storcli/mlxfwmanager by sha256 + source URL, /root + /maint on kept data, size under half of fedora). Its one open question is the editions. Found: no test/appliance/production edition exists (EDITION = pod network, FORMFACTOR = server/laptop), and 20-fedora ships in every image. **Waiting on the owner** (question posted, wait-owner): (1) every release in place of 20-fedora (recommended), (2) add the edition axis first, or (3) hold. Nothing built yet.
+- Plan once answered: a `maint` golden from FEDORA-style dnf5 --installroot with the explicit list, then remove dnf5/rpm db/docs/locales, measure and print the size; vendored tools fetched by pinned URL + sha256 into golden_source; a boot.d unit replacing 20-fedora (sshd, keys #521, binds /dev /sys /proc, /lib/modules from the modules golden, host net+pid, /root + /maint on the kept data volume); tlshd + console login keep working (check whether they need their own small golden); stage checks for each Done-when line that can run on a VM; the ssh-keys and console tests.
+- Watch: Broadcom storcli/sas3flash and Mellanox MFT are vendor binaries under vendor licences. Check redistribution before vendoring, and file a compliance-operations issue if it is unclear.
+
 ### 2026-11-14 — #960 (P1): ship stormport + NetworkPort (stormpump#236)
 
 - stormpump main has PID 1's ports.json/ports.d, `stormport` (workspace member), deploy/crds.yaml + rbac.yaml. Doing: /usr/lib/stormport root in the stormpump golden + 62-stormport unit (ro run, rw ports.d, tier-0 ro, 127.0.0.1:9112: loopback, #81), CRD + role copies, sa-token mint, ironprom job, check-metrics/METRICS rows; stage checks (unit binds, binary from its root serves series, token, manifests) + stormport-rbac.sh on real rustkube. VM: ONLY="stormpump rustkube-apiserver" + stormport-rbac + user-words. Then stages stormpump + apiserver, `shipped` (proof: np listed); close on forge1 (np list, spec.fec rs → UP, series).
