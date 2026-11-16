@@ -1004,13 +1004,16 @@ case " $ONLY " in *" fedora-base "*)
     _mib=$(du -sm "$OUT/fedora-base" | cut -f1)
     # Inodes (#916): this harness writes a directory, which has no inode
     # limit, and the platform's volume has one inode per 16 KiB of the size
-    # the recipe asks for. Keep a tenth spare.
+    # the recipe asks for. What has to fit is not the finished tree (about
+    # 5700 files) but rpm's check before installing, which counts every
+    # package's files before the stripping: about 34500 on Fedora 45 (the
+    # platform's stage at 384M: 32768 inodes, "needs 1687 more"). 40000 floor.
     _req=$(sed -n 's/^MNT=$(mkfs_golden fedora-base \([0-9]*\)M ro)$/\1/p' deploy/build-goldens.sh)
     _files=$(find "$OUT/fedora-base" -xdev | wc -l)
     [ -n "$_req" ] || fail "fedora-base: cannot read its size from build-goldens.sh"
-    [ "$_files" -lt $(( _req * 64 * 9 / 10 )) ] \
-        || fail "fedora-base: $_files files, over 90% of the $(( _req * 64 )) inodes a ${_req}M volume gets (#916)"
-    echo "   fedora-base: $_files files of $(( _req * 64 )) inodes (${_req}M)"
+    [ $(( _req * 64 )) -ge 40000 ] \
+        || fail "fedora-base: ${_req}M gives $(( _req * 64 )) inodes on the platform; rpm wants about 34500 (#916)"
+    echo "   fedora-base: ${_req}M, $(( _req * 64 )) inodes on the platform (rpm's check wants ~34500); $_files files once stripped"
     if [ "$_mib" -ge "${CONTROL_MAX_MIB:-240}" ]; then
         echo "   fedora-base: the largest paths:"
         # head closes the pipe early: SIGPIPE upstream, not a failure here.
