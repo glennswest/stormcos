@@ -48,7 +48,11 @@ if [ -z "${SSHD_UNIT_ONCE:-}" ]; then
     elif [ ! -e /etc/ssh/stormcos_authorized_keys ]; then
         echo "sshd: this fedora golden reads keys from ~/.ssh; /root stays the image's, not control-data (#995)"
     else
-        mount --bind "$KEPT/root" /root || echo "sshd: could not bind the kept /root; it is the image's"
+        if mount --bind "$KEPT/root" /root; then
+            echo "sshd: kept /root from control-data; keys from /etc/ssh and install-config"
+        else
+            echo "sshd: could not bind the kept /root; it is the image's"
+        fi
         if [ -d /maint ] && [ -d "$KEPT/maint" ]; then
             mount --bind "$KEPT/maint" /maint || echo "sshd: could not bind the kept /maint"
         fi
