@@ -58,7 +58,11 @@ The boot.d `20-fedora` `sshd` unit:
 - Read-only: the node's and the pods' logs, tier-0 (`/data/stormcert`, for
   `sc`), and `/state` (install-config's ssh keys).
 - **Kept**: `/root` and `/maint`, from the `control-data` volume on the data
-  slab (1G). Scripts and firmware images there survive an update and a
+  slab (1G). The volume is bound at `/srv`, and `sshd-unit` moves its `root/`
+  and `maint/` onto `/root` and `/maint` only when the golden's sshd reads its
+  keys from `/etc/ssh`. A release pairing this unit with an older fedora
+  golden keeps that golden's `/root`, so its baked keys still let you in
+  (#995: 12.89 let nobody in). Scripts and firmware images there survive an update and a
   keep-data reinstall. The mounts are `optional`: a release that does not
   carry `control-data` still lets you in, with the golden's own `/root` and
   `/maint`, which an update replaces.

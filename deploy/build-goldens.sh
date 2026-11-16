@@ -2809,11 +2809,14 @@ volume  ctldev    /dev
 # /usr/lib/kernel/lib/modules. Fedora's /lib is a link to usr/lib.
 volume  ctlmods   /usr/lib/kernel/lib/modules
 # Kept data (control-data, data slab): /root and /maint survive an update and
-# a keep-data reinstall, so scripts and firmware images do too. `optional`:
-# a release without the volume still lets you in, with the golden's own
-# /root and /maint, which an update replaces.
-volume  ctlroot   /data/control/root
-volume  ctlmaint  /data/control/maint
+# a keep-data reinstall, so scripts and firmware images do too. Bound at /srv
+# (every Fedora root has it), and **sshd-unit moves root/ and maint/ onto
+# /root and /maint only when this golden's sshd reads its keys from /etc/ssh**
+# (#995): 12.89 paired this unit with a fedora cloned from the older
+# fedora-base, whose sshd reads ~/.ssh/authorized_keys, and an empty kept
+# /root bound by the spec hid every baked key ("not accepted" on first boot).
+# `optional`: a release without the volume still lets you in.
+volume  ctldata   /data/control
 spec    sshd
   domain    container
   root      fed
@@ -2828,8 +2831,7 @@ spec    sshd
   mount     podlogs /var/log/pods ro
   # `sc` reaches the apiserver with the node CA and node-admin token (#60).
   mount     stormcertdata /data/stormcert ro
-  mount     ctlroot /root optional
-  mount     ctlmaint /maint optional
+  mount     ctldata /srv optional
   # deploy/node/sshd-unit.sh: execs `sshd -D -e`, after waiting while another
   # process holds :22 (#547, rustkube-node#249).
   argv      /bin/bash /mnt/sshd-unit
@@ -4492,7 +4494,7 @@ chmod 644 "$MNT/usr/local/bin/README-shutdown"
 # the mount point for the node's logs.
 mkdir -p "$MNT"/{dev,proc,sys,run,var/log/stormpump,var/log/pods,usr/local/bin}
 # The control container's kept directory for scripts and firmware images
-# (#968), bound from control-data at /maint by boot.d 20-fedora `sshd`.
+# (#968), bound from control-data by sshd-unit (boot.d 20-fedora `sshd`).
 mkdir -p "$MNT/maint"
 
 # A console probe, for when the shell on the console will not answer.

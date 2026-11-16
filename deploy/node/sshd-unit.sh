@@ -36,4 +36,22 @@ if [ -z "${SSHD_UNIT_ONCE:-}" ]; then
     mount -t devpts -o newinstance,ptmxmode=0666,mode=0620,gid=5 devpts /dev/pts 2>&1 \
         || echo "sshd: no devpts of its own at /dev/pts; logins may get no terminal"
 fi
+# The kept /root and /maint (#968, #995): control-data is bound at /srv, and
+# moved onto /root and /maint here, in this container's mount namespace, only
+# when this golden's sshd reads its keys from /etc/ssh. An older fedora golden
+# reads ~/.ssh/authorized_keys, and an empty kept /root over it lets nobody in
+# (12.89). So that pairing keeps the image's /root, and says so.
+if [ -z "${SSHD_UNIT_ONCE:-}" ]; then
+    KEPT="${SSHD_UNIT_KEPT:-/srv}"
+    if [ ! -d "$KEPT/root" ]; then
+        echo "sshd: no control-data at $KEPT; /root and /maint are the image's (an update replaces them)"
+    elif [ ! -e /etc/ssh/stormcos_authorized_keys ]; then
+        echo "sshd: this fedora golden reads keys from ~/.ssh; /root stays the image's, not control-data (#995)"
+    else
+        mount --bind "$KEPT/root" /root || echo "sshd: could not bind the kept /root; it is the image's"
+        if [ -d /maint ] && [ -d "$KEPT/maint" ]; then
+            mount --bind "$KEPT/maint" /maint || echo "sshd: could not bind the kept /maint"
+        fi
+    fi
+fi
 exec /usr/sbin/sshd -D -e

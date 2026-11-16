@@ -4,6 +4,11 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-16 — #995 (P0): 12.89 accepts no ssh key on first boot (pvetest3)
+
+- Cause: 12.89 = stormpump 2999f4211b2d (new sshd unit binding control-data over /root) + fedora 2649b6529fdc cloned from the **old** fedora-base (newest fedora-base is still f77591d; my fedora-base stage left no new golden), whose sshd reads ~/.ssh/authorized_keys. The empty kept /root hid every baked key. The reporter still counted 5, because its container has no /root bind.
+- Fix: control-data bound at /srv; sshd-unit binds /srv/root and /srv/maint over /root and /maint only when /etc/ssh/stormcos_authorized_keys exists. Any pairing of goldens lets the baked keys in. Then: VM stage, stage stormpump, find why fedora-base did not land and stage it again (then fedora), note to the master; proof: the ssh keys stages pass on pvetest3.
+
 ### 2026-11-15 — #968 (P1): maint container replaces the fedora golden as the ssh landing
 
 - Read: the master's contract (packages, host /dev /sys /proc + module tree, caps, sc/stormblock/stormdrive/sbregistry, vendored sas3flash/storcli/mlxfwmanager by sha256 + source URL, /root + /maint on kept data, size under half of fedora). Its one open question is the editions. Found: no test/appliance/production edition exists (EDITION = pod network, FORMFACTOR = server/laptop), and 20-fedora ships in every image. **Waiting on the owner** (question posted, wait-owner): (1) every release in place of 20-fedora (recommended), (2) add the edition axis first, or (3) hold. Nothing built yet.

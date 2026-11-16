@@ -213,13 +213,18 @@ case " $ONLY " in *" stormpump "*)
     _ctl=$(golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | awk '/^spec    sshd$/{f=1} f&&/^start/{exit} f')
     for _want in '  share     pid' '  mount     ctldev /dev' '  mount     ctlmods /usr/lib/modules ro' \
                  '  mount     stormcertdata /data/stormcert ro' '  mount     splogs /var/log/stormpump ro' \
-                 '  mount     ctlroot /root optional' '  mount     ctlmaint /maint optional'; do
+                 '  mount     ctldata /srv optional'; do
         grep -qxF -- "$_want" <<< "$_ctl" || fail "stormpump: the sshd unit lacks '$_want' (#968)"
     done
     golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | grep -qx 'volume  ctlmods   /usr/lib/kernel/lib/modules' \
         || fail "stormpump: the control container's module tree is not the modules golden's (#968)"
-    golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | grep -qx 'volume  ctlroot   /data/control/root' \
-        || fail "stormpump: /root is not on control-data (#968)"
+    golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | grep -qx 'volume  ctldata   /data/control' \
+        || fail "stormpump: control-data is not the kept volume (#968)"
+    # #995: the spec never binds over /root; sshd-unit does, and only for a
+    # golden whose sshd reads keys from /etc/ssh.
+    grep -qE '^  mount +[a-z]+ /root( |$)' <<< "$_ctl" && fail "stormpump: the sshd unit binds over /root, hiding an older golden's keys (#995)"
+    grep -q '\[ ! -e /etc/ssh/stormcos_authorized_keys \]' "$OUT/stormpump/usr/libexec/stormcos/sshd-unit" \
+        || fail "sshd-unit: binds the kept /root without checking the golden reads keys from /etc/ssh (#995)"
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx '?control-data:/d/control' \
         || fail "stormpump: control-data is not an optional mount (#968)"
     [ -d "$OUT/stormpump/d/control" ] || fail "stormpump: no /d/control mount point on the ro root (#968)"
