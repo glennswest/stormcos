@@ -993,9 +993,9 @@ case " $ONLY " in *" fedora-base "*)
     # on a build VM). The contract's target is under half (163). The list as
     # asked measures 226: python3 ~30, mstflint ~45 (31 of it register
     # databases), systemd + glib2 ~25 that ktls-utils (tlshd) pulls in, and
-    # hwdata ~11. Whether to accept that or move tlshd out is the owner's
-    # (#968). Until then 240 guards against growth; CONTROL_MAX_MIB=163
-    # checks the target.
+    # hwdata ~11. Accepted (master, 2026-11-16: nothing the contract names is
+    # cut); 240 guards against growth, and the recipe prints the five largest
+    # packages at every build.
     _mib=$(du -sm "$OUT/fedora-base" | cut -f1)
     if [ "$_mib" -ge "${CONTROL_MAX_MIB:-240}" ]; then
         echo "   fedora-base: the largest paths:"

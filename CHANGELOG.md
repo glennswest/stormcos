@@ -11,6 +11,7 @@
   - **Checks:** stage-build checks every tool, the absence of dnf, docs and translations, that python3 runs in its own root, the size under half of 326 MiB, the unit's binds and the blank. `check-sc-login.sh` has 6 cases.
   - **Not yet:** Broadcom sas3flash/storcli wait on compliance-operations#252 (the P16 zip carries no licence).
   - **Docs:** docs/CONTROL.md, BOOT.md and goldens.md.
+  - **Size accepted** (master, 2026-11-16): 226 MiB. The recipe prints the five largest packages at every build, and stage-build fails over 240 MiB.
 
 ### 2026-11-14
 - **feat:** #960 stormport and NetworkPort on every node (stormpump#236, #959): `stormport` in the stormpump image at `/usr/lib/stormport` (its own root: binary, libraries, bind targets), boot.d `62-stormport` (container, host network, `/run/stormpump` ro then `ports.d` rw, tier-0 ro, `--listen 127.0.0.1:9112`); `99-networkport-crds.yaml` and `99-stormport.yaml` copied from stormpump's `deploy/` verbatim but for the addon label; `stormcert-sa-stormport` mints `/data/stormcert/stormport.token`; ironprom `stormport` job; check-metrics and METRICS.md rows. Stage checks the unit's binds, runs the shipped binary from its root (/healthz, FEC/link/counter series) and the token; `deploy/test/stormport-rbac.sh` checks the role and schema on a real rustkube. `stormcentral:checks` may list networkports (stormcentral#1397).

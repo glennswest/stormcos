@@ -18,7 +18,9 @@ checks them by name:
   the build host's `dnf5 --installroot`. There are no weak dependencies, no
   docs or manuals, and no locales but C.UTF-8. The packages' licences and the
   rpm database are kept. **There is no package manager inside**, and the build
-  fails if one appears. The stage prints its size (326 MiB before #968).
+  fails if one appears. It is 226 MiB (326 before #968), which the master
+  accepted on 2026-11-16. The build prints its size and its five largest
+  packages, and the stage check fails over 240 MiB.
 - **`fedora`**: a clone of `fedora-base` plus the platform's CLIs, which are
   `sc`, `stormblock` (`stormblock hba …`), `stormdrive` and `sbregistry`.
 

@@ -4148,6 +4148,9 @@ ssh-keygen -A -f "$MNT" >/dev/null 2>&1 || true
 mkdir -p "$MNT/usr/local/bin" "$MNT/usr/local/sbin"
 echo "  packages:    $(printf '%s' "$FEDORA_PACKAGES" | wc -w) asked, $(ls "$MNT/usr/lib/sysimage/rpm" >/dev/null 2>&1 && rpm --root "$MNT" -qa 2>/dev/null | wc -l) installed"
 echo "  size:        $(du -sm "$MNT" | cut -f1) MiB (the control container's userland, #968)"
+# The five largest packages, at every build (#968: 226 MiB accepted; growth
+# shows here first). rpm's recorded installed size, not what stripping left.
+rpm --root "$MNT" -qa --qf '%{SIZE}\t%{NAME}\n' 2>/dev/null | sort -rn | awk 'NR <= 5 { printf "  largest:     %6d KiB  %s\n", $1 / 1024, $2 }' || true
 
 # sshd, configured for a node rather than a workstation: keys only, no PAM
 # stack to consult (a container has none), and root, because the only account
