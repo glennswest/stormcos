@@ -982,9 +982,10 @@ case " $ONLY " in *" fedora-base "*)
         if grep -qE " \./usr/s?bin/$b( -> .*)?$" <<< "$l"; then fail "fedora-base: $b is in the control container (#968)"; fi
     done
     grep -qE '^d.* \./maint$' <<< "$l" || fail "fedora-base: no /maint (#968)"
-    _docs=$(find "$OUT/fedora-base/usr/share/doc" "$OUT/fedora-base/usr/share/man" -type f 2>/dev/null | wc -l)
+    # The directories are gone, and find says so: counted, not fatal (set -e, pipefail).
+    _docs=$( (find "$OUT/fedora-base/usr/share/doc" "$OUT/fedora-base/usr/share/man" -type f 2>/dev/null || true) | wc -l)
     [ "$_docs" = 0 ] || fail "fedora-base: $_docs files of docs and manuals (#968)"
-    _loc=$(find "$OUT/fedora-base/usr/share/locale" -name '*.mo' 2>/dev/null | wc -l)
+    _loc=$( (find "$OUT/fedora-base/usr/share/locale" -name '*.mo' 2>/dev/null || true) | wc -l)
     [ "$_loc" = 0 ] || fail "fedora-base: $_loc translations (#968)"
     [ -d "$OUT/fedora-base/usr/share/licenses" ] || fail "fedora-base: the packages' licences were stripped (#968)"
     chroot "$OUT/fedora-base" /usr/bin/python3 -c 'print(1)' | grep -qx 1 || fail "fedora-base: python3 does not run in its own root (#968)"
