@@ -209,6 +209,23 @@ case " $ONLY " in *" stormpump "*)
         || fail "stormpump: no nodestate volume (#256)"
     golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | grep -q '^  mount     nodestate /state ro$' \
         || fail "stormpump: fedora does not mount /state read-only (#256)"
+    # The control container (#968): the ssh landing has the hardware.
+    _ctl=$(golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | awk '/^spec    sshd$/{f=1} f&&/^start/{exit} f')
+    for _want in '  share     pid' '  mount     ctldev /dev' '  mount     ctlmods /usr/lib/modules ro' \
+                 '  mount     stormcertdata /data/stormcert ro' '  mount     splogs /var/log/stormpump ro' \
+                 '  mount     ctlroot /root optional' '  mount     ctlmaint /maint optional'; do
+        grep -qxF -- "$_want" <<< "$_ctl" || fail "stormpump: the sshd unit lacks '$_want' (#968)"
+    done
+    golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | grep -qx 'volume  ctlmods   /usr/lib/kernel/lib/modules' \
+        || fail "stormpump: the control container's module tree is not the modules golden's (#968)"
+    golden_cat stormpump ./etc/stormpump/boot.d/20-fedora | grep -qx 'volume  ctlroot   /data/control/root' \
+        || fail "stormpump: /root is not on control-data (#968)"
+    golden_cat stormpump ./etc/stormblock/mounts | grep -qx '?control-data:/d/control' \
+        || fail "stormpump: control-data is not an optional mount (#968)"
+    [ -d "$OUT/stormpump/d/control" ] || fail "stormpump: no /d/control mount point on the ro root (#968)"
+    grep -q 'mount -t devpts -o newinstance' "$OUT/stormpump/usr/libexec/stormcos/sshd-unit" \
+        || fail "sshd-unit: no devpts of its own over the host's /dev: logins get no terminal (#968)"
+    echo "   control container: sshd lands with /dev, the module tree, pid, tier-0 ro, kept /root and /maint"
     golden_cat stormpump ./etc/stormpump/boot.d/30-kube | grep -q '^  mount     apipallets /pallets ro rslave$' \
         || fail "stormpump: stormcert does not see /pallets, so the Cilium Secret writers never run (#327)"
     awk '/^spec    stormcert$/{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)" \
@@ -924,7 +941,7 @@ case " $ONLY " in *" fedora "*)
     grep -q ' ./etc/profile.d/sc.sh$' <<< "$l" || fail "fedora: no sc.sh"
     grep -q ' ./usr/local/bin/sc$' <<< "$l" || fail "fedora: no sc"
     golden_cat fedora ./etc/ssh/sshd_config.d/10-stormcos.conf \
-        | grep -qx 'AuthorizedKeysFile .ssh/authorized_keys /state/config/ssh/authorized_keys' \
+        | grep -qx 'AuthorizedKeysFile /etc/ssh/stormcos_authorized_keys /state/config/ssh/authorized_keys' \
         || fail "fedora: sshd does not read the install-config's keys (#256)"
     # The image's own modes and owners survive a build with no root.
     grep -qE '^dr-xr-x--- 0/0 \./root$' <<< "$l" || fail "fedora: /root is not 0550 root: $(grep ' ./root$' <<< "$l")"
@@ -948,11 +965,35 @@ case " $ONLY " in *" fedora-base "*)
     # The harness stages fedora-base; fedora itself needs the platform.
     l=$(listing fedora-base)
     golden_cat fedora-base ./etc/ssh/sshd_config.d/10-stormcos.conf \
-        | grep -qx 'AuthorizedKeysFile .ssh/authorized_keys /state/config/ssh/authorized_keys' \
+        | grep -qx 'AuthorizedKeysFile /etc/ssh/stormcos_authorized_keys /state/config/ssh/authorized_keys' \
         || fail "fedora-base: sshd does not read the install-config's keys (#256)"
     golden_cat fedora-base ./etc/ssh/sshd_config.d/10-stormcos.conf | grep -q '^UsePAM' \
         && fail "fedora-base: UsePAM in 10-stormcos.conf, warned on every login (#549)"
     golden_cat fedora-base ./root/.ssh/authorized_keys | grep -q stage-test || fail "fedora-base: keys not baked"
+    golden_cat fedora-base ./etc/ssh/stormcos_authorized_keys | grep -q stage-test \
+        || fail "fedora-base: keys not baked outside /root, which is kept data (#968)"
+    # The control container (#968): its tools, no package manager, no docs,
+    # its kept /maint, and its size.
+    for b in python3 smartctl nvme ipmitool lsscsi sg_inq sg_map lsusb lspci mstflint mstfwmanager \
+             mstconfig modprobe lsmod modinfo ethtool xz; do
+        grep -qE " \./usr/s?bin/$b( -> .*)?$" <<< "$l" || fail "fedora-base: no $b in the control container (#968)"
+    done
+    for b in dnf dnf5 yum microdnf; do
+        grep -qE " \./usr/s?bin/$b( -> .*)?$" <<< "$l" && fail "fedora-base: $b is in the control container (#968)"
+    done
+    grep -qE '^d.* \./maint$' <<< "$l" || fail "fedora-base: no /maint (#968)"
+    _docs=$(find "$OUT/fedora-base/usr/share/doc" "$OUT/fedora-base/usr/share/man" -type f 2>/dev/null | wc -l)
+    [ "$_docs" = 0 ] || fail "fedora-base: $_docs files of docs and manuals (#968)"
+    _loc=$(find "$OUT/fedora-base/usr/share/locale" -name '*.mo' 2>/dev/null | wc -l)
+    [ "$_loc" = 0 ] || fail "fedora-base: $_loc translations (#968)"
+    [ -d "$OUT/fedora-base/usr/share/licenses" ] || fail "fedora-base: the packages' licences were stripped (#968)"
+    chroot "$OUT/fedora-base" /usr/bin/python3 -c 'print(1)' | grep -qx 1 || fail "fedora-base: python3 does not run in its own root (#968)"
+    # 326 MiB before #968 (the old list with dnf5, docs and locales, measured
+    # on a build VM); the target is under half of fedora, which is that plus
+    # the CLIs. Checked against the old fedora-base, which is stricter.
+    _mib=$(du -sm "$OUT/fedora-base" | cut -f1)
+    [ "$_mib" -lt 163 ] || fail "fedora-base: $_mib MiB, not under half of the 326 MiB it replaces (#968)"
+    echo "   fedora-base: the control container, $_mib MiB (was 326), tools present, no dnf, no docs"
     golden_cat fedora-base ./usr/local/bin/console-login | grep -v '^ *#' | grep -q 'sshd' \
         && fail "fedora-base: console-login starts an sshd beside the sshd unit (#547)"
     grep -qE '^d.* \./mnt$' <<< "$l" || fail "fedora-base: no /mnt for the ssh-keys reporter (#521)"
@@ -966,6 +1007,12 @@ case " $ONLY " in *" fedora-base "*)
     golden_cat fedora-base ./etc/tlshd.conf | grep -qx 'x509.truststore=/data/stormcert/ca.crt' \
         || fail "fedora-base: tlshd does not trust the node CA (#519)"
     echo "   fedora-base: sshd reads both key files; console-login defers to the sshd unit; reporter's tools present"
+esac
+case " $ONLY " in *" control-data "*)
+    l=$(listing control-data)
+    grep -qE '^drwx------ .* \./root$' <<< "$l" || fail "control-data: no 0700 /root (#968)"
+    grep -qE '^d.* \./maint$' <<< "$l" || fail "control-data: no /maint (#968)"
+    echo "   control-data: /root (0700) and /maint"
 esac
 case " $ONLY " in *" flowsdn "*)
     # The CNI plugin stays static musl: it links no TLS (#171).

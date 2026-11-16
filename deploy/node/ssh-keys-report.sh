@@ -6,7 +6,8 @@
 # must carry the fleet's keys. Two files hold them, and sshd reads both
 # (AuthorizedKeysFile in the fedora golden's sshd_config.d/10-stormcos.conf):
 #
-#   baked           /root/.ssh/authorized_keys in the fedora golden: the build's
+#   baked           /etc/ssh/stormcos_authorized_keys in the fedora golden
+#                   (/root/.ssh/authorized_keys before #968): the build's
 #                   keys (stormcentral's [build] node_ssh_keys)
 #   install-config  /state/config/ssh/authorized_keys: install-config's sshKey,
 #                   written by PID 1 on a first boot (stormpump#78)
@@ -25,7 +26,13 @@
 # Every path is a variable, so deploy/test/ssh-keys-report.sh can run it;
 # SSH_KEYS_PRINT=1 prints the ConfigMap once instead of writing it.
 set -u
-BAKED="${SSH_KEYS_BAKED:-/root/.ssh/authorized_keys}"
+# The control container's sshd reads the baked keys from /etc/ssh (#968); an
+# older fedora golden has them only in /root/.ssh.
+if [ -z "${SSH_KEYS_BAKED:-}" ] && [ -e /etc/ssh/stormcos_authorized_keys ]; then
+    BAKED=/etc/ssh/stormcos_authorized_keys
+else
+    BAKED="${SSH_KEYS_BAKED:-/root/.ssh/authorized_keys}"
+fi
 INSTALL="${SSH_KEYS_INSTALL:-/state/config/ssh/authorized_keys}"
 API="${SSH_KEYS_API:-https://127.0.0.1:6443}"
 CA="${SSH_KEYS_CA:-/data/stormcert/ca.crt}"

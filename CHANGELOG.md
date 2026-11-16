@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### 2026-11-16
+- **feat:** #968 the control container replaces the old Fedora login as the ssh landing (owner, 2026-11-15: "a maint / control container"; every release). The golden names stay `fedora-base`/`fedora`.
+  - **Packages:** fedora-base's list is the contract's: drive tools (lsscsi, sg3_utils, smartmontools, nvme-cli), ipmitool, usbutils, mstflint (mstfwmanager, mstconfig, mstfwreset), python3, xz, glibc-minimal-langpack. It has no dnf5 (the build fails if a package manager is in the tree), installs no docs, strips manuals and locales, and keeps licences. Its size is printed (326 MiB before).
+  - **The `sshd` unit:** `share pid`, the host's `/dev` (sshd-unit mounts a devpts of its own), the module tree at `/usr/lib/modules`, logs and tier-0 read-only, and `/root` and `/maint` from a new 1G `control-data` blank on the data slab. The new `[mounts] optional` list in image.toml makes that mount `?control-data`, so a release without the blank still boots and lets you in.
+  - **Keys:** sshd reads keys from `/etc/ssh/stormcos_authorized_keys` and install-config's file, never a kept `~/.ssh`. The ssh-keys reporter reads the new path, falling back to the old one.
+  - **`sc`:** `sc.sh` rewrites a config it wrote (marker line) when the node-admin token changes.
+  - **Checks:** stage-build checks every tool, the absence of dnf, docs and translations, that python3 runs in its own root, the size under half of 326 MiB, the unit's binds and the blank. `check-sc-login.sh` has 6 cases.
+  - **Not yet:** Broadcom sas3flash/storcli wait on compliance-operations#252 (the P16 zip carries no licence).
+  - **Docs:** docs/CONTROL.md, BOOT.md and goldens.md.
+
 ### 2026-11-14
 - **feat:** #960 stormport and NetworkPort on every node (stormpump#236, #959): `stormport` in the stormpump image at `/usr/lib/stormport` (its own root: binary, libraries, bind targets), boot.d `62-stormport` (container, host network, `/run/stormpump` ro then `ports.d` rw, tier-0 ro, `--listen 127.0.0.1:9112`); `99-networkport-crds.yaml` and `99-stormport.yaml` copied from stormpump's `deploy/` verbatim but for the addon label; `stormcert-sa-stormport` mints `/data/stormcert/stormport.token`; ironprom `stormport` job; check-metrics and METRICS.md rows. Stage checks the unit's binds, runs the shipped binary from its root (/healthz, FEC/link/counter series) and the token; `deploy/test/stormport-rbac.sh` checks the role and schema on a real rustkube. `stormcentral:checks` may list networkports (stormcentral#1397).
 - **docs:** #881 work plan: the owner's corrected answer (small boot helpers carried in every release, baremetalservices on demand); filed stormcentral#1398 (compose carries them) and stormipmi#106 (serve the carried volume, no forge); #881 held after both.

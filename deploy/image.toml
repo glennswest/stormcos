@@ -465,6 +465,8 @@ members = [
   { name = "minismbd-data", role = "data", kind = "raw", file = "build/goldens/minismbd-data.img" },
   # The kubelet's /var/lib/kubelet (pod volumes, its state), off the root (#231).
   { name = "kubelet-data", role = "data", kind = "raw", file = "build/goldens/kubelet-data.img" },
+  # The control container's kept /root and /maint (#968): scripts and firmware.
+  { name = "control-data", role = "data", kind = "raw", file = "build/goldens/control-data.img" },
 ]
 
 # The half of the mutable end an install must not touch.
@@ -632,6 +634,10 @@ tier = "hot"
   [[data_slab.golden]]
   name = "kubelet-data"
   from = "pallet:data1/kubelet-data"
+
+  [[data_slab.golden]]
+  name = "control-data"
+  from = "pallet:data1/control-data"
 
 # The half an install replaces: the goldens the node is made of, a clone of
 # each, and the volumes that are meant to go with the image — logs above all.
@@ -972,6 +978,7 @@ list = [
   "coredns:/p/coredns",
   "cni-bin:/opt/cni/bin",
   "kubelet-data:/var/lib/kubelet",
+  "control-data:/d/control",
   "pod-logs:/var/log/pods",
   "cni-netd:/etc/cni/net.d",
   "flowsdn-state:/var/lib/flowsdn",
@@ -1042,6 +1049,10 @@ list = [
   "snapshot-controller:/p/snapshot-controller",
   "stormraid:/p/stormraid",
 ]
+# In the list, and optional (`?vol` in /etc/stormblock/mounts): mounted when the
+# release carries the volume, left out when it does not. For a volume new to
+# the image, until every release has it (#968).
+optional = ["control-data"]
 # Carried, not mounted at boot (#826, #647, #820, rustkube-node#294): written to
 # /etc/stormblock/carried, which /init never reads. The kubelet clones the sealed
 # <vol>.golden for a pod's image by this list, so a server nobody enabled costs no

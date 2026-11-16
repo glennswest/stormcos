@@ -149,6 +149,7 @@ the question asked when something is wrong.
 | `registry-data` (the node registry's blobs, #122) | 4G | data |
 | `fastetcd-data` / `fastetcd-backup` (#132, #648) | 1G / 3G | data |
 | `stormcert-data`, `stormblock-state`, `stormblock-data`, `stormcos-state` (made with an empty `/config`) | 64M each | data |
+| `control-data` (the control container's `/root` 0700 and `/maint`, #968; an optional mount until every release carries it) | 1G | data |
 | `<service>-data` for each node service | 64M | data |
 | `pod-logs` (`/var/log/pods`, #231) | 2G | system |
 | `cni-bin` (`/opt/cni/bin`) | 256M | system |
@@ -410,10 +411,14 @@ SSH_PUBKEY_FILE=<keys> KERNEL=keep EDITION=cilium PROFILE=sno \
   must come out, or the build fails.
 - **stormd is an input.** With `STORMD_STATIC` (the stormd golden's
   `bin/stormd`, mounted read-only by the platform) stormd is never compiled here.
-- **fedora is fedora-base plus four files.** `fedora-base` is Fedora's own
-  packages, installed by `dnf5 --installroot` straight into the golden
-  (release `FEDORA_RELEASE`, default 44; the list in `FEDORA_PACKAGES`), built
-  once and reused. `fedora` is a copy-on-write **clone** of it (`@@NEED` kind
+- **fedora is fedora-base plus four files.** Together they are **the control
+  container** (#968, [CONTROL.md](CONTROL.md)), where ssh lands; the golden
+  names stay, because the platform stages and checks them by name.
+  `fedora-base` is Fedora's own packages, installed by the build host's
+  `dnf5 --installroot` straight into the golden (release `FEDORA_RELEASE`,
+  default 44; the list in `FEDORA_PACKAGES`, no weak deps, no docs), with the
+  manuals and locales stripped and **no package manager** inside. Its size is
+  printed (326 MiB before #968). Built once and reused. `fedora` is a copy-on-write **clone** of it (`@@NEED` kind
   `clone`), with the platform's CLIs (stormblock, sbregistry, stormdrive, sc)
   copied into `/usr/local/bin` from their own goldens, which the platform
   mounts read-only in `$STAGE_IN`. A new CLI golden is a new fedora in seconds.

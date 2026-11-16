@@ -51,6 +51,18 @@ echo '# mine' >> "$CFG"
 login
 [ "$(tail -1 "$CFG")" = '# mine' ] || fail "rewrote an existing config"
 
+# /root is kept data in the control container (#968): a config this wrote,
+# still marked, follows a new token; one whose marker was removed does not.
+TOKEN2=eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ5In0.c2ln-_A2   # allow-secret: a fake JWT fixture, not a credential
+printf '%s\n' "$TOKEN2" > "$T/cert/node-admin.token"
+login
+grep -qxF "token = \"$TOKEN2\"" "$CFG" || fail "a marked config kept a stale token (#968)"
+[ "$(stat -c %a "$CFG")" = 600 ] || fail "the rewritten config.toml is not 0600"
+sed -i '/^# written by \/etc\/profile.d\/sc.sh/d' "$CFG"
+printf '%s\n' "$TOKEN" > "$T/cert/node-admin.token"
+login
+grep -qxF "token = \"$TOKEN2\"" "$CFG" || fail "rewrote a config whose marker was removed (#968)"
+
 # And the token is minted: the apiserver golden's stormd config runs
 # stormcert's one-shot after the SA key, without failing the container.
 awk "/<< 'CONF'/{f=1;next} /^CONF\$/{f=0} f" deploy/build-goldens.sh \
@@ -66,4 +78,4 @@ assert na["depends_on"] == ["stormcert-sa"] and na["on_exit"] == "stop", na
 assert na["on_failure"] == "ignore", na
 ' || fail "stormcert-node-admin one-shot is not as expected"
 
-echo "PASS: sc login config (4 cases) and the node-admin one-shot"
+echo "PASS: sc login config (6 cases) and the node-admin one-shot"

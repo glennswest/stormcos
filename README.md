@@ -139,6 +139,7 @@ follow stormcentral's test standard (the stormcos system suites are
 | | |
 |---|---|
 | [BOOT.md](docs/BOOT.md), [BOOT-TIMING.md](docs/BOOT-TIMING.md) | the boot chain as built, and its timing |
+| [CONTROL.md](docs/CONTROL.md) | the control container: where `ssh root@<node>` lands, its tools, what it sees, its kept `/root` and `/maint` (#968) |
 | [NIC.md](docs/NIC.md) | host NICs at runtime: FEC rule, per-port settings/state/counters, who builds what (#958, #959) |
 | [SPEED.md](docs/SPEED.md) | where boot, install, container and VM start time goes per machine type, ranked fixes, targets (#804) |
 | [ISO-SIZE.md](docs/ISO-SIZE.md) | what a release ISO and a z-stream diff weigh, where the bytes are, ranked savings, targets (#817) |

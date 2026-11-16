@@ -26,4 +26,14 @@ while held; do
     sleep 5
 done
 [ -n "$said" ] && echo "sshd: :22 is free; starting"
+# The control container has the host's /dev (#968), and so not the private
+# devpts PID 1 gives a container's own /dev: without one a login answers
+# "PTY allocation request failed". A new instance, in this container's mount
+# namespace only (the bind is private), and /dev/ptmx opens the devpts at
+# /dev/pts beside it (Linux >= 4.7). Said, not fatal: `ssh -T` still works.
+if [ -z "${SSHD_UNIT_ONCE:-}" ]; then
+    mkdir -p /dev/pts 2>/dev/null
+    mount -t devpts -o newinstance,ptmxmode=0666,mode=0620,gid=5 devpts /dev/pts 2>&1 \
+        || echo "sshd: no devpts of its own at /dev/pts; logins may get no terminal"
+fi
 exec /usr/sbin/sshd -D -e

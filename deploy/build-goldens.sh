@@ -2391,6 +2391,9 @@ if re.search(r"rd\.stormblock\.mount=", open(path).read()):
     sys.exit("image.toml: rd.stormblock.mount= is back on the command line; the list is [mounts] (#259)")
 goldens = [g for s in ("slab", "data_slab") for g in spec.get(s, {}).get("golden", [])]
 editioned = {g["name"] for g in goldens if "edition" in g}
+# Volumes a release may not carry yet (#968: control-data, new): `?`, so a
+# release without one boots, and the unit that binds it says `optional`.
+editioned |= set(spec["mounts"].get("optional", []))
 # Carried, not mounted (#826): never in this list, or /init would mount them.
 both = {p.split(":", 1)[0] for p in pairs} & {p.split(":", 1)[0] for p in spec["mounts"].get("carried", [])}
 if both:
@@ -2794,13 +2797,39 @@ start   fedora
 # this golden's, bound in at /mnt (a directory every Fedora root has), so they
 # need no newer fedora golden.
 volume  sclibexec /usr/libexec/stormcos
+# **The control container** (#968, owner 2026-11-15): an ssh login lands in
+# this unit's container, so it is the one with the hardware. Root, the host's
+# network and processes (`profile host`, `share pid`: `ps` shows the node,
+# `reboot` signals PID 1), the host's devices (`/dev`: the HBA, the drives,
+# /dev/ipmi0, the NICs' config space for mstflint), a fresh /proc and /sys
+# from PID 1, and the running kernel's module tree, so lsmod, modinfo and
+# modprobe work. The capabilities are a node service's, the full set.
+volume  ctldev    /dev
+# The modules golden is mounted at /usr/lib/kernel; its tree is
+# /usr/lib/kernel/lib/modules. Fedora's /lib is a link to usr/lib.
+volume  ctlmods   /usr/lib/kernel/lib/modules
+# Kept data (control-data, data slab): /root and /maint survive an update and
+# a keep-data reinstall, so scripts and firmware images do too. `optional`:
+# a release without the volume still lets you in, with the golden's own
+# /root and /maint, which an update replaces.
+volume  ctlroot   /data/control/root
+volume  ctlmaint  /data/control/maint
 spec    sshd
   domain    container
   root      fed
   profile   host
   share     uts
+  share     pid
+  mount     ctldev /dev
+  mount     ctlmods /usr/lib/modules ro
   mount     nodestate /state ro
   mount     sclibexec /mnt ro
+  mount     splogs /var/log/stormpump ro
+  mount     podlogs /var/log/pods ro
+  # `sc` reaches the apiserver with the node CA and node-admin token (#60).
+  mount     stormcertdata /data/stormcert ro
+  mount     ctlroot /root optional
+  mount     ctlmaint /maint optional
   # deploy/node/sshd-unit.sh: execs `sshd -D -e`, after waiting while another
   # process holds :22 (#547, rustkube-node#249).
   argv      /bin/bash /mnt/sshd-unit
@@ -4027,10 +4056,22 @@ fedora_release_only() { # <root> <what>
 # A Mellanox card that produced no interface was diagnosed by reading
 # /proc/modules and /sys by hand, which is not a debugging story anyone
 # should have to repeat on a console over SOL.
-FEDORA_PACKAGES="fedora-release bash coreutils findutils grep sed gawk tar gzip \
-    vim-minimal shadow-utils util-linux less hostname which ncurses \
-    openssh-server openssh-clients iproute procps-ng curl iputils \
-    kmod pciutils ethtool net-tools mstflint dnf5 ktls-utils"
+#
+# **The control container** (#968, owner 2026-11-15: "a maint / control
+# container"): where `ssh root@<node>` lands, for whoever has to maintain the
+# hardware. The drives (lsscsi, sg3_utils, smartmontools, nvme-cli), the BMC
+# (ipmitool), Mellanox firmware (mstflint: mstflint, mstfwmanager, mstconfig,
+# mstfwreset, mstlink), USB (usbutils), and python3 beside bash for scripts and
+# vendor installers. **No dnf5**: nothing is installed on a node (principle 5),
+# so a package manager in the image is only attack surface and size.
+# glibc-minimal-langpack by name, or the C library's dependency is met with a
+# full set of locales. The golden is still called fedora-base/fedora: the
+# platform stages, gates and checks it by that name.
+FEDORA_PACKAGES="fedora-release glibc-minimal-langpack bash coreutils findutils grep sed gawk \
+    tar gzip xz util-linux shadow-utils less hostname which ncurses vim-minimal \
+    openssh-server openssh-clients iproute iputils curl procps-ng kmod pciutils \
+    usbutils ethtool net-tools lsscsi sg3_utils smartmontools nvme-cli ipmitool \
+    mstflint python3 ktls-utils"
 if wanted fedora-base; then
 echo "== fedora-base — a Fedora userland, no kernel =="
 # A way in that is not the console.
@@ -4071,7 +4112,7 @@ fedora_repo_args || exit 1
 # shellcheck disable=SC2086
 dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config \
      "${FEDORA_REPO_ARGS[@]}" \
-     --setopt=install_weak_deps=False --setopt=countme=0 \
+     --setopt=install_weak_deps=False --setopt=countme=0 --setopt=tsflags=nodocs \
      --setopt=cachedir="$FEDORA_DNF/cache" --setopt=persistdir="$FEDORA_DNF/persist" \
      install $FEDORA_PACKAGES > "$FEDORA_DNF/dnf.log" 2>&1 || {
     tail -20 "$FEDORA_DNF/dnf.log" >&2
@@ -4081,9 +4122,22 @@ dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config
 rm -rf "$MNT/var/cache/dnf" "$MNT/var/cache/libdnf5" "$MNT/var/log/dnf5.log"* "$MNT/var/lib/dnf" 2>/dev/null
 rm -rf "$FEDORA_DNF"
 fedora_release_only "$MNT" fedora-base || exit 1
+# Smaller (#968): no manuals, no translations, no locales but C.UTF-8. The
+# licences stay (/usr/share/licenses): they are what the packages ship under.
+# The rpm database stays too, as the record of what is in here.
+rm -rf "$MNT"/usr/share/{doc,man,info,gtk-doc} "$MNT"/usr/share/locale/* 2>/dev/null
+find "$MNT/usr/lib/locale" -mindepth 1 -maxdepth 1 ! -name 'C.utf8' -exec rm -rf {} + 2>/dev/null
+rm -f "$MNT/usr/lib/locale/locale-archive"*
+# No package manager in the finished image, whatever pulled one in.
+for pm in dnf dnf5 dnf-3 yum microdnf; do
+    if [ -e "$MNT/usr/bin/$pm" ] || [ -L "$MNT/usr/bin/$pm" ]; then
+        echo "   fedora-base: $pm is in the control container; nothing installs on a node (#968)" >&2; exit 1
+    fi
+done
 ssh-keygen -A -f "$MNT" >/dev/null 2>&1 || true
 mkdir -p "$MNT/usr/local/bin" "$MNT/usr/local/sbin"
 echo "  packages:    $(printf '%s' "$FEDORA_PACKAGES" | wc -w) asked, $(ls "$MNT/usr/lib/sysimage/rpm" >/dev/null 2>&1 && rpm --root "$MNT" -qa 2>/dev/null | wc -l) installed"
+echo "  size:        $(du -sm "$MNT" | cut -f1) MiB (the control container's userland, #968)"
 
 # sshd, configured for a node rather than a workstation: keys only, no PAM
 # stack to consult (a container has none), and root, because the only account
@@ -4092,6 +4146,11 @@ mkdir -p "$MNT/root/.ssh" "$MNT/run/sshd" "$MNT/var/empty/sshd"
 chmod 700 "$MNT/root/.ssh"
 cat "$SSH_KEYS" > "$MNT/root/.ssh/authorized_keys"
 chmod 600 "$MNT/root/.ssh/authorized_keys"
+# The same keys at a path outside /root, which is what sshd reads (#968):
+# the control container's /root is on kept data, so a key file there would
+# outlive the image and let in keys the ssh-keys report never listed.
+# /root/.ssh/authorized_keys stays for the older reporter.
+install -m 0644 "$SSH_KEYS" "$MNT/etc/ssh/stormcos_authorized_keys"
 # Fedora ships root *locked* — `root:!locked:` in /etc/shadow — and this sshd
 # is a PAM build (it always uses PAM; `UsePAM no` was warned about on every
 # login and ignored, so it is gone, #549), so it
@@ -4104,7 +4163,8 @@ cat > "$MNT/etc/ssh/sshd_config.d/10-stormcos.conf" << 'SSHD'
 PermitRootLogin prohibit-password
 # The build's keys, and the install-config's sshKey as stormpump applied it on
 # first boot (#82, #256). A missing second file is not an error to sshd.
-AuthorizedKeysFile .ssh/authorized_keys /state/config/ssh/authorized_keys
+# Absolute, never ~/.ssh: /root is kept data in the control container (#968).
+AuthorizedKeysFile /etc/ssh/stormcos_authorized_keys /state/config/ssh/authorized_keys
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PrintMotd no
@@ -4411,6 +4471,9 @@ chmod 644 "$MNT/usr/local/bin/README-shutdown"
 # A container needs these to exist even though nothing mounts them here, plus
 # the mount point for the node's logs.
 mkdir -p "$MNT"/{dev,proc,sys,run,var/log/stormpump,var/log/pods,usr/local/bin}
+# The control container's kept directory for scripts and firmware images
+# (#968), bound from control-data at /maint by boot.d 20-fedora `sshd`.
+mkdir -p "$MNT/maint"
 
 # A console probe, for when the shell on the console will not answer.
 #
@@ -4452,17 +4515,29 @@ chmod 755 "$MNT/usr/local/bin/console-probe"
 # container's root is a volume on the node's own disk.
 cat > "$MNT/etc/profile.d/sc.sh" << 'PROFILE'
 # Configure `sc` for this node, once (stormcos#60). Sourced: no exit, no set -e.
-if [ -n "${HOME:-}" ] && [ ! -e "$HOME/.sc/config.toml" ] \
-    && [ -r /data/stormcert/node-admin.token ] && [ -r /data/stormcert/ca.crt ]; then
+# The control container's /root is kept data (#968), so a config this wrote
+# can outlive the token in it: one that still carries the marker line and
+# holds another token is rewritten. Remove the marker to keep a config as is.
+__sc_cfg="${HOME:-}/.sc/config.toml"
+__sc_marker='# written by /etc/profile.d/sc.sh for this node; delete this line to keep your edits'
+if [ -n "${HOME:-}" ] && [ -r /data/stormcert/node-admin.token ] && [ -r /data/stormcert/ca.crt ]; then
     __sc_token=$(tr -d ' \t\r\n' < /data/stormcert/node-admin.token 2>/dev/null)
+    __sc_write=
+    if [ ! -e "$__sc_cfg" ]; then
+        __sc_write=1
+    elif grep -qxF "$__sc_marker" "$__sc_cfg" 2>/dev/null \
+        && ! grep -qxF "token = \"$__sc_token\"" "$__sc_cfg" 2>/dev/null; then
+        __sc_write=1
+    fi
     # A JWT is base64url and dots. Anything else is not a token, and must not
     # be pasted into a TOML string where a quote would end it.
-    case "$__sc_token" in
-        '' | *[!A-Za-z0-9._-]*) ;;
+    case "$__sc_write:$__sc_token" in
+        :* | 1: | 1:*[!A-Za-z0-9._-]*) ;;
         *)
             ( umask 077
               mkdir -p "$HOME/.sc" && chmod 700 "$HOME/.sc" \
               && printf '%s\n' \
+                  "$__sc_marker" \
                   'current = "node"' \
                   '' \
                   '[[cluster]]' \
@@ -4475,8 +4550,9 @@ if [ -n "${HOME:-}" ] && [ ! -e "$HOME/.sc/config.toml" ] \
               && mv -f "$HOME/.sc/config.toml.new" "$HOME/.sc/config.toml" ) 2>/dev/null
             ;;
     esac
-    unset __sc_token
+    unset __sc_token __sc_write
 fi
+unset __sc_cfg __sc_marker
 PROFILE
 chmod 644 "$MNT/etc/profile.d/sc.sh"
 
@@ -9111,6 +9187,23 @@ blank_golden flowsdn-state 64M
 blank_golden stormcert-data 64M
 
 blank_golden stormblock-state 64M
+
+# The control container's kept /root and /maint (#968): scripts, firmware
+# images and vendor installers that must outlive an update. 1G: the data
+# slab reserves a blank's full size (deploy/test/slab-fits.sh), and 1.5G was
+# all it had left. A firmware image is tens of MB; a Dell DUP or a Mellanox
+# bundle a few hundred at most. root/ is 0700, as root's home is.
+wanted control-data && echo "== control data — the control container's /root and /maint =="
+GOLDEN_KEY="blank ext4 1G with /root (0700) and /maint@$(recipe_at $LINENO)"
+if wanted control-data && ! golden_unchanged control-data "$GOLDEN_KEY"; then
+MNT=$(mkfs_golden control-data 1G)
+mkdir -p "$MNT/root" "$MNT/maint"
+chmod 700 "$MNT/root"
+seal "$MNT"
+golden_source control-data "blank ext4 1G with /root and /maint"
+stamp_golden control-data "$GOLDEN_KEY"
+report control-data
+fi
 
 # What the node is *declared* to be: /state/config/stormcos.toml.
 #
