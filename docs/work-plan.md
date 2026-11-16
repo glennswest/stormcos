@@ -8,6 +8,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Cause: 12.89 = stormpump 2999f4211b2d (new sshd unit binding control-data over /root) + fedora 2649b6529fdc cloned from the **old** fedora-base (newest fedora-base is still f77591d; my fedora-base stage left no new golden), whose sshd reads ~/.ssh/authorized_keys. The empty kept /root hid every baked key. The reporter still counted 5, because its container has no /root bind.
 - Fix: control-data bound at /srv; sshd-unit binds /srv/root and /srv/maint over /root and /maint only when /etc/ssh/stormcos_authorized_keys exists. Any pairing of goldens lets the baked keys in. Then: VM stage, stage stormpump, find why fedora-base did not land and stage it again (then fedora), note to the master; proof: the ssh keys stages pass on pvetest3.
+- **VM PASS d35f9a1 + 97206ec** (ssh-keys-report; the stormpump stage: no spec mount over /root, sshd-unit checks the golden first). stormpump stage 991ca93d58f8 requested; `shipped` with the sshd-unit log line as proof (its install must pass the ssh keys gate to be checked at all).
+- Why no new fedora-base: every platform stage has failed since 11-10 (#916). The platform passes `FEDORA_RELEASE=45` (Bodhi's current), and dnf runs the 384M golden out of inodes ("needs 1687 more inodes"). The VM harness uses a directory, so it never sees the inode limit. #916 next (P1): the #968 golden cannot land without it.
 
 ### 2026-11-15 — #968 (P1): maint container replaces the fedora golden as the ssh landing
 
