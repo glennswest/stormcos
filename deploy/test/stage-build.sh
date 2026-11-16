@@ -979,7 +979,7 @@ case " $ONLY " in *" fedora-base "*)
         grep -qE " \./usr/s?bin/$b( -> .*)?$" <<< "$l" || fail "fedora-base: no $b in the control container (#968)"
     done
     for b in dnf dnf5 yum microdnf; do
-        grep -qE " \./usr/s?bin/$b( -> .*)?$" <<< "$l" && fail "fedora-base: $b is in the control container (#968)"
+        if grep -qE " \./usr/s?bin/$b( -> .*)?$" <<< "$l"; then fail "fedora-base: $b is in the control container (#968)"; fi
     done
     grep -qE '^d.* \./maint$' <<< "$l" || fail "fedora-base: no /maint (#968)"
     _docs=$(find "$OUT/fedora-base/usr/share/doc" "$OUT/fedora-base/usr/share/man" -type f 2>/dev/null | wc -l)
@@ -992,7 +992,12 @@ case " $ONLY " in *" fedora-base "*)
     # on a build VM); the target is under half of fedora, which is that plus
     # the CLIs. Checked against the old fedora-base, which is stricter.
     _mib=$(du -sm "$OUT/fedora-base" | cut -f1)
-    [ "$_mib" -lt 163 ] || fail "fedora-base: $_mib MiB, not under half of the 326 MiB it replaces (#968)"
+    if [ "$_mib" -ge 163 ]; then
+        echo "   fedora-base: the largest paths:"
+        (cd "$OUT/fedora-base" && du -xm --max-depth=4 usr var etc 2>/dev/null | sort -rn | head -40 | sed 's/^/     /')
+        rpm --root "$OUT/fedora-base" -qa --qf '%{SIZE}\t%{NAME}\n' 2>/dev/null | sort -rn | head -40 | awk '{ printf "     %6d KiB  %s\n", $1/1024, $2 }'
+        fail "fedora-base: $_mib MiB, not under half of the 326 MiB it replaces (#968)"
+    fi
     echo "   fedora-base: the control container, $_mib MiB (was 326), tools present, no dnf, no docs"
     golden_cat fedora-base ./usr/local/bin/console-login | grep -v '^ *#' | grep -q 'sshd' \
         && fail "fedora-base: console-login starts an sshd beside the sshd unit (#547)"
