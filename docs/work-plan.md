@@ -17,6 +17,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
   5. sc.sh: rewrites ~/.sc/config.toml when it is ours (marker line) and the token changed, because /root is now kept.
   6. Vendor tools: Mellanox is covered by Fedora's mstflint (`mstfwmanager`, `mstconfig`, `mstfwreset`). Broadcom sas3flash/storcli **not shipped**: the P16 zip has no licence at all, so redistribution is unknown. Filed compliance-operations#252, follow-up held after it.
   7. Stage checks + a VM stage of fedora-base and stormpump; baseline size of the old fedora-base measured on the VM.
+  **VM PASS 0dae040** (ONLY="fedora-base stormpump control-data"): every tool is present, no dnf, docs or translations, python3 runs in its own root, the sshd unit's binds and the devpts mount are in place, control-data has /root 0700 and /maint, mounts has `?control-data`. Baseline: the old fedora-base is **326 MiB**; the new one is **226 MiB**, against a target of under 163. Where it goes: python3 ~30, mstflint ~45 (31 of it register databases), systemd + glib2 ~25 from ktls-utils, hwdata ~11. **Owner question posted (size).** Stages are held until it is answered.
 
 ### 2026-11-14 — #960 (P1): ship stormport + NetworkPort (stormpump#236)
 
