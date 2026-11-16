@@ -4118,6 +4118,10 @@ MNT=$(mkfs_golden fedora-base 384M ro)
 FEDORA_DNF="${TMPDIR:-/tmp}/fedora-dnf"
 mkdir -p "$FEDORA_DNF/cache" "$FEDORA_DNF/persist"
 fedora_repo_args || exit 1
+# What dnf's own space check will read (#916: the platform's stages fail with
+# "needs N more inodes on the / filesystem").
+echo "  release:     Fedora $FEDORA_RELEASE"
+echo "  target:      $(df -Pi "$MNT" 2>/dev/null | awk 'NR == 2 { print $2 " inodes, " $4 " free" }'), $(df -Pm "$MNT" 2>/dev/null | awk 'NR == 2 { print $2 " MiB, " $4 " free" }')"
 # shellcheck disable=SC2086
 dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config \
      "${FEDORA_REPO_ARGS[@]}" \
@@ -4157,6 +4161,7 @@ ssh-keygen -A -f "$MNT" >/dev/null 2>&1 || true
 mkdir -p "$MNT/usr/local/bin" "$MNT/usr/local/sbin"
 echo "  packages:    $(printf '%s' "$FEDORA_PACKAGES" | wc -w) asked, $(ls "$MNT/usr/lib/sysimage/rpm" >/dev/null 2>&1 && rpm --root "$MNT" -qa 2>/dev/null | wc -l) installed"
 echo "  size:        $(du -sm "$MNT" | cut -f1) MiB (the control container's userland, #968)"
+echo "  files:       $(find "$MNT" -xdev | wc -l) inodes in use by the tree (#916)"
 # The five largest packages, at every build (#968: 226 MiB accepted; growth
 # shows here first). rpm's recorded installed size, not what stripping left.
 rpm --root "$MNT" -qa --qf '%{SIZE}\t%{NAME}\n' 2>/dev/null | sort -rn | awk 'NR <= 5 { printf "  largest:     %6d KiB  %s\n", $1 / 1024, $2 }' || true
