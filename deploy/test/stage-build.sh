@@ -1002,6 +1002,15 @@ case " $ONLY " in *" fedora-base "*)
     # cut); 240 guards against growth, and the recipe prints the five largest
     # packages at every build.
     _mib=$(du -sm "$OUT/fedora-base" | cut -f1)
+    # Inodes (#916): this harness writes a directory, which has no inode
+    # limit, and the platform's volume has one inode per 16 KiB of the size
+    # the recipe asks for. Keep a tenth spare.
+    _req=$(sed -n 's/^MNT=$(mkfs_golden fedora-base \([0-9]*\)M ro)$/\1/p' deploy/build-goldens.sh)
+    _files=$(find "$OUT/fedora-base" -xdev | wc -l)
+    [ -n "$_req" ] || fail "fedora-base: cannot read its size from build-goldens.sh"
+    [ "$_files" -lt $(( _req * 64 * 9 / 10 )) ] \
+        || fail "fedora-base: $_files files, over 90% of the $(( _req * 64 )) inodes a ${_req}M volume gets (#916)"
+    echo "   fedora-base: $_files files of $(( _req * 64 )) inodes (${_req}M)"
     if [ "$_mib" -ge "${CONTROL_MAX_MIB:-240}" ]; then
         echo "   fedora-base: the largest paths:"
         # head closes the pipe early: SIGPIPE upstream, not a failure here.

@@ -4,6 +4,11 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-16 — #916 (P1): fedora-base has not staged since 11-10
+
+- Found on the platform (stage of 1ce49ff): `FEDORA_RELEASE=45` (the platform's, Bodhi's current), and the target is 504 MiB with **32768 inodes**; dnf refused with "needs ~1700 more inodes". The VM harness (FEDORA_RELEASE=45) failed differently: `jsoncpp-1.9.6-3.fc44` is in Fedora 45, and fedora_release_only refused any other dist tag.
+- Fix: refuse only a newer release; fedora-base 768M, fedora 832M (inodes); the harness checks the file count against size/16K. Then: VM (FEDORA_RELEASE=45), platform stage of fedora-base then fedora, note to the master, close #916 on a staged golden; #968's control container then lands.
+
 ### 2026-11-16 — #995 (P0): 12.89 accepts no ssh key on first boot (pvetest3)
 
 - Cause: 12.89 = stormpump 2999f4211b2d (new sshd unit binding control-data over /root) + fedora 2649b6529fdc cloned from the **old** fedora-base (newest fedora-base is still f77591d; my fedora-base stage left no new golden), whose sshd reads ~/.ssh/authorized_keys. The empty kept /root hid every baked key. The reporter still counted 5, because its container has no /root bind.

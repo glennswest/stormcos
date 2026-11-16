@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### 2026-11-16
+- **fix:** #916 fedora-base stages again; every platform stage had failed since 11-10. The platform stages Fedora 45 (Bodhi's current, the owner's regenerate-on-release rule), and two things refused it:
+  - **Inodes:** the platform's volume has one inode per 16 KiB, so 384M gave 32768, and the control container's tree needs about 34500. fedora-base now asks for 768M and fedora's clone for 832M (both thin).
+  - **The release check:** `fedora_release_only` refused every package with another dist tag, but Fedora 45 legitimately carries older ones (`jsoncpp-1.9.6-3.fc44`). It now refuses only a *newer* release, which is what #685 guarded against.
+  - **Logging and checks:** the recipe prints the release, the target's inodes and space, and the tree's file count. stage-build checks the file count against the inodes the requested size gives, since its plain directory never runs out.
 - **fix:** #995 (P0): 12.89 accepted no ssh key on first boot. Its stormpump's `sshd` unit bound the empty kept `control-data` `/root` over a fedora golden cloned from the *older* fedora-base, whose sshd reads `~/.ssh/authorized_keys`, so every baked key was hidden. The spec now binds control-data at `/srv`, and `sshd-unit` moves `root/` and `maint/` onto `/root` and `/maint` only when the golden's sshd reads keys from `/etc/ssh/stormcos_authorized_keys`; otherwise it keeps the image's `/root` and says so. Stage checks: no spec mount over `/root`, and sshd-unit checks the golden before it binds.
 - **feat:** #968 the control container replaces the old Fedora login as the ssh landing (owner, 2026-11-15: "a maint / control container"; every release). The golden names stay `fedora-base`/`fedora`.
   - **Packages:** fedora-base's list is the contract's: drive tools (lsscsi, sg3_utils, smartmontools, nvme-cli), ipmitool, usbutils, mstflint (mstfwmanager, mstconfig, mstfwreset), python3, xz, glibc-minimal-langpack. It has no dnf5 (the build fails if a package manager is in the tree), installs no docs, strips manuals and locales, and keeps licences. Its size is printed (326 MiB before).

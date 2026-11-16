@@ -4052,11 +4052,16 @@ fedora_repo_args() {
         --setopt=stormcos-updates.gpgcheck=1 "--setopt=stormcos-updates.gpgkey=file://$key"
     )
 }
-# Every package in <root> is from release $FEDORA_RELEASE: none from another fcNN.
+# No package in <root> is from a release newer than $FEDORA_RELEASE (#685: a
+# box's own repositories installed fc45 under --releasever 43). An *older*
+# tag is normal: a release carries every package not rebuilt since, under its
+# old dist tag (#916: Fedora 45 ships jsoncpp-1.9.6-3.fc44, which mstflint
+# needs), and fedora_repo_args' --repo already keeps out every other repo.
 fedora_release_only() { # <root> <what>
-    local other
-    other=$(rpm --root "$1" -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}\n' 2>/dev/null | grep -E '\.fc[0-9]+' | grep -v "\.fc$FEDORA_RELEASE\b" | head -5)
-    [ -z "$other" ] || { echo "   $2: packages from another Fedora release than $FEDORA_RELEASE: $other" >&2; return 1; }
+    local newer
+    newer=$(rpm --root "$1" -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}\n' 2>/dev/null \
+        | awk -v r="$FEDORA_RELEASE" 'match($0, /\.fc[0-9]+/) { n = substr($0, RSTART + 3, RLENGTH - 3) + 0; if (n > r) print }' | head -5)
+    [ -z "$newer" ] || { echo "   $2: packages from a newer Fedora release than $FEDORA_RELEASE: $newer" >&2; return 1; }
 }
 # kmod, pciutils and ethtool because this is the container you get into when
 # hardware has not come up, and without them the questions you need to ask
@@ -4110,7 +4115,11 @@ GOLDEN_KEY="fedora $FEDORA_RELEASE packages $(printf '%s' "$FEDORA_PACKAGES" | t
 # console-vt was in a new fedora-base and fedora came back "unchanged").
 FEDORA_BASE_KEY="$GOLDEN_KEY"
 if ! golden_unchanged fedora-base "$GOLDEN_KEY"; then
-MNT=$(mkfs_golden fedora-base 384M ro)
+# 768M for its inodes, not its bytes (#916): the platform's volume has one
+# inode per 16 KiB, and the control container's tree on Fedora 45 needs
+# about 34500. 384M gave 32768, and dnf refused ("needs 1687 more inodes").
+# Thin, so the room costs nothing; stage-build checks the count against it.
+MNT=$(mkfs_golden fedora-base 768M ro)
 # The host's dnf, its own state kept off the host: cache and persistdir on the
 # build's drive, and no countme (the host's /var/lib/dnf is not ours to write).
 # --use-host-config for the box's dnf settings; the repositories are only
@@ -4622,7 +4631,7 @@ for tool in $FEDORA_CLIS; do
 done
 GOLDEN_KEY="$FEDORA_KEY@$(recipe_at $LINENO)"
 if ! golden_unchanged fedora "$GOLDEN_KEY"; then
-MNT=$(clone_golden fedora 448M fedora-base) || exit 1
+MNT=$(clone_golden fedora 832M fedora-base) || exit 1   # its base plus the CLIs (#916)
 [ -d "$MNT/usr/local/bin" ] || { echo "   fedora: the clone is not fedora-base" >&2; exit 1; }
 for tool in $FEDORA_CLIS; do
     name="${tool%%:*}"; bin="$STAGE_IN/${tool#*:}"
