@@ -4128,6 +4128,16 @@ fedora_release_only "$MNT" fedora-base || exit 1
 rm -rf "$MNT"/usr/share/{doc,man,info,gtk-doc} "$MNT"/usr/share/locale/* 2>/dev/null
 find "$MNT/usr/lib/locale" -mindepth 1 -maxdepth 1 ! -name 'C.utf8' -exec rm -rf {} + 2>/dev/null
 rm -f "$MNT/usr/lib/locale/locale-archive"*
+# What nothing on a node reads: debug-id links, the leap-second zone copies,
+# Python's own test suite, IDLE, Tk and the bundled pip wheels, and compiled
+# bytecode, which Python remakes on first import (this root is writable).
+rm -rf "$MNT/usr/lib/.build-id" "$MNT/usr/share/zoneinfo/right" "$MNT/usr/share/zoneinfo/posix" \
+       "$MNT/usr/share/python-wheels" 2>/dev/null
+for py in "$MNT"/usr/lib64/python3.* "$MNT"/usr/lib/python3.*; do
+    [ -d "$py" ] || continue
+    rm -rf "$py"/test "$py"/idlelib "$py"/tkinter "$py"/turtledemo "$py"/ensurepip
+done
+find "$MNT/usr" -depth -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null
 # No package manager in the finished image, whatever pulled one in.
 for pm in dnf dnf5 dnf-3 yum microdnf; do
     if [ -e "$MNT/usr/bin/$pm" ] || [ -L "$MNT/usr/bin/$pm" ]; then

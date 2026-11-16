@@ -993,10 +993,10 @@ case " $ONLY " in *" fedora-base "*)
     # on a build VM); the target is under half of fedora, which is that plus
     # the CLIs. Checked against the old fedora-base, which is stricter.
     _mib=$(du -sm "$OUT/fedora-base" | cut -f1)
-    if [ "$_mib" -ge 163 ]; then
+    if [ "$_mib" -ge "${CONTROL_MAX_MIB:-163}" ]; then
         echo "   fedora-base: the largest paths:"
-        (cd "$OUT/fedora-base" && du -xm --max-depth=4 usr var etc 2>/dev/null | sort -rn | head -40 | sed 's/^/     /')
-        rpm --root "$OUT/fedora-base" -qa --qf '%{SIZE}\t%{NAME}\n' 2>/dev/null | sort -rn | head -40 | awk '{ printf "     %6d KiB  %s\n", $1/1024, $2 }'
+        # head closes the pipe early: SIGPIPE upstream, not a failure here.
+        (cd "$OUT/fedora-base" && du -xm --max-depth=4 usr var etc 2>/dev/null | sort -rn | head -40 | sed 's/^/     /') || true
         fail "fedora-base: $_mib MiB, not under half of the 326 MiB it replaces (#968)"
     fi
     echo "   fedora-base: the control container, $_mib MiB (was 326), tools present, no dnf, no docs"
