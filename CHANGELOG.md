@@ -11,6 +11,7 @@
   - **Checks:** stage-build checks every tool, the absence of dnf, docs and translations, that python3 runs in its own root, the size under half of 326 MiB, the unit's binds and the blank. `check-sc-login.sh` has 6 cases.
   - **Not yet:** Broadcom sas3flash/storcli wait on compliance-operations#252 (the P16 zip carries no licence).
   - **Docs:** docs/CONTROL.md, BOOT.md and goldens.md.
+  - **fix:** fedora-base and fips-base pass dnf Fedora's metalink as well as the redirector. Four stages in a row failed with "All mirrors were tried": metadata came from a current mirror and packages from a lagging one, and dnf had no other to try.
   - **Size accepted** (master, 2026-11-16): 226 MiB. The recipe prints the five largest packages at every build, and stage-build fails over 240 MiB.
 
 ### 2026-11-14

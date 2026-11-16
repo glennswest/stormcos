@@ -4039,6 +4039,13 @@ fedora_repo_args() {
         "--repofrompath=stormcos-fedora,https://download.fedoraproject.org/pub/fedora/linux/releases/$r/Everything/$a/os/"
         "--repofrompath=stormcos-updates,https://download.fedoraproject.org/pub/fedora/linux/updates/$r/Everything/$a/"
         --repo=stormcos-fedora --repo=stormcos-updates
+        # Fedora's metalink as well (#968): the bare redirector sends every
+        # request to a random mirror, so metadata from a current one and a
+        # package from a lagging one 404'd, and with one URL dnf had nothing
+        # to fail over to ("All mirrors were tried", 2026-11-16, four stages
+        # in a row). The metalink lists mirrors that carry this repomd.
+        "--setopt=stormcos-fedora.metalink=https://mirrors.fedoraproject.org/metalink?repo=fedora-$r&arch=$a"
+        "--setopt=stormcos-updates.metalink=https://mirrors.fedoraproject.org/metalink?repo=updates-released-f$r&arch=$a"
         --setopt=stormcos-fedora.gpgcheck=1 "--setopt=stormcos-fedora.gpgkey=file://$key"
         --setopt=stormcos-updates.gpgcheck=1 "--setopt=stormcos-updates.gpgkey=file://$key"
     )
