@@ -8,6 +8,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Found on the platform (stage of 1ce49ff): `FEDORA_RELEASE=45` (the platform's, Bodhi's current), and the target is 504 MiB with **32768 inodes**; dnf refused with "needs ~1700 more inodes". The VM harness (FEDORA_RELEASE=45) failed differently: `jsoncpp-1.9.6-3.fc44` is in Fedora 45, and fedora_release_only refused any other dist tag.
 - Fix: refuse only a newer release; fedora-base 768M, fedora 832M (inodes); the harness checks the file count against size/16K. Then: VM (FEDORA_RELEASE=45), platform stage of fedora-base then fedora, note to the master, close #916 on a staged golden; #968's control container then lands.
+- **Done.** VM PASS fa87cdd (FEDORA_RELEASE=45: 233 MiB, 5705 files). Platform stage of fedora-base: **golden-fedora-base-247cb4fee033** (Fedora 45; target 990 MiB, 64512 inodes; 232 MiB). fedora: **golden-fedora-40d40e7ae3d9** (a clone of it plus the CLIs). Release request #998. The harness floor is 40000 inodes for rpm's install-time count. #916 closed; #968 and #995 ship with these and stormpump 991ca93d58f8.
 
 ### 2026-11-16 — #995 (P0): 12.89 accepts no ssh key on first boot (pvetest3)
 
