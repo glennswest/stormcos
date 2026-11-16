@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-16 — #1000 (P0): kernel 7.3.3-300.fc45, rebuild gpu, misc, passt, qemu
+
+- Staged all four on the platform; none needs code. The kernel's RPMs: golden-kernel-rpms-ef7ade4e06f6 (new). gpu and misc: golden-gpu/misc-ad770d062e07 already hold the 7.3.3-300.fc45.x86_64 split ("unchanged"; their provenance names the kernel). passt (golden-passt-b2faffd1e156) and qemu (golden-qemu-831ddc7bb2b7): "unchanged ... fits kernel 7.3.3-300.fc45 too: the same bytes (#1140)". stormcentral closes #1000 when it sees the images.
+
 ### 2026-11-16 — #916 (P1): fedora-base has not staged since 11-10
 
 - Found on the platform (stage of 1ce49ff): `FEDORA_RELEASE=45` (the platform's, Bodhi's current), and the target is 504 MiB with **32768 inodes**; dnf refused with "needs ~1700 more inodes". The VM harness (FEDORA_RELEASE=45) failed differently: `jsoncpp-1.9.6-3.fc44` is in Fedora 45, and fedora_release_only refused any other dist tag.
