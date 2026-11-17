@@ -4,6 +4,12 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-17 — #802 (P1): the console's identity and its rights in storm-users
+
+- stormconsole#266 is closed (v0.33.0). It names the console's rights: its ClusterRole `stormcos:stormconsole` (watches, on-demand reads, the listed writes, clusterrolebindings get/list), `stormconsole-keys` (storm-users secrets) and `stormconsole-users` (storm-users serviceaccounts get, serviceaccounts/token create), all bound to `kube-system/stormconsole`. That is stormconsole `deploy/rbac/stormconsole.yaml`, verified there by verify-users.sh (103 checks) and verify-rbac.sh.
+- Doing: `89-stormconsole.yaml` in the apiserver's manifests.d (that file, less the Namespace, which 89-storm-users.yaml owns, with the Reconcile label); a `stormcert-sa-stormconsole` mint to `/data/stormcert/stormconsole.token` (the console already mounts tier-0 ro); stage checks; `deploy/test/console-users-rbac.sh` on a real rustkube: the console's sign-in path (get the account, TokenRequest for `storm-users/admin`, read and seed `admin-password`, read bindings), and refused elsewhere (other namespaces' secrets, tokens for kube-system accounts, binding roles).
+- Then: the registry lines to the master by note (`[kubernetes] server/ca_file/token_file`, `[api] user_namespace/admin_password_file`), which apply with #200; stages of rustkube-apiserver; stormdrive's `admin_gate` back to `enforce` stays the master's, with #200.
+
 ### 2026-11-16 — #1004 (P0): kernel 7.3.4-300.fc45, gpu, misc, passt, qemu
 
 - Staged all four; none needs code. gpu and misc: golden-gpu/misc-cdc498dbf14b hold the 7.3.4-300.fc45.x86_64 split ("unchanged"). passt golden-passt-b2faffd1e156 and qemu golden-qemu-e0e5160bb1d0: "fits kernel 7.3.4-300.fc45 too: the same bytes (#1140)". `shipped` with proof console `Linux version 7.3.4-300.fc45`.
