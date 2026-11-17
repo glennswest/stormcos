@@ -61,7 +61,6 @@ def path(d):
     if k in ("Role", "RoleBinding"): return f"/apis/rbac.authorization.k8s.io/v1/namespaces/{ns}/{k.lower()}s"
     raise SystemExit(f"unexpected kind {k}")
 docs = [d for f in sys.argv[2:] for d in yaml.safe_load_all(open(f)) if d]
-docs.append({"apiVersion": "v1", "kind": "ServiceAccount", "metadata": {"name": "node-admin", "namespace": "kube-system"}})
 with open(f"{w}/paths", "w") as out:
     for i, d in enumerate(docs):
         json.dump(d, open(f"{w}/o{i}.json", "w")); print(i, path(d), file=out)
