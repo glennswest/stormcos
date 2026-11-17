@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-16 — #1004 (P0): kernel 7.3.4-300.fc45, gpu, misc, passt, qemu
+
+- Staged all four; none needs code. gpu and misc: golden-gpu/misc-cdc498dbf14b hold the 7.3.4-300.fc45.x86_64 split ("unchanged"). passt golden-passt-b2faffd1e156 and qemu golden-qemu-e0e5160bb1d0: "fits kernel 7.3.4-300.fc45 too: the same bytes (#1140)". `shipped` with proof console `Linux version 7.3.4-300.fc45`.
+
 ### 2026-11-16 — #1000 (P0): kernel 7.3.3-300.fc45, rebuild gpu, misc, passt, qemu
 
 - Staged all four on the platform; none needs code. The kernel's RPMs: golden-kernel-rpms-ef7ade4e06f6 (new). gpu and misc: golden-gpu/misc-ad770d062e07 already hold the 7.3.3-300.fc45.x86_64 split ("unchanged"; their provenance names the kernel). passt (golden-passt-b2faffd1e156) and qemu (golden-qemu-831ddc7bb2b7): "unchanged ... fits kernel 7.3.3-300.fc45 too: the same bytes (#1140)". stormcentral closes #1000 when it sees the images.
