@@ -142,7 +142,7 @@ stormd config, all `0600` under `/data/stormcert`; none leaves the node):
 | `sa-token.{key,pub}` | the ServiceAccount signing keypair | the apiserver; every token below is signed with it |
 | `node-admin.token` | `kube-system/node-admin` (cluster-admin) | `sc` in the ssh login (#60) |
 | `console-admin.token` | `kube-system/stormconsole-admin`, bound to nothing | the console's own `:9094` admin bearer (#200) |
-| `<sa>.token` | `kube-system/<sa>` for stormrdp, stormcluster, stormblock, stormdrive, stormstorage, stormimds, stormraid, ironprom, sectionsystems | each service's own identity at the apiserver (roles in `86-`…`96-*.yaml`) |
+| `<sa>.token` | `kube-system/<sa>` for stormrdp, stormcluster, stormblock, stormdrive, stormstorage, stormimds, stormraid, ironprom, sectionsystems, stormconsole | each service's own identity at the apiserver (roles in `86-`…`96-*.yaml`; the console's, which signs users in from `storm-users`, in `89-stormconsole.yaml`, #802) |
 | `fastetcd.{crt,key}` | serving | fastetcd `:2379` (#146) |
 | `apiserver-etcd-client`, `stormconsole-etcd`, `stormcluster-etcd` `.{crt,key}` | client | fastetcd's mutual TLS (#146) |
 | `stormcluster-serving`, `stormcluster-client` (CN `stormcluster:<node>`, O `stormcluster:nodes`) | serving, client | stormcluster `:9102` (#279) |

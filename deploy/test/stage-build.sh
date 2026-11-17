@@ -1670,6 +1670,30 @@ PY
         [ -e "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/$f" ] || fail "apiserver: $f not in manifests.d (#960)"
     done
     echo "   stormport: token minted (0600); NetworkPort CRD and stormport-controller in manifests.d"
+    # The console's identity (#802): its token, and its role in manifests.d,
+    # which signs users in from storm-users and binds nothing itself.
+    [ -s "$T/stormconsole.token" ] && [ "$(stat -c %a "$T/stormconsole.token")" = 600 ] || fail "no 0600 stormconsole.token (#802)"
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/89-stormconsole.yaml" << 'PY' || fail "89-stormconsole.yaml: the console's role is not as stormconsole names it (#802)"
+import sys, yaml
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
+assert not [d for d in docs if d["kind"] == "Namespace"], "storm-users is 89-storm-users.yaml's"
+sa = {"kind": "ServiceAccount", "name": "stormconsole", "namespace": "kube-system"}
+for d in docs:
+    if d["kind"].endswith("Binding"):
+        assert d["subjects"] == [sa], d
+        assert d["roleRef"]["name"] != "cluster-admin", d
+users = next(d for d in docs if d["kind"] == "Role" and d["metadata"]["name"] == "stormconsole-users")
+assert users["metadata"]["namespace"] == "storm-users"
+got = {(r, v) for rule in users["rules"] for r in rule["resources"] for v in rule["verbs"]}
+assert got == {("serviceaccounts", "get"), ("serviceaccounts/token", "create")}, got
+cr = next(d for d in docs if d["kind"] == "ClusterRole")
+for rule in cr["rules"]:
+    for r in rule.get("resources", []):
+        assert r != "secrets", ("no cluster-wide secrets", rule)
+        assert r not in ("serviceaccounts/token", "clusterrolebindings") or set(rule["verbs"]) <= {"get", "list"}, rule
+    assert not {"bind", "escalate", "impersonate", "*"} & set(rule["verbs"]), rule
+PY
+    echo "   stormconsole: token minted (0600); 89-stormconsole.yaml: users from storm-users, no cluster-wide secrets, no bind/escalate/impersonate"
     # The RaidSet controller (#293): its token, CRDs and role.
     [ -s "$T/stormraid.token" ] && [ "$(stat -c %a "$T/stormraid.token")" = 600 ] || fail "no 0600 stormraid.token (#293)"
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" << 'PY' || fail "stormraid CRDs or controller role missing (#293)"

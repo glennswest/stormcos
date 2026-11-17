@@ -6679,6 +6679,24 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# The console's own apiserver identity (#802, #76 step 2, 89-stormconsole.yaml):
+# kube-system/stormconsole, with the rights stormconsole names (its watches and
+# listed writes, and signing users in from storm-users). The console reads it as
+# `[kubernetes] token_file`; until its registry config names the file (with #200)
+# nothing presents it. Not console-admin.token, which is :9094's bearer and is
+# bound to nothing. `ignore`, like the others.
+[[process]]
+name = "stormcert-sa-stormconsole"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormconsole",
+  "--out", "/data/stormcert/stormconsole.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # The node scraper's token (#384, 95-ironprom.yaml): kube-system/ironprom, bound
 # to system:monitoring, for the control plane's /metrics (rustkube#90).
 [[process]]

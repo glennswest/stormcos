@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 2026-11-17
+- **feat:** the console's apiserver identity (#802, #76 step 2): `89-stormconsole.yaml` ships stormconsole's own role (`kube-system/stormconsole`, ClusterRole `stormcos:stormconsole`, and in `storm-users` the Roles for password Secrets and signing users in: `serviceaccounts` get, `serviceaccounts/token` create), and the apiserver image mints its token to `/data/stormcert/stormconsole.token`. Used once the console's registry config names it (with #200). Stage check; `deploy/test/console-users-rbac.sh` runs the sign-in path on a real rustkube.
+- **docs:** ADMIN-LOGIN.md: every piece's state, the console's identity and its registry lines; SECRETS.md lists `stormconsole.token`.
+
 ### 2026-11-16
 - **fix:** #916 fedora-base stages again; every platform stage had failed since 11-10. The platform stages Fedora 45 (Bodhi's current, the owner's regenerate-on-release rule), and two things refused it:
   - **Inodes:** the platform's volume has one inode per 16 KiB, so 384M gave 32768, and the control container's tree needs about 34500. fedora-base now asks for 768M and fedora's clone for 832M (both thin).

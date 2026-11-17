@@ -1,0 +1,209 @@
+# The console's own apiserver identity (#802, #76 step 2): kube-system/stormconsole,
+# with exactly the rights stormconsole names in its deploy/rbac/stormconsole.yaml
+# (stormconsole#78, #266; why each rule is there: stormconsole docs/rbac.md). Copied
+# from that file less its Namespace, which 89-storm-users.yaml owns. Its token is
+# minted on the node by stormcert (stormcert-sa-stormconsole, /data/stormcert/
+# stormconsole.token) and the console reads it as `[kubernetes] token_file`.
+#
+# Sign-in (#802, docs/ADMIN-LOGIN.md) is stormconsole-users and stormconsole-keys
+# below: read a user's account and password Secret, seed admin-password, and mint
+# the user's token. Making users and binding their roles is done as the signed-in
+# administrator, never on this identity. deploy/test/console-users-rbac.sh runs
+# that path on a real rustkube; a change to stormconsole's file is copied here.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormconsole
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:stormconsole
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  # --- What the console watches: every kind it lists, on its own credential ---
+  - apiGroups: [""]
+    resources: [namespaces, nodes, pods, services, persistentvolumeclaims, persistentvolumes, configmaps, resourcequotas, limitranges]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    verbs: [get, list, watch]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles]
+    verbs: [get, list, watch]
+  - apiGroups: [route.openshift.io]
+    resources: [routes]
+    verbs: [get, list, watch]
+  - apiGroups: [k8s.cni.cncf.io]
+    resources: [network-attachment-definitions]
+    verbs: [get, list, watch]
+  - apiGroups: [cilium.io]
+    resources: [ciliumendpoints, ciliumnodes, ciliumidentities, ciliumnetworkpolicies, ciliumclusterwidenetworkpolicies]
+    verbs: [get, list, watch]
+  - apiGroups: [flowsdn.io]
+    resources: [flowsdnendpoints, flowsdnidentities, flowsdnnetworkpolicies, flowsdnclusterwidenetworkpolicies]
+    verbs: [get, list, watch]
+  # --- What it reads on demand ---
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [endpoints]
+    verbs: [get]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get]
+  - apiGroups: [project.openshift.io]
+    resources: [projects]
+    verbs: [get, list]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [rolebindings]
+    verbs: [get, list]
+  # A signed-in user's roles (#266): the ClusterRoles bound to their account in storm-users.
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterrolebindings]
+    verbs: [get, list]
+  - nonResourceURLs: [/version]
+    verbs: [get]
+  # --- What it writes: the settings of the components it manages ---
+  # A machine's settings and whether it runs. Restart and stop delete the instance.
+  - apiGroups: [kubevirt.io]
+    resources: [virtualmachines]
+    verbs: [get, list, watch, patch]
+  - apiGroups: [kubevirt.io]
+    resources: [virtualmachineinstances]
+    verbs: [get, list, watch, delete]
+  # A machine's snapshots.
+  - apiGroups: [snapshot.kubevirt.io]
+    resources: [virtualmachinesnapshots]
+    verbs: [get, list, watch, create, delete]
+  - apiGroups: [snapshot.kubevirt.io]
+    resources: [virtualmachinerestores]
+    verbs: [get, list, watch, create]
+  # The cluster's membership, which stormcluster reconciles.
+  - apiGroups: [cluster.storm.io]
+    resources: [clusters, clustermembers]
+    verbs: [get, list, watch, create, patch, delete]
+  # The VM image catalogue.
+  - apiGroups: [storm.io]
+    resources: [cloudimages]
+    verbs: [delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:stormconsole
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:stormconsole
+subjects:
+  - { kind: ServiceAccount, name: stormconsole, namespace: kube-system }
+---
+# Users' SSH keys (stormconsole#42): only the console writes here.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormconsole-keys
+  namespace: storm-users
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, list, create, update, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormconsole-keys
+  namespace: storm-users
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormconsole-keys
+subjects:
+  - { kind: ServiceAccount, name: stormconsole, namespace: kube-system }
+---
+# The one-time move of those keys out of `default` (stormconsole#42). Drop this Role and its binding
+# once every node has run it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormconsole-keys-migration
+  namespace: default
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, list, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormconsole-keys-migration
+  namespace: default
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormconsole-keys-migration
+subjects:
+  - { kind: ServiceAccount, name: stormconsole, namespace: kube-system }
+---
+# Signing in as a user kept in storm-users (#266, stormcos#802): read the account, mint its token.
+# The password Secrets, and seeding admin-password, are stormconsole-keys' secrets rights. Making,
+# changing and deleting users is done as the signed-in administrator, never on this role.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormconsole-users
+  namespace: storm-users
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: [serviceaccounts]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [serviceaccounts/token]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormconsole-users
+  namespace: storm-users
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormconsole-users
+subjects:
+  - { kind: ServiceAccount, name: stormconsole, namespace: kube-system }

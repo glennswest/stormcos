@@ -8,8 +8,9 @@ the ability to create different users as well for storage admin."
 **Decided (master, 2026-11-06):** the installer mints the password, as
 `openshift-install` does for kubeadmin. Nodes only ever hold its hash.
 
-Status: **being built.** This page is the contract between the pieces. Each is an
-issue.
+Status: **built in every piece; not on yet.** Sign-in turns on with the console's
+registry config, applied with #200 (below). This page is the contract between the
+pieces. Each is an issue.
 
 ## The shape
 
@@ -46,18 +47,45 @@ With the apiserver down, nobody can sign in with a password. The per-node bearer
 
 | piece | where | state |
 |---|---|---|
-| the password and printing it, test machines | stormcentral#1222 | open |
-| the password and printing it, ISO installs; the field | storminstall#28 | open |
-| hash on the node | stormpump#210 | open |
-| `storm-users`, `storm-users/admin` → `cluster-admin`, the console's bind | stormcos, here | done (`89-storm-users.yaml`) |
-| the console's rights in `storm-users` | stormcos, once stormconsole names them | open |
-| sign-in, seeding, users page, admin passes every check | stormconsole#266 | open |
-| `sc user create` | sc#27 | open |
+| the password and printing it, test machines | stormcentral#1222 | see there |
+| the password and printing it, ISO installs; the field | storminstall#28 | done |
+| hash on the node | stormpump#210 | done |
+| `storm-users`, `storm-users/admin` → `cluster-admin`, the console's bind | stormcos (`89-storm-users.yaml`) | done |
+| the console's identity: `kube-system/stormconsole`, its token, its rights in `storm-users` | stormcos (`89-stormconsole.yaml`, `stormconsole.token`) | done |
+| sign-in, seeding, users page, admin passes every check | stormconsole#266 | done (v0.33.0) |
+| `sc user create` | sc#27 | done |
+| the console's registry config (below) | the master | with #200 |
 | :9094 over TLS and closed | #200, after stormcentral#807 | open |
 
 **Login reaches a node only after #200.** A password must not cross plain HTTP, and
 turning sign-in on closes :9094 to stormcentral's anonymous log reads until it
 holds its own certificate (stormcentral#807, which needs forge's signer, #490).
+
+## The console's identity
+
+`89-stormconsole.yaml` is stormconsole's own `deploy/rbac/stormconsole.yaml` (less
+its Namespace): `kube-system/stormconsole`, ClusterRole `stormcos:stormconsole`
+(what it watches, its listed writes, and `clusterrolebindings` get/list for a
+user's roles), and in `storm-users` the Roles `stormconsole-keys` (Secrets: the
+password hashes, seeding `admin-password`, SSH keys) and `stormconsole-users`
+(`serviceaccounts` get, `serviceaccounts/token` create). It has no cluster-wide
+Secrets, no `bind`, `escalate` or `impersonate`: making users and binding their
+roles is done as the signed-in administrator. The apiserver image mints its token
+to `/data/stormcert/stormconsole.token`. `deploy/test/console-users-rbac.sh` runs
+that path on a real rustkube.
+
+The console uses it once its registry config says so (the master's, with #200):
+
+```toml
+[kubernetes]
+server = "https://127.0.0.1:6443"
+ca_file = "/data/stormcert/ca.crt"
+token_file = "/data/stormcert/stormconsole.token"
+
+[api]
+user_namespace = "storm-users"
+admin_password_file = "/etc/stormconsole/install/admin-password.hash"
+```
 
 **When this lands:** stormdrive's registry config goes back to
 `[api] admin_gate = "enforce"` (stormconsole#165). It is on `audit` until console
