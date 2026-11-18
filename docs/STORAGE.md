@@ -419,6 +419,14 @@ No `mount.nfs4` helper is needed, since the plugin calls `mount(2)` itself. No
 NFS server runs on the host: nextnfs serves from its own containers. Mounts are
 runtime state only, so nothing writes the read-only root (#470).
 
+## Protection information (#1016)
+
+End-to-end T10 PI (host-made tags, checked by the controller and the drive) needs
+a controller whose driver offers DIX. The image asks Broadcom's tri-mode HBAs for
+it (`options mpi3mr prot_mask=0x77 prot_guard_mask=1`); SAS3 HBAs on `mpt3sas`
+(HBA330, 9300) do DIF only. Which controller to choose, and how to tell on a node:
+[HARDWARE.md](HARDWARE.md).
+
 ## Status / gaps
 
 - ✅ Thin volumes, correct virtual sizes, exported and mounted at boot.

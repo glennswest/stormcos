@@ -148,6 +148,7 @@ follow stormcentral's test standard (the stormcos system suites are
 | [OPTIONS.md](docs/OPTIONS.md) | optional servers: stormoptions, the contract each optional service follows, what is left |
 | [goldens.md](docs/goldens.md), [ADDING-A-COMPONENT.md](docs/ADDING-A-COMPONENT.md) | building, composing, adding |
 | [GLOSSARY.md](docs/GLOSSARY.md) | what users see (image, container, volume) and what it is underneath (golden, CoW clone) |
+| [HARDWARE.md](docs/HARDWARE.md) | the hardware guide: which storage controllers give end-to-end T10 PI (DIX: Broadcom 95xx/96xx on `mpi3mr`; SAS3 HBAs are DIF-only) and how to tell on a node (#1016) |
 | [STORAGE.md](docs/STORAGE.md), [storage-story.md](docs/storage-story.md), [SCALE.md](docs/SCALE.md), [STORAGE-TIERS.md](docs/STORAGE-TIERS.md) | storage, PB/EB scale, and the two storage tiers |
 | [CLUSTER.md](docs/CLUSTER.md), [RUNTIME.md](docs/RUNTIME.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md) | joining (design), the runtime design, the pre-pivot architecture (history) |
 | [SECURITY.md](docs/SECURITY.md), [SECRETS.md](docs/SECRETS.md), [METRICS.md](docs/METRICS.md) | listeners, secrets, metrics |

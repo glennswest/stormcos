@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-18 — #1016 (P1): DIX on mpi3mr, the hardware guide
+
+- stormpump's loader applies modprobe.d `options` (modules.rs). Adding `options mpi3mr prot_mask=0x77 prot_guard_mask=1` to stormcos.conf. guard=1: sd picks the IP checksum when the host offers it (def 3), and the issue's proof is T10-DIF-TYPE1-CRC. Stage checks: the line (stormpump), mpi3mr in the core golden with both params (modules, modinfo). docs/HARDWARE.md (new), STORAGE.md, README. VM: ONLY="stormpump modules". Then stage stormpump, `shipped` with the console proof (needs a node with a tri-mode HBA: #187).
+
 ### 2026-11-18 — #683 (+ #1005): re-copy stormdrive's CRDs and role
 
 - 82-stormdrive-crds.yaml from stormdrive deploy/crds.yaml at v0.51.0 (d1e1de1, the file's last change; ≥ 37b8c16 and fedea35 as #1005 asks), addon label added. 83-stormdrive.yaml: shelves and shelves/status as stormdrive's deploy/rbac.yaml. Stage check (4 CRDs, details, Drive pages/link/Link column, Shelf bays, shelves rights), storage-rbac CONTROLLERS (shelves deletable inventory), new stormdrive-crds.sh on real rustkube. Then: VM, apiserver stage, `shipped` with proof (api /apis/storage.storm.io/v1 lists shelves); stormdrive#152 follows.

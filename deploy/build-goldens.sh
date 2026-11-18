@@ -1970,6 +1970,16 @@ softdep mlx4_core post: mlx4_en mlx4_ib ib_uverbs rdma_ucm
 # sound drops these two lines.
 blacklist snd_hda_intel
 blacklist snd_pcsp
+# End-to-end T10 PI (#1016): Broadcom's tri-mode HBAs (9500/9600, mpi3mr) offer
+# DIX, but the driver advertises DIF only unless asked (prot_mask def=0x07).
+# 0x77 adds DIX types 0-3 (the driver drops DIX type 0 itself on NVMe), so sd
+# registers an integrity profile and the host generates the tags the card and
+# the drive check. prot_guard_mask=1 offers the T10 CRC guard only: with the IP
+# checksum also offered (def=3) sd picks IP and the card converts, so the tag
+# the host makes would not be the one the drive checks. The format then reads
+# T10-DIF-TYPE1-CRC on a type1-formatted drive. mpt3sas (HBA330, 9300) has no
+# DIX at all: docs/STORAGE.md, "Protection information".
+options mpi3mr prot_mask=0x77 prot_guard_mask=1
 MODPROBE
 # Each host port's FEC (#958, stormpump#235): the one node setting both boot
 # and runtime follow. stormpump pins it on a module insert or a link flap, with

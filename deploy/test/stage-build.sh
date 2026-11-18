@@ -449,6 +449,9 @@ PY
     # The ConnectX-3 Ethernet driver is asked for by name (#211): no modalias loads it.
     golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx 'softdep mlx4_core post: mlx4_en mlx4_ib ib_uverbs rdma_ucm' \
         || fail "stormpump: no mlx4_core -> mlx4_en + RoCE verbs softdep (#280, #914)"
+    # DIX on the tri-mode HBA (#1016): host-generated T10 CRC tags.
+    golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx 'options mpi3mr prot_mask=0x77 prot_guard_mask=1' \
+        || fail "stormpump: mpi3mr is not set for DIX with the CRC guard (#1016)"
     golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx 'mlx4_en' \
         || fail "stormpump: mlx4_en not in modules-load.d (#211)"
     for m in nvme-fabrics nvme-tcp; do
@@ -866,6 +869,16 @@ PY
     grep -qE " \./lib/modules/$kv/kernel/drivers/net/ethernet/mellanox/mlx5/core/mlx5_core\.ko(\.xz|\.zst)?$" <<< "$ml" \
         || fail "modules: no mlx5_core in the core golden (#958)"
     echo "   modules: mlx5_core in the core (#958)"
+    # End-to-end PI (#1016): the tri-mode HBA driver in the core, and the two
+    # parameters modprobe.d sets exist in this kernel's mpi3mr (a wrong name is
+    # refused by the kernel at load and the HBA would not come up).
+    mp=$(grep -oE " \./lib/modules/$kv/kernel/drivers/scsi/mpi3mr/mpi3mr\.ko(\.xz|\.zst)?$" <<< "$ml" | head -1) \
+        || fail "modules: no mpi3mr in the core golden (#1016)"
+    mparm=$(modinfo -F parm "$OUT/modules/${mp# ./}" 2>/dev/null) || fail "modules: modinfo cannot read mpi3mr (#1016)"
+    for p in prot_mask prot_guard_mask; do
+        grep -q "^$p:" <<< "$mparm" || fail "modules: mpi3mr has no $p parameter (#1016): $mparm"
+    done
+    echo "   modules: mpi3mr in the core with prot_mask and prot_guard_mask (#1016)"
     # NFSv4.1, which nextnfs serves: its session code is in nfsv4.ko (the 7.2
     # kernels have no CONFIG_NFS_V4_1 to check).
     python3 - "$OUT/modules/lib/modules/$kv/kernel/fs/nfs" << 'PY' || fail "modules: nfsv4.ko has no NFSv4.1 session code (#519)"
