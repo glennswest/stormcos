@@ -1,0 +1,89 @@
+# The builder role's project (#1029, docs/BUILDER.md). A node with the role
+# (label node-role.kubernetes.io/builder) runs stormcentral's build VMs, each an
+# ordinary VirtualMachine here, cloned from the buildbox2 golden and deleted
+# with its volume when the job ends (stormcentral#1457).
+#
+# stormcentral reaches the node's apiserver with a forge-CA client certificate,
+# as for its checks (99-stormcentral-checks.yaml, #572): CN `stormcentral`, and
+# for builds the group `stormcentral:builds`. The apiserver takes groups from O,
+# so this binds the group: no token is minted or handed out. Until a
+# certificate holds that group (stormcentral#807), the bindings grant nothing.
+#
+# Its rights: the build VMs and what they need, in storm-build only; and reading
+# Nodes, for the builder capacity annotation (storm.io/builder). Nothing in any
+# other project, no RBAC, no Secrets elsewhere.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-build
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcentral:builds
+  namespace: storm-build
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  # The build VM and its running instance.
+  - apiGroups: ["kubevirt.io"]
+    resources: ["virtualmachines"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
+  - apiGroups: ["kubevirt.io"]
+    resources: ["virtualmachineinstances"]
+    verbs: ["get", "list", "watch", "delete"]
+  # Its disk (a claim cloned from the golden) and its cloud-init (the ssh key
+  # stormcentral's service trusts, the job's settings).
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims", "secrets", "configmaps"]
+    verbs: ["get", "list", "create", "delete"]
+  # Why a VM did not start.
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcentral:builds
+  namespace: storm-build
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcentral:builds
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: stormcentral:builds
+---
+# Which nodes are builders, and their slots: the Node's role label and its
+# storm.io/builder annotation. Read only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcentral:builds-nodes
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcentral:builds-nodes
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcentral:builds-nodes
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: stormcentral:builds

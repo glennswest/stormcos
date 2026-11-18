@@ -1711,6 +1711,9 @@ PY
         [ -e "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/$f" ] || fail "apiserver: $f not in manifests.d (#960)"
     done
     echo "   stormport: token minted (0600); NetworkPort CRD and stormport-controller in manifests.d"
+    # The builder role's project (#1029): storm-build and stormcentral:builds.
+    grep -q '^  name: storm-build$' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/97-storm-build.yaml" \
+        || fail "apiserver: 97-storm-build.yaml not in manifests.d (#1029)"
     # The console's identity (#802): its token, and its role in manifests.d,
     # which signs users in from storm-users and binds nothing itself.
     [ -s "$T/stormconsole.token" ] && [ "$(stat -c %a "$T/stormconsole.token")" = 600 ] || fail "no 0600 stormconsole.token (#802)"
