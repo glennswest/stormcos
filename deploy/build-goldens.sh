@@ -1145,6 +1145,9 @@ STORMDRIVE_BUILT="$HAVE_stormdrive"
 STORMSTORAGE_BUILT="$HAVE_stormstorage"
 STORMCONSOLE_BUILT="$HAVE_stormconsole"
 CADVISOR_BUILT="$HAVE_cadvisor"
+# ironprom (#1019) is built by stormcentral from its registry entry and never
+# here: a staged build carries it (below), a local one leaves it out.
+IRONPROM_BUILT=""
 STORMLB_BUILT="$HAVE_stormlb"
 VMIMAGES_BUILT="$HAVE_vmimages"
 STORMVM_BUILT="$HAVE_stormvm"
@@ -1169,7 +1172,7 @@ MINISMBD_BUILT="$HAVE_minismbd"
 # kept every staged stormpump from starting them. Empty by default.
 if [ -n "$ONLY" ]; then
     ABSENT="${ABSENT-}"
-    for _svc in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd; do
+    for _svc in stormdrive stormstorage stormconsole cadvisor ironprom stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd; do
         _v="$(echo "$_svc" | tr "[:lower:]" "[:upper:]")_BUILT"
         case " ${ABSENT:-} " in
             *" $_svc "*) eval "$_v=''" ;;
@@ -3320,6 +3323,36 @@ spec    cadvisor
 UNIT
 fi
 
+# ironprom — the node's own scraper, trend store and alarms (#64, #1019). It
+# scrapes every level of this node over loopback with
+# deploy/metrics/ironprom-node.yml (the registry's config_from), keeps the
+# series in its -data volume on the data slab, so an install or update keeps
+# them, and serves :9091 (/-/ready, /api/v1, /federate, /api/v2/alerts, which
+# the console's alarm list reads at 127.0.0.1:9091). What it reads, read-only:
+# tier-0 for ca.crt, ironprom.token (the control plane, #384), the
+# ironprom-client pair (stormdrive, #352) and node-admin.token (the kubelet,
+# #60); /run/stormblock for the engine's token (#104).
+if [ -n "${IRONPROM_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+volume  iprom     /pallets/ironprom
+volume  ipromdata /data/ironprom
+volume  ipromlogs /logs/ironprom
+spec    ironprom
+  domain    container
+  root      iprom
+  mount     sphealth /run/stormpump/health.d
+  profile   host
+  share     uts
+  mount     ipromdata /var/lib/ironprom
+  mount     ipromlogs /var/log/stormd
+  mount     stormcertdata /data/stormcert ro
+  mount     sbrun /run/stormblock ro
+  logs      combined
+  argv      /stormd
+UNIT
+fi
+
 # stormconsole is written only when there is a binary to write.
 #
 # Guarded rather than unconditional because the repo has a design and no code
@@ -3848,6 +3881,9 @@ start   stormconsole
 UNIT
     [ -n "${CADVISOR_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 start   cadvisor
+UNIT
+    [ -n "${IRONPROM_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   ironprom
 UNIT
     # The router follows the control plane: it serves what HTTPRoutes
     # declare, and the apiserver holding them is the thing sno starts.
@@ -9339,6 +9375,15 @@ for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormv
     blank_golden "$who-data" 64M
     blank_golden "$who-logs" 64M
 done
+# ironprom's series (#1019): 512M, what the data slab has room for (16G, 559
+# MiB left before it). 90 days of a node's series would be several GB, which
+# needs a bigger slab or a volume of its own (asked separately); its retention
+# is the registry's argv.
+if [ -n "${IRONPROM_BUILT:-}" ]; then
+    wanted_any ironprom-data ironprom-logs && echo "== ironprom data and logs =="
+    blank_golden ironprom-data 512M
+    blank_golden ironprom-logs 64M
+fi
 
 echo
 echo "goldens in $GOLDENS:"

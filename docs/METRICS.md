@@ -68,8 +68,13 @@ the config in `deploy/metrics/ironprom-node.yml`:
 config, which proves the config parses. With `NODE` set, it aims the jobs at
 the node and reads each job's health back from `/api/v1/targets`.
 
-**Not on the node yet.** ironprom has no stormcentral component (no session
-or image), no image member in `deploy/image.toml` and no unit; the tier-0
-pieces it would read (`ironprom.token`, `ironprom-client`) are already minted.
-Until it ships, the node has no scraper, and `check-metrics.sh` remains the
-check (#64).
+**On every node since #1019.** ironprom is a service component built by
+stormcentral from its registry entry (port 9091, health `/-/ready`, its config
+from this repo's `deploy/metrics/ironprom-node.yml`). The image carries
+`ironprom` and `ironprom-logs` on the system slab and `ironprom-data` (512M) on
+the data slab, so an install or update keeps the series. The stormpump unit
+starts it on the host network with tier-0 and `/run/stormblock` read-only, and it
+reports to PID 1's health like every stormd service. The console's alarm list
+reads its `/api/v2/alerts` at `127.0.0.1:9091`. The data slab had 559 MiB left,
+so 512M holds days of the node's series, not the 90 days asked: that needs a
+bigger slab or a volume of its own.

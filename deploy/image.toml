@@ -241,6 +241,9 @@ members = [
   { name = "stormbootx-stick", role = "service", kind = "raw", file = "build/goldens/stormbootx-stick.img" },
   { name = "cadvisor", role = "service", kind = "raw", file = "build/goldens/cadvisor.img" },
   { name = "cadvisor-logs", role = "logs", kind = "raw", file = "build/goldens/cadvisor-logs.img" },
+  # ironprom — the node's scraper, trends and alarms (#64, #1019).
+  { name = "ironprom", role = "service", kind = "raw", file = "build/goldens/ironprom.img" },
+  { name = "ironprom-logs", role = "logs", kind = "raw", file = "build/goldens/ironprom-logs.img" },
   # stormlb — the router: the L7 Host-header demux over HTTPRoutes that
   # docs/routing.md names as the one missing piece of inbound. The wildcard
   # *.storm1.<zone> resolves to the node and this is what answers.
@@ -447,6 +450,8 @@ members = [
   { name = "stormstorage-data", role = "data", kind = "raw", file = "build/goldens/stormstorage-data.img" },
   { name = "stormconsole-data", role = "data", kind = "raw", file = "build/goldens/stormconsole-data.img" },
   { name = "cadvisor-data", role = "data", kind = "raw", file = "build/goldens/cadvisor-data.img" },
+  # ironprom's series: data1, kept across installs and updates (#1019).
+  { name = "ironprom-data", role = "data", kind = "raw", file = "build/goldens/ironprom-data.img" },
   { name = "stormlb-data", role = "data", kind = "raw", file = "build/goldens/stormlb-data.img" },
   # The claim size classes.
   { name = "pvc-ext4j-1m", role = "blank", kind = "raw", file = "build/goldens/pvc-ext4j-1m.img" },
@@ -548,6 +553,10 @@ tier = "hot"
   [[data_slab.golden]]
   name = "cadvisor-data"
   from = "pallet:data1/cadvisor-data"
+
+  [[data_slab.golden]]
+  name = "ironprom-data"
+  from = "pallet:data1/ironprom-data"
 
   [[data_slab.golden]]
   name = "stormlb-data"
@@ -751,6 +760,14 @@ tier = "hot"
   [[slab.golden]]
   name = "cadvisor-logs"
   from = "pallet:system1/cadvisor-logs"
+
+  [[slab.golden]]
+  name = "ironprom"
+  from = "pallet:system1/ironprom"
+
+  [[slab.golden]]
+  name = "ironprom-logs"
+  from = "pallet:system1/ironprom-logs"
 
   [[slab.golden]]
   name = "stormconsole"
@@ -1005,6 +1022,9 @@ list = [
   "cadvisor:/p/cadvisor",
   "cadvisor-data:/d/cadvisor",
   "cadvisor-logs:/l/cadvisor",
+  "ironprom:/p/ironprom",
+  "ironprom-data:/d/ironprom",
+  "ironprom-logs:/l/ironprom",
   "stormconsole:/p/stormconsole",
   "stormconsole-data:/d/stormconsole",
   "stormconsole-logs:/l/stormconsole",

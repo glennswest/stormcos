@@ -480,7 +480,7 @@ PY
     grep -qx 'volume  sphealth /run/stormpump/health.d' <<< "$units" || fail "stormpump: no sphealth volume (#458)"
     nh=0
     for sp in stormcert rustkube-node \
-              cadvisor minismbd stormcluster stormconsole stormdrive stormimds stormipmi stormlb \
+              cadvisor ironprom minismbd stormcluster stormconsole stormdrive stormimds stormipmi stormlb \
               stormoptions stormrdp stormstorage stormupdate stormvm vmimages; do
         u=$(awk -v s="$sp" '$1 == "spec" && $2 == s {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
         [ -n "$u" ] || continue   # a service this profile does not carry
@@ -488,6 +488,30 @@ PY
         nh=$((nh + 1))
     done
     echo "   API health (#458): $nh stormd containers bind /run/stormpump/health.d for PID 1's summary"
+    # ironprom on every node (#1019): its unit, started, with its data on the data
+    # slab and the credentials its scrape config reads, read-only.
+    ipu=$(awk '$1 == "spec" && $2 == "ironprom" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
+    [ -n "$ipu" ] || fail "ironprom: no unit (#1019)"
+    grep -qx 'start   ironprom' <<< "$units" || fail "ironprom: not started (#1019)"
+    for want in 'volume  iprom     /pallets/ironprom' 'volume  ipromdata /data/ironprom' 'volume  ipromlogs /logs/ironprom'; do
+        grep -qx "$want" <<< "$units" || fail "ironprom: no '$want' (#1019)"
+    done
+    for want in '  root      iprom' '  profile   host' '  mount     ipromdata /var/lib/ironprom' '  mount     ipromlogs /var/log/stormd' \
+                '  mount     stormcertdata /data/stormcert ro' '  mount     sbrun /run/stormblock ro' '  argv      /stormd'; do
+        grep -qx "$want" <<< "$ipu" || fail "ironprom: its unit lacks '$want' (#1019)"
+    done
+    python3 - << 'PY' || fail "ironprom: image.toml does not carry it as cadvisor is carried (#1019)"
+import tomllib
+t = tomllib.load(open("deploy/image.toml", "rb"))
+pal = {m["name"]: p["name"] for p in t["pallet"] for m in p.get("members", [])}
+assert pal.get("ironprom") == pal.get("cadvisor") and pal.get("ironprom-logs") == pal.get("cadvisor-logs"), pal
+assert pal.get("ironprom-data") == pal.get("cadvisor-data") != pal.get("ironprom"), "ironprom-data must be in the data pallet"
+assert "ironprom-data" in {g["name"] for g in t["data_slab"]["golden"]}, "ironprom-data not on the data slab"
+assert {"ironprom", "ironprom-logs"} <= {g["name"] for g in t["slab"]["golden"]}, "ironprom not on the system slab"
+m = t["mounts"]["list"]
+assert {"ironprom:/p/ironprom", "ironprom-data:/d/ironprom", "ironprom-logs:/l/ironprom"} <= set(m), "ironprom mounts"
+PY
+    echo "   ironprom: unit started (host network, data on the data slab, tier-0 and the engine token ro); image.toml carries it as cadvisor"
     # Every unit's program exists in the image it runs in (#554).
     python3 "$(cd "$(dirname "$0")" && pwd)/bootd-exec.py" "$OUT" || fail "a boot.d unit execs a path its image does not have (#554)"
     # The kubelet sees the placed manifests on the host's /run (#559).

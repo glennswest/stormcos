@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-18
+- **feat:** ironprom on every node (#1019): image members `ironprom`, `ironprom-logs` (system1) and `ironprom-data` (512M, data1, the data slab), their mounts, the stormpump unit and start line (host network, tier-0 and the engine's token read-only, health.d), the blanks, and ironprom in the staged service list. Stage check; METRICS.md.
 - **fix:** the initramfs log goes to `$TMPDIR` (#1018). In stage mode `$BUILD/tmp` does not exist, so a stage that built an initramfs failed before the build ran, with no log.
 - **feat:** end-to-end T10 PI on tri-mode HBAs (#1016): `options mpi3mr prot_mask=0x77 prot_guard_mask=1` in the image's modprobe.d, so a type-1 drive behind a Broadcom 95xx/96xx gets `integrity/format = T10-DIF-TYPE1-CRC`. The stage checks the line and that this kernel's mpi3mr is in the core golden with both parameters. New `docs/HARDWARE.md`: the controller class for PI (mpt3sas/HBA330 is DIF-only) and the sysfs checks.
 - **fix:** stormdrive's CRDs and role re-copied from stormdrive v0.51.0 (d1e1de1; #683, #1005). The copy was v0.31.0's. It adds the Shelf kind (`position`, `through`, `status.bays`), DriveOperation `op: details`, and Drive's `status.format`, `status.pages`, `spec.linkRate`, `status.link`, and the Link and Rate columns. stormdrive's role gets `shelves` and `shelves/status`. Stage check, storage-rbac and the new `deploy/test/stormdrive-crds.sh` (real rustkube) cover it.
