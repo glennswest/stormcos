@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-18 — #683 (+ #1005): re-copy stormdrive's CRDs and role
+
+- 82-stormdrive-crds.yaml from stormdrive deploy/crds.yaml at v0.51.0 (d1e1de1, the file's last change; ≥ 37b8c16 and fedea35 as #1005 asks), addon label added. 83-stormdrive.yaml: shelves and shelves/status as stormdrive's deploy/rbac.yaml. Stage check (4 CRDs, details, Drive pages/link/Link column, Shelf bays, shelves rights), storage-rbac CONTROLLERS (shelves deletable inventory), new stormdrive-crds.sh on real rustkube. Then: VM, apiserver stage, `shipped` with proof (api /apis/storage.storm.io/v1 lists shelves); stormdrive#152 follows.
+
 ### 2026-11-17 — #802 (P1): the console's identity and its rights in storm-users
 
 - stormconsole#266 is closed (v0.33.0). It names the console's rights: its ClusterRole `stormcos:stormconsole` (watches, on-demand reads, the listed writes, clusterrolebindings get/list), `stormconsole-keys` (storm-users secrets) and `stormconsole-users` (storm-users serviceaccounts get, serviceaccounts/token create), all bound to `kube-system/stormconsole`. That is stormconsole `deploy/rbac/stormconsole.yaml`, verified there by verify-users.sh (103 checks) and verify-rbac.sh.

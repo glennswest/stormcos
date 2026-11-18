@@ -67,9 +67,11 @@ CONTROLLERS = {
     # stormdrive keeps this node's Drive objects, the inventory of its drives:
     # a drive that leaves the node is deleted (stormdrive#45, #369). It only
     # reads DriveOperations: creating one, which formats or closes a drive,
-    # is storage-admin's.
-    "stormdrive-controller": ({"drives", "drives/status", "driveoperations/status", "drivepolicies/status"},
-                              {"drives"}),
+    # is storage-admin's. Shelves likewise: the enclosures and backplanes it
+    # finds on this node, deleted when they leave (stormdrive#65, #152, #683).
+    "stormdrive-controller": ({"drives", "drives/status", "shelves", "shelves/status",
+                               "driveoperations/status", "drivepolicies/status"},
+                              {"drives", "shelves"}),
     # The forge server gives its engine forge's trust (#490, stormcert#81): that
     # one resource, never a delete, and never destroy (stormblock#555).
     "stormcos:forge-trust": ({"forge"}, set()),

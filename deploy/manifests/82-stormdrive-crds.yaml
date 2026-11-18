@@ -1,9 +1,12 @@
-# stormdrive's API (#369, #296, stormdrive#85): Drive, DriveOperation and
-# DrivePolicy in storage.storm.io. Copied from stormdrive's deploy/crds.yaml at
-# v0.31.0 (765be19, the commit of golden-stormdrive-fd0a54680e42), with only the
-# addon label added to each. It carries DriveOperation's format step
-# `protection` (T10 PI), which a structural schema without it would prune.
-# Re-copy it when stormdrive changes the file.
+# stormdrive's API (#369, #296, stormdrive#85): Drive, DriveOperation,
+# DrivePolicy and Shelf in storage.storm.io. Copied from stormdrive's
+# deploy/crds.yaml at v0.51.0 (d1e1de1, the file's latest change; #683, #1005),
+# with only the addon label added to each. It carries DriveOperation's format
+# step `protection` (T10 PI) and `op: details`, Drive's `status.format`,
+# `status.pages`, `spec.linkRate`, `status.link` and its Link and Rate columns,
+# and the Shelf kind with `position`, `through` and `status.bays`. A structural
+# schema without them would prune them. Re-copy it when stormdrive changes the
+# file.
 #
 # Who may write these objects is 47-storage-rbac.yaml's `storage-admin` (a
 # DriveOperation formats or closes a drive); the controller's own role is
@@ -25,6 +28,9 @@
 #   slabs of which tier, reformatted first when they need it — the node's
 #   stormdrive does it without anyone running an operation. Only
 #   storage-admin can create one; its requester is re-checked the same way.
+# - Shelf (#83): one per enclosure, SES or not (#152), written by the node that sees it
+#   (status, conditions; issues are Events on it). Its spec is the user's:
+#   identify, faultLed, defaultFormat. Changing spec is storage-admin's.
 ---
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
@@ -56,9 +62,18 @@ spec:
         - { name: Enclosure, type: string, jsonPath: .status.enclosure, priority: 1 }
         - { name: Bay, type: integer, jsonPath: .status.bay }
         - { name: Health, type: string, jsonPath: .status.health.status }
+        - { name: Link, type: string, jsonPath: .status.link.level }
         - { name: Owner, type: string, jsonPath: .status.owner }
         - { name: Prep, type: string, jsonPath: .status.prep.phase }
         - { name: SAS, type: string, jsonPath: .status.sasAddress, priority: 1 }
+        - { name: Rate, type: string, jsonPath: .status.link.maximum, priority: 1 }
+        - { name: Firmware, type: string, jsonPath: .status.firmware, priority: 1 }
+        - { name: WCE, type: integer, jsonPath: .status.pages.caching.wce, priority: 1 }
+        - { name: ATO, type: integer, jsonPath: .status.pages.control.ato, priority: 1 }
+        - { name: QERR, type: integer, jsonPath: .status.pages.control.qerr, priority: 1 }
+        - { name: DPICZ, type: integer, jsonPath: .status.pages.control.dpicz, priority: 1 }
+        - { name: GRD_CHK, type: integer, jsonPath: .status.pages.extInquiry.grdChk, priority: 1 }
+        - { name: WriteTest, type: boolean, jsonPath: .status.writeTest.passed, priority: 1 }
       schema:
         openAPIV3Schema:
           type: object
@@ -66,8 +81,13 @@ spec:
           properties:
             spec:
               type: object
-              description: "The node's own settings for the drive (designation, fleet, drain), mirrored. Change them through a DriveOperation or the node's API, not here. Set `format: {blockSize: 4096|512, protection: none|type1}` to ask for a format: the node plans it into status.plannedFormat; a DriveOperation with that format step runs it (#85)."
+              description: "The node's own settings for the drive (designation, fleet, drain), mirrored. Change them through a DriveOperation or the node's API, not here. Set `format: {blockSize: 4096|512, protection: none|type1}` to ask for a format: the node plans it into status.plannedFormat (status.formatFrom says whether the drive's own format, its Shelf's defaultFormat or the 4096+PI1 preference decided it); a DriveOperation with that format step runs it (#85). Set `identify: true|false` for the drive's locate LED (#83). Set `linkRate: 6` (3, 6, 12 Gbit; \"1.5\", \"22.5\" and \"6 Gbit\" as strings) to hold the SAS phy facing a marginal drive at that rate: the node writes the phy's maximum_linkrate and resets the link, on every boot, and status.link.maximum says `maximum 6 Gbit (policy)`; `hw` puts the hardware maximum back. Removing it changes nothing until the next boot. Never set by stormdrive itself (#149)."
               x-kubernetes-preserve-unknown-fields: true
+              properties:
+                linkRate:
+                  x-kubernetes-int-or-string: true
+                  description: "Hold the drive's SAS link at most at this rate (Gbit: 1.5, 3, 6, 12, 22.5), or `hw` (#149)."
+                identify: { type: boolean }
             status:
               type: object
               x-kubernetes-preserve-unknown-fields: true
@@ -82,9 +102,80 @@ spec:
                 capacityBytes: { type: integer }
                 blockSize: { type: integer, description: "Logical sector size: 512, 4096, or 520/528 on a drive that needs a reformat." }
                 needsReformat: { type: boolean }
+                formatReason: { type: string, nullable: true, description: "Why it needs a format when its sectors do not say so (#131): no block node, e.g. an interrupted format answering 31/00." }
+                pages:
+                  type: object
+                  nullable: true
+                  x-kubernetes-preserve-unknown-fields: true
+                  description: "A SCSI drive's pages (#147, stormblock#636), read at discovery (again hourly) and by a DriveOperation op details. vpd: every VPD page the drive lists in 0x00, read whole (up to 4 KiB): [{page: \"0x86\", hex, said, strings, error}]; said for the standard pages (0x00 0x80 0x83 0x86 0x89 0x8F 0x90 0x91 0xB0 0xB1 0xB2 0xB4 0xB7), vendor pages (0xC0 and up) raw with their printable strings only. mode: 0x03 0x08 0x0A 0x19 0x1A 0x1C, [{page, hex (current), changeable (the bits MODE SELECT may set), said, error}]. Named bits for custom columns: control (0x0A: dpicz dSense qam qerr swp ato tas tst …), extInquiry (0x86: activateMicrocode spt grdChk appChk refChk …), caching (0x08: wce rcd dra …). readAt: unix seconds. A page's bytes are data, shown and never trusted."
+                  properties:
+                    vpd: { type: array, items: { type: object, x-kubernetes-preserve-unknown-fields: true } }
+                    mode: { type: array, items: { type: object, x-kubernetes-preserve-unknown-fields: true } }
+                    control: { type: object, nullable: true, x-kubernetes-preserve-unknown-fields: true }
+                    extInquiry: { type: object, nullable: true, x-kubernetes-preserve-unknown-fields: true }
+                    caching: { type: object, nullable: true, x-kubernetes-preserve-unknown-fields: true }
+                    readAt: { type: integer }
+                    error: { type: string, nullable: true }
+                link:
+                  type: object
+                  nullable: true
+                  x-kubernetes-preserve-unknown-fields: true
+                  description: "The SAS link, both sides, read on every health sample (#149, stormblock#642): drive (log page 0x18: phys [{phy, rateMbps, attachedSas, invalidDwords, disparityErrors, lossOfSync, phyResets}] and rates [{phy, … per minute}]), host (the sysfs phy facing it, the HBA's or the shelf expander's: the same), hostPhy, negotiatedMbps, hostMaximumMbps, hostMaximumHwMbps, maximum (\"maximum 6 Gbit (policy)\"), policy (spec.linkRate as applied), level (settling: the first reading or the counters went back; ok; degraded: anything moving; failing: loss of sync or phy resets moving two samples running), since, streak, syncStreak, message, recommendation (drive side only: the drive's receiver or its slot; both sides: the cable or the expander port), at."
+                  properties:
+                    level: { type: string, enum: [settling, ok, degraded, failing] }
+                    maximum: { type: string, nullable: true }
+                    policy: { type: string, nullable: true }
+                    message: { type: string }
+                    recommendation: { type: string, nullable: true }
+                conditions:
+                  type: array
+                  description: "LinkDegraded (link errors moving, failing included) and LinkFailing (loss of sync or phy resets moving two samples running), each with reason, message and lastTransitionTime (#149). A change raises a Kubernetes Event on the Drive."
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                    properties:
+                      type: { type: string }
+                      status: { type: string }
+                      reason: { type: string }
+                      message: { type: string }
+                      lastTransitionTime: { type: string }
+                writeTest:
+                  type: object
+                  nullable: true
+                  x-kubernetes-preserve-unknown-fields: true
+                  description: "The last write-test matrix run on the drive, from stormblock's card API (GET /api/v1/storage/hba/{sas}/write-test, stormblock#627; asked every 5 min for each drive with a SAS address; absent when the engine has none since it started) (#146): sasAddress, at (unix seconds), passed, stopped, via, vendor, product, revision, capacity, linkBefore, steps [{lba, wrprotect, write, read0, read1, readyAfter, linkAfter}], lines. The pages before and after stay on the engine."
+                  properties:
+                    passed: { type: boolean, nullable: true }
+                    at: { type: integer, nullable: true }
+                    revision: { type: string, nullable: true }
+                    lines: { type: array, items: { type: string } }
+                controllerState:
+                  type: object
+                  nullable: true
+                  description: "What its RAID controller says of it (#132): controller, device_id, enclosure, slot, state (failed, unconfigured_good, jbod, …), state_code, size_bytes."
+                  x-kubernetes-preserve-unknown-fields: true
+                format:
+                  type: object
+                  nullable: true
+                  x-kubernetes-preserve-unknown-fields: true
+                  description: "The drive's last format, persisted across restarts (#108): state, phase, toBlockSize, protection, progressPct, etaSeconds, startedUnix, progressAtUnix, finishedUnix, refused (formats the drive refused, with why), blockSizeAfter + protTypeAfter (READ CAPACITY after it), error; method (auto/fast/full), methodUsed (fast, full, full_blocking), fastSkipped (why not fast: the drive's sense when it refused), already (at the format: nothing sent), logTail (the run's newest log lines; the whole log is GET /api/v1/drives/{id}/format/log) (#140)."
                 owner: { type: string, enum: [free, stormblock, stormraid] }
+                inUse: { type: boolean, description: "The drive is in use (#123): every destroying step and the designations that contradict its use refuse it." }
+                use: { type: string, enum: [system, raid_member, data, slab_member, mounted, free], description: "What for: the node's system slab, a stormraid member, a data slab, otherwise held by the engine (fleet, whole-drive slab), a mounted partition, or free." }
+                slabs:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      partition: { type: integer, nullable: true }
+                      name: { type: string }
+                      role: { type: string, enum: [system, data, unknown] }
+                dependsOn: { type: array, items: { type: string }, description: "What stops working if it is destroyed: the node's root, its data half, a RAID set, the engine's volumes on it." }
+                inUseReason: { type: string, nullable: true, description: "The sentence a refusal carries." }
                 enclosure: { type: string, nullable: true }
-                bay: { type: integer, nullable: true }
+                bay: { type: integer, nullable: true, description: "The bay: the physical bay when bayNumbering is platform (#134)." }
+                controllerSlot: { type: integer, nullable: true, description: "The RAID controller's own slot number, beside the bay." }
+                bayNumbering: { type: string, nullable: true, enum: [platform, controller], description: "platform = a [[bay_map]] entry for this system + controller; controller = the controller's numbering." }
                 sasAddress: { type: string, nullable: true }
                 membership: { type: string }
                 activity: { type: string }
@@ -119,7 +210,7 @@ spec:
       schema:
         openAPIV3Schema:
           type: object
-          description: Format, sanitize, partition or enroll a selection of one node's drives. A drive worker job (stormdrive POST /api/v1/worker/jobs) as an object.
+          description: Format, sanitize, partition or enroll a selection of one node's drives, or read their details (op details, non-destructive). A drive worker job (stormdrive POST /api/v1/worker/jobs) as an object.
           required: [spec]
           properties:
             spec:
@@ -140,12 +231,12 @@ spec:
                     unusable: { type: boolean, description: "Drives the kernel cannot use (520/528-byte sectors)." }
                 steps:
                   type: array
-                  description: In order, per drive. format/sanitize/security_erase/test, then partition, then enroll; each at most once.
+                  description: In order, per drive. format/sanitize/security_erase/test/details, then partition, then enroll; each at most once.
                   items:
                     type: object
                     required: [op]
                     properties:
-                      op: { type: string, enum: [format, sanitize, security_erase, test, partition, enroll] }
+                      op: { type: string, enum: [format, sanitize, security_erase, test, partition, enroll, details], description: "details: read the drive's pages (every VPD page, the mode pages) and its health now into its Drive object (status.pages, status.health); changes nothing, runs on any drive that can answer, fleet drives included (#147)." }
                       blockSize: { type: integer, description: "format: 512 or 4096." }
                       block_size: { type: integer }
                       protection: { type: string, enum: [none, type1], description: "format: T10 PI to format with (SCSI; the drive must offer it — Drive status.supports)." }
@@ -158,6 +249,10 @@ spec:
                   type: array
                   items: { type: string }
                   description: Drives whose current contents (a stormblock slab, a stormraid set, a filesystem) may be destroyed, by stable id, WWN or serial — never a /dev name. An owner has to let go first (leave the fleet, delete the RaidSet).
+                iKnowInUse:
+                  type: array
+                  items: { type: string }
+                  description: Drives in use (the system drive, a drive with slabs, a RAID member — status.inUse) a destroying step may still take, by stable id, WWN or serial. Needed besides destroy, which alone never destroys a drive in use (#123). Consoles do not offer it for the system drive. A fleet drive or a mounted one is refused whatever is named.
                 dryRun:
                   type: boolean
                   description: Report the plan (which drives would run, which are refused and why) and do nothing.
@@ -209,7 +304,7 @@ spec:
       schema:
         openAPIV3Schema:
           type: object
-          description: Which drives of the selected nodes become stormblock slabs of which tier, reformatted first when the kernel cannot use them. Each node's stormdrive applies it to its own drives through the drive worker, never to a drive in the fleet, holding data (a slab, a RAID set, a filesystem), designated reserved, spare or failed, or failing.
+          description: Which drives of the selected nodes become stormblock slabs of which tier, reformatted first when the kernel cannot use them. Each node's stormdrive applies it to its own drives through the drive worker, never to a drive in the fleet, holding data (a slab, a RAID set, a filesystem), designated reserved, spare, failed or system, or failing.
           required: [spec]
           properties:
             spec:
@@ -270,3 +365,82 @@ spec:
                   type: object
                   description: "Per node: phase (Active, Planned, Waiting, Suspended, Refused, Pending, Invalid), message, requester, observedGeneration, and drives by stable id: state (skipped, planned, queued, running, enrolled, failed, refused, cancelled, interrupted), reason, job, steps, generation."
                   x-kubernetes-preserve-unknown-fields: true
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: shelves.storage.storm.io
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  group: storage.storm.io
+  scope: Cluster
+  names:
+    kind: Shelf
+    plural: shelves
+    singular: shelf
+    shortNames: [shf]
+    categories: [storage]
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - { name: Node, type: string, jsonPath: .status.node }
+        - { name: Model, type: string, jsonPath: .status.model }
+        - { name: ID, type: string, jsonPath: .status.shelfId }
+        - { name: State, type: string, jsonPath: .status.state }
+        - { name: Healthy, type: string, jsonPath: ".status.conditions[?(@.type=='Healthy')].status" }
+        - { name: SinglePath, type: string, jsonPath: ".status.conditions[?(@.type=='SinglePath')].status" }
+        - { name: Identify, type: boolean, jsonPath: .status.identify, priority: 1 }
+        - { name: Serial, type: string, jsonPath: .status.serial, priority: 1 }
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: A disk shelf (any enclosure, SES or not) as the stormdrive of the node that sees it reports it (#83). The name is the shelf's key (its SES logical id; internal-<node>-<controller> read through a RAID controller; the enclosure id the SAS transport gives for a backplane with no SES behind an HBA, #152). A Drive's status.enclosure names it. Issues are Kubernetes Events on it.
+          properties:
+            spec:
+              type: object
+              description: Yours; the node never writes it.
+              properties:
+                identify: { type: boolean, description: "The shelf's locate LED (enclosure IDENT)." }
+                faultLed: { type: boolean, description: "The shelf's fault LED (enclosure REQUEST FAILURE)." }
+                defaultFormat:
+                  type: object
+                  description: The format planned for a drive in this shelf whose own Drive has no spec.format (a RAID set or a drive decides its own; this is only the default for drives not yet assigned). Running it is still a DriveOperation.
+                  required: [blockSize]
+                  properties:
+                    blockSize: { type: integer, enum: [512, 4096] }
+                    protection: { type: string, enum: [none, type1], default: none }
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+              properties:
+                node: { type: string }
+                present: { type: boolean, description: "False once the node no longer sees the shelf." }
+                vendor: { type: string, nullable: true }
+                model: { type: string, nullable: true }
+                shelfId: { type: string, nullable: true }
+                serial: { type: string, nullable: true }
+                position: { type: string, enum: [internal, front, rear, external], description: "Where the shelf is on the machine, in the engine's words (stormblock#347)." }
+                through: { type: object, nullable: true, x-kubernetes-preserve-unknown-fields: true, description: "Set when no SES device answers for the shelf: read through its RAID controller (driver megaraid_sas) or its SAS HBA (#152: bay_phys, bay → phy, phy_name, rate_mbps, sas_address)." }
+                bays:
+                  type: array
+                  description: "Every bay known: state occupied (drive, name, wwid, model, health, blockSize, needsReformat; or sasAddress for an end device that is no drive of this node's) or empty; phy and linkRateMbps when read through an HBA (#152)."
+                  items: { type: object, x-kubernetes-preserve-unknown-fields: true }
+                state: { type: string }
+                identify: { type: boolean, nullable: true }
+                faultLed: { type: boolean, nullable: true, description: "Fault requested by a client (spec.faultLed or anyone else)." }
+                faultIndicated: { type: boolean, nullable: true, description: "The shelf's own failure indication." }
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type: { type: string, enum: [Healthy, SinglePath, PSUDegraded, FanDegraded, OverTemp] }
+                      status: { type: string, enum: ["True", "False", Unknown] }
+                      reason: { type: string }
+                      message: { type: string }
+                      lastTransitionTime: { type: string }

@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# stormdrive's CRDs and controller role against a real rustkube (#683, #1005).
+#
+#   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build deploy/test/stormdrive-crds.sh
+#
+# Applies the shipped 82-stormdrive-crds.yaml and 83-stormdrive.yaml. Then
+# kube-system/stormdrive (a token-file user here, as its minted token reviews on
+# a node) creates a Shelf and patches its status with bays, as stormdrive#152
+# reports one. The apiserver must serve shelves in storage.storm.io, keep the
+# bays and Drive's status.pages and status.link, and accept a DriveOperation
+# with op: details. stormdrive may not create a DriveOperation (storage-admin's).
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+: "${KUBE_APISERVER_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
+: "${FASTETCD_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
+W=$(mktemp -d "${TMPDIR:-/tmp}/sdcrd.XXXXXX")
+pids=()
+trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$W"' EXIT
+fail() { echo "FAIL: stormdrive-crds: $*" >&2; tail -20 "$W/apiserver.log" >&2 || true; exit 1; }
+
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$W/ca.key" -out "$W/ca.crt" -days 2 -subj /CN=ca 2>/dev/null
+openssl req -newkey rsa:2048 -nodes -keyout "$W/s.key" -out "$W/s.csr" -subj /CN=localhost 2>/dev/null
+printf 'subjectAltName=IP:127.0.0.1,DNS:localhost\n' > "$W/s.ext"
+openssl x509 -req -in "$W/s.csr" -CA "$W/ca.crt" -CAkey "$W/ca.key" -CAcreateserial -days 2 -extfile "$W/s.ext" -out "$W/s.crt" 2>/dev/null
+tok() { head -c 24 /dev/urandom | base64 | tr -d '/+='; }
+admin=$(tok) sd=$(tok)
+{ printf '%s,admin,admin,"system:masters"\n' "$admin"
+  printf '%s,system:serviceaccount:kube-system:stormdrive,stormdrive,"system:serviceaccounts"\n' "$sd"; } > "$W/tokens.csv"
+
+"$FASTETCD_BIN" --name t --data-dir "$W/etcd" --listen-client-urls http://127.0.0.1:32479 \
+    --advertise-client-urls http://127.0.0.1:32479 --listen-peer-urls http://127.0.0.1:32480 \
+    --listen-metrics-url 127.0.0.1:32481 > "$W/fastetcd.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 150); do (exec 3<>/dev/tcp/127.0.0.1/32479) 2>/dev/null && break; sleep 0.2; done
+"$KUBE_APISERVER_BIN" --bind-addr 127.0.0.1 --secure-port 36543 --tls-cert-file "$W/s.crt" --tls-private-key-file "$W/s.key" \
+    --client-ca-file "$W/ca.crt" --token-auth-file "$W/tokens.csv" --etcd-servers http://127.0.0.1:32479 \
+    --anonymous-auth false > "$W/apiserver.log" 2>&1 &
+pids+=($!)
+A=https://127.0.0.1:36543
+code() { local t="$1" m="$2" p="$3"; shift 3
+    curl -s -o "$W/body" -w '%{http_code}' --cacert "$W/ca.crt" -H "Authorization: Bearer $t" -H 'Content-Type: application/json' -X "$m" "$@" "$A$p"; }
+for _ in $(seq 360); do [ "$(code "$admin" GET /readyz)" = 200 ] && break; sleep 1; done
+[ "$(code "$admin" GET /readyz)" = 200 ] || fail "the apiserver never became ready"
+
+python3 - "$W" deploy/manifests/82-stormdrive-crds.yaml deploy/manifests/83-stormdrive.yaml << 'PY' || fail "cannot split the manifests"
+import json, sys, yaml
+w = sys.argv[1]
+P = {"CustomResourceDefinition": "/apis/apiextensions.k8s.io/v1/customresourcedefinitions",
+     "ClusterRole": "/apis/rbac.authorization.k8s.io/v1/clusterroles",
+     "ClusterRoleBinding": "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings"}
+docs = [d for f in sys.argv[2:] for d in yaml.safe_load_all(open(f)) if d]
+assert all(d["kind"] in P for d in docs), [d["kind"] for d in docs]
+with open(f"{w}/paths", "w") as out:
+    for i, d in enumerate(docs):
+        json.dump(d, open(f"{w}/o{i}.json", "w")); print(i, P[d["kind"]], file=out)
+PY
+while read -r i p; do
+    c=$(code "$admin" POST "$p" --data-binary "@$W/o$i.json"); [ "$c" = 201 ] || fail "applying $p: HTTP $c: $(cat "$W/body")"
+done < "$W/paths"
+
+G=/apis/storage.storm.io/v1
+for _ in $(seq 60); do code "$admin" GET "$G" > /dev/null; grep -q '"shelves"' "$W/body" && break; sleep 1; done
+python3 -I -c "
+import json; r={x['name'] for x in json.load(open('$W/body'))['resources']}
+want={'drives','driveoperations','drivepolicies','shelves','shelves/status'}
+assert want <= r, sorted(r)" || fail "storage.storm.io/v1 does not serve every kind: $(cat "$W/body")"
+echo "   storage.storm.io/v1 serves drives, driveoperations, drivepolicies, shelves (+status)"
+
+# A Shelf as stormdrive reports a backplane behind an HBA (stormdrive#152).
+shelf='{"apiVersion":"storage.storm.io/v1","kind":"Shelf","metadata":{"name":"sas-500605b00000aa00"},"spec":{"identify":false}}'
+for _ in $(seq 60); do c=$(code "$sd" POST "$G/shelves" -d "$shelf"); [ "$c" = 201 ] && break; sleep 1; done
+[ "$c" = 201 ] || fail "stormdrive could not create a Shelf: HTTP $c: $(cat "$W/body")"
+st='{"status":{"bays":[{"bay":0,"state":"occupied","drive":"n1-sda","phy":4,"linkRateMbps":12000},{"bay":1,"state":"empty","phy":5}]}}'
+c=$(code "$sd" PATCH "$G/shelves/sas-500605b00000aa00/status" -H 'Content-Type: application/merge-patch+json' -d "$st")
+[ "$c" = 200 ] || fail "stormdrive could not patch a Shelf's status: HTTP $c: $(cat "$W/body")"
+c=$(code "$admin" GET "$G/shelves/sas-500605b00000aa00"); [ "$c" = 200 ] || fail "reading the Shelf back: HTTP $c"
+python3 -I -c "
+import json; b=json.load(open('$W/body'))['status']['bays']
+assert b[0]['phy']==4 and b[0]['linkRateMbps']==12000 and b[1]['state']=='empty', b" || fail "the Shelf's bays did not come back: $(cat "$W/body")"
+code "$admin" GET "$G/shelves" > /dev/null; grep -q sas-500605b00000aa00 "$W/body" || fail "the Shelf is not listed"
+echo "   stormdrive creates a Shelf and patches its bays (phy, linkRateMbps, empty); kept and listed"
+
+# A Drive with pages and link (#147, #149), and a details operation (#147).
+drv='{"apiVersion":"storage.storm.io/v1","kind":"Drive","metadata":{"name":"n1-sda"},"spec":{"identify":false}}'
+c=$(code "$sd" POST "$G/drives" -d "$drv"); [ "$c" = 201 ] || fail "stormdrive could not create a Drive: HTTP $c: $(cat "$W/body")"
+st='{"status":{"pages":{"vpd":{"0x80":"serial"}},"link":{"level":"ok","maximum":"12"}}}'
+c=$(code "$sd" PATCH "$G/drives/n1-sda/status" -H 'Content-Type: application/merge-patch+json' -d "$st")
+[ "$c" = 200 ] || fail "stormdrive could not patch a Drive's status: HTTP $c: $(cat "$W/body")"
+c=$(code "$admin" GET "$G/drives/n1-sda"); [ "$c" = 200 ] || fail "reading the Drive back: HTTP $c"
+python3 -I -c "
+import json; s=json.load(open('$W/body'))['status']
+assert s['link']['level']=='ok' and s['pages']['vpd']['0x80']=='serial', s" || fail "Drive status.pages/link not kept: $(cat "$W/body")"
+op='{"apiVersion":"storage.storm.io/v1","kind":"DriveOperation","metadata":{"name":"d1"},"spec":{"node":"n1","select":{"drives":["n1-sda"]},"steps":[{"op":"details"}]}}'
+c=$(code "$sd" POST "$G/driveoperations" -d "$op"); [ "$c" = 403 ] || fail "stormdrive may create a DriveOperation (HTTP $c)"
+c=$(code "$admin" POST "$G/driveoperations" -d "$op"); [ "$c" = 201 ] || fail "a DriveOperation with op: details was refused: HTTP $c: $(cat "$W/body")"
+bad=${op//details/bogus}; bad=${bad//\"d1\"/\"d2\"}
+c=$(code "$admin" POST "$G/driveoperations" -d "$bad"); [ "$c" = 422 ] || [ "$c" = 400 ] || fail "a step op outside the enum was accepted (HTTP $c), so the schema is not the one applied"
+echo "   Drive status.pages and status.link kept; op: details accepted; stormdrive may not create a DriveOperation (403)"
+echo "stormdrive-crds: PASS"

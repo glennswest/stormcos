@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-18
+- **fix:** stormdrive's CRDs and role re-copied from stormdrive v0.51.0 (d1e1de1; #683, #1005). The copy was v0.31.0's. It adds the Shelf kind (`position`, `through`, `status.bays`), DriveOperation `op: details`, and Drive's `status.format`, `status.pages`, `spec.linkRate`, `status.link`, and the Link and Rate columns. stormdrive's role gets `shelves` and `shelves/status`. Stage check, storage-rbac and the new `deploy/test/stormdrive-crds.sh` (real rustkube) cover it.
+
 ### 2026-11-17
 - **feat:** the console's apiserver identity (#802, #76 step 2): `89-stormconsole.yaml` ships stormconsole's own role (`kube-system/stormconsole`, ClusterRole `stormcos:stormconsole`, and in `storm-users` the Roles for password Secrets and signing users in: `serviceaccounts` get, `serviceaccounts/token` create), and the apiserver image mints its token to `/data/stormcert/stormconsole.token`. Used once the console's registry config names it (with #200). Stage check; `deploy/test/console-users-rbac.sh` runs the sign-in path on a real rustkube.
 - **docs:** ADMIN-LOGIN.md: every piece's state, the console's identity and its registry lines; SECRETS.md lists `stormconsole.token`.

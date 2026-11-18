@@ -1706,19 +1706,33 @@ b = next(x for x in docs if x["kind"] == "ClusterRoleBinding" and x["roleRef"]["
 assert {"kind": "ServiceAccount", "name": "stormraid", "namespace": "kube-system"} in b["subjects"], b
 PY
     echo "   stormraid: token minted; 4 CRDs (RaidBench, #856) and the controller role in manifests.d"
-    # stormdrive's controller (#369): its three CRDs, DriveOperation's format
+    # stormdrive's controller (#369): its four CRDs (Shelf, #683), DriveOperation's format
     # step with `protection` (stormdrive#85; a schema without it prunes it),
     # and its role bound to the identity whose token it presents.
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" << 'PY' || fail "stormdrive CRDs or controller role missing (#369)"
 import sys, yaml
 d = sys.argv[1]
 crds = {x["metadata"]["name"]: x for x in yaml.safe_load_all(open(f"{d}/82-stormdrive-crds.yaml")) if x}
-assert set(crds) == {"drives.storage.storm.io", "driveoperations.storage.storm.io", "drivepolicies.storage.storm.io"}, sorted(crds)
+assert set(crds) == {"drives.storage.storm.io", "driveoperations.storage.storm.io", "drivepolicies.storage.storm.io", "shelves.storage.storm.io"}, sorted(crds)
 assert "protection" in yaml.safe_dump(crds["driveoperations.storage.storm.io"]["spec"]), "DriveOperation has no protection"
+# The v0.51.0 copy (#683, #1005): op details, Drive's format, pages and link, the Link column, Shelf's bays.
+op = yaml.safe_dump(crds["driveoperations.storage.storm.io"]["spec"])
+assert "details" in op, "DriveOperation has no op: details (#1005)"
+drv = yaml.safe_dump(crds["drives.storage.storm.io"]["spec"])
+for f in ("format", "pages", "linkRate", "link"):
+    assert f + ":" in drv, f"Drive schema has no {f} (#683, #1005)"
+cols = [c["name"] for v in crds["drives.storage.storm.io"]["spec"]["versions"] for c in v.get("additionalPrinterColumns", [])]
+assert "Link" in cols, ("Drive has no Link column (#1005)", cols)
+sh = yaml.safe_dump(crds["shelves.storage.storm.io"]["spec"])
+for f in ("position", "through", "bays"):
+    assert f + ":" in sh, f"Shelf schema has no {f} (#683)"
 docs = [x for x in yaml.safe_load_all(open(f"{d}/83-stormdrive.yaml")) if x]
+role = next(x for x in docs if x["kind"] == "ClusterRole" and x["metadata"]["name"] == "stormdrive-controller")
+got = {(r, v) for rule in role["rules"] for r in rule["resources"] for v in rule["verbs"]}
+assert {("shelves", "create"), ("shelves", "patch"), ("shelves", "list"), ("shelves/status", "patch")} <= got, "no shelves rights (#683)"
 b = next(x for x in docs if x["kind"] == "ClusterRoleBinding" and x["roleRef"]["name"] == "stormdrive-controller")
 assert b["subjects"] == [{"kind": "ServiceAccount", "name": "stormdrive", "namespace": "kube-system"}], b
-print("   stormdrive: 3 CRDs (DriveOperation with protection) and the controller role in manifests.d")
+print("   stormdrive: 4 CRDs (Shelf; DriveOperation protection and details; Drive format, pages, link, Link column) and the controller role with shelves")
 PY
     # The control plane's metrics (#384): ironprom's token and binding, and the
     # node-CA serving pairs for :10257 and :10259.
