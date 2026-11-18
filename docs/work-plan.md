@@ -51,6 +51,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - Pushed 737f12a (option, checks, HARDWARE.md). First VM failed on #1018 (stage mode: initramfs log under the missing $BUILD/tmp), fixed in the next commit. **Paused 11-18 for P0 #1019**: a rerun of ONLY="stormpump modules" was in flight (tmp/sc-1016-2.log). On return: read it; if PASS, stage stormpump, `shipped` (console proof integrity T10-DIF-TYPE1-CRC), close #1018 if the pass did not.
 - Rerun at 2a9fe51: #1018 fixed (initramfs built), then refused for no KERNEL= (#465; my command). On return run: KERNEL=7.3.4-300.fc45 ONLY="stormpump modules" deploy/test/stage-build.sh. Close #1018 once it passes.
 - **Paused again 11-18 for P0 #1030**: KERNEL=7.3.4-300.fc45 ONLY="stormpump modules" rerun in flight (tmp/sc-1016-3.log). On return: read it; PASS → stage stormpump (and modules if its recipe moved), `shipped` (console integrity T10-DIF-TYPE1-CRC), close #1018 with the pass.
+- That rerun hit my own 30-min `timeout` (rc=124) before reporting: no result. On return run it again without the wrapper (sc-build stops at the hour itself).
 
 ### 2026-11-18 — #683 (+ #1005): re-copy stormdrive's CRDs and role
 
