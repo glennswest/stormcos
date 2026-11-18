@@ -4,6 +4,11 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-18 — #1027 (P0): nodes' VM backup store
+
+- Ask: kubelet `--backup-store forge=<url>@forge1,token=<file>` on every node, with forge1's engine token. That token is the forge's admin credential (stormblock#107: deletes, exports, boothost re-point). Store URL/token are site data → install-config (`backupStores`: storminstall field, stormpump writes /state/config/backup/ 0600, kubelet unit binds it ro, BACKUP_STORES), never baked in the image.
+- **Waiting on the owner:** which credential (A admin token everywhere, B per-node backup-only credential from forge1's engine, C read token); recommended B. Then: file storminstall + stormpump (+ stormblock for B), the kubelet unit bind/env here, stage check.
+
 ### 2026-11-18 — #1025 (P0): oc and kubectl → sc in the control container
 
 - sc is laid only in the fedora golden (/usr/local/bin/sc; stormbox is in no release). Added `ln -s sc` for oc and kubectl, stage check (readlink = sc), CONTROL.md. argv[0] dispatch is sc's: filed sc#44. fedora stages only on the platform (clone + CLI goldens), so: platform stage of fedora, then `shipped` (proof: console oc get nodes). Issue closes on proof; sc#44 makes the names right.
