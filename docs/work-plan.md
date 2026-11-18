@@ -7,6 +7,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-18 — #1030 (P0): stormcluster reads VMIs for the builder role
 
 - 87-stormcluster.yaml: kubevirt.io virtualmachineinstances get, list (cluster-wide: slots subtract every VM). Stage check; builder-rbac.sh applies 87's roles and asks as kube-system/stormcluster (list/get yes, delete no, patch nodes yes). VM, apiserver stage, then `shipped` with #1029's proof direction (forge1 storm.io/builder ready).
+- **VM PASS 1a123c3** (builder-rbac incl. stormcluster, worker-tokens-rbac, apiserver stage). Staged rustkube-apiserver; `shipped` (proof: node has storm.io/builder).
 
 ### 2026-11-18 — #1029 (P0): the builder role
 
