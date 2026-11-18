@@ -1,0 +1,73 @@
+# KubeVirt's MigrationPolicy (#1038, rustkube-node#397): migrations.kubevirt.io
+# /v1alpha1, cluster-scoped, as upstream. The kubelet resolves a live
+# migration's allowPostCopy and completionTimeoutPerGiB as upstream KubeVirt
+# does: the best-matching policy by its VMI and namespace label selectors. With
+# none served or none matching, a migration stays pre-copy (stormvm#132).
+#
+# An operator opts VMs in to post-copy with, for example:
+#
+#   apiVersion: migrations.kubevirt.io/v1alpha1
+#   kind: MigrationPolicy
+#   metadata: {name: allow-post-copy}
+#   spec:
+#     allowPostCopy: true
+#     completionTimeoutPerGiB: 150
+#     selectors:
+#       virtualMachineInstanceSelector: {storm.io/post-copy: "true"}
+#
+# The spec carries upstream's MigrationPolicySpec fields, typed, so a typo is
+# refused rather than silently ignored; unknown fields are kept, as on the VMI
+# next door (90-virtualmachineinstances-crd.yaml), so a newer KubeVirt field is
+# not pruned. No controller writes a status.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: migrationpolicies.migrations.kubevirt.io
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  group: migrations.kubevirt.io
+  scope: Cluster
+  names:
+    plural: migrationpolicies
+    singular: migrationpolicy
+    kind: MigrationPolicy
+    listKind: MigrationPolicyList
+    categories: [all]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - {name: PostCopy, type: boolean, jsonPath: .spec.allowPostCopy}
+        - {name: Timeout/GiB, type: integer, jsonPath: .spec.completionTimeoutPerGiB}
+        - {name: Age, type: date, jsonPath: .metadata.creationTimestamp}
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+              properties:
+                allowAutoConverge: {type: boolean}
+                allowPostCopy: {type: boolean}
+                allowWorkloadDisruption: {type: boolean}
+                bandwidthPerMigration:
+                  anyOf: [{type: integer}, {type: string}]
+                  x-kubernetes-int-or-string: true
+                completionTimeoutPerGiB: {type: integer, format: int64}
+                selectors:
+                  type: object
+                  properties:
+                    namespaceSelector:
+                      type: object
+                      additionalProperties: {type: string}
+                    virtualMachineInstanceSelector:
+                      type: object
+                      additionalProperties: {type: string}
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true

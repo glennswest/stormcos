@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-18
+- **feat:** KubeVirt's `MigrationPolicy` CRD (`migrations.kubevirt.io/v1alpha1`, `90-migrationpolicy-crd.yaml`), so a policy can allow a live migration to switch to post-copy (#1038, rustkube-node#397, stormvm#132). Stage check; `deploy/test/migrationpolicy-crd.sh` on real rustkube.
 - **feat:** the default StorageClass `stormblock` allows volume expansion (online: the engine grows the volume, the kubelet its filesystem), and a default VolumeSnapshotClass `stormblock` for `stormblock.storm.io` (`92-volumesnapshotclass.yaml`) (#1032, rustkube-node#379). Stage check; `deploy/test/storage-classes.sh` on real rustkube.
 - **docs:** FORGE.md: a node mirrors another forge whole, day 2 (registry v0.63.0: `PUT /v1/replication`, `kind: "*"`, `POST /v1/sync`), with the steps for forge1 (#187).
 - **feat:** stormcluster may get and list `virtualmachineinstances` (#1030), so the builder role (stormcluster#115, #1029) counts every VM on the node against the build slots. Read only; stage check; `builder-rbac.sh` checks it on real rustkube.

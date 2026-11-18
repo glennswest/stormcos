@@ -1496,6 +1496,11 @@ assert m["group"] == "kubevirt.io" and m["scope"] == "Namespaced" and m["names"]
 v = [x for x in m["versions"] if x.get("served") and x.get("storage")]
 assert len(v) == 1 and v[0]["name"] == "v1" and "status" in (v[0].get("subresources") or {}), v
 print(f"   kubevirt.io CRDs baked: {sorted(crds)}")
+# A migration may allow post-copy through a MigrationPolicy (#1038, rustkube-node#397).
+mp = yaml.safe_load(open(os.path.join(os.environ["APISRV"], "etc/kubernetes/manifests.d/90-migrationpolicy-crd.yaml")))
+assert mp["metadata"]["name"] == "migrationpolicies.migrations.kubevirt.io" and mp["spec"]["scope"] == "Cluster", mp["metadata"]
+assert [v["name"] for v in mp["spec"]["versions"] if v.get("served") and v.get("storage")] == ["v1alpha1"]
+print("   migrations.kubevirt.io MigrationPolicy baked (#1038)")
 PY
     # The storage roles ride in the apiserver's manifests (#250).
     golden_cat rustkube-apiserver ./etc/kubernetes/manifests.d/47-storage-rbac.yaml | grep -q '^  name: storage-admin$' \

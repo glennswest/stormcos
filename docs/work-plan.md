@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-18 — #1038 (P3): MigrationPolicy CRD
+
+- 90-migrationpolicy-crd.yaml: migrations.kubevirt.io/v1alpha1, Cluster, upstream MigrationPolicySpec fields typed, unknown kept, /status, printer columns. migrationpolicy-crd.sh on real rustkube (policy whole, typo refused, list kind, the kubelet's system:nodes identity lists). Stage check, CLUSTER.md row. VM, apiserver stage, `shipped` (proof: MigrationPolicyList).
+
 ### 2026-11-18 — #1032 (P0): stormblock grows claims; a VolumeSnapshotClass
 
 - 45-storageclass.yaml allowVolumeExpansion true (comment rewritten), new 92-volumesnapshotclass.yaml (default, driver stormblock.storm.io, Delete). Stage check; storage-classes.sh on real rustkube (grow admitted, shrink refused, a class without the flag refuses; the snapshot class applied after its CRD). VM, apiserver stage, `shipped` (proof api storageclass allowVolumeExpansion true). rustkube-node#379 follows.
