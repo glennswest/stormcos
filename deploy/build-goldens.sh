@@ -5616,9 +5616,9 @@ else
     else
         ( cd "$STORMBLOCK_SRC" && MODROOT="$MODROOT" \
             ./scripts/build-stormblock-initramfs.sh "$SB_STATIC" "$KVER" "$INITRAMFS" ) \
-            >"$BUILD/tmp/initramfs.log" 2>&1 || {
-                echo "   ERROR: the initramfs would not build — see $BUILD/tmp/initramfs.log" >&2
-                tail -5 "$BUILD/tmp/initramfs.log" >&2
+            >"$TMPDIR/initramfs.log" 2>&1 || {
+                echo "   ERROR: the initramfs would not build — see $TMPDIR/initramfs.log" >&2
+                tail -5 "$TMPDIR/initramfs.log" >&2
                 exit 1
             }
         printf '%s\n' "$INITRD_KEY" > "$INITRD_STAMP"
