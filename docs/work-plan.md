@@ -4,6 +4,12 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-18 — #1029 (P0): the builder role
+
+- No `storm.io/v1alpha1` Machine kind exists anywhere; the issue says "Machine/Node". Using the Node, as OpenShift marks roles: label `node-role.kubernetes.io/builder` (sc/oc ROLES column), capacity `storm.io/builder` annotation {slots, cpuPerVm, memoryPerVm, golden, ready, inUse} written by the role's controller (stormcluster, the day-2 operator: file).
+- Here: `97-storm-build.yaml`: namespace storm-build, group `stormcentral:builds` (stormcentral's forge-CA cert, as stormcentral:checks) with VMs/VMIs/PVCs/secrets/configmaps/events in storm-build, nodes get/list cluster-wide, nothing else. `deploy/test/builder-rbac.sh` on real rustkube. docs/BUILDER.md (the contract), CLUSTER.md row, stage check (manifest present).
+- Then: file stormcluster (role: label → pull media/buildbox2, capacity annotation, off → ready=false drain), comment the contract on stormcentral#1457 (the group in its cert, reads the annotation, VM shape); hold #1029 after stormcluster.
+
 ### 2026-11-18 — #1027 (P0): nodes' VM backup store
 
 - Ask: kubelet `--backup-store forge=<url>@forge1,token=<file>` on every node, with forge1's engine token. That token is the forge's admin credential (stormblock#107: deletes, exports, boothost re-point). Store URL/token are site data → install-config (`backupStores`: storminstall field, stormpump writes /state/config/backup/ 0600, kubelet unit binds it ro, BACKUP_STORES), never baked in the image.
