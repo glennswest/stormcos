@@ -67,7 +67,7 @@ route (storminstall#7 closed) and no separate image or stormpump profile
 | Cleanup, so a node-sized forge does not fill | stormblock-registry#70 | done |
 | Builds and composes into a stormcos forge, boots from it | stormcentral#416 | done (`[build] forges`) |
 | Data survives an update (N → N+1, every golden still served) | stormcentral#225 | done |
-| A node's registry mirrors another forge, set day 2 (`PUT /v1/replication`, kept on the data slab) | stormblock-registry#175 | open: today only `replication.json` in the registry's data dir sets it, which nothing on a node can write |
+| A node's registry mirrors another forge, set day 2 (`PUT /v1/replication`, kept on the data slab), whole (`kind: "*"`, `POST /v1/sync`) | stormblock-registry#175, #177/#178 | done in registry v0.63.0 (golden-registry-3074c2d6596c); no stormcos unit change (the file stays at its default path on the data slab) |
 | forge1 as the second forge, consumers moved one at a time, the cutover | the master, stormcentral | phase 1 started 2026-11-18 (#187) |
 
 Why not a wrapper in the stormblock unit: it would need new mount targets
@@ -75,6 +75,22 @@ Why not a wrapper in the stormblock unit: it would need new mount targets
 stormpump with an older stormblock golden would then fail to start the engine,
 and with it the node. The engine owning its forge settings keeps old and new
 goldens pairable.
+
+### Making forge1 mirror forge.g16.lo (phase 1, step 2)
+
+On forge1's registry (`:5100`, as a global admin), once a release carries
+registry ≥ v0.63.0:
+
+1. `PUT /v1/replication` with a peer for forge.g16.lo and a rule
+   `{"kind": "*", "mode": "mirror", "from": ["<peer>"], "create_absent_tags": true}`.
+   A bad policy answers 400 and changes nothing. A good one is written to the
+   data slab and is live at once.
+2. `POST /v1/sync` brings everything the peer lists now. The mirror then
+   repeats every `mirror_every_secs`.
+3. `GET /v1/replications` lists what is still missing, until it is empty.
+
+The policy survives a restart and an update, because it lives on the data slab.
+`DELETE /v1/replication` stops it.
 
 ## Boot overrides from stormipmi (#493)
 
