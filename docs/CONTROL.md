@@ -34,7 +34,7 @@ checks them by name:
 | BMC | `ipmitool` (`/dev/ipmi0`) |
 | kernel | `lsmod`, `modinfo`, `modprobe`, `lspci`, `lsusb` |
 | scripts | `bash`, `python3`, `curl`, `tar`, `gzip`, `xz` |
-| the node | `sc` (configured for this node at login, #60), `reboot`/`poweroff` (they signal PID 1) |
+| the node | `sc` (configured for this node at login, #60), and `oc` and `kubectl`, which are links to it (#1025), `reboot`/`poweroff` (they signal PID 1) |
 
 Broadcom's `sas3flash` and `storcli` are **not included yet**. Their
 redistribution terms are unknown; the P16 installer zip carries no licence.

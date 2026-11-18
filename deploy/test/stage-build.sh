@@ -982,6 +982,10 @@ case " $ONLY " in *" fedora "*)
     l=$(listing fedora)
     grep -q ' ./etc/profile.d/sc.sh$' <<< "$l" || fail "fedora: no sc.sh"
     grep -q ' ./usr/local/bin/sc$' <<< "$l" || fail "fedora: no sc"
+    for alias in oc kubectl; do
+        [ "$(readlink "$OUT/fedora/usr/local/bin/$alias")" = sc ] || fail "fedora: /usr/local/bin/$alias is not a link to sc (#1025)"
+    done
+    echo "   fedora: oc and kubectl -> sc (#1025)"
     golden_cat fedora ./etc/ssh/sshd_config.d/10-stormcos.conf \
         | grep -qx 'AuthorizedKeysFile /etc/ssh/stormcos_authorized_keys /state/config/ssh/authorized_keys' \
         || fail "fedora: sshd does not read the install-config's keys (#256)"

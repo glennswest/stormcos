@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-18
+- **feat:** `oc` and `kubectl` in the control container, as relative links to `sc` in `/usr/local/bin` (#1025). Stage check. sc speaking as the name it was run by is sc#44.
 - **docs:** FORGE.md: forge1 is the second forge (#187, 11-18); stale rows closed (#364, stormcentral#416, #225); the registry's day-2 mirror policy is stormblock-registry#175.
 - **feat:** ironprom on every node (#1019): image members `ironprom`, `ironprom-logs` (system1) and `ironprom-data` (512M, data1, the data slab), their mounts, the stormpump unit and start line (host network, tier-0 and the engine's token read-only, health.d), the blanks, and ironprom in the staged service list. Stage check; METRICS.md.
 - **fix:** the initramfs log goes to `$TMPDIR` (#1018). In stage mode `$BUILD/tmp` does not exist, so a stage that built an initramfs failed before the build ran, with no log.

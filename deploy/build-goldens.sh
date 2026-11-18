@@ -4685,8 +4685,15 @@ for tool in $FEDORA_CLIS; do
     chmod 755 "$MNT/usr/local/bin/$name"
     echo "  cli:         $name ($(du -h "$bin" | cut -f1))"
 done
+# oc and kubectl are sc (#1025, sc#41: every oc command, the same output), by
+# relative link beside it, so they resolve inside this root wherever it is
+# mounted. sc reads the name it was run by (sc#44), so `oc` speaks as oc.
+for alias in oc kubectl; do
+    ln -s sc "$MNT/usr/local/bin/$alias"
+done
+echo "  cli:         oc, kubectl -> sc"
 seal "$MNT"
-golden_source fedora "fedora-base + stormblock, sbregistry, stormdrive, sc goldens"
+golden_source fedora "fedora-base + stormblock, sbregistry, stormdrive, sc goldens; oc, kubectl -> sc"
 stamp_golden fedora "$GOLDEN_KEY"
 report fedora
 fi

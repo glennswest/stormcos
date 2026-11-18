@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-18 — #1025 (P0): oc and kubectl → sc in the control container
+
+- sc is laid only in the fedora golden (/usr/local/bin/sc; stormbox is in no release). Added `ln -s sc` for oc and kubectl, stage check (readlink = sc), CONTROL.md. argv[0] dispatch is sc's: filed sc#44. fedora stages only on the platform (clone + CLI goldens), so: platform stage of fedora, then `shipped` (proof: console oc get nodes). Issue closes on proof; sc#44 makes the names right.
+
 ### 2026-11-18 — #187 (P0): forge1 becomes the second forge
 
 - Master's plan (#187, 11-18): phase 1 forge1 as a second forge (stormcentral `[build] forges`, its registry mirrors forge.g16.lo whole), phase 2 consumers one at a time, phase 3 cutover when the owner says stable. stormcos owes the forge roles as day-2 choices.
