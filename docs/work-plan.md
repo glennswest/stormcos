@@ -7,6 +7,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-18 — #1025 (P0): oc and kubectl → sc in the control container
 
 - sc is laid only in the fedora golden (/usr/local/bin/sc; stormbox is in no release). Added `ln -s sc` for oc and kubectl, stage check (readlink = sc), CONTROL.md. argv[0] dispatch is sc's: filed sc#44. fedora stages only on the platform (clone + CLI goldens), so: platform stage of fedora, then `shipped` (proof: console oc get nodes). Issue closes on proof; sc#44 makes the names right.
+- Platform stage golden-fedora-b368458b5d1f ("cli: oc, kubectl -> sc"); `shipped` (proof console oc get nodes).
 
 ### 2026-11-18 — #187 (P0): forge1 becomes the second forge
 
