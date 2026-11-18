@@ -4,6 +4,13 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-18 — #1020 (P0): every node service in its own project
+
+- Found: the mirror namespace is hard-coded in rustkube-node (mirror.rs `"namespace": "kube-system"`; kubelet.rs lists kube-system; system_claims, node_logs). stormcos holds ~22 service identities in kube-system (sa-token mints, 30 manifests), and components' code may use kube-system (leases, configmaps such as ssh-keys-<node>).
+- Filed stormpump#243 (spec key `project <ns>` → assets.json) and rustkube-node#376 (mirror in that ns, default kube-system, prune old). P0 asked of the master by note.
+- **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
+- Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
+
 ### 2026-11-18 — #1019 (P0): ironprom on every node
 
 - Registry (master's) already has ironprom: port 9091, health /-/ready, argv config /etc/ironprom/ironprom.yml (from our deploy/metrics/ironprom-node.yml), tsdb /var/lib/ironprom, retention 15d; golden-ironprom-67e48cf3f94b. Missing here: image.toml members (ironprom, ironprom-logs @system1; ironprom-data @data1, data_slab), the stormpump unit + start, the blanks, the ONLY service list. The console reads ironprom at 127.0.0.1:9091 by default (alarms need nothing).
