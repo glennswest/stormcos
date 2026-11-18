@@ -7,6 +7,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-18 — #1038 (P3): MigrationPolicy CRD
 
 - 90-migrationpolicy-crd.yaml: migrations.kubevirt.io/v1alpha1, Cluster, upstream MigrationPolicySpec fields typed, unknown kept, /status, printer columns. migrationpolicy-crd.sh on real rustkube (policy whole, typo refused, list kind, the kubelet's system:nodes identity lists). Stage check, CLUSTER.md row. VM, apiserver stage, `shipped` (proof: MigrationPolicyList).
+- **VM PASS 3045fd0** (migrationpolicy-crd on real rustkube, apiserver stage). Staged; `shipped` (proof: MigrationPolicyList).
 
 ### 2026-11-18 — #1032 (P0): stormblock grows claims; a VolumeSnapshotClass
 
