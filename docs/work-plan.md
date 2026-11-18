@@ -4,6 +4,12 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-18 — #187 (P0): forge1 becomes the second forge
+
+- Master's plan (#187, 11-18): phase 1 forge1 as a second forge (stormcentral `[build] forges`, its registry mirrors forge.g16.lo whole), phase 2 consumers one at a time, phase 3 cutover when the owner says stable. stormcos owes the forge roles as day-2 choices.
+- Checked: forge on/off, claims, NVMe/TCP = engine `PUT /api/v1/forge` (stormblock#272/#287, on by default on an SNO); minismbd (#364 closed). Missing: the registry's mirror policy, only `replication.json` in its data dir (/data/registry/sbregistry on the data slab), which nothing on a node can write. Filed stormblock-registry#175 (GET/PUT/DELETE /v1/replication, live, kept). #187 held after it; P0 asked of the master. FORGE.md rows updated.
+- On return: if #175 ships in a registry image, nothing more to build here (no unit change: the file path is unchanged). Doc the PUT in FORGE.md, and leave #187 to the master's phases (`shipped` is not ours; it closes on the cutover).
+
 ### 2026-11-18 — #1020 (P0): every node service in its own project
 
 - Found: the mirror namespace is hard-coded in rustkube-node (mirror.rs `"namespace": "kube-system"`; kubelet.rs lists kube-system; system_claims, node_logs). stormcos holds ~22 service identities in kube-system (sa-token mints, 30 manifests), and components' code may use kube-system (leases, configmaps such as ssh-keys-<node>).

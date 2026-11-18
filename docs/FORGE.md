@@ -25,7 +25,7 @@ into it, each member traced to its recorded source (a Fedora package, an
 upstream release or our commit, #447), and forge.g8.lo stays up, untouched,
 until the new one has four releases that passed.
 
-**What it waits on** (#187, 2026-10-29): **the EPYC machine arriving**. The
+**forge1, the EPYC machine, runs stormcos (12.91) with its stormraid set Optimal** (2026-11-18). The owner: move to it, keeping a copy on forge.g16.lo until it is stable. The master's plan on #187 has three phases: forge1 as a second forge receiving every push and mirroring forge.g16.lo; consumers moved one at a time, each with a way back; the cutover when the owner says it is stable. stormcos's part is the forge roles as day-2 choices; the one missing is the registry's mirror policy (stormblock-registry#175). Before 11-18 it waited on **the EPYC machine arriving**. The
 rest is in place: stormcentral#416 (build, compose and boot into a stormcos
 forge), stormcentral#225 (a release swap keeps the node's data), stormraid#45
 (scan drives without udev) and #42 (the set) are closed. stormcos#293 (the
@@ -62,12 +62,13 @@ route (storminstall#7 closed) and no separate image or stormpump profile
 | …switched per node, kept in the engine, no unit or mount changes | stormblock#272 | done |
 | …on by default on every SNO | stormblock#287 | done |
 | Off on cluster members, on for an SNO and a forge pair | stormcluster#16 | done; engine token mounted (#283), storage-admin identity (#296) |
-| Boot helpers served to machines (minismbd) | #364 | open; waits on the mount list leaving the kernel command line (#259) |
+| Boot helpers served to machines (minismbd) | #364 | done (minismbd, minismbd-logs, minismbd-data in the image) |
 | The master registry and the BMC controller | sbregistry, stormipmi | sbregistry on every node; stormipmi on every SNO (#269) |
 | Cleanup, so a node-sized forge does not fill | stormblock-registry#70 | done |
-| Builds and composes into a stormcos forge, boots from it | stormcentral#416 | open (prototype on server8, #273) |
-| Data survives an update (N → N+1, every golden still served) | stormcentral#225 | open |
-| The VM, the rebuild, the release on it, the cutover | the master, stormcentral | after the rows above |
+| Builds and composes into a stormcos forge, boots from it | stormcentral#416 | done (`[build] forges`) |
+| Data survives an update (N → N+1, every golden still served) | stormcentral#225 | done |
+| A node's registry mirrors another forge, set day 2 (`PUT /v1/replication`, kept on the data slab) | stormblock-registry#175 | open: today only `replication.json` in the registry's data dir sets it, which nothing on a node can write |
+| forge1 as the second forge, consumers moved one at a time, the cutover | the master, stormcentral | phase 1 started 2026-11-18 (#187) |
 
 Why not a wrapper in the stormblock unit: it would need new mount targets
 (`/state`, a shell) in the stormblock golden, and a release pairing a new
