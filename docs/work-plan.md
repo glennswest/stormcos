@@ -9,6 +9,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - Registry (master's) already has ironprom: port 9091, health /-/ready, argv config /etc/ironprom/ironprom.yml (from our deploy/metrics/ironprom-node.yml), tsdb /var/lib/ironprom, retention 15d; golden-ironprom-67e48cf3f94b. Missing here: image.toml members (ironprom, ironprom-logs @system1; ironprom-data @data1, data_slab), the stormpump unit + start, the blanks, the ONLY service list. The console reads ironprom at 127.0.0.1:9091 by default (alarms need nothing).
 - Size: the data slab has 559 MiB left (slab-fits). 90 days of ~10k series at 30 s ≈ 3.4 GB: does not fit. Ship ironprom-data 512M now; ask the owner separately (grow the data slab vs its own volume), and send the master a retention that fits 512M (7d) by note.
 - Unit: sphealth, data /var/lib/ironprom, logs, tier-0 ro, /run/stormblock ro (engine token), host network. Stage checks; slab-fits; VM ONLY="stormpump ironprom-data ironprom-logs". Then stage those three, `shipped` with the issue's proof; the first compose needs the ironprom-data/-logs images (staged here).
+- **VM PASS ccf49fb** (slab-fits 47 MiB left, image spec, unit + start + binds, blanks 512M/64M). Stages ironprom-data, ironprom-logs, stormpump requested; `shipped` (proof: ironprom-{name} pod). 90 days = #1021 (--after #1019); retention 7d suggested to the master by note.
 
 ### 2026-11-18 — #1016 (P1): DIX on mpi3mr, the hardware guide
 
