@@ -32,6 +32,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - Checked: forge on/off, claims, NVMe/TCP = engine `PUT /api/v1/forge` (stormblock#272/#287, on by default on an SNO); minismbd (#364 closed). Missing: the registry's mirror policy, only `replication.json` in its data dir (/data/registry/sbregistry on the data slab), which nothing on a node can write. Filed stormblock-registry#175 (GET/PUT/DELETE /v1/replication, live, kept). #187 held after it; P0 asked of the master. FORGE.md rows updated.
 - On return: if #175 ships in a registry image, nothing more to build here (no unit change: the file path is unchanged). Doc the PUT in FORGE.md, and leave #187 to the master's phases (`shipped` is not ours; it closes on the cutover).
 - **11-18 (back):** #175 done (v0.62.0) and whole-registry mirroring #177/#178 (v0.63.0, `kind: "*"`, `POST /v1/sync`); newest registry image golden-registry-3074c2d6596c = 2e79db7 = v0.63.0. No unit change. FORGE.md: the three calls for phase 1 step 2. Held --after-install registry>=2e79db7: then check `GET :5100/v1/replication` on that node and hand the phases (the master's) over; #187 closes at the cutover.
+- **Verified live** on pvetest2 (12.93-flowsdn): GET :5100/v1/replication 200 (source none, file on the data slab), /v1/replications 200. Unauthenticated PUT reaches validation → #355 raised to P1 with the evidence. Steps posted on stormcentral#1452; #187 held after it (epic until cutover).
 
 ### 2026-11-18 — #1020 (P0): every node service in its own project
 
