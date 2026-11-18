@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-18 — #1032 (P0): stormblock grows claims; a VolumeSnapshotClass
+
+- 45-storageclass.yaml allowVolumeExpansion true (comment rewritten), new 92-volumesnapshotclass.yaml (default, driver stormblock.storm.io, Delete). Stage check; storage-classes.sh on real rustkube (grow admitted, shrink refused, a class without the flag refuses; the snapshot class applied after its CRD). VM, apiserver stage, `shipped` (proof api storageclass allowVolumeExpansion true). rustkube-node#379 follows.
+
 ### 2026-11-18 — #1030 (P0): stormcluster reads VMIs for the builder role
 
 - 87-stormcluster.yaml: kubevirt.io virtualmachineinstances get, list (cluster-wide: slots subtract every VM). Stage check; builder-rbac.sh applies 87's roles and asks as kube-system/stormcluster (list/get yes, delete no, patch nodes yes). VM, apiserver stage, then `shipped` with #1029's proof direction (forge1 storm.io/builder ready).

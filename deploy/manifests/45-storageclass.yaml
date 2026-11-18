@@ -16,11 +16,13 @@
 # `Delete`, because the clone is the claim: nothing else refers to it, and a
 # released clone left behind is space nobody will ever identify again.
 #
-# `allowVolumeExpansion: false` — a claim gets the size class that holds it
-# and no more (`class_for` refuses a claim larger than the largest class, 1P,
-# rather than rounding down; 64T and up are raw block only, rustkube-node's
-# SIZE_CLASSES). Growing one means a bigger class, which means a
-# new clone.
+# `allowVolumeExpansion: true` (#1032, rustkube-node#379): a claim is made at
+# the size class that holds it (`class_for` refuses one larger than the largest
+# class, 1P, rather than rounding down; 64T and up are raw block only,
+# rustkube-node's SIZE_CLASSES), and grows **online**: the engine grows the
+# volume in place (stormblock#655, v24.26.0) and the kubelet grows its ext4 or
+# xfs. A shrink is refused by the apiserver; a mirrored volume by the engine
+# (409), which the claim says in a `VolumeResizeFailed` event.
 #
 # **A claim is a clone.** With `dataSource` (another claim, or across
 # namespaces with `dataSourceRef.namespace`) or `dataSourceRef: {apiGroup:
@@ -49,6 +51,6 @@ metadata:
 provisioner: stormblock.storm.io
 reclaimPolicy: Delete
 volumeBindingMode: WaitForFirstConsumer
-allowVolumeExpansion: false
+allowVolumeExpansion: true
 # No `parameters`: the defaults (redundancy as the node has it, no spread, no
 # tier) are what this class is. See rustkube-node#71 for the keys it takes.

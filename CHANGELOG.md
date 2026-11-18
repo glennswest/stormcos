@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-18
+- **feat:** the default StorageClass `stormblock` allows volume expansion (online: the engine grows the volume, the kubelet its filesystem), and a default VolumeSnapshotClass `stormblock` for `stormblock.storm.io` (`92-volumesnapshotclass.yaml`) (#1032, rustkube-node#379). Stage check; `deploy/test/storage-classes.sh` on real rustkube.
 - **docs:** FORGE.md: a node mirrors another forge whole, day 2 (registry v0.63.0: `PUT /v1/replication`, `kind: "*"`, `POST /v1/sync`), with the steps for forge1 (#187).
 - **feat:** stormcluster may get and list `virtualmachineinstances` (#1030), so the builder role (stormcluster#115, #1029) counts every VM on the node against the build slots. Read only; stage check; `builder-rbac.sh` checks it on real rustkube.
 - **feat:** the builder role's project (#1029): `97-storm-build.yaml` makes `storm-build`, and gives stormcentral's build identity (group `stormcentral:builds`) build VMs, claims, secrets and config maps there, plus reading Nodes. New docs/BUILDER.md: the role on the Node (`node-role.kubernetes.io/builder`, a `storm.io/builder` capacity annotation), drain, who does which part. `deploy/test/builder-rbac.sh` on real rustkube; stage check.

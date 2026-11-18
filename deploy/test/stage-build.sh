@@ -1468,6 +1468,11 @@ for f in ("91-volumesnapshot-crds.yaml", "92-kubevirt-snapshot-crds.yaml"):
             assert len(stored) == 1, (d["metadata"]["name"], "one served storage version")
             got[d["metadata"]["name"]] = "status" in (stored[0].get("subresources") or {})
 assert got == want, (got, want)
+# The default classes (#1032): stormblock grows claims, and is the snapshot class.
+sc = next(d for d in yaml.safe_load_all(open(os.path.join(md, "45-storageclass.yaml"))) if d)
+assert sc["allowVolumeExpansion"] is True, "stormblock does not allow expansion (#1032)"
+vsc = [d for d in yaml.safe_load_all(open(os.path.join(md, "92-volumesnapshotclass.yaml"))) if d]
+assert [(d["kind"], d["metadata"]["name"], d["driver"]) for d in vsc] == [("VolumeSnapshotClass", "stormblock", "stormblock.storm.io")], vsc
 print(f"   snapshot CRDs baked: {len(got)}, /status where expected")
 PY
     # Extra network attachments (#249): the Network Plumbing WG's

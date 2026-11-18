@@ -1,0 +1,19 @@
+# The default class for snapshots of `stormblock` claims (#1032,
+# rustkube-node#379). The snapshot-controller (93-snapshot-controller.yaml)
+# needs a class naming the driver to make a VolumeSnapshotContent for a
+# VolumeSnapshot; without one, a snapshot of a stormblock claim stays unready.
+# The kubelet does the csi-snapshotter's part for stormblock.storm.io itself
+# (an engine snapshot of the claim's volume; a restore is a claim with that
+# snapshot as its dataSource), so there is no sidecar and 46-csidriver.yaml
+# is unchanged. `Delete`: the engine's snapshot goes with its content.
+# After 91-volumesnapshot-crds.yaml, which defines the kind.
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata:
+  name: stormblock
+  annotations:
+    snapshot.storage.kubernetes.io/is-default-class: "true"
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+driver: stormblock.storm.io
+deletionPolicy: Delete
