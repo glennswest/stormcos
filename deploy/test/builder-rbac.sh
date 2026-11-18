@@ -23,8 +23,9 @@ openssl req -newkey rsa:2048 -nodes -keyout "$W/s.key" -out "$W/s.csr" -subj /CN
 printf 'subjectAltName=IP:127.0.0.1,DNS:localhost\n' > "$W/s.ext"
 openssl x509 -req -in "$W/s.csr" -CA "$W/ca.crt" -CAkey "$W/ca.key" -CAcreateserial -days 2 -extfile "$W/s.ext" -out "$W/s.crt" 2>/dev/null
 tok() { head -c 24 /dev/urandom | base64 | tr -d '/+='; }
-admin=$(tok) bld=$(tok) other=$(tok)
+admin=$(tok) bld=$(tok) other=$(tok) scl=$(tok)
 { printf '%s,admin,admin,"system:masters"\n' "$admin"
+  printf '%s,system:serviceaccount:kube-system:stormcluster,stormcluster,"system:serviceaccounts"\n' "$scl"
   printf '%s,stormcentral,stormcentral,"stormcentral:builds"\n' "$bld"
   printf '%s,nobody,nobody\n' "$other"; } > "$W/tokens.csv"
 
@@ -43,7 +44,7 @@ code() { local t="$1" m="$2" p="$3"; shift 3
 for _ in $(seq 360); do [ "$(code "$admin" GET /readyz)" = 200 ] && break; sleep 1; done
 [ "$(code "$admin" GET /readyz)" = 200 ] || fail "the apiserver never became ready"
 
-python3 - "$W" deploy/manifests/97-storm-build.yaml << 'PY' || fail "cannot split the manifest"
+python3 - "$W" deploy/manifests/97-storm-build.yaml deploy/manifests/87-stormcluster.yaml << 'PY' || fail "cannot split the manifest"
 import json, sys, yaml
 w = sys.argv[1]
 def path(d):
@@ -52,7 +53,7 @@ def path(d):
     if k in ("ClusterRole", "ClusterRoleBinding"): return f"/apis/rbac.authorization.k8s.io/v1/{k.lower()}s"
     if k in ("Role", "RoleBinding"): return f"/apis/rbac.authorization.k8s.io/v1/namespaces/{ns}/{k.lower()}s"
     raise SystemExit(f"unexpected kind {k}")
-docs = [d for d in yaml.safe_load_all(open(sys.argv[2])) if d]
+docs = [d for f in sys.argv[2:] for d in yaml.safe_load_all(open(f)) if d and d["kind"] in ("Namespace", "Role", "RoleBinding", "ClusterRole", "ClusterRoleBinding")]
 with open(f"{w}/paths", "w") as out:
     for i, d in enumerate(docs):
         json.dump(d, open(f"{w}/o{i}.json", "w")); print(i, path(d), file=out)
@@ -85,4 +86,11 @@ done
 echo "   and nothing else: no VMs, claims or secrets in other projects, no Node writes, no RBAC, no pods, no namespaces"
 [ "$(may "$other" create kubevirt.io virtualmachines storm-build)" != true ] || fail "a user outside stormcentral:builds may make build VMs"
 c=$(code "$admin" GET /api/v1/namespaces/storm-build); [ "$c" = 200 ] || fail "no storm-build namespace: HTTP $c"
+# The role's controller (stormcluster#115, #1030): stormcluster reads every VMI
+# to count the build slots, and may not change one.
+[ "$(may "$scl" list kubevirt.io virtualmachineinstances)" = true ] || fail "stormcluster may not list VMIs (#1030)"
+[ "$(may "$scl" get kubevirt.io virtualmachineinstances storm-build)" = true ] || fail "stormcluster may not get a build VMI (#1030)"
+[ "$(may "$scl" delete kubevirt.io virtualmachineinstances storm-build)" != true ] || fail "stormcluster may delete a VMI (#1030)"
+[ "$(may "$scl" patch '' nodes)" = true ] || fail "stormcluster may not patch nodes (the storm.io/builder annotation)"
+echo "   stormcluster: lists and gets VMIs cluster-wide, patches Nodes; may not delete a VMI (#1030)"
 echo "builder-rbac: PASS"

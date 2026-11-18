@@ -44,6 +44,12 @@ rules:
   - apiGroups: [""]
     resources: ["pods/eviction"]
     verbs: ["create"]
+  # The builder role (stormcluster#115, #1029, #1030): every VM on the node
+  # takes room from the build slots, and the live ones in storm-build are its
+  # inUse. Cluster-wide, since slots subtracts every VM on the node. Read only.
+  - apiGroups: ["kubevirt.io"]
+    resources: ["virtualmachineinstances"]
+    verbs: ["get", "list"]
   # A join is done once every DaemonSet that runs on the node has a Ready pod
   # there, the pod network's agent among them (stormcluster#103, #840). Read only.
   - apiGroups: ["apps"]

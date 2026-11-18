@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-18 — #1030 (P0): stormcluster reads VMIs for the builder role
+
+- 87-stormcluster.yaml: kubevirt.io virtualmachineinstances get, list (cluster-wide: slots subtract every VM). Stage check; builder-rbac.sh applies 87's roles and asks as kube-system/stormcluster (list/get yes, delete no, patch nodes yes). VM, apiserver stage, then `shipped` with #1029's proof direction (forge1 storm.io/builder ready).
+
 ### 2026-11-18 — #1029 (P0): the builder role
 
 - No `storm.io/v1alpha1` Machine kind exists anywhere; the issue says "Machine/Node". Using the Node, as OpenShift marks roles: label `node-role.kubernetes.io/builder` (sc/oc ROLES column), capacity `storm.io/builder` annotation {slots, cpuPerVm, memoryPerVm, golden, ready, inUse} written by the role's controller (stormcluster, the day-2 operator: file).

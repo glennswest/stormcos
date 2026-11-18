@@ -69,6 +69,7 @@ grant nothing.
 | piece | where | state |
 |---|---|---|
 | `storm-build`, stormcentral's build role | stormcos (`97-storm-build.yaml`) | done |
+| the controller's reads: every VMI, to count the slots | stormcos (`87-stormcluster.yaml`, #1030) | done |
 | the role's controller: label → golden pulled, capacity annotation, drain | stormcluster#115 | open |
 | stormcentral schedules build VMs on builder nodes | stormcentral#1457 | open |
 | stormcentral's certificate with `stormcentral:builds` | stormcentral#807 | open |

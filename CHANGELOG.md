@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-18
+- **feat:** stormcluster may get and list `virtualmachineinstances` (#1030), so the builder role (stormcluster#115, #1029) counts every VM on the node against the build slots. Read only; stage check; `builder-rbac.sh` checks it on real rustkube.
 - **feat:** the builder role's project (#1029): `97-storm-build.yaml` makes `storm-build`, and gives stormcentral's build identity (group `stormcentral:builds`) build VMs, claims, secrets and config maps there, plus reading Nodes. New docs/BUILDER.md: the role on the Node (`node-role.kubernetes.io/builder`, a `storm.io/builder` capacity annotation), drain, who does which part. `deploy/test/builder-rbac.sh` on real rustkube; stage check.
 - **feat:** `oc` and `kubectl` in the control container, as relative links to `sc` in `/usr/local/bin` (#1025). Stage check. sc speaking as the name it was run by is sc#44.
 - **docs:** FORGE.md: forge1 is the second forge (#187, 11-18); stale rows closed (#364, stormcentral#416, #225); the registry's day-2 mirror policy is stormblock-registry#175.

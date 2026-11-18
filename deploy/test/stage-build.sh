@@ -1372,6 +1372,8 @@ import sys, yaml
 role = next(d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["kind"] == "ClusterRole")
 assert any("nodes/status" in r.get("resources", []) and "patch" in r.get("verbs", []) for r in role["rules"])
 assert any("persistentvolumeclaims" in r.get("resources", []) and "list" in r.get("verbs", []) for r in role["rules"]), "no PVC list (#809)"
+vmi = [r for r in role["rules"] if "virtualmachineinstances" in r.get("resources", [])]
+assert vmi and set(vmi[0]["verbs"]) == {"get", "list"} and vmi[0]["apiGroups"] == ["kubevirt.io"], ("VMI read for the builder role (#1030)", vmi)
 PY
     # stormcert's server names the node's address in its certificate (#148),
     # with a flag the staged binary accepts.
