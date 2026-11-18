@@ -14,6 +14,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - stormpump's loader applies modprobe.d `options` (modules.rs). Adding `options mpi3mr prot_mask=0x77 prot_guard_mask=1` to stormcos.conf. guard=1: sd picks the IP checksum when the host offers it (def 3), and the issue's proof is T10-DIF-TYPE1-CRC. Stage checks: the line (stormpump), mpi3mr in the core golden with both params (modules, modinfo). docs/HARDWARE.md (new), STORAGE.md, README. VM: ONLY="stormpump modules". Then stage stormpump, `shipped` with the console proof (needs a node with a tri-mode HBA: #187).
 - Pushed 737f12a (option, checks, HARDWARE.md). First VM failed on #1018 (stage mode: initramfs log under the missing $BUILD/tmp), fixed in the next commit. **Paused 11-18 for P0 #1019**: a rerun of ONLY="stormpump modules" was in flight (tmp/sc-1016-2.log). On return: read it; if PASS, stage stormpump, `shipped` (console proof integrity T10-DIF-TYPE1-CRC), close #1018 if the pass did not.
+- Rerun at 2a9fe51: #1018 fixed (initramfs built), then refused for no KERNEL= (#465; my command). On return run: KERNEL=7.3.4-300.fc45 ONLY="stormpump modules" deploy/test/stage-build.sh. Close #1018 once it passes.
 
 ### 2026-11-18 — #683 (+ #1005): re-copy stormdrive's CRDs and role
 
