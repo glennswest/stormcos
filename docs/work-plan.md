@@ -7,6 +7,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-18 — #683 (+ #1005): re-copy stormdrive's CRDs and role
 
 - 82-stormdrive-crds.yaml from stormdrive deploy/crds.yaml at v0.51.0 (d1e1de1, the file's last change; ≥ 37b8c16 and fedea35 as #1005 asks), addon label added. 83-stormdrive.yaml: shelves and shelves/status as stormdrive's deploy/rbac.yaml. Stage check (4 CRDs, details, Drive pages/link/Link column, Shelf bays, shelves rights), storage-rbac CONTROLLERS (shelves deletable inventory), new stormdrive-crds.sh on real rustkube. Then: VM, apiserver stage, `shipped` with proof (api /apis/storage.storm.io/v1 lists shelves); stormdrive#152 follows.
+- **VM PASS 5e802a4** (stormdrive-crds on real rustkube, storage-rbac, apiserver stage). Stage rustkube-apiserver e83da3a407db; #683 `shipped` (proof api /apis/storage.storm.io/v1 lists shelves); #1005 closed into it.
 
 ### 2026-11-17 — #802 (P1): the console's identity and its rights in storm-users
 
