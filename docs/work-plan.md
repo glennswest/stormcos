@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-19 — #682 (P3): kubelet live-migration settings
+
+- Back in line; still blocked: stormcluster#21 (join, never run on real nodes; pair test behind stormcluster#110) gives the cluster-issued migration pair; #354 (cluster stormstorage Service) open. stormstorage#56 closed. Held `--after stormcluster#21 --after stormcos#354`; commented.
+
 ### 2026-11-19 — #64 (P?): metrics at every level, checked
 
 - 12.95: node ironprom up on every target (pvetest1 29/29; pvetest2 all but the 3 cilium jobs, which a flowsdn node lacks). check-metrics' 6 MISSING were all loopback-only levels the off-node probe can't reach. Doing: check-metrics judges loopback/guarded levels by the node scraper's `up{job}`, network levels by flavour (cilium_host NIC or FLAVOUR), cilium controllers_failing/unreachable_nodes == 0 (stormcos-cilium#8), NIC MTU value fix (was the timestamp). Filed flowsdn#420 (no /metrics). Local run: pvetest1 0 missing, pvetest2 1 (flowsdn#420).
