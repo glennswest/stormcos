@@ -92,13 +92,14 @@ ok() { [ "$1" = 200 ] || [ "$1" = 201 ]; }
 c=$(code "$admin" POST "$KS/stormcluster/token" -d "$tr"); ok "$c" || fail "no token for stormcluster itself: HTTP $c"
 sc=$(field status.token)
 
-# What stormcluster issues for a worker: the five, each its own subject (vmimages: #241).
-for sa in stormblock stormcluster stormdrive stormstorage vmimages; do
+# What stormcluster issues for a worker: the six, each its own subject (vmimages: #241;
+# vm-migration: #1047, the kubelet's live-migration credential).
+for sa in stormblock stormcluster stormdrive stormstorage vmimages vm-migration; do
     c=$(code "$sc" POST "$KS/$sa/token" -d "$tr")
     ok "$c" || fail "stormcluster may not issue $sa's token: HTTP $c: $(cat "$W/body")"
     field status.token > "$W/$sa.token"
 done
-echo "   stormcluster issues kube-system's stormblock, stormcluster, stormdrive, stormstorage and vmimages tokens (7-day life)"
+echo "   stormcluster issues kube-system's stormblock, stormcluster, stormdrive, stormstorage, vmimages and vm-migration tokens (7-day life)"
 
 # And nothing else: another kube-system ServiceAccount, the same name elsewhere.
 c=$(code "$sc" POST "$KS/default/token" -d "$tr"); [ "$c" = 403 ] || fail "kube-system/default's token: HTTP $c, want 403"

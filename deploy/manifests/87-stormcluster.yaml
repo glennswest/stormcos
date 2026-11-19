@@ -106,7 +106,9 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["serviceaccounts/token"]
-    resourceNames: ["stormblock", "stormcluster", "stormdrive", "stormstorage", "vmimages"]
+    # vm-migration (#1047, #682, stormcluster#118): the kubelet's credential for
+    # the cluster stormstorage's disk-migration verbs (create/update vmmigrations).
+    resourceNames: ["stormblock", "stormcluster", "stormdrive", "stormstorage", "vmimages", "vm-migration"]
     verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
