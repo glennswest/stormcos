@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-19
+- **docs:** a blank's size is the image's share (#1042). A node that needs more grows the volume day 2 through the engine's Volume object (`spec.sizeBytes`, stormblock v24.26.0). `registry-data`'s 4 GiB is grown for a sync by the registry (stormblock-registry#194, #193), or by hand meanwhile. STORAGE.md, FORGE.md and goldens.md updated.
+
 ### 2026-11-18
 - **feat:** KubeVirt's `MigrationPolicy` CRD (`migrations.kubevirt.io/v1alpha1`, `90-migrationpolicy-crd.yaml`), so a policy can allow a live migration to switch to post-copy (#1038, rustkube-node#397, stormvm#132). Stage check; `deploy/test/migrationpolicy-crd.sh` on real rustkube.
 - **feat:** the default StorageClass `stormblock` allows volume expansion (online: the engine grows the volume, the kubelet its filesystem), and a default VolumeSnapshotClass `stormblock` for `stormblock.storm.io` (`92-volumesnapshotclass.yaml`) (#1032, rustkube-node#379). Stage check; `deploy/test/storage-classes.sh` on real rustkube.

@@ -234,6 +234,20 @@ size in slots, not what it occupies, so the size must hold them all;
 All are thin: the size costs nothing until written. On an installed node the
 data slab grows to the rest of the disk, so 16 GiB is only the image's share.
 
+**A blank's size is the image's share, not the node's** (#1042). A node that
+needs more grows the volume in place on day 2, through the engine's Volume
+object (stormblock v24.26.0, stormblock#655):
+`PATCH /apis/storage.storm.io/v1/volumes/<name>` on the engine's `:9090` with
+`{"spec":{"sizeBytes":N}}`. The grow is thin and online and never shrinks. The
+engine grows an ext4 it sees mounted itself, and says so in
+`status.lastResize`. `registry-data` is the first case: 4 GiB holds a node that
+runs images, but a node that a sync or Replication targets (a forge-role node,
+forge1) needs room for the sync's blobs. The registry grows its own
+`registry-data` for a sync (stormblock-registry#194, with #193's in-flight
+bound). Until a registry has that, a node can be grown by hand with the same
+PATCH, using the engine's token. Later, blobs become thin volumes of their own
+on the data half (stormblock-registry#187), and `registry-data` keeps only state.
+
 The two sections below are the
 2026-08 layout (an ESP with systemd-boot, erofs root, `/var` and
 `/var/lib/containers` volumes), kept for the reasoning about the three sizes.

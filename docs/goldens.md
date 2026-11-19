@@ -146,7 +146,7 @@ the question asked when something is wrong.
 |---|---|---|
 | `pvc-ext4j-<mib>m`: the PVC classes 1M, 16M, 64M, 256M, 1G | as named | data |
 | `kubelet-data` (`/var/lib/kubelet`, #231) | 4G | data |
-| `registry-data` (the node registry's blobs, #122) | 4G | data |
+| `registry-data` (the node registry's blobs, #122; a node a sync targets grows it day 2, #1042) | 4G | data |
 | `fastetcd-data` / `fastetcd-backup` (#132, #648) | 1G / 3G | data |
 | `stormcert-data`, `stormblock-state`, `stormblock-data`, `stormcos-state` (made with an empty `/config`) | 64M each | data |
 | `control-data` (the control container's `/root` 0700 and `/maint`, #968; an optional mount until every release carries it) | 1G | data |

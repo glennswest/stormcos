@@ -65,6 +65,7 @@ route (storminstall#7 closed) and no separate image or stormpump profile
 | Boot helpers served to machines (minismbd) | #364 | done (minismbd, minismbd-logs, minismbd-data in the image) |
 | The master registry and the BMC controller | sbregistry, stormipmi | sbregistry on every node; stormipmi on every SNO (#269) |
 | Cleanup, so a node-sized forge does not fill | stormblock-registry#70 | done |
+| `registry-data` sized for a sync (4 GiB in the image; forge1 filled it in a 72 GB sync): the registry grows it through the engine's Volume object (stormblock#655, v24.26.0), and holds pulls to the space it has | stormcos#1042, stormblock-registry#194, #193 | registry side open; by hand meanwhile (STORAGE.md) |
 | Builds and composes into a stormcos forge, boots from it | stormcentral#416 | done (`[build] forges`) |
 | Data survives an update (N → N+1, every golden still served) | stormcentral#225 | done |
 | A node's registry mirrors another forge, set day 2 (`PUT /v1/replication`, kept on the data slab), whole (`kind: "*"`, `POST /v1/sync`) | stormblock-registry#175, #177/#178 | done in registry v0.63.0 (golden-registry-3074c2d6596c); no stormcos unit change (the file stays at its default path on the data slab) |
