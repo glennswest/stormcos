@@ -2411,6 +2411,15 @@ case " $ONLY " in *" rustkube-node "*)
         || fail "kubelet: the engine is not https against the node CA (#374)"
     "$OUT/rustkube-node/usr/bin/kubelet" --help 2>&1 | grep -q -- '--stormblock-ca' || fail "kubelet: this kubelet has no --stormblock-ca (rustkube-node#312)"
     echo "   kubelet: the engine at https://127.0.0.1:9090, verified against the node CA"
+    # Live migration's TLS (#682): the kubelet-serving pair, which a join
+    # replaces with the cluster-issued node certificate, and ca.crt.
+    for kv in '"--migration-tls-cert", "/data/stormcert/kubelet-serving.crt"' \
+              '"--migration-tls-key", "/data/stormcert/kubelet-serving.key"' \
+              '"--migration-tls-ca", "/data/stormcert/ca.crt"'; do
+        grep -qF "$kv" <<< "$cfg" || fail "kubelet: no $kv (#682)"
+    done
+    "$OUT/rustkube-node/usr/bin/kubelet" --help 2>&1 | grep -q -- '--migration-tls-cert' || fail "kubelet: this kubelet has no --migration-tls-cert (rustkube-node#40)"
+    echo "   kubelet: live migration's TLS is the kubelet-serving pair (#682)"
 esac
 # CoreDNS's probes against the staged binary and the shipped Corefile (#377).
 case " $ONLY " in *" coredns "*) [ -x "$OUT/coredns/stormcoredns" ] || fail "coredns: no stormcoredns at the golden's root ($OUT/coredns)" ;; esac

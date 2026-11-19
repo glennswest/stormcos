@@ -39,12 +39,24 @@ Built and unit-tested against stand-ins:
   node pair, verify-peer, multifd ×4, auto-converge, a 300 ms downtime limit.
 
 Missing:
-- **#682 (stormcos):** the kubelet's settings: `--stormstorage` (the cluster
-  stormstorage, #354 shipped), its token, the migration pair
-  (`--migration-tls-cert/-key/-ca`, serverAuth + clientAuth, the node name as a
-  SAN, issued by the cluster so both nodes trust it). It waited on
-  stormcluster#21's join, which #360 has now run on real nodes. Without these
-  settings every migration fails and gives its reason, which is safe.
+- **#682 (stormcos):** the kubelet's settings.
+  - **The migration pair: wired.** `--migration-tls-cert/-key/-ca` are the
+    kubelet-serving pair and `ca.crt`. A join's `stormcert-agent adopt
+    --install` makes that pair the cluster-issued node certificate
+    (stormcluster's `ADOPTED_PAIRS`: CN `system:node:<node>`, the node's names,
+    serverAuth + clientAuth), with the cluster's anchors in `ca.crt`, so two
+    joined nodes trust each other. On an SNO it is the node CA's (an SNO never
+    migrates).
+  - **`--stormstorage` and its token: not yet.** The kubelet reads
+    `STORMSTORAGE_URL` from its environment, so stormcluster writes it into
+    `env.d/rustkube-node` when it turns the cluster stormstorage on
+    (stormcluster#89). The token is the gap: stormstorage's `api_token` is
+    each instance's own, so a kubelet on another node has no credential the
+    leader accepts (stormstorage#94).
+  - Port range 49152–49215 between nodes: no host firewall enforces yet, and
+    the default policy allows it between nodes (SECURITY.md).
+  Without these settings every migration fails and gives its reason, which is
+  safe.
 - The kubelet refuses some VMs, and says why: cloud-hypervisor VMs, VMs on a
   claim disk (only disks the VM owns move), pod-network VMIs. The test VM is
   qemu, with a golden-clone root plus `emptyDisk`, on the node bridge.

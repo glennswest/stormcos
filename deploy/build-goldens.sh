@@ -8588,6 +8588,19 @@ args = [
   # stormvm-block paths read the same file by default (stormvm#110).
   "--stormblock", "https://127.0.0.1:9090",
   "--stormblock-ca", "/data/stormcert/ca.crt",
+  # Live migration's TLS (#682, rustkube-node#40, stormvm#30): qemu's memory
+  # stream between two kubelets, each checking the other's certificate against
+  # its node name. The kubelet-serving pair is that certificate: a join's
+  # `stormcert-agent adopt --install` makes it the cluster-issued node
+  # certificate (stormcluster ADOPTED_PAIRS; CN system:node:<node>, the
+  # node's names, serverAuth and clientAuth) and ca.crt the cluster's anchors,
+  # so two joined nodes trust each other. Read only when a migration starts and
+  # copied into the machine's run directory then. An SNO never migrates; its
+  # pair is the node CA's. The other half, --stormstorage, comes from env.d
+  # (STORMSTORAGE_URL) once the cluster's stormstorage exists (#354).
+  "--migration-tls-cert", "/data/stormcert/kubelet-serving.crt",
+  "--migration-tls-key", "/data/stormcert/kubelet-serving.key",
+  "--migration-tls-ca", "/data/stormcert/ca.crt",
   # Pods per node: OpenShift's 250, not upstream's 110 (owner 2026-10-06,
   # rustkube#205, #329). A 100-Pod burst on pvetest1 waited ~60 s for slots at
   # 110. The kubelet writes it to the Node's capacity and allocatable pods
