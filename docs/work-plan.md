@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-19 — #1050 (P0): stormblock's Volume and Replication CRDs
+
+- Copied stormblock deploy/crds.yaml (b56852a6, already labelled) as 82-stormblock-crds.yaml: both CRDs + stormcos:stormblock-objects → kube-system/stormblock (a worker's engine uses the cluster's token for the same SA, so no extra binding). Test stormblock-objects.sh on real rustkube (engine publishes/status/lists, storage-admin grows, viewer refused, Replication, columns, no Secrets). VM; stage apiserver; `shipped` (proof api volumes ~ storm.io/name registry-data).
+
 ### 2026-11-19 — #1049 (P1): fill conditions + grow for every service volume
 
 - The Volume object is the engine's (stormblock serves it, statfs's the mounts, does #655's resize), so conditions (VolumeFilling 80 %, VolumeFull 95 %, status.used/capacityBytes) and the grow controller (spec.grow {max, step}, whole GiB from the role's slabs, status.grown) are stormblock's. stormcos's part after: per-volume grow policy in image.toml (data goldens that accumulate: ironprom-data, registry-data, stormgit; logs don't grow) and the proof test. sc view: sc#34. **Filing the stormblock issue was refused by the session's permission check (11-19); waiting for the owner.**

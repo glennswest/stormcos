@@ -286,6 +286,17 @@ Virtual total is 106 GiB against a 160 GiB pool, so the fixed volumes are
 Physical at rest after first boot is ~2 GiB (root + image store + fresh xfs
 metadata). Everything else allocates on write.
 
+## Volumes on the apiserver (#1050)
+
+Each node's engine publishes its volumes as `Volume` objects
+(`storage.storm.io/v1`, stormblock#655) on the cluster's apiserver, so
+`sc get volumes` lists every node's. A storage-admin grows one there:
+`sc patch volume <uuid> --type merge -p '{"spec":{"sizeBytes":N}}'`. The
+node's engine applies it within 15 s, thin and online with the mounted ext4
+grown, and says so in `status.lastResize`, or puts a refusal in
+`status.specError`. The CRDs and the engine's right to write them ship in the
+apiserver image (`82-stormblock-crds.yaml`).
+
 ## What ships vs. what the node gets
 
 The boot image cannot carry a 160 GiB pool, so:

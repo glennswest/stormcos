@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# stormblock's Volume and Replication objects on a real rustkube (#1050,
+# stormblock#655).
+#
+#   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build deploy/test/stormblock-objects.sh
+#
+# Applies the shipped 88-storage-identities.yaml, 47-storage-rbac.yaml and
+# 82-stormblock-crds.yaml, then does what the engine's publisher does
+# (stormblock src/mgmt/kube_publish.rs) as kube-system/stormblock: creates a
+# Volume named by its uuid with its node and name labels, writes its status,
+# lists every node's, and makes a Replication. A storage-admin's spec change
+# (a grow) is kept beside the engine's status; a viewer may not make one; the
+# engine's token may not read Secrets. The printer columns answer.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+: "${KUBE_APISERVER_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
+: "${FASTETCD_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
+W=$(mktemp -d "${TMPDIR:-/tmp}/sbobj.XXXXXX")
+pids=()
+trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$W"' EXIT
+fail() { echo "FAIL: stormblock-objects: $*" >&2; tail -20 "$W/apiserver.log" >&2 || true; exit 1; }
+
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$W/ca.key" -out "$W/ca.crt" -days 2 -subj /CN=ca 2>/dev/null
+openssl req -newkey rsa:2048 -nodes -keyout "$W/s.key" -out "$W/s.csr" -subj /CN=localhost 2>/dev/null
+printf 'subjectAltName=IP:127.0.0.1,DNS:localhost\n' > "$W/s.ext"
+openssl x509 -req -in "$W/s.csr" -CA "$W/ca.crt" -CAkey "$W/ca.key" -CAcreateserial -days 2 -extfile "$W/s.ext" -out "$W/s.crt" 2>/dev/null
+openssl genrsa -out "$W/sa.key" 2048 2>/dev/null; openssl rsa -in "$W/sa.key" -pubout -out "$W/sa.pub" 2>/dev/null
+root=$(head -c 24 /dev/urandom | base64 | tr -d '/+=')
+printf '%s,root,root,"system:masters"\n' "$root" > "$W/tokens.csv"
+
+"$FASTETCD_BIN" --name t --data-dir "$W/etcd" --listen-client-urls http://127.0.0.1:32479 \
+    --advertise-client-urls http://127.0.0.1:32479 --listen-peer-urls http://127.0.0.1:32480 \
+    --listen-metrics-url 127.0.0.1:32481 > "$W/fastetcd.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 150); do (exec 3<>/dev/tcp/127.0.0.1/32479) 2>/dev/null && break; sleep 0.2; done
+"$KUBE_APISERVER_BIN" --bind-addr 127.0.0.1 --secure-port 36543 --tls-cert-file "$W/s.crt" --tls-private-key-file "$W/s.key" \
+    --client-ca-file "$W/ca.crt" --token-auth-file "$W/tokens.csv" --etcd-servers http://127.0.0.1:32479 \
+    --service-account-key-file "$W/sa.pub" --service-account-signing-key-file "$W/sa.key" \
+    --anonymous-auth false > "$W/apiserver.log" 2>&1 &
+pids+=($!)
+A=https://127.0.0.1:36543
+code() { local t="$1" m="$2" p="$3"; shift 3
+    curl -s -o "$W/body" -w '%{http_code}' --cacert "$W/ca.crt" -H "Authorization: Bearer $t" -H 'Content-Type: application/json' -X "$m" "$@" "$A$p"; }
+field() { python3 -I -c "import json,sys; o=json.load(open('$W/body'))
+for k in sys.argv[1].split('.'): o=o.get(k,{}) if isinstance(o,dict) else {}
+print(str(o).lower() if isinstance(o,bool) else o)" "$1"; }
+ok2() { [ "$1" = 200 ] || [ "$1" = 201 ]; }
+for _ in $(seq 360); do [ "$(code "$root" GET /readyz)" = 200 ] && break; sleep 1; done
+[ "$(code "$root" GET /readyz)" = 200 ] || fail "the apiserver never became ready"
+
+
+# The shipped manifests: identities and roles first, then the kinds.
+python3 -I - "$W" deploy/manifests/88-storage-identities.yaml deploy/manifests/47-storage-rbac.yaml deploy/manifests/82-stormblock-crds.yaml << 'SPLIT' || fail "cannot split the manifests"
+import json, sys, yaml
+w = sys.argv[1]
+def path(d):
+    k, ns = d["kind"], d["metadata"].get("namespace")
+    if k == "ServiceAccount": return f"/api/v1/namespaces/{ns}/serviceaccounts"
+    if k == "CustomResourceDefinition": return "/apis/apiextensions.k8s.io/v1/customresourcedefinitions"
+    if k in ("ClusterRole", "ClusterRoleBinding"): return f"/apis/rbac.authorization.k8s.io/v1/{k.lower()}s"
+    raise SystemExit(f"unexpected kind {k}")
+docs = [d for f in sys.argv[2:] for d in yaml.safe_load_all(open(f)) if d]
+with open(f"{w}/paths", "w") as out:
+    for i, d in enumerate(docs):
+        json.dump(d, open(f"{w}/o{i}.json", "w")); print(i, path(d), file=out)
+SPLIT
+while read -r i p; do
+    c=$(code "$root" POST "$p" --data-binary "@$W/o$i.json"); ok2 "$c" || [ "$c" = 409 ] || fail "applying $p: HTTP $c: $(cat "$W/body")"
+done < "$W/paths"
+echo "   applied 88-storage-identities, 47-storage-rbac, 82-stormblock-crds ($(wc -l < "$W/paths") objects)"
+G=/apis/storage.storm.io/v1
+for _ in $(seq 60); do [ "$(code "$root" GET "$G/volumes")" = 200 ] && [ "$(code "$root" GET "$G/replications")" = 200 ] && break; sleep 1; done
+[ "$(code "$root" GET "$G/volumes")" = 200 ] || fail "storage.storm.io/v1 volumes is not served: $(cat "$W/body")"
+[ "$(code "$root" GET "$G/replications")" = 200 ] || fail "storage.storm.io/v1 replications is not served: $(cat "$W/body")"
+
+# Tokens: the engine's, a storage-admin's and a storage-viewer's.
+tr='{"apiVersion":"authentication.k8s.io/v1","kind":"TokenRequest","spec":{"expirationSeconds":3600}}'
+c=$(code "$root" POST /api/v1/namespaces/kube-system/serviceaccounts/stormblock/token -d "$tr"); ok2 "$c" || fail "no token for kube-system/stormblock: HTTP $c"
+sb=$(field status.token)
+for who in alice:storage-admin bob:storage-viewer; do
+    n=${who%%:*} r=${who#*:}
+    code "$root" POST /api/v1/namespaces/default/serviceaccounts -d "{\"apiVersion\":\"v1\",\"kind\":\"ServiceAccount\",\"metadata\":{\"name\":\"$n\"}}" > /dev/null
+    c=$(code "$root" POST /apis/rbac.authorization.k8s.io/v1/clusterrolebindings -d "{\"apiVersion\":\"rbac.authorization.k8s.io/v1\",\"kind\":\"ClusterRoleBinding\",\"metadata\":{\"name\":\"t-$n\"},\"roleRef\":{\"apiGroup\":\"rbac.authorization.k8s.io\",\"kind\":\"ClusterRole\",\"name\":\"$r\"},\"subjects\":[{\"kind\":\"ServiceAccount\",\"name\":\"$n\",\"namespace\":\"default\"}]}")
+    ok2 "$c" || fail "binding $n to $r: HTTP $c"
+    c=$(code "$root" POST "/api/v1/namespaces/default/serviceaccounts/$n/token" -d "$tr"); ok2 "$c" || fail "no token for $n: HTTP $c"
+    printf -v "tok_$n" '%s' "$(field status.token)"
+done
+
+# The engine publishes a volume, as kube_publish does: named by its uuid.
+U=6f1c2a9e-0b7d-4c55-9a51-3e2f7d0c1b44
+vol='{"apiVersion":"storage.storm.io/v1","kind":"Volume","metadata":{"name":"'$U'","labels":{"storm.io/node":"node-a","storm.io/name":"registry-data"}},
+ "spec":{"name":"registry-data","role":"data","sizeBytes":4294967296,"sealed":false}}'
+for _ in $(seq 30); do c=$(code "$sb" POST "$G/volumes" -d "$vol"); [ "$c" = 403 ] || break; sleep 1; done
+ok2 "$c" || fail "the engine cannot publish a Volume: HTTP $c: $(cat "$W/body")"
+code "$sb" GET "$G/volumes/$U" > /dev/null
+python3 -I - "$W/body" > "$W/status.json" << 'STATUS'
+import json, sys
+o = json.load(open(sys.argv[1]))
+o["status"] = {"capacityBytes": 4294967296, "allocatedBytes": 1048576, "health": "ok", "kind": "thin", "inUse": True, "newField": "kept"}
+print(json.dumps(o))
+STATUS
+c=$(code "$sb" PUT "$G/volumes/$U/status" --data-binary "@$W/status.json"); ok2 "$c" || fail "the engine cannot write a Volume's status: HTTP $c: $(cat "$W/body")"
+c=$(code "$sb" GET "$G/volumes?labelSelector=storm.io/node%3Dnode-a"); [ "$c" = 200 ] || fail "the engine cannot list its node's Volumes: HTTP $c"
+grep -q '"storm.io/name":"registry-data"' "$W/body" || fail "the list has no storm.io/name registry-data (the shipped proof's regex): $(cat "$W/body")"
+echo "   kube-system/stormblock publishes a Volume (uuid name, node and name labels), writes its status, lists by node"
+
+# A person's grow: a storage-admin patches spec.sizeBytes; the status stays.
+c=$(code "$tok_alice" PATCH "$G/volumes/$U" -H 'Content-Type: application/merge-patch+json' -d '{"spec":{"sizeBytes":137438953472}}')
+ok2 "$c" || fail "a storage-admin cannot grow a Volume (spec.sizeBytes): HTTP $c: $(cat "$W/body")"
+code "$root" GET "$G/volumes/$U" > /dev/null
+[ "$(field spec.sizeBytes)" = 137438953472 ] && [ "$(field status.health)" = ok ] && [ "$(field status.newField)" = kept ] \
+    || fail "the grow or the engine's status did not read back: $(cat "$W/body")"
+c=$(code "$tok_bob" PATCH "$G/volumes/$U" -H 'Content-Type: application/merge-patch+json' -d '{"spec":{"sizeBytes":1}}'); [ "$c" = 403 ] || fail "a storage-viewer may change a Volume: HTTP $c"
+c=$(code "$tok_bob" GET "$G/volumes"); [ "$c" = 200 ] || fail "a storage-viewer may not list Volumes: HTTP $c"
+echo "   a storage-admin grows it (spec.sizeBytes), the engine's status kept; a storage-viewer reads, may not change it"
+
+# A Replication, made by the engine, runs where its label says.
+rep='{"apiVersion":"storage.storm.io/v1","kind":"Replication","metadata":{"name":"r1","labels":{"storm.io/node":"node-a"}},"spec":{"from":"https://peer:9090","volume":"registry-data"}}'
+c=$(code "$sb" POST "$G/replications" -d "$rep"); ok2 "$c" || fail "the engine cannot publish a Replication: HTTP $c: $(cat "$W/body")"
+c=$(code "$sb" DELETE "$G/replications/r1"); ok2 "$c" || fail "the engine cannot delete a Replication: HTTP $c"
+echo "   kube-system/stormblock publishes and deletes a Replication"
+
+# The printer columns, as `sc get volumes` asks for them.
+c=$(code "$root" GET "$G/volumes" -H 'Accept: application/json;as=Table;v=v1;g=meta.k8s.io'); [ "$c" = 200 ] || fail "no Table for volumes: HTTP $c"
+python3 -I - "$W/body" << 'TABLE' || fail "the Table's columns are not the CRD's printer columns: $(cat "$W/body")"
+import json, sys
+t = json.load(open(sys.argv[1]))
+names = [c["name"] for c in t["columnDefinitions"]]
+assert {"Name", "Node", "Size", "Health", "Sealed"} <= set(names), names
+row = dict(zip(names, t["rows"][0]["cells"]))
+assert row["Node"] == "node-a" and row["Health"] == "ok", row
+TABLE
+echo "   printer columns: Name, Node, Size, Health, Sealed, … (Node node-a, Health ok)"
+
+# What the engine's token may not do.
+c=$(code "$sb" GET /api/v1/namespaces/kube-system/secrets); [ "$c" = 403 ] || fail "the engine's token reads kube-system's Secrets: HTTP $c"
+echo "   the engine's token may not read Secrets"
+echo "stormblock-objects: PASS"
