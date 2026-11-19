@@ -78,6 +78,11 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-19 — #1021 (P2): ironprom-data for 90 days
+
+- Measured on 12.95 (pvetest1/2, ironprom 0.4.0, 30 s): ~33k head series; ironprom_block_bytes +200 MB/day (pvetest2), +90 MB/day (pvetest1), ~2.2 B/sample. 90 d = 8–18 GB. 15d retention on 512M fills in ~2.5 days: filed ironprom#58 (retention.size), master asked for retention 2d + P1 on #58.
+- **wait-owner:** A 20G blank / data_slab 36G; B small blank grown day 2 (registry-data pattern) + retention.size (recommended); C short local + central 90 d.
+
 ### 2026-11-18 — #1019 (P0): ironprom on every node
 
 - Registry (master's) already has ironprom: port 9091, health /-/ready, argv config /etc/ironprom/ironprom.yml (from our deploy/metrics/ironprom-node.yml), tsdb /var/lib/ironprom, retention 15d; golden-ironprom-67e48cf3f94b. Missing here: image.toml members (ironprom, ironprom-logs @system1; ironprom-data @data1, data_slab), the stormpump unit + start, the blanks, the ONLY service list. The console reads ironprom at 127.0.0.1:9091 by default (alarms need nothing).
