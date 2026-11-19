@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-19 — #355 (P1): :5100 TLS + auth
+
+- Clients: console ready (#104), runner push gone (stormcentral#697); kubelet (rustkube-node#167) and vmimages (#39) still http://127.0.0.1:5100; new: stormcentral perf.rs node_replicate (/v1/replicate) + /v1/goldens, /v1/media/jobs plain and anonymous off-node → filed stormcentral#1483 (suggest forge-CA client pair, SBREGISTRY_TLS_CLIENT_CA). Interim auth-only would break /v1/replicate. Held after the three; master asked for P1.
+
 ### 2026-11-19 — #682 (P3): kubelet live-migration settings
 
 - Back in line; still blocked: stormcluster#21 (join, never run on real nodes; pair test behind stormcluster#110) gives the cluster-issued migration pair; #354 (cluster stormstorage Service) open. stormstorage#56 closed. Held `--after stormcluster#21 --after stormcos#354`; commented.
