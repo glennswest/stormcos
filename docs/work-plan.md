@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-19 — #1042 (P1): registry-data is 4 GiB on every node; a forge-role node filled it in a sync
+
+- The image's 4 GiB stays (the data slab reserves a blank's full size in slots; the image's slab is 16 GiB with ~47 MiB left). The size for the role is set on the node, day 2: stormblock v24.26.0 (#655) grows a volume in place through its object (`PATCH /apis/storage.storm.io/v1/volumes/registry-data` on the engine's :9090, `spec.sizeBytes`, thin, ext4 grown online where the engine sees the mount). The registry already holds the engine's URL and token (10-registry unit), and it alone knows a sync's bytes, so the grow is the registry's: file on stormblock-registry (grow before a sync, bounded by the data slab; RegistryDataFull). stormcos: docs (STORAGE.md, FORGE.md, goldens.md), no unit change. Hold #1042 `--after` that issue; registry-side backpressure is stormblock-registry#193. Volume-per-blob after: stormblock-registry#187.
+
 ### 2026-11-18 — #1038 (P3): MigrationPolicy CRD
 
 - 90-migrationpolicy-crd.yaml: migrations.kubevirt.io/v1alpha1, Cluster, upstream MigrationPolicySpec fields typed, unknown kept, /status, printer columns. migrationpolicy-crd.sh on real rustkube (policy whole, typo refused, list kind, the kubelet's system:nodes identity lists). Stage check, CLUSTER.md row. VM, apiserver stage, `shipped` (proof: MigrationPolicyList).
