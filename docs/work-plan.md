@@ -87,6 +87,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - Rule changed in thread: both halves on the HDD (stormblock /init v24.30.0, no storage: section), the SSD an empty `fast` data slab by DrivePolicy (stormdrive#157, v0.53.0+), class `stormblock-fast` (tier fast; the kubelet takes the key, rustkube-node#71, and sends it on the clone from rustkube-node#400). Done: 82-stormdrive-crds.yaml re-copied verbatim at stormdrive 14bd5e7 (v0.54.0), StorageClass stormblock-fast, tests (storage-classes, stormdrive-crds). The policy itself: the CRD needs nodes or a label; names are site data → filed stormdrive#162 (P0, scope by drives alone). Then ship the policy; proof on server8 after a wipe install.
 - **VM PASS 53beb38** (storage-classes, stormdrive-crds, ONLY=rustkube-apiserver). apiserver staged. Held `--after stormdrive#162`.
 - **Back 11-19:** stormdrive#162 done (e474224; an older stormdrive refuses a no-node policy, so pairing is safe). Doing: 82 re-copied at e474224, 84-drivepolicy-ssd-fast.yaml (EnsureExists), stormdrive-crds.sh applies it; VM; stage apiserver; `shipped` on server8 (fast claim on the SSD, after rustkube-node#400).
+- **VM PASS 273cf8a** (stormdrive-crds applies the shipped policy; storage-classes; ONLY=rustkube-apiserver). apiserver staged cafd0b70c5dd; `shipped` (proof: on server8 drives ~ "tier":"fast").
 
 ### 2026-11-19 — #490 (P0): forge enrollment
 
