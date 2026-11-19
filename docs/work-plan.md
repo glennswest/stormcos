@@ -101,6 +101,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-19 — #1049 (P1): fill conditions + grow for every service volume
 
 - The Volume object is the engine's (stormblock serves it, statfs's the mounts, does #655's resize), so conditions (VolumeFilling 80 %, VolumeFull 95 %, status.used/capacityBytes) and the grow controller (spec.grow {max, step}, whole GiB from the role's slabs, status.grown) are stormblock's. stormcos's part after: per-volume grow policy in image.toml (data goldens that accumulate: ironprom-data, registry-data, stormgit; logs don't grow) and the proof test. sc view: sc#34. **Filing the stormblock issue was refused by the session's permission check (11-19); waiting for the owner.**
+- **Back 11-19:** master filed it as stormblock#690 (P1). Held after it; then image.toml grow policy + stage check + the pve proof.
 
 ### 2026-11-19 — #1047 (P2): stormcluster-tokens may issue vm-migration
 
