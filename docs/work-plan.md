@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-19 — #1043 (P0): the registry.storm.io Image CRD and the registry's apiserver identity
+
+- 95-registry-image-crd.yaml (stormblock-registry deploy/crd at 7f91303, + addon label). 95-registry.yaml: SA kube-system/registry; ClusterRole stormcos:registry-images (images get/list/watch/create/update/patch, images/status get/update/patch) bound to it, and a binding to rustkube's system:registry (#325; rustkube#333 adds registry.storm.io there too). stormcert-sa-registry mints /data/stormcert/registry.token. 10-registry: SBREGISTRY_APISERVER=https://127.0.0.1:6443, TOKEN_FILE /etc/stormcert/registry.token, CA /etc/stormcert/ca.crt, `share uts` (node name = hostname, as stormport). Stage checks; deploy/test/registry-images-rbac.sh on real rustkube (CRD served, SA creates an Image and updates its status, no delete, no other namespace's secrets). VM, stage apiserver + stormpump, `shipped`. #905 adds storage-admin to the same SA.
+
 ### 2026-11-19 — #176 (P2): sa-token across masters
 
 - Nothing to change here (rustkube#298 reload, stormcluster#38 keypair). Proof = stormcentral#1272 promote-test's token step, never run live. Held `--after` stormcluster#110 with #47; master told one run closes both. Commented.
