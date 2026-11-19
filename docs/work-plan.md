@@ -81,6 +81,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-19 — #1238 (P0): forge1 lost registry-data on the 12.95→12.96 upgrade
 
 - registry-data blank identical in 12.94/95/96; engine 894cec0→a5f40df, registry 9290c51→65e2d21. Leading candidate: registry-data was grown 4→128 GiB by PATCH during 12.95 (12.94→95 upgraded an ungrown one, no loss). #672's /init sort key ruled out. forge1's forwarded log has only stormbootx lines. Evidence = forge1's engine (uuid/created, orphan, data-half log): not readable here. Issues for stormblock (root cause) and stormcentral (install record proves kept volumes + marker test) refused by the permission check: texts in tmp/1238-*.md, wait-owner --action card; master asked to keep forge1's volumes.
+- **Back 11-19:** master filed stormblock#689 + stormcentral#1507 (both P0). Held after both; closes on #1507's marker upgrade. Related P0 stormblock-registry#205 (runaway grow to 15 TiB thin).
 
 ### 2026-11-19 — #1237 (P1): nextnfs-operator 'shared' leaves a pve node with no apiserver
 
