@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-19 — #1238 (P0): forge1 lost registry-data on the 12.95→12.96 upgrade
+
+- registry-data blank identical in 12.94/95/96; engine 894cec0→a5f40df, registry 9290c51→65e2d21. Leading candidate: registry-data was grown 4→128 GiB by PATCH during 12.95 (12.94→95 upgraded an ungrown one, no loss). #672's /init sort key ruled out. forge1's forwarded log has only stormbootx lines. Evidence = forge1's engine (uuid/created, orphan, data-half log): not readable here. Issues for stormblock (root cause) and stormcentral (install record proves kept volumes + marker test) refused by the permission check: texts in tmp/1238-*.md, wait-owner --action card; master asked to keep forge1's volumes.
+
 ### 2026-11-19 — #1237 (P1): nextnfs-operator 'shared' leaves a pve node with no apiserver
 
 - pvetest2 still failed: 6443/9090 refused; every other port (9094, 9091, 2381, 9096, stormd 9192…, 10250) accepts TCP and never answers → node-wide hang, not the apiserver. Suspect nfsop-csi-node's Bidirectional hostPath /var/lib/kubelet (mount propagation storm), PVC step new on 12.96. Collection needs a person (no node ssh): tmp/1237-collect.sh on a wait-owner --action card; master asked not to reinstall pvetest2. Then: fix on nfsop + a stormcos guard.
