@@ -127,4 +127,17 @@ c=$(code "$con" DELETE "$U/serviceaccounts/alice"); [ "$c" = 403 ] || fail "the 
 c=$(code "$con" POST /apis/rbac.authorization.k8s.io/v1/clusterrolebindings -d '{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"ClusterRoleBinding","metadata":{"name":"x"},"roleRef":{"apiGroup":"rbac.authorization.k8s.io","kind":"ClusterRole","name":"cluster-admin"},"subjects":[{"kind":"ServiceAccount","name":"stormconsole","namespace":"kube-system"}]}')
 [ "$c" = 403 ] || fail "the console binds itself to cluster-admin: HTTP $c"
 echo "   the console's token may not read kube-system's Secrets, mint node-admin's token, make or delete a user, or bind a role (403)"
+
+# A node's host ports (#959, stormconsole#336): the Network page reads them on
+# the console's own role; a setting is a spec patch made as the signed-in user.
+sarg() { code "$1" POST /apis/authorization.k8s.io/v1/selfsubjectaccessreviews \
+    -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SelfSubjectAccessReview\",\"spec\":{\"resourceAttributes\":{\"group\":\"$2\",\"resource\":\"$3\",\"verb\":\"$4\"}}}" > /dev/null
+    field status.allowed; }
+for v in get list watch; do
+    [ "$(sarg "$con" network.storm.io networkports "$v")" = true ] || fail "the console may not $v networkports (#959): $(cat "$W/body")"
+done
+for v in patch update create delete; do
+    [ "$(sarg "$con" network.storm.io networkports "$v")" != true ] || fail "the console may $v networkports on its own credential (#959)"
+done
+echo "   the console may get/list/watch networkports, and may not patch, update, create or delete them (#959)"
 echo "console-users-rbac: PASS"

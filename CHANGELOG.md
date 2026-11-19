@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** the console's role may get/list/watch `networkports` (#959, stormconsole#336), as stormconsole's own rbac file has it. A port's setting is changed as the signed-in user. console-users-rbac.sh checks both on a real rustkube; NIC.md updated.
 - **feat:** check-metrics (#64, #1045) reads a flowsdn node's network level. Its agent answers on the network job's target, `127.0.0.1:9962` (flowsdn#420). The check wants the job up, `flowsdn_build_info` present, and controllers failing and unreachable nodes at 0. ironprom-node.yml and METRICS.md say so.
 - **feat:** the kubelet's live-migration TLS (#682): `--migration-tls-cert/-key/-ca` are the kubelet-serving pair and `ca.crt`, which a join makes the cluster-issued node certificate and anchors. There is a stage check. `--stormstorage` comes from env.d (stormcluster#89). MOBILITY.md updated.
 - **fix:** check-metrics (#64) asks the node's own ironprom: a loopback-only or token-guarded level is ok when its job is `up` there. Network levels follow the node's flavour, and on cilium `cilium_controllers_failing` and `cilium_unreachable_nodes` must be 0 (stormcos-cilium#8). The NIC MTU line printed cadvisor's timestamp instead of the MTU. flowsdn's missing metrics are flowsdn#420. METRICS.md updated.
