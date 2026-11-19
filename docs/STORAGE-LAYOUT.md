@@ -52,7 +52,8 @@ above don't fit them. Owner's rule (stormblock#672):
 - **Only what asks for it lands there.** `fast` is not in the engine's shared
   tier chain, so a default claim stays on the system drive's data slab. A
   claim of class **`stormblock-fast`** (`tier: fast`, `45-storageclass.yaml`)
-  goes to the SSD. On a node with no fast slab it falls back to the shared
+  goes to the SSD (the kubelet sends the tier on the clone from
+  rustkube-node#400). On a node with no fast slab it falls back to the shared
   tiers like any claim.
 
 ## install-config: `storage:`

@@ -60,8 +60,8 @@ allowVolumeExpansion: true
 # install puts both halves on the HDD, and stormdrive enrolls the SSD as an
 # empty `fast` data slab by DrivePolicy. A default claim stays on the system
 # drive's data slab; a claim of this class asks the engine for `tier: fast`,
-# so it lands on the SSD (the kubelet passes the class's tier, rustkube-node
-# pod_manager). A fast slab takes only what asks for it: no default claim falls
+# so it lands on the SSD (the kubelet sends the class's tier on the blank's
+# clone from rustkube-node#400). A fast slab takes only what asks for it: no default claim falls
 # onto it (stormblock StorageTier::SHARED). On a node with no fast slab the
 # engine places it on the shared tiers, as a default claim (PlacementPolicy::
 # preferring), so the class is safe on every node.
