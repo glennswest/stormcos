@@ -82,6 +82,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Back in line; still blocked: stormcluster#21 (join, never run on real nodes; pair test behind stormcluster#110) gives the cluster-issued migration pair; #354 (cluster stormstorage Service) open. stormstorage#56 closed. Held `--after stormcluster#21 --after stormcos#354`; commented.
 - **Back again** (the dispatcher's `--after` is met once a blocker is shipped). The pair needs no join to be known: stormcluster's ADOPTED_PAIRS makes kubelet-serving the cluster pair. Doing: kubelet `--migration-tls-cert/-key/-ca` = kubelet-serving + ca.crt, stage check, VM ONLY=rustkube-node, stage rustkube-node. URL: stormcluster#89 writes STORMSTORAGE_URL into env.d/rustkube-node. Token: file on stormstorage (a credential a remote kubelet holds).
+- **VM PASS 28292a3** (ONLY=rustkube-node: the three flags, the kubelet takes --migration-tls-cert). Stage rustkube-node d6db89c9b9bc. Filed stormstorage#117 (remote kubelet credential); asked stormcluster#89 for STORMSTORAGE_URL in env.d/rustkube-node. Held `--after stormstorage#117 --after stormcluster#89`.
 
 ### 2026-11-19 — #64 (P?): metrics at every level, checked
 
