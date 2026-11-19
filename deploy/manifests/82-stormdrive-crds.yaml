@@ -1,6 +1,6 @@
 # stormdrive's API (#369, #296, stormdrive#85): Drive, DriveOperation,
 # DrivePolicy and Shelf in storage.storm.io. Copied from stormdrive's
-# deploy/crds.yaml at v0.54.0 (14bd5e7, the file's latest change; #683, #1005, #1039),
+# deploy/crds.yaml at e474224 (the file's latest change; #683, #1005, #1039),
 # with only the addon label added to each. It carries DriveOperation's format
 # step `protection` (T10 PI) and `op: details`, Drive's `status.format`,
 # `status.pages`, `spec.linkRate`, `status.link` and its Link and Rate columns,
@@ -323,7 +323,7 @@ spec:
                 nodes:
                   type: array
                   items: { type: string }
-                  description: Node names. At least one of nodes, nodeSelector.matchLabels; both given = both must match.
+                  description: "Node names. At least one of nodes, nodeSelector.matchLabels; both given = both must match. Neither (#162) only when drives.systemDrive and drives.kinds are both given: the policy is then for every node, narrowed by its drives."
                 nodeSelector:
                   type: object
                   properties:

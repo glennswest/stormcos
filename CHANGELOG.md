@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** a new manifest, `84-drivepolicy-ssd-fast.yaml` (#1039). Its DrivePolicy has stormdrive enroll an SSD beside a spinning system drive as an empty `fast` data slab. It names no node (stormdrive#162) and is EnsureExists. stormdrive's CRDs are re-copied at e474224. stormdrive-crds.sh applies the policy on a real rustkube.
 - **feat:** stormcluster may issue `kube-system/vm-migration`'s token (#1047). That lets a worker's join hand over the kubelet's live-migration credential (stormcluster#118, #682). worker-tokens-rbac.sh checks it on a real rustkube.
 - **feat:** the fast tier for the X9 blades (#1039, stormblock#672). A new StorageClass, `stormblock-fast` (`tier: fast`), puts a claim on the blades' SSD. stormdrive's CRDs are re-copied at v0.54.0, so DrivePolicy takes `tier: fast` and `drives.systemDrive`. Checked on a real rustkube in storage-classes.sh and stormdrive-crds.sh. STORAGE-LAYOUT.md has the rule. The blades' DrivePolicy waits on stormdrive#162.
 - **feat:** live migration's credential for the cluster stormstorage (#682, stormstorage#117). A new `kube-system/vm-migration` may only create and update `vmmigrations`. Its token is minted to `/data/stormcert/vm-migration.token` and is the kubelet's `--stormstorage-token-file`. `kube-system/stormstorage` is now a `stormcos:token-reviewer`, so the leader can review the kubelet's bearer. Checked by `vm-migration-rbac.sh` on a real rustkube and by stage checks. MOBILITY.md and SECRETS.md updated.

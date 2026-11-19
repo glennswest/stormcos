@@ -1,0 +1,37 @@
+# An SSD beside a spinning system drive is the node's fast tier (#1039,
+# stormblock#672, stormdrive#157/#162; docs/STORAGE-LAYOUT.md).
+#
+# A node with a rotating drive (the X9 blades: a SATA SSD beside a SATA SMR
+# HDD) installs both halves on it (stormblock /init, v24.30.0), and leaves the
+# SSD `left for the fast tier`. This policy has stormdrive enroll that SSD as an
+# empty data slab of tier `fast`, after the boot, with no hand step. Only a
+# claim that asks for `fast` (StorageClass `stormblock-fast`, 45-storageclass.yaml)
+# lands there; a default claim never does.
+#
+# It names no node, and no site's machine names belong here: stormdrive takes a
+# policy with neither nodes nor nodeSelector when both drives.systemDrive and
+# drives.kinds narrow it (stormdrive#162, e474224). A node whose system drive is
+# an SSD or NVMe selects nothing, nor does a node with no SSD. A stormdrive older
+# than e474224 refuses the policy ("name the nodes") and enrolls nothing, so a
+# release that pairs this with an older stormdrive is safe.
+#
+# Never touched by any DrivePolicy: a drive holding data, or designated
+# reserved, spare, failed or system (stormdrive README). EnsureExists, like the
+# default firewall policy: a site may set `dryRun: true`, or delete it, and the
+# addon manager leaves its choice alone.
+#
+# Its status says per node and drive what ran or why a drive was skipped:
+#   kubectl get drivepolicy ssd-fast-beside-rotating-system -o jsonpath='{.status.nodes}'
+apiVersion: storage.storm.io/v1
+kind: DrivePolicy
+metadata:
+  name: ssd-fast-beside-rotating-system
+  labels:
+    addonmanager.kubernetes.io/mode: EnsureExists
+spec:
+  drives:
+    kinds: [sata_ssd, sas_ssd, nvme_ssd]
+    systemDrive: rotating
+  enroll:
+    role: data
+    tier: fast

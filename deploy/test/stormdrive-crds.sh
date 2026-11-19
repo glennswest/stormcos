@@ -3,7 +3,8 @@
 #
 #   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build deploy/test/stormdrive-crds.sh
 #
-# Applies the shipped 82-stormdrive-crds.yaml and 83-stormdrive.yaml. Then
+# Applies the shipped 82-stormdrive-crds.yaml and 83-stormdrive.yaml (and
+# 84-drivepolicy-ssd-fast.yaml's policy, #1039). Then
 # kube-system/stormdrive (a token-file user here, as its minted token reviews on
 # a node) creates a Shelf and patches its status with bays, as stormdrive#152
 # reports one. The apiserver must serve shelves in storage.storm.io, keep the
@@ -107,4 +108,18 @@ assert o['enroll']['tier']=='fast' and o['drives']['systemDrive']=='rotating', o
 bad=${pol//\"fast\"/\"turbo\"}; bad=${bad//ssd-fast/ssd-turbo}
 c=$(code "$admin" POST "$G/drivepolicies" -d "$bad"); [ "$c" = 422 ] || [ "$c" = 400 ] || fail "a DrivePolicy tier outside the enum was accepted (HTTP $c)"
 echo "   DrivePolicy: tier fast + drives.systemDrive rotating kept; tier turbo refused (#1039)"
+# The shipped policy (84-drivepolicy-ssd-fast.yaml): no node named, scoped by
+# its drives alone (stormdrive#162), and the apiserver keeps it whole.
+python3 -I -c "import json,yaml; d=[x for x in yaml.safe_load_all(open('deploy/manifests/84-drivepolicy-ssd-fast.yaml')) if x]
+assert len(d)==1 and d[0]['kind']=='DrivePolicy', d
+s=d[0]['spec']; assert 'nodes' not in s and 'nodeSelector' not in s, s
+assert s['drives']['systemDrive']=='rotating' and s['drives']['kinds'] and s['enroll']=={'role':'data','tier':'fast'}, s
+json.dump(d[0], open('$W/shipped-policy.json','w'))" || fail "84-drivepolicy-ssd-fast.yaml is not the drive-scoped fast policy"
+c=$(code "$admin" POST "$G/drivepolicies" --data-binary "@$W/shipped-policy.json"); [ "$c" = 201 ] || fail "the shipped DrivePolicy was refused: HTTP $c: $(cat "$W/body")"
+code "$admin" GET "$G/drivepolicies/ssd-fast-beside-rotating-system" > /dev/null
+python3 -I -c "import json; o=json.load(open('$W/body'))
+assert o['spec']['drives']=={'kinds':['sata_ssd','sas_ssd','nvme_ssd'],'systemDrive':'rotating'}, o['spec']
+assert o['metadata']['labels']['addonmanager.kubernetes.io/mode']=='EnsureExists', o['metadata']" \
+    || fail "the shipped DrivePolicy did not read back whole: $(cat "$W/body")"
+echo "   84-drivepolicy-ssd-fast: no node named, drives-scoped, kept whole, EnsureExists (#1039, stormdrive#162)"
 echo "stormdrive-crds: PASS"

@@ -46,9 +46,11 @@ above don't fit them. Owner's rule (stormblock#672):
   the fast tier`. A blade's install-config has **no `storage:` section**.
 - **The SSD becomes an empty `fast` data slab,** enrolled by stormdrive's
   DrivePolicy (`drives.systemDrive: rotating`, `enroll: {role: data, tier:
-  fast}`, stormdrive#157). The CRD that takes it ships in
-  `82-stormdrive-crds.yaml`. The policy itself waits on stormdrive#162: the
-  CRD wants node names or a label, and node names are site data.
+  fast}`, stormdrive#157). It ships as
+  `84-drivepolicy-ssd-fast.yaml` and names no node: stormdrive takes a policy
+  scoped by `drives.systemDrive` and `drives.kinds` alone (stormdrive#162). A
+  node whose system is on an SSD selects nothing. `EnsureExists`, so a site may
+  set `dryRun` or delete it.
 - **Only what asks for it lands there.** `fast` is not in the engine's shared
   tier chain, so a default claim stays on the system drive's data slab. A
   claim of class **`stormblock-fast`** (`tier: fast`, `45-storageclass.yaml`)
