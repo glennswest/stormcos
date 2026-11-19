@@ -81,6 +81,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-19 — #64 (P?): metrics at every level, checked
 
 - 12.95: node ironprom up on every target (pvetest1 29/29; pvetest2 all but the 3 cilium jobs, which a flowsdn node lacks). check-metrics' 6 MISSING were all loopback-only levels the off-node probe can't reach. Doing: check-metrics judges loopback/guarded levels by the node scraper's `up{job}`, network levels by flavour (cilium_host NIC or FLAVOUR), cilium controllers_failing/unreachable_nodes == 0 (stormcos-cilium#8), NIC MTU value fix (was the timestamp). Filed flowsdn#420 (no /metrics). Local run: pvetest1 0 missing, pvetest2 1 (flowsdn#420).
+- **VM PASS 6816808** (from a build VM: pvetest1 0 missing; pvetest2 guarded/loopback levels ok). Filed ironprom#59 (built-in rules: target down, cilium controllers/unreachable). Held `--after` flowsdn#420; then add flowsdn's job + row and close.
 
 ### 2026-11-19 — #1021 (P2): ironprom-data for 90 days
 
