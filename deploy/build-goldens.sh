@@ -6760,6 +6760,23 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# Live migration's credential for the cluster stormstorage (#682,
+# stormstorage#117, 88-storage-identities.yaml): kube-system/vm-migration, which
+# may only create and update vmmigrations. The kubelet sends it as its
+# --stormstorage-token-file; the leader reviews it at the apiserver. A worker
+# gets the cluster's token for it from its join (stormcluster service_tokens).
+[[process]]
+name = "stormcert-sa-vm-migration"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/vm-migration",
+  "--out", "/data/stormcert/vm-migration.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # The console's own apiserver identity (#802, #76 step 2, 89-stormconsole.yaml):
 # kube-system/stormconsole, with the rights stormconsole names (its watches and
 # listed writes, and signing users in from storm-users). The console reads it as
@@ -8601,6 +8618,9 @@ args = [
   "--migration-tls-cert", "/data/stormcert/kubelet-serving.crt",
   "--migration-tls-key", "/data/stormcert/kubelet-serving.key",
   "--migration-tls-ca", "/data/stormcert/ca.crt",
+  # Its credential for the cluster stormstorage's disk-migration verbs
+  # (stormstorage#117): kube-system/vm-migration's token, read at each call.
+  "--stormstorage-token-file", "/data/stormcert/vm-migration.token",
   # Pods per node: OpenShift's 250, not upstream's 110 (owner 2026-10-06,
   # rustkube#205, #329). A 100-Pod burst on pvetest1 waited ~60 s for slots at
   # 110. The kubelet writes it to the Node's capacity and allocatable pods

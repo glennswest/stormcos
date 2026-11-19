@@ -1757,6 +1757,9 @@ for rule in cr["rules"]:
     assert not {"bind", "escalate", "impersonate", "*"} & set(rule["verbs"]), rule
 PY
     echo "   stormconsole: token minted (0600); 89-stormconsole.yaml: users from storm-users, no cluster-wide secrets, no bind/escalate/impersonate"
+    # Live migration's credential (#682, stormstorage#117).
+    [ -s "$T/vm-migration.token" ] && [ "$(stat -c %a "$T/vm-migration.token")" = 600 ] || fail "no 0600 vm-migration.token (#682)"
+    echo "   vm-migration: token minted (0600)"
     # The registry's identity and its Image CRD (#1043, stormblock-registry#187).
     [ -s "$T/registry.token" ] && [ "$(stat -c %a "$T/registry.token")" = 600 ] || fail "no 0600 registry.token (#1043)"
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" << 'PY' || fail "registry: the Image CRD or kube-system/registry's rights are not as shipped (#1043)"
@@ -2415,7 +2418,8 @@ case " $ONLY " in *" rustkube-node "*)
     # replaces with the cluster-issued node certificate, and ca.crt.
     for kv in '"--migration-tls-cert", "/data/stormcert/kubelet-serving.crt"' \
               '"--migration-tls-key", "/data/stormcert/kubelet-serving.key"' \
-              '"--migration-tls-ca", "/data/stormcert/ca.crt"'; do
+              '"--migration-tls-ca", "/data/stormcert/ca.crt"' \
+              '"--stormstorage-token-file", "/data/stormcert/vm-migration.token"'; do
         grep -qF "$kv" <<< "$cfg" || fail "kubelet: no $kv (#682)"
     done
     "$OUT/rustkube-node/usr/bin/kubelet" --help 2>&1 | grep -q -- '--migration-tls-cert' || fail "kubelet: this kubelet has no --migration-tls-cert (rustkube-node#40)"

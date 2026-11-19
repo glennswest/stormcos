@@ -68,6 +68,10 @@ roleRef:
 subjects:
   - { kind: ServiceAccount, name: stormblock, namespace: kube-system }
   - { kind: ServiceAccount, name: stormdrive, namespace: kube-system }
+  # The cluster's stormstorage reviews the kubelet's bearer on its disk-migration
+  # verbs (stormstorage#117, #682): TokenReview, then a SubjectAccessReview on
+  # storage.storm.io vmmigrations.
+  - { kind: ServiceAccount, name: stormstorage, namespace: kube-system }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -110,3 +114,42 @@ roleRef:
   name: stormcos:stormstorage
 subjects:
   - { kind: ServiceAccount, name: stormstorage, namespace: kube-system }
+---
+# Live migration's credential for the cluster stormstorage (#682,
+# stormstorage#117): the kubelet's --stormstorage-token-file. Exactly what the
+# disk-migration verbs check: create a vmmigration to start one, update it for
+# each step (cutover, complete, abort, retry). Not storage-user, which also
+# deletes every storage.storm.io object, and not stormstorage.token
+# (storage-admin). Minted on every sno/master node (stormcert-sa-vm-migration);
+# a worker gets the cluster's from its join (stormcluster service_tokens).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vm-migration
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:vm-migration
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["storage.storm.io"]
+    resources: ["vmmigrations"]
+    verbs: ["create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:vm-migration
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:vm-migration
+subjects:
+  - { kind: ServiceAccount, name: vm-migration, namespace: kube-system }

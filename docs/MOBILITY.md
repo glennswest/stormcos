@@ -47,12 +47,15 @@ Missing:
     serverAuth + clientAuth), with the cluster's anchors in `ca.crt`, so two
     joined nodes trust each other. On an SNO it is the node CA's (an SNO never
     migrates).
-  - **`--stormstorage` and its token: not yet.** The kubelet reads
-    `STORMSTORAGE_URL` from its environment, so stormcluster writes it into
-    `env.d/rustkube-node` when it turns the cluster stormstorage on
-    (stormcluster#89). The token is the gap: stormstorage's `api_token` is
-    each instance's own, so a kubelet on another node has no credential the
-    leader accepts (stormstorage#117).
+  - **Its credential: wired.** `--stormstorage-token-file` is
+    `/data/stormcert/vm-migration.token`, kube-system/vm-migration, which may
+    only create and update `vmmigrations` (88-storage-identities.yaml). The
+    cluster's stormstorage reviews it at the apiserver (stormstorage#117) on
+    its own token, now bound to `stormcos:token-reviewer`. sno and master nodes
+    mint it; a worker gets the cluster's from its join (stormcluster#118).
+  - **`--stormstorage`: not yet.** The kubelet reads `STORMSTORAGE_URL` from
+    its environment, so stormcluster writes it into `env.d/rustkube-node` when
+    it turns the cluster stormstorage on (stormcluster#89).
   - Port range 49152–49215 between nodes: no host firewall enforces yet, and
     the default policy allows it between nodes (SECURITY.md).
   Without these settings every migration fails and gives its reason, which is
