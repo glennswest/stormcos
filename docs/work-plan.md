@@ -115,6 +115,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Measured on 12.95 (pvetest1/2, ironprom 0.4.0, 30 s): ~33k head series; ironprom_block_bytes +200 MB/day (pvetest2), +90 MB/day (pvetest1), ~2.2 B/sample. 90 d = 8–18 GB. 15d retention on 512M fills in ~2.5 days: filed ironprom#58 (retention.size), master asked for retention 2d + P1 on #58.
 - **wait-owner:** A 20G blank / data_slab 36G; B small blank grown day 2 (registry-data pattern) + retention.size (recommended); C short local + central 90 d.
+- **Owner 11-19: B** ("We need the ability to enlarge space"). Filed ironprom#64 (ironprom grows ironprom-data via the engine Volume object from measured rate, capped by slab room) on ironprom#58 (retention.size). Held after both; then unit env + retention 90d (master) + stage check.
 
 ### 2026-11-18 — #1019 (P0): ironprom on every node
 
