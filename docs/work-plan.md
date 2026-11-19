@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-19 — #1237 (P1): nextnfs-operator 'shared' leaves a pve node with no apiserver
+
+- pvetest2 still failed: 6443/9090 refused; every other port (9094, 9091, 2381, 9096, stormd 9192…, 10250) accepts TCP and never answers → node-wide hang, not the apiserver. Suspect nfsop-csi-node's Bidirectional hostPath /var/lib/kubelet (mount propagation storm), PVC step new on 12.96. Collection needs a person (no node ssh): tmp/1237-collect.sh on a wait-owner --action card; master asked not to reinstall pvetest2. Then: fix on nfsop + a stormcos guard.
+
 ### 2026-11-19 — #200 (P1): the console's :9094 closed (sign-in + TLS)
 
 - No blind window now via stormcentral#1446 (done: stormcentral signs in as install-config user `stormcentral`, viewer). Node side missing: stormpump#242 (write users/<name>.hash/.role, open) and the console seeding them (filed stormconsole#372; as admin, like admin-password). Done here: `stormcert-serving-stormconsole` (stormconsole-serving pair: node name/address + loopback) + stage check. Then: the registry lines to the master (`[kubernetes]`, `[api] user_namespace/admin_password_file/users_dir`, `tls_cert/key_file` = stormconsole-serving), health/router to https, stormdrive admin_gate enforce. **VM PASS 3cd4f74** (stage: mint exit 0, pair verifies, SANs); apiserver staged; registry lines to the master by note. Held after stormpump#242 + stormconsole#372. #802 closes with it.
