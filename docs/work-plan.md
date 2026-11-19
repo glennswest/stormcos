@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-19 — #200 (P1): the console's :9094 closed (sign-in + TLS)
 
-- No blind window now via stormcentral#1446 (done: stormcentral signs in as install-config user `stormcentral`, viewer). Node side missing: stormpump#242 (write users/<name>.hash/.role, open) and the console seeding them (filed stormconsole#372; as admin, like admin-password). Done here: `stormcert-serving-stormconsole` (stormconsole-serving pair: node name/address + loopback) + stage check. Then: the registry lines to the master (`[kubernetes]`, `[api] user_namespace/admin_password_file/users_dir`, `tls_cert/key_file` = stormconsole-serving), health/router to https, stormdrive admin_gate enforce. Held after stormpump#242 + stormconsole#372. #802 closes with it.
+- No blind window now via stormcentral#1446 (done: stormcentral signs in as install-config user `stormcentral`, viewer). Node side missing: stormpump#242 (write users/<name>.hash/.role, open) and the console seeding them (filed stormconsole#372; as admin, like admin-password). Done here: `stormcert-serving-stormconsole` (stormconsole-serving pair: node name/address + loopback) + stage check. Then: the registry lines to the master (`[kubernetes]`, `[api] user_namespace/admin_password_file/users_dir`, `tls_cert/key_file` = stormconsole-serving), health/router to https, stormdrive admin_gate enforce. **VM PASS 3cd4f74** (stage: mint exit 0, pair verifies, SANs); apiserver staged; registry lines to the master by note. Held after stormpump#242 + stormconsole#372. #802 closes with it.
 
 ### 2026-11-19 — #1050 (P0): stormblock's Volume and Replication CRDs
 
