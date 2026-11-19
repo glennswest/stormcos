@@ -50,7 +50,7 @@ VMs (stormvm)                  | -                                        | -   
 network: cilium agent          | -                                        | cilium  | cilium-agent       | loopback only since #482
 network: cilium operator       | -                                        | cilium  | cilium-operator    | mTLS since #482, the scraper's client pair (#327)
 network: hubble                | -                                        | cilium  | hubble             | mTLS since #482, the scraper's client pair (#327)
-network: flowsdn               | -                                        | flowsdn | flowsdn-agent      | flowsdn#420: flowsdn serves no /metrics yet
+network: flowsdn agent         | -                                        | flowsdn | cilium-agent       | flowsdn#420: the agent on 127.0.0.1:9962, the network job's target (#1045)
 network: stormlb               | http://$NODE:9104/metrics                | open    | stormlb            | stormlb#12, #367
 console (stormconsole)         | http://$NODE:9094/metrics                | open    | -                  | stormconsole#41
 stormd: stormdrive             | http://$NODE:9192/metrics                | open    | -                  | -
@@ -170,10 +170,16 @@ done <<< "$ENDPOINTS"
 
 # Values, not just "served" (stormcos-cilium#8): since the agent's metrics went
 # to loopback (#482) the medium suite cannot read them, so the node scraper's
-# copy is checked here. Each must be present and 0.
+# copy is checked here. Each must be present and 0. The network job keeps its
+# name, cilium-agent, on both flavours (the console's panels query it): on a
+# flowsdn node its target, 127.0.0.1:9962, is flowsdn's agent (flowsdn#420,
+# #1045), which flowsdn_build_info being there proves.
 VALUES="
 cilium | sum(cilium_controllers_failing) | agent controllers failing
 cilium | sum(cilium_unreachable_nodes)   | nodes the agent cannot reach
+flowsdn | count(flowsdn_build_info) > bool 0 == bool 0 | flowsdn's own series on :9962
+flowsdn | sum(flowsdn_controllers_failing)  | agent controllers failing
+flowsdn | sum(flowsdn_unreachable_nodes)    | nodes the agent cannot reach
 "
 while IFS='|' read -r flav query what; do
     flav=$(echo $flav); query=$(echo $query); what=$(echo $what)
@@ -186,7 +192,7 @@ except Exception: print("no answer")')
     if [ "$v" = 0 ]; then
         printf 'ok       %-32s %-42s %s\n' "$what" "$query" "0"
     else
-        printf 'MISSING  %-32s %-42s %s  [%s]\n' "$what" "$query" "$v" "stormcos-cilium#8: must be 0"
+        printf 'MISSING  %-32s %-42s %s  [%s]\n' "$what" "$query" "$v" "$( [ "$flav" = flowsdn ] && echo "flowsdn#420, #1045" || echo "stormcos-cilium#8"): must be 0"
         missing=$((missing + 1))
     fi
 done <<< "$VALUES"

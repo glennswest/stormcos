@@ -115,6 +115,12 @@ scrape_configs:
   # Hubble (:9965) serve mutual TLS from node-CA Secrets (#327); the scraper
   # presents its own node-CA client pair. Until the Secrets exist
   # (stormcert#89) the listeners wait and these two jobs read nothing.
+  # The node's network agent on 127.0.0.1:9962, whichever the flavour runs:
+  # cilium's, or on a flowsdn node flowsdn's (flowsdn#420, its own flowsdn_*
+  # names, #1045). One job, named as before, because the console's panels
+  # query job="cilium-agent"; a second job on the same target would scrape it
+  # twice. flowsdn has no operator yet (flowsdn#337), so cilium-operator and
+  # hubble are down there.
   - job_name: cilium-agent
     static_configs:
       - targets: ["127.0.0.1:9962"]

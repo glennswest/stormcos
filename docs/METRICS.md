@@ -25,8 +25,12 @@ found from cadvisor's NICs: a `cilium_host` means cilium). On a cilium node it
 also reads two values from the scraper and wants both 0:
 `sum(cilium_controllers_failing)` and `sum(cilium_unreachable_nodes)`
 (stormcos-cilium#8: the medium suite can no longer read the agent's loopback
-metrics). On a flowsdn node the network level is MISSING until flowsdn serves
-`/metrics` (flowsdn#420).
+metrics). On a flowsdn node the agent serves `/metrics` on the same `127.0.0.1:9962`
+(flowsdn#420, from flowsdn f7097dc), so the scraper's one network job,
+`cilium-agent`, reads it there under flowsdn's own names. The check wants that
+job up, `flowsdn_build_info` present, and `flowsdn_controllers_failing` and
+`flowsdn_unreachable_nodes` 0 (#1045). flowsdn has no operator yet
+(flowsdn#337).
 
 **Measured 2026-11-19, 12.95:** pvetest1 (cilium): 0 missing, every one of
 the scraper's 29 targets up, controllers failing 0, unreachable nodes 0.
