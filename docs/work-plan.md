@@ -81,6 +81,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-19 — #1050 (P0): stormblock's Volume and Replication CRDs
 
 - Copied stormblock deploy/crds.yaml (b56852a6, already labelled) as 82-stormblock-crds.yaml: both CRDs + stormcos:stormblock-objects → kube-system/stormblock (a worker's engine uses the cluster's token for the same SA, so no extra binding). Test stormblock-objects.sh on real rustkube (engine publishes/status/lists, storage-admin grows, viewer refused, Replication, columns, no Secrets). VM; stage apiserver; `shipped` (proof api volumes ~ storm.io/name registry-data).
+- **VM PASS a65ace5** (first run failed on my table check: duplicate Name, empty Node). Filed rustkube#341 (escaped-dot jsonPath), stormblock#683 (duplicate Name column). apiserver staged; `shipped`.
 
 ### 2026-11-19 — #1049 (P1): fill conditions + grow for every service volume
 
