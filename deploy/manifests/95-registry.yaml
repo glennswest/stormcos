@@ -1,0 +1,69 @@
+# The node registry's identity on the apiserver (#1043, stormblock-registry#187).
+#
+# Every node's registry is the controller of `registry.storm.io/v1 Image`
+# (95-registry-image-crd.yaml): it lists the objects, creates one for a push,
+# and writes its own node's entry in their status. It runs as
+# kube-system/registry, whose token the apiserver golden mints into tier-0
+# (/data/stormcert/registry.token, 0600); 10-registry reads it from
+# /etc/stormcert, read-only, at every request.
+#
+# Two bindings:
+#   - stormcos:registry-images, the Image rights, shipped here with the CRD.
+#     No delete: an Image is removed by a person (registry-editor), never by a
+#     node's registry.
+#   - rustkube's bootstrap system:registry (rustkube#325): image streams and
+#     the rest of the OpenShift registry's rights. rustkube#333 adds
+#     registry.storm.io to that role as well; then the first binding is
+#     redundant but harmless.
+# #905 adds the engine's storage-admin to this same ServiceAccount.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: registry
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:registry-images
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["registry.storm.io"]
+    resources: ["images"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["registry.storm.io"]
+    resources: ["images/status"]
+    verbs: ["get", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:registry-images
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:registry-images
+subjects:
+  - kind: ServiceAccount
+    name: registry
+    namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:registry
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:registry
+subjects:
+  - kind: ServiceAccount
+    name: registry
+    namespace: kube-system

@@ -2637,6 +2637,19 @@ spec    registry
   env       SBREGISTRY_STORMBLOCK_URL=https://127.0.0.1:9090
   mount     stormcertdata /etc/stormcert ro
   env       SBREGISTRY_STORMBLOCK_CA_FILE=/etc/stormcert/ca.crt
+  # The Image controller (#1043, stormblock-registry#187): the node's own
+  # apiserver, as kube-system/registry (95-registry.yaml), whose token the
+  # apiserver golden mints into tier-0 (bound above, read-only). The registry
+  # reads it at every request, so a token minted after it starts is used; until
+  # then its Image calls fail and say so. The CA is the node CA, named rather
+  # than left to default. An older registry ignores all three.
+  env       SBREGISTRY_APISERVER=https://127.0.0.1:6443
+  env       SBREGISTRY_APISERVER_TOKEN_FILE=/etc/stormcert/registry.token
+  env       SBREGISTRY_APISERVER_CA_FILE=/etc/stormcert/ca.crt
+  # Its name in an Image's status.nodes is the Node's: the kernel's hostname,
+  # which PID 1 set (as stormport). Without this it sees its own UTS
+  # namespace's.
+  share     uts
   # Where the engine sees this registry's blobs (#373): regdata is the
   # engine's /srv/registry (read-only), and the registry's data dir is
   # /data/sbregistry in its own /data, so its blobs are there under
@@ -6727,6 +6740,21 @@ args = [
   "--tier0", "/data/stormcert",
   "sa-token", "--serviceaccount", "kube-system/stormport",
   "--out", "/data/stormcert/stormport.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
+# The node registry's token (#1043, 95-registry.yaml): every node's registry is
+# the registry.storm.io Image controller (stormblock-registry#187), as
+# kube-system/registry. 10-registry reads it from /etc/stormcert at each request.
+[[process]]
+name = "stormcert-sa-registry"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/registry",
+  "--out", "/data/stormcert/registry.token",
 ]
 on_failure = "ignore"
 on_exit = "stop"

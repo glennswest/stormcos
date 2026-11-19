@@ -563,6 +563,13 @@ PY
     awk '$1 == "spec" && $2 == "stormvm" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' "$OUT"/stormpump/etc/stormpump/boot.d/* | grep -qx '  env       STORMBLOCK_URL=https://127.0.0.1:9090' \
         || fail "stormvm: the engine is not https (#374, stormvm#110)"
     echo "   engine callers in boot.d (#374): PID 1's api line, the registry and stormvm over https against the node CA"
+    # The registry is the Image controller (#1043): the node's apiserver, its own
+    # token from tier-0, the node CA, and the node's hostname.
+    for l in '  env       SBREGISTRY_APISERVER=https://127.0.0.1:6443' '  env       SBREGISTRY_APISERVER_TOKEN_FILE=/etc/stormcert/registry.token' \
+             '  env       SBREGISTRY_APISERVER_CA_FILE=/etc/stormcert/ca.crt' '  share     uts'; do
+        grep -qxF "$l" <<< "$_reg" || fail "10-registry: no '${l#  }' (#1043)"
+    done
+    echo "   registry: the Image controller on the node's apiserver as kube-system/registry, node CA, host UTS (#1043)"
     golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  api       catalog http://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token' \
         || fail "10-registry: no API health probe on the registry's catalog (#458)"
     roles=$("$OUT/stormpump/sbin/init" --roles --boot "$OUT/stormpump/etc/stormpump/boot.d" \
@@ -1750,6 +1757,23 @@ for rule in cr["rules"]:
     assert not {"bind", "escalate", "impersonate", "*"} & set(rule["verbs"]), rule
 PY
     echo "   stormconsole: token minted (0600); 89-stormconsole.yaml: users from storm-users, no cluster-wide secrets, no bind/escalate/impersonate"
+    # The registry's identity and its Image CRD (#1043, stormblock-registry#187).
+    [ -s "$T/registry.token" ] && [ "$(stat -c %a "$T/registry.token")" = 600 ] || fail "no 0600 registry.token (#1043)"
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" << 'PY' || fail "registry: the Image CRD or kube-system/registry's rights are not as shipped (#1043)"
+import sys, yaml
+d = sys.argv[1]
+crd = next(x for x in yaml.safe_load_all(open(f"{d}/95-registry-image-crd.yaml")) if x)
+assert crd["metadata"]["name"] == "images.registry.storm.io" and crd["spec"]["scope"] == "Namespaced", crd["metadata"]
+assert crd["spec"]["versions"][0]["subresources"] == {"status": {}}
+docs = [x for x in yaml.safe_load_all(open(f"{d}/95-registry.yaml")) if x]
+sa = {"kind": "ServiceAccount", "name": "registry", "namespace": "kube-system"}
+roles = {b["roleRef"]["name"] for b in docs if b["kind"] == "ClusterRoleBinding" and b["subjects"] == [sa]}
+assert roles == {"stormcos:registry-images", "system:registry"}, roles
+cr = next(x for x in docs if x["kind"] == "ClusterRole")
+got = {(r, v) for rule in cr["rules"] for r in rule["resources"] for v in rule["verbs"]}
+assert ("images/status", "update") in got and ("images", "create") in got and not any(v in ("delete", "*") for _, v in got), got
+PY
+    echo "   registry: token minted (0600); images.registry.storm.io CRD; kube-system/registry may write Images and their status, not delete them"
     # The RaidSet controller (#293): its token, CRDs and role.
     [ -s "$T/stormraid.token" ] && [ "$(stat -c %a "$T/stormraid.token")" = 600 ] || fail "no 0600 stormraid.token (#293)"
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" << 'PY' || fail "stormraid CRDs or controller role missing (#293)"

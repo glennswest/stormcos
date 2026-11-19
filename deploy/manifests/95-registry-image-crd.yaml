@@ -1,0 +1,114 @@
+# The registry's Image object (stormblock-registry#187, stormcos#1043).
+# Copied from stormblock-registry deploy/crd/images.registry.storm.io.yaml at
+# 7f91303, verbatim but for the addon label. The registry's identity and its
+# rights are 95-registry.yaml.
+#
+# Shipped by stormcos with the cluster's other CRDs. Every node's registry is
+# its controller: it lists these, brings each image placed on it (by digest,
+# from a peer that has it before the internet), builds its golden, and writes
+# only its own entry in status.nodes. A push to any node's /v2/ creates or
+# updates one. The registry needs get/list/create/update on `images` and
+# update on `images/status` in this group (system:registry, rustkube).
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: images.registry.storm.io
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  group: registry.storm.io
+  scope: Namespaced
+  names:
+    kind: Image
+    listKind: ImageList
+    plural: images
+    singular: image
+    shortNames: [img]
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Source
+          type: string
+          jsonPath: .status.source
+        - name: Digest
+          type: string
+          jsonPath: .status.digest
+        - name: Placement
+          type: string
+          jsonPath: .status.placement
+        - name: Nodes
+          type: string
+          jsonPath: .status.nodeNames
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                source:
+                  type: object
+                  description: Exactly one of upstream or pushed.
+                  properties:
+                    upstream:
+                      type: string
+                      description: A reference by digest, registry host included (quay.io/cilium/cilium@sha256:...). Brought from a peer that holds it first, else imported from the registry it names (a pinned import).
+                    pushed:
+                      type: object
+                      description: Set by the registry an image was pushed to.
+                      properties:
+                        repository: {type: string}
+                        reference: {type: string}
+                        digest: {type: string}
+                        node: {type: string}
+                placement:
+                  type: object
+                  description: Unset, it lives where it landed (pushed to, or the forge for an import); any other node streams it on first use.
+                  properties:
+                    all:
+                      type: boolean
+                      description: Every node, ahead of need.
+                    nodes:
+                      type: array
+                      items: {type: string}
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+              properties:
+                source: {type: string}
+                digest: {type: string}
+                repository: {type: string}
+                placement: {type: string}
+                nodeNames: {type: string}
+                nodes:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      node: {type: string}
+                      state: {type: string}
+                      golden: {type: string}
+                      digest: {type: string}
+                      allocatedBytes: {type: integer}
+                      virtualBytes: {type: integer}
+                      verifiedAt: {type: string}
+                      lastChecked: {type: string}
+                      reason: {type: string}
+                      message: {type: string}
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type: {type: string}
+                      status: {type: string}
+                      reason: {type: string}
+                      message: {type: string}
+                      lastTransitionTime: {type: string}
