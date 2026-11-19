@@ -4,7 +4,8 @@
 #
 #   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build deploy/test/storage-classes.sh
 #
-# Applies the shipped 45-storageclass.yaml, 91-volumesnapshot-crds.yaml and
+# Applies the shipped 45-storageclass.yaml (stormblock, and stormblock-fast,
+# #1039), 91-volumesnapshot-crds.yaml and
 # 92-volumesnapshotclass.yaml, as manifests.d does. Then, for a bound claim of
 # class `stormblock`, the apiserver admits a grow and refuses a shrink; the same
 # grow on a class that does not allow expansion is refused, so the flag is what
@@ -67,6 +68,14 @@ while read -r i p; do
 done < "$W/paths"
 c=$(code GET /apis/storage.k8s.io/v1/storageclasses/stormblock); [ "$c" = 200 ] || fail "no stormblock StorageClass: $c"
 [ "$(field allowVolumeExpansion)" = true ] || fail "stormblock does not allow expansion: $(cat "$W/body")"
+# The fast tier's class (#1039): tier fast, not the default.
+c=$(code GET /apis/storage.k8s.io/v1/storageclasses/stormblock-fast); [ "$c" = 200 ] || fail "no stormblock-fast StorageClass (#1039): $c"
+python3 -I -c "import json; o=json.load(open('$W/body'))
+assert o['parameters']=={'tier':'fast'} and o['provisioner']=='stormblock.storm.io', o
+assert o['volumeBindingMode']=='WaitForFirstConsumer' and o['allowVolumeExpansion'] is True, o
+assert 'storageclass.kubernetes.io/is-default-class' not in o['metadata'].get('annotations',{}), o" \
+    || fail "stormblock-fast is not tier fast, WaitForFirstConsumer, growable and non-default: $(cat "$W/body")"
+echo "   stormblock-fast: tier fast, WaitForFirstConsumer, growable, not the default (#1039)"
 
 # The snapshot class, once its CRD is served (manifests.d retries the same way).
 for _ in $(seq 60); do c=$(code POST /apis/snapshot.storage.k8s.io/v1/volumesnapshotclasses --data-binary "@$W/vsc.json"); [ "$c" = 201 ] && break; sleep 1; done

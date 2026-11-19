@@ -96,4 +96,15 @@ c=$(code "$admin" POST "$G/driveoperations" -d "$op"); [ "$c" = 201 ] || fail "a
 bad=${op//details/bogus}; bad=${bad//\"d1\"/\"d2\"}
 c=$(code "$admin" POST "$G/driveoperations" -d "$bad"); [ "$c" = 422 ] || [ "$c" = 400 ] || fail "a step op outside the enum was accepted (HTTP $c), so the schema is not the one applied"
 echo "   Drive status.pages and status.link kept; op: details accepted; stormdrive may not create a DriveOperation (403)"
+# The blades' policy shape (#1039, stormdrive#157): an SSD beside a rotating
+# system drive enrolled as an empty fast data slab. tier fast and
+# drives.systemDrive are in the copied CRD; a tier outside the enum is refused.
+pol='{"apiVersion":"storage.storm.io/v1","kind":"DrivePolicy","metadata":{"name":"ssd-fast"},"spec":{"nodeSelector":{"matchLabels":{"storm.io/x":"y"}},"drives":{"kinds":["sata_ssd","sas_ssd","nvme_ssd"],"systemDrive":"rotating"},"enroll":{"role":"data","tier":"fast"}}}'
+c=$(code "$admin" POST "$G/drivepolicies" -d "$pol"); [ "$c" = 201 ] || fail "a DrivePolicy with tier fast and systemDrive rotating was refused (stormdrive#157's CRD): HTTP $c: $(cat "$W/body")"
+code "$admin" GET "$G/drivepolicies/ssd-fast" > /dev/null
+python3 -I -c "import json; o=json.load(open('$W/body'))['spec']
+assert o['enroll']['tier']=='fast' and o['drives']['systemDrive']=='rotating', o" || fail "the DrivePolicy did not read back whole: $(cat "$W/body")"
+bad=${pol//\"fast\"/\"turbo\"}; bad=${bad//ssd-fast/ssd-turbo}
+c=$(code "$admin" POST "$G/drivepolicies" -d "$bad"); [ "$c" = 422 ] || [ "$c" = 400 ] || fail "a DrivePolicy tier outside the enum was accepted (HTTP $c)"
+echo "   DrivePolicy: tier fast + drives.systemDrive rotating kept; tier turbo refused (#1039)"
 echo "stormdrive-crds: PASS"

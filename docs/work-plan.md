@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-19 — #1039 (P0): X9 blades, the fast tier
+
+- Rule changed in thread: both halves on the HDD (stormblock /init v24.30.0, no storage: section), the SSD an empty `fast` data slab by DrivePolicy (stormdrive#157, v0.53.0+), class `stormblock-fast` (tier fast; the kubelet passes it, rustkube-node#71). Done: 82-stormdrive-crds.yaml re-copied verbatim at stormdrive 14bd5e7 (v0.54.0), StorageClass stormblock-fast, tests (storage-classes, stormdrive-crds). The policy itself: the CRD needs nodes or a label; names are site data → filed stormdrive#162 (P0, scope by drives alone). Then ship the policy; proof on server8 after a wipe install.
+
 ### 2026-11-19 — #490 (P0): forge enrollment
 
 - Both sides in 12.95 ([forge] cb1ac5f, #486 forge-enroll). Syslog: test machines claim from the old forge .202 ('hands out no forge trust'), so nothing enrolled; forge1's last install (12.95) failed. Owner's tests need forge1 on 12.95+ and a second machine claiming from it: `wait-hardware` forge1 with the pass lines; master noted.

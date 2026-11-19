@@ -54,3 +54,29 @@ volumeBindingMode: WaitForFirstConsumer
 allowVolumeExpansion: true
 # No `parameters`: the defaults (redundancy as the node has it, no spread, no
 # tier) are what this class is. See rustkube-node#71 for the keys it takes.
+---
+# A claim on the fast tier (#1039, stormblock#672, stormdrive#157). On a node
+# whose system drive spins (the X9 blades: an SSD beside an SMR HDD), the
+# install puts both halves on the HDD, and stormdrive enrolls the SSD as an
+# empty `fast` data slab by DrivePolicy. A default claim stays on the system
+# drive's data slab; a claim of this class asks the engine for `tier: fast`,
+# so it lands on the SSD (the kubelet passes the class's tier, rustkube-node
+# pod_manager). A fast slab takes only what asks for it: no default claim falls
+# onto it (stormblock StorageTier::SHARED). On a node with no fast slab the
+# engine places it on the shared tiers, as a default claim (PlacementPolicy::
+# preferring), so the class is safe on every node.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: stormblock-fast
+  annotations:
+    storm.io/size-classes: "1M, 16M, 64M, 256M, 1G, 4G, 16G, 64G, 256G, 1T, 4T, 16T, 64T, 256T, 1P (64T and up: volumeMode Block)"
+    storm.io/claim-kind: clone
+    storm.io/fs-type: ext4
+provisioner: stormblock.storm.io
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+parameters:
+  # One of the keys the kubelet's provisioner takes (rustkube-node#71).
+  tier: fast

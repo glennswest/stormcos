@@ -36,6 +36,25 @@ the data region itself, as today. With two drives and parity 1: the set is two
 members, a mirror in effect. A data region on a drive smaller than the others
 is cut to the smallest; the difference is left unused and said.
 
+## An SSD beside a spinning system drive: the fast tier (#1039)
+
+The X9 blades have one SATA SSD and one SATA SMR HDD. SATA takes no PI, and
+mirroring the OS onto an SMR drive makes the OS wait on it, so the defaults
+above don't fit them. Owner's rule (stormblock#672):
+- **Both halves on the HDD.** stormblock's `/init` (v24.30.0) does this by
+  itself when the node has a rotating drive, and says the SSD is `left for
+  the fast tier`. A blade's install-config has **no `storage:` section**.
+- **The SSD becomes an empty `fast` data slab,** enrolled by stormdrive's
+  DrivePolicy (`drives.systemDrive: rotating`, `enroll: {role: data, tier:
+  fast}`, stormdrive#157). The CRD that takes it ships in
+  `82-stormdrive-crds.yaml`. The policy itself waits on stormdrive#162: the
+  CRD wants node names or a label, and node names are site data.
+- **Only what asks for it lands there.** `fast` is not in the engine's shared
+  tier chain, so a default claim stays on the system drive's data slab. A
+  claim of class **`stormblock-fast`** (`tier: fast`, `45-storageclass.yaml`)
+  goes to the SSD. On a node with no fast slab it falls back to the shared
+  tiers like any claim.
+
 ## install-config: `storage:`
 
 Read by the initramfs on an install claim (it already writes install-config to
