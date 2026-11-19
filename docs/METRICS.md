@@ -62,6 +62,28 @@ kube-proxy has no level: it is not run. Cilium replaces it
 (`kube-proxy-replacement: 'true'`), and the flowsdn flavor handles Services
 itself.
 
+## ironprom's own volume: 90 days, grown on the node (#1021)
+
+`ironprom-data` is 512M in the image. 90 days of a node's series is 8–18 GB
+on an idle test node (about 33k series, 90–200 MB a day, measured on 12.95),
+so ironprom grows its own volume, as the registry grows `registry-data`
+(owner's choice B on #1021: "We need the ability to enlarge space"). With
+`--storage.volume.engine-url`, every 5 minutes (ironprom#64):
+- it sizes the volume for `retention.time` (90d) × its blocks' measured
+  density, plus headroom;
+- it PATCHes the engine's `volumes/ironprom-data` `spec.sizeBytes`, capped by
+  the data slabs' room;
+- it holds size retention under what the filesystem has, so the volume never
+  fills.
+
+Its unit already binds the node CA and the engine token read-only. The flags
+are the component registry's (the master's): `--storage.volume.engine-url
+https://127.0.0.1:9090`, `ca-file /data/stormcert/ca.crt`, `token-file
+/run/stormblock/engine/api_token`, `--storage.tsdb.retention.time=90d`.
+`ironprom_volume_bytes` and `ironprom_retention_effective_seconds` on `:9091`
+say how big it is and how far back it goes. `IronpromRetentionShort` fires when
+the room ran out before 90 days.
+
 ## Collected on the node (owner, 2026-09-27)
 
 Each node scrapes itself. Its scraper is **ironprom**, the Prometheus-compatible
