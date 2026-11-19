@@ -152,6 +152,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-14 — #959 (P1): NIC settings, state and counters at runtime
 
 - Owner: card settings + stats/counters for all cards, UI + graphs over ironprom (cadvisor's store), no preboot tool. Model = stormdrive's Drive (CRD in the component's repo, copied verbatim here). Filed stormpump#236 (NetworkPort CRD + controller + per-port metrics; after #235), stormconsole#336 (Network page + metrics panel), stormcentral#1397 (testhost nic + verdict lines). docs/NIC.md = who does what. #959 --after stormpump#236; priorities asked of the master.
+- **11-19 back:** stormcos half shipped as #960 (CRD, 62-stormport, token, RBAC, ironprom, checks list). Left: copy the console's networkports rule when stormconsole#336 adds it to its deploy/rbac/stormconsole.yaml (asked there). forge1 live check needs stormpump#235 too. Held `--after` stormconsole#336; master asked for P1 on #336/#235.
   On return: copy stormpump's CRD, RBAC (controller; console read + patch spec; stormcentral:checks read), token + unit if not PID 1, ironprom job + check-metrics row, stage checks (real rustkube keeps spec/status); VM ONLY=rustkube-apiserver (+ stormpump); stages; then close on forge1: spec.fec rs from the console → UP, no reboot, series in ironprom (needs #336, #1397 too).
 
 ### 2026-11-13 — #958 (P1): FEC fixed at runtime + one speed→FEC setting

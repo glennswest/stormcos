@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **docs:** #959: NIC.md says where things stand. stormcos's part shipped under #960; the console's networkports rule waits on stormconsole#336.
 - **docs:** STORAGE-LAYOUT.md records where the layout stands (#902). Every piece is shipped except the console's choices (stormconsole#328, P2). pvetest3 is laid on 4 drives, and forge1 on 3 because of sdb (stormblock#626). The redundancy boots, from each drive in turn and degraded, are stormcentral#1479.
 - **feat:** the registry's `Image` CRD (`registry.storm.io/v1`, `95-registry-image-crd.yaml`, from stormblock-registry) and the registry's own apiserver identity, `kube-system/registry` (`95-registry.yaml`: Images and their status, no delete; also bound to rustkube's `system:registry`). Its token is minted into tier-0, and `10-registry` points the registry at the node's apiserver with it, sharing the node's hostname (#1043, stormblock-registry#187). Stage checks; `deploy/test/registry-images-rbac.sh` on real rustkube.
 - **docs:** a blank's size is the image's share (#1042). A node that needs more grows the volume day 2 through the engine's Volume object (`spec.sizeBytes`, stormblock v24.26.0). `registry-data`'s 4 GiB is grown for a sync by the registry (stormblock-registry#194, #193), or by hand meanwhile. STORAGE.md, FORGE.md and goldens.md updated.
