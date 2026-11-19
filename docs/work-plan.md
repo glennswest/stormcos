@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-19 — #1047 (P2): stormcluster-tokens may issue vm-migration
 
-- stormcluster#118 hands a worker vm-migration's token; the coordinator's TokenRequest needs `vm-migration` in 87-stormcluster.yaml's Role resourceNames (all-or-nothing hand-over). Added; worker-tokens-rbac.sh issues it on a real rustkube. VM: worker-tokens-rbac + ONLY=rustkube-apiserver; stage apiserver.
+- stormcluster#118 hands a worker vm-migration's token; the coordinator's TokenRequest needs `vm-migration` in 87-stormcluster.yaml's Role resourceNames (all-or-nothing hand-over). Added; worker-tokens-rbac.sh issues it on a real rustkube. **VM PASS b31ca0a**; apiserver staged; `shipped` (proof: the Role names vm-migration); told stormcluster#118.
 
 ### 2026-11-19 — #1039 (P0): X9 blades, the fast tier
 
