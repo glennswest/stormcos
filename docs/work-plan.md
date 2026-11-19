@@ -7,6 +7,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-19 — #1043 (P0): the registry.storm.io Image CRD and the registry's apiserver identity
 
 - 95-registry-image-crd.yaml (stormblock-registry deploy/crd at 7f91303, + addon label). 95-registry.yaml: SA kube-system/registry; ClusterRole stormcos:registry-images (images get/list/watch/create/update/patch, images/status get/update/patch) bound to it, and a binding to rustkube's system:registry (#325; rustkube#333 adds registry.storm.io there too). stormcert-sa-registry mints /data/stormcert/registry.token. 10-registry: SBREGISTRY_APISERVER=https://127.0.0.1:6443, TOKEN_FILE /etc/stormcert/registry.token, CA /etc/stormcert/ca.crt, `share uts` (node name = hostname, as stormport). Stage checks; deploy/test/registry-images-rbac.sh on real rustkube (CRD served, SA creates an Image and updates its status, no delete, no other namespace's secrets). VM, stage apiserver + stormpump, `shipped`. #905 adds storage-admin to the same SA.
+- **VM PASS 362b5bf** (registry-images-rbac on real rustkube: create/list/status/printer columns, no delete/secrets/bind; system:registry served; console-users-rbac, slab-fits, stage stormpump + apiserver). Staged b862e2223dad (apiserver), a73d28b34834 (stormpump); `shipped` (proof: ImageList).
 
 ### 2026-11-19 — #176 (P2): sa-token across masters
 
