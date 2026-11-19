@@ -52,7 +52,7 @@ Missing:
     `env.d/rustkube-node` when it turns the cluster stormstorage on
     (stormcluster#89). The token is the gap: stormstorage's `api_token` is
     each instance's own, so a kubelet on another node has no credential the
-    leader accepts (stormstorage#94).
+    leader accepts (stormstorage#117).
   - Port range 49152–49215 between nodes: no host firewall enforces yet, and
     the default policy allows it between nodes (SECURITY.md).
   Without these settings every migration fails and gives its reason, which is
