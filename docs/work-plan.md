@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-19 — #176 (P2): sa-token across masters
+
+- Nothing to change here (rustkube#298 reload, stormcluster#38 keypair). Proof = stormcentral#1272 promote-test's token step, never run live. Held `--after` stormcluster#110 with #47; master told one run closes both. Commented.
+
 ### 2026-11-19 — #47 (P2): joining nodes
 
 - No stormcos code left. Join shown (stormcentral#360). Master-reboot proof = stormcentral#1272 `testhost promote-test` (trio, 1 → 3, reboots), never run live. 12.92 pair form failed (stormlb :9103 refused; stormlb#30, stormcluster#110, in 12.93+; stormcos#909 docs). Held `--after` stormcluster#110; master asked by note to run promote-test after. Commented.
