@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-19 — #490 (P0): forge enrollment
+
+- Both sides in 12.95 ([forge] cb1ac5f, #486 forge-enroll). Syslog: test machines claim from the old forge .202 ('hands out no forge trust'), so nothing enrolled; forge1's last install (12.95) failed. Owner's tests need forge1 on 12.95+ and a second machine claiming from it: `wait-hardware` forge1 with the pass lines; master noted.
+
 ### 2026-11-19 — #355 (P1): :5100 TLS + auth
 
 - Clients: console ready (#104), runner push gone (stormcentral#697); kubelet (rustkube-node#167) and vmimages (#39) still http://127.0.0.1:5100; new: stormcentral perf.rs node_replicate (/v1/replicate) + /v1/goldens, /v1/media/jobs plain and anonymous off-node → filed stormcentral#1483 (suggest forge-CA client pair, SBREGISTRY_TLS_CLIENT_CA). Interim auth-only would break /v1/replicate. Held after the three; master asked for P1.
