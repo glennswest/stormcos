@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-19 — #200 (P1): the console's :9094 closed (sign-in + TLS)
+
+- No blind window now via stormcentral#1446 (done: stormcentral signs in as install-config user `stormcentral`, viewer). Node side missing: stormpump#242 (write users/<name>.hash/.role, open) and the console seeding them (filed stormconsole#372; as admin, like admin-password). Done here: `stormcert-serving-stormconsole` (stormconsole-serving pair: node name/address + loopback) + stage check. Then: the registry lines to the master (`[kubernetes]`, `[api] user_namespace/admin_password_file/users_dir`, `tls_cert/key_file` = stormconsole-serving), health/router to https, stormdrive admin_gate enforce. Held after stormpump#242 + stormconsole#372. #802 closes with it.
+
 ### 2026-11-19 — #1050 (P0): stormblock's Volume and Replication CRDs
 
 - Copied stormblock deploy/crds.yaml (b56852a6, already labelled) as 82-stormblock-crds.yaml: both CRDs + stormcos:stormblock-objects → kube-system/stormblock (a worker's engine uses the cluster's token for the same SA, so no extra binding). Test stormblock-objects.sh on real rustkube (engine publishes/status/lists, storage-admin grows, viewer refused, Replication, columns, no Secrets). VM; stage apiserver; `shipped` (proof api volumes ~ storm.io/name registry-data).

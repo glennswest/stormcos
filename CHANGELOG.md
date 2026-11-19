@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** the node mints the console's `:9094` serving pair, `stormconsole-serving` (#200), covering the node's name and address and loopback. It is used once the console's config turns sign-in on, which waits on stormpump#242 and stormconsole#372. There is a stage check.
 - **feat:** a new manifest, `82-stormblock-crds.yaml` (#1050, stormblock#655), copied verbatim from stormblock's file. It carries stormblock's Volume and Replication CRDs and binds `kube-system/stormblock` to write them, so `sc get volumes` lists every node's volumes and a storage-admin's `spec.sizeBytes` patch grows one. Checked by `stormblock-objects.sh` on a real rustkube. CLUSTER.md and STORAGE.md updated.
 - **docs:** #1021: the owner chose B, growing `ironprom-data` on the node as `registry-data` is. ironprom grows its own volume (ironprom#64, filed), with retention by size as the guard (ironprom#58).
 - **feat:** a new manifest, `84-drivepolicy-ssd-fast.yaml` (#1039). Its DrivePolicy has stormdrive enroll an SSD beside a spinning system drive as an empty `fast` data slab. It names no node (stormdrive#162) and is EnsureExists. stormdrive's CRDs are re-copied at e474224. stormdrive-crds.sh applies the policy on a real rustkube.

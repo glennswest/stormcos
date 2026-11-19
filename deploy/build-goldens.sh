@@ -7060,6 +7060,26 @@ on_exit = "stop"
 # pushes its record to another node's stormcluster. Both at the paths
 # stormcluster reads by default, and it picks the serving pair up when it
 # appears, so the order against stormcluster's own start does not matter.
+# The console's :9094 serving pair (#200, stormconsole#48): sign-in sends a
+# password, so the console serves TLS once its registry config names this pair
+# ([api] tls_cert_file/tls_key_file). The node's name and address, and
+# 127.0.0.1 (stormconsole#104: the console calls itself and the registry on
+# loopback). The console unit binds tier-0 read-only already. Minted now, used
+# when the config turns sign-in on; until then nothing reads it.
+[[process]]
+name = "stormcert-serving-stormconsole"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "stormconsole-serving",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+
 [[process]]
 name = "stormcert-serving-stormcluster"
 command = "/usr/bin/stormcert-agent"

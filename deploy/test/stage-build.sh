@@ -2098,6 +2098,16 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
     openssl x509 -in "$T/stormcluster-client.crt" -noout -purpose | grep -q '^SSL client : Yes' \
         || fail "stormcluster-client.crt is not a client certificate (#279)"
     echo "   stormcluster: serving pair ($(tr -d '\n' <<< "$_ssan" | sed 's/.*Alternative Name: *//')), client $_csub"
+    # The console's :9094 serving pair (#200): the node's names, loopback.
+    [ -s "$T/stormconsole-serving.crt" ] && [ -s "$T/stormconsole-serving.key" ] || fail "no stormconsole-serving pair (#200)"
+    [ "$(stat -c %a "$T/stormconsole-serving.key")" = 600 ] || fail "stormconsole-serving.key is not 0600 (#200)"
+    openssl verify -CAfile "$T/ca.crt" "$T/stormconsole-serving.crt" > /dev/null || fail "stormconsole-serving.crt does not verify against the node CA (#200)"
+    openssl x509 -in "$T/stormconsole-serving.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "stormconsole-serving.crt is not a server certificate (#200)"
+    _csan=$(openssl x509 -in "$T/stormconsole-serving.crt" -noout -ext subjectAltName)
+    for want in DNS:stage-node DNS:localhost "IP Address:192.0.2.10" "IP Address:127.0.0.1"; do
+        grep -q "$want" <<< "$_csan" || fail "stormconsole-serving.crt has no $want: $_csan"
+    done
+    echo "   stormconsole: serving pair ($(tr -d '\n' <<< "$_csan" | sed 's/.*Alternative Name: *//'))"
     # stormcert's serving certificate names the --tls-name address (#148): the staged server against the
     # scratch tier-0 the one-shots minted above, on loopback, for a moment.
     if true; then
