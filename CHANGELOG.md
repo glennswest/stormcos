@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **fix:** check-metrics (#64) asks the node's own ironprom: a loopback-only or token-guarded level is ok when its job is `up` there. Network levels follow the node's flavour, and on cilium `cilium_controllers_failing` and `cilium_unreachable_nodes` must be 0 (stormcos-cilium#8). The NIC MTU line printed cadvisor's timestamp instead of the MTU. flowsdn's missing metrics are flowsdn#420. METRICS.md updated.
 - **docs:** #1021: ironprom's growth measured on 12.95 (90–200 MB a day, ~33k series), so 15 days overflows the 512M `ironprom-data`. Filed ironprom#58 (retention by size). The 90-day sizing is asked of the owner.
 - **docs:** #959: NIC.md says where things stand. stormcos's part shipped under #960; the console's networkports rule waits on stormconsole#336.
 - **docs:** STORAGE-LAYOUT.md records where the layout stands (#902). Every piece is shipped except the console's choices (stormconsole#328, P2). pvetest3 is laid on 4 drives, and forge1 on 3 because of sdb (stormblock#626). The redundancy boots, from each drive in turn and degraded, are stormcentral#1479.

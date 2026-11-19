@@ -2,15 +2,16 @@
 # Metrics at every level (#64): every endpoint a node should serve, probed
 # from off the node, the way stormcentral's install checks run.
 #
-#   NODE=192.168.30.2 deploy/test/check-metrics.sh
+#   NODE=192.168.30.2 [FLAVOUR=cilium|flowsdn] deploy/test/check-metrics.sh
 #   SC_BUILD_NO_ISSUE=1 sc-build 'NODE=192.168.30.2 deploy/test/check-metrics.sh'
 #
 # SC_BUILD_NO_ISSUE=1 because this is a report on a node, not a build: it exits
 # 1 while any gap is open, and each gap already has its issue (named on its
 # line). Plain sc-build files that exit as a build failure on stormcos (#281).
 #
-# ok       answered 200 with at least one Prometheus sample
-# guarded  answered 401/403: served, behind a token this check does not hold
+# ok       answered 200 with at least one Prometheus sample, or (loopback
+#          only, or guarded) its job is up in the node's ironprom (:9091)
+# guarded  answered 401/403 and the node scraper has no job for it
 #          (give it KUBELET_TOKEN / ENGINE_TOKEN / STORAGE_TOKEN / KUBE_TOKEN and it
 #          reads them instead)
 # MISSING  anything else; the line names the issue that owns the gap
@@ -23,35 +24,46 @@
 set -uo pipefail
 NODE="${NODE:?set NODE to the address of the node}"
 
-# level | url | auth (open, kubelet, engine) | owner of the gap
+# level | url | auth | the node scraper's job | owner of the gap
+#
+# url "-": served on the node's loopback only, so only the node's ironprom
+# (:9091, #1019) reads it; the level is judged by its `up` there. A guarded
+# level (401/403 with no token given) or one that does not answer off the node
+# is judged the same way when it names a job: the node's scraper holds the
+# tokens and the client pair, so `up == 1` there is the level served and read.
+# "cilium" and "flowsdn" levels are checked only on a node of that flavour
+# (FLAVOUR=cilium|flowsdn, or found from cadvisor's NICs: cilium_host).
 ENDPOINTS="
-drives (stormdrive)            | https://$NODE:9092/metrics               | storage | https since #352 (12.06 still serves plain: stormdrive#19)
-volumes, slabs, IO (stormblock)| http://$NODE:9090/metrics                | engine  | stormblock#197
-workloads per container        | http://$NODE:9096/metrics                | cadvisor| cadvisor#3
-node (kubelet)                 | https://$NODE:10250/metrics              | kubelet | rustkube-node#36
-containers (kubelet cadvisor)  | https://$NODE:10250/metrics/cadvisor     | kubelet | rustkube-node#21
-apiserver                      | https://$NODE:6443/metrics               | kube    | rustkube#90
-controller-manager             | https://$NODE:10257/metrics              | kube    | rustkube#90
-scheduler                      | https://$NODE:10259/metrics              | kube    | rustkube#90
-datastore (fastetcd)           | http://$NODE:2381/metrics                | open    | stormcos#242
-host ports (stormport)         | http://$NODE:9112/metrics                | open    | loopback only (stormport --listen 127.0.0.1): the node scraper reads it, #960
-VMs (stormvm)                  | http://$NODE:9095/metrics                | open    | loopback only (stormvm --addr): the node scraper reads it, stormcentral#90
-network: cilium agent          | http://$NODE:9962/metrics                | open    | loopback only since #482
-network: cilium operator       | https://$NODE:9963/metrics               | open    | mTLS since #482; Secrets + client pair = #327
-network: hubble                | https://$NODE:9965/metrics               | open    | mTLS since #482; Secrets + client pair = #327
-network: stormlb               | http://$NODE:9104/metrics                | open    | stormlb#12, #367
-console (stormconsole)         | http://$NODE:9094/metrics                | open    | stormconsole#41
-stormd: stormdrive             | http://$NODE:9192/metrics                | open    | -
-stormd: stormstorage           | http://$NODE:9193/metrics                | open    | -
-stormd: stormconsole           | http://$NODE:9194/metrics                | open    | -
-stormd: stormvm                | http://$NODE:9195/metrics                | open    | -
-stormd: cadvisor               | http://$NODE:9196/metrics                | open    | -
-stormd: vmimages               | http://$NODE:9199/metrics                | open    | -
-stormd: stormlb                | http://$NODE:180/metrics                 | open    | -
-stormd: stormimds              | http://$NODE:8269/metrics                | open    | -
-stormd: stormipmi              | http://$NODE:9197/metrics                | open    | every SNO since #269
-stormd: stormrdp               | http://$NODE:9201/metrics                | open    | stormcentral#86
-stormd: stormcluster           | http://$NODE:9202/metrics                | open    | stormcentral#86
+node scraper (ironprom)        | http://$NODE:9091/metrics                | open    | ironprom           | #1019
+drives (stormdrive)            | -                                        | -       | stormdrive         | loopback since #352: the node scraper reads it (stormdrive#19)
+volumes, slabs, IO (stormblock)| http://$NODE:9090/metrics                | engine  | stormblock         | stormblock#197
+workloads per container        | http://$NODE:9096/metrics                | cadvisor| cadvisor           | cadvisor#3
+node (kubelet)                 | https://$NODE:10250/metrics              | kubelet | kubelet            | rustkube-node#36
+containers (kubelet cadvisor)  | https://$NODE:10250/metrics/cadvisor     | kubelet | kubelet-cadvisor   | rustkube-node#21
+apiserver                      | https://$NODE:6443/metrics               | kube    | apiserver          | rustkube#90
+controller-manager             | https://$NODE:10257/metrics              | kube    | controller-manager | rustkube#90
+scheduler                      | https://$NODE:10259/metrics              | kube    | scheduler          | rustkube#90
+datastore (fastetcd)           | http://$NODE:2381/metrics                | open    | fastetcd           | stormcos#242
+cluster DNS (coredns)          | -                                        | -       | coredns            | the node scraper reads it at the cluster DNS address
+host ports (stormport)         | -                                        | -       | stormport          | loopback only (stormport --listen 127.0.0.1), #960
+VMs (stormvm)                  | -                                        | -       | stormvm            | loopback only (stormvm --addr), stormcentral#90
+network: cilium agent          | -                                        | cilium  | cilium-agent       | loopback only since #482
+network: cilium operator       | -                                        | cilium  | cilium-operator    | mTLS since #482, the scraper's client pair (#327)
+network: hubble                | -                                        | cilium  | hubble             | mTLS since #482, the scraper's client pair (#327)
+network: flowsdn               | -                                        | flowsdn | flowsdn-agent      | flowsdn#420: flowsdn serves no /metrics yet
+network: stormlb               | http://$NODE:9104/metrics                | open    | stormlb            | stormlb#12, #367
+console (stormconsole)         | http://$NODE:9094/metrics                | open    | -                  | stormconsole#41
+stormd: stormdrive             | http://$NODE:9192/metrics                | open    | -                  | -
+stormd: stormstorage           | http://$NODE:9193/metrics                | open    | -                  | -
+stormd: stormconsole           | http://$NODE:9194/metrics                | open    | -                  | -
+stormd: stormvm                | http://$NODE:9195/metrics                | open    | -                  | -
+stormd: cadvisor               | http://$NODE:9196/metrics                | open    | -                  | -
+stormd: vmimages               | http://$NODE:9199/metrics                | open    | -                  | -
+stormd: stormlb                | http://$NODE:180/metrics                 | open    | -                  | -
+stormd: stormimds              | http://$NODE:8269/metrics                | open    | -                  | -
+stormd: stormipmi              | http://$NODE:9197/metrics                | open    | -                  | every SNO since #269
+stormd: stormrdp               | http://$NODE:9201/metrics                | open    | -                  | stormcentral#86
+stormd: stormcluster           | http://$NODE:9202/metrics                | open    | -                  | stormcentral#86
 "
 
 # One Prometheus sample line: a name, optional labels, a value.
@@ -59,10 +71,43 @@ SAMPLE='^[a-zA-Z_:][a-zA-Z0-9_:]*(\{.*\})? [-+0-9.eEaINnf]+( [0-9]+)?$'
 missing=0
 body=$(mktemp -p "${TMPDIR:-$PWD}")
 trap 'rm -f "$body"' EXIT
-while IFS='|' read -r level url auth owner; do
-    level=$(echo $level); url=$(echo $url); auth=$(echo $auth); owner=$(echo $owner)
+# The node's flavour, for the cilium/flowsdn levels.
+if [ -z "${FLAVOUR:-}" ]; then
+    if curl -s -m 8 "http://$NODE:9096/metrics" 2>/dev/null | grep -q '^machine_nic_mtu_bytes{.*device="cilium_host"'; then
+        FLAVOUR=cilium
+    else
+        FLAVOUR=flowsdn
+    fi
+fi
+echo "== $NODE ($FLAVOUR)"
+# up{job=...} on the node's ironprom: "1 of 1" or why not.
+node_up() {
+    curl -s -m 10 -G "http://$NODE:9091/api/v1/query" --data-urlencode "query=up{job=\"$1\"}" 2>/dev/null |
+        python3 -I -c '
+import json, sys
+try:
+    r = json.load(sys.stdin)["data"]["result"]
+except Exception:
+    print("the node scraper does not answer"); sys.exit(1)
+if not r:
+    print("not a job of the node scraper"); sys.exit(1)
+up = sum(1 for x in r if x["value"][1] == "1")
+print(f"node scraper: up {up} of {len(r)}"); sys.exit(0 if up == len(r) else 1)'
+}
+while IFS='|' read -r level url auth job owner; do
+    level=$(echo $level); url=$(echo $url); auth=$(echo $auth); job=$(echo $job); owner=$(echo $owner)
     [ -n "$url" ] || continue
     [ -z "${LEVELS:-}" ] || [[ "$level" =~ $LEVELS ]] || continue
+    case "$auth" in cilium|flowsdn) [ "$auth" = "$FLAVOUR" ] || continue ;; esac
+    if [ "$url" = - ]; then
+        if why=$(node_up "$job"); then
+            printf 'ok       %-32s %-42s %s\n' "$level" "job $job" "$why"
+        else
+            printf 'MISSING  %-32s %-42s %s  [%s]\n' "$level" "job $job" "$why" "$owner"
+            missing=$((missing + 1))
+        fi
+        continue
+    fi
     hdr=()
     case "$auth" in
         kubelet) [ -n "${KUBELET_TOKEN:-}" ] && hdr=(-H "Authorization: Bearer $KUBELET_TOKEN") ;;
@@ -83,7 +128,13 @@ while IFS='|' read -r level url auth owner; do
     elif [ "$auth" = cadvisor ] && [ "$code" = 200 ]; then
         : # handled below
     elif { [ "$code" = 401 ] || [ "$code" = 403 ]; } && [ "$auth" != open ] && [ ${#hdr[@]} -eq 0 ]; then
-        printf 'guarded  %-32s %-42s %s (no token given)\n' "$level" "$url" "$code"
+        if [ "$job" != - ] && why=$(node_up "$job"); then
+            printf 'ok       %-32s %-42s %s (%s off the node)\n' "$level" "$url" "$why" "$code"
+        else
+            printf 'guarded  %-32s %-42s %s (no token given)\n' "$level" "$url" "$code"
+        fi
+    elif [ "$job" != - ] && why=$(node_up "$job"); then
+        printf 'ok       %-32s %-42s %s (%s off the node)\n' "$level" "$url" "$why" "$code"
     else
         why="$code"; [ "$code" = 000 ] && why="no answer"
         if [ "$code" = 200 ]; then
@@ -104,7 +155,7 @@ while IFS='|' read -r level url auth owner; do
             missing=$((missing + 1))
         fi
         # Each NIC's MTU and speed (#637, cadvisor#29): one series per device.
-        nics=$(grep -E '^machine_nic_mtu_bytes\{' "$body" 2>/dev/null | sed -E 's/.*device="([^"]*)".* ([0-9]+)$/\1=\2/' | sort | tr '\n' ' ')
+        nics=$(grep -E '^machine_nic_mtu_bytes\{' "$body" 2>/dev/null | sed -E 's/.*device="([^"]*)"[^}]*\} ([0-9.e+]+)( [0-9]+)?$/\1=\2/' | sort | tr '\n' ' ')
         if [ -z "$nics" ]; then
             printf 'MISSING  %-32s %-42s %s  [%s]\n' "NIC MTU (cadvisor)" "$url" "no machine_nic_mtu_bytes" "cadvisor#29"
             missing=$((missing + 1))
@@ -116,5 +167,28 @@ while IFS='|' read -r level url auth owner; do
         fi
     fi
 done <<< "$ENDPOINTS"
+
+# Values, not just "served" (stormcos-cilium#8): since the agent's metrics went
+# to loopback (#482) the medium suite cannot read them, so the node scraper's
+# copy is checked here. Each must be present and 0.
+VALUES="
+cilium | sum(cilium_controllers_failing) | agent controllers failing
+cilium | sum(cilium_unreachable_nodes)   | nodes the agent cannot reach
+"
+while IFS='|' read -r flav query what; do
+    flav=$(echo $flav); query=$(echo $query); what=$(echo $what)
+    [ -n "$query" ] && [ "$flav" = "$FLAVOUR" ] || continue
+    [ -z "${LEVELS:-}" ] || [[ "$what" =~ $LEVELS ]] || continue
+    v=$(curl -s -m 10 -G "http://$NODE:9091/api/v1/query" --data-urlencode "query=$query" 2>/dev/null |
+        python3 -I -c 'import json,sys
+try: r=json.load(sys.stdin)["data"]["result"]; print(r[0]["value"][1] if r else "absent")
+except Exception: print("no answer")')
+    if [ "$v" = 0 ]; then
+        printf 'ok       %-32s %-42s %s\n' "$what" "$query" "0"
+    else
+        printf 'MISSING  %-32s %-42s %s  [%s]\n' "$what" "$query" "$v" "stormcos-cilium#8: must be 0"
+        missing=$((missing + 1))
+    fi
+done <<< "$VALUES"
 echo "== $missing missing"
 [ "$missing" -eq 0 ]

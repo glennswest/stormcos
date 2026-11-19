@@ -9,10 +9,28 @@ NODE=192.168.30.2 deploy/test/check-metrics.sh      # exit 1 while anything is m
 SC_BUILD_NO_ISSUE=1 sc-build 'NODE=192.168.30.2 deploy/test/check-metrics.sh'   # from dev; no build-failure issue (#281)
 ```
 
-It probes from off the node, the way stormcentral's install checks do. An
-endpoint behind a token counts as **guarded**; given `KUBELET_TOKEN`,
-`ENGINE_TOKEN`, `STORAGE_TOKEN` (stormdrive) or `KUBE_TOKEN` (the control
-plane), the check reads it instead.
+It probes from off the node, the way stormcentral's install checks do, and
+since ironprom is on every node (#1019) it also asks the node's own scraper.
+A level served on loopback only (stormdrive, stormport, stormvm, coredns, the
+cilium agent, operator and Hubble), or behind a token or client pair the
+check does not hold (the engine, kubelet, controller-manager, scheduler), is
+**ok** when its job is `up` in the node's ironprom (`:9091`, `up{job=…}`):
+the scraper holds the tokens, so up there means served and read. With no such
+job, or `up` 0, it is **MISSING** with its owner. Given `KUBELET_TOKEN`,
+`ENGINE_TOKEN`, `STORAGE_TOKEN` (stormdrive) or `KUBE_TOKEN`, the check reads
+the endpoint itself instead.
+
+The network levels follow the node's flavour (`FLAVOUR=cilium|flowsdn`, else
+found from cadvisor's NICs: a `cilium_host` means cilium). On a cilium node it
+also reads two values from the scraper and wants both 0:
+`sum(cilium_controllers_failing)` and `sum(cilium_unreachable_nodes)`
+(stormcos-cilium#8: the medium suite can no longer read the agent's loopback
+metrics). On a flowsdn node the network level is MISSING until flowsdn serves
+`/metrics` (flowsdn#420).
+
+**Measured 2026-11-19, 12.95:** pvetest1 (cilium): 0 missing, every one of
+the scraper's 29 targets up, controllers failing 0, unreachable nodes 0.
+pvetest2 (flowsdn): 1 missing, flowsdn#420.
 
 ## The map, measured on 11.50 (C2NR0Q2, 2026-09-27)
 
