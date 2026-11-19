@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-19 — #1049 (P1): fill conditions + grow for every service volume
+
+- The Volume object is the engine's (stormblock serves it, statfs's the mounts, does #655's resize), so conditions (VolumeFilling 80 %, VolumeFull 95 %, status.used/capacityBytes) and the grow controller (spec.grow {max, step}, whole GiB from the role's slabs, status.grown) are stormblock's. stormcos's part after: per-volume grow policy in image.toml (data goldens that accumulate: ironprom-data, registry-data, stormgit; logs don't grow) and the proof test. sc view: sc#34. **Filing the stormblock issue was refused by the session's permission check (11-19); waiting for the owner.**
+
 ### 2026-11-19 — #1047 (P2): stormcluster-tokens may issue vm-migration
 
 - stormcluster#118 hands a worker vm-migration's token; the coordinator's TokenRequest needs `vm-migration` in 87-stormcluster.yaml's Role resourceNames (all-or-nothing hand-over). Added; worker-tokens-rbac.sh issues it on a real rustkube. **VM PASS b31ca0a**; apiserver staged; `shipped` (proof: the Role names vm-migration); told stormcluster#118.
