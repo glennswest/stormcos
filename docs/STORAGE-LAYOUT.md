@@ -104,3 +104,20 @@ destructive verb (#250), never automatic.
 - a set member at parity 1.
 
 The node boots from each drive in turn, and boots degraded with one drive pulled.
+
+## Where it stands (2026-11-19)
+
+| piece | state |
+|---|---|
+| storminstall#30 | done (v0.11.0) |
+| stormblock#573 | done (v24.13.0), seen on pvetest3 and forge1 |
+| stormdrive#136 | done (v0.45.0), seen on pvetest1 |
+| stormraid#72 | done, seen on pvetest3 |
+| stormuefi#74 | done (0.13.0) |
+| stormcentral#1318 | done: pvetest3's install checks the layout report |
+| stormconsole#328 | open (P2) |
+
+- **pvetest3** (12.93, 4 virtual drives): laid by `storage:`. Every drive has a system leg (4 of 4, none missing), and the set is parity 1 over 4 slots, `optimal`, `state: ok`.
+- **forge1** (4 × SAS at 4096, PI type 1): laid on three drives, a 2+1 set with system legs on sda, sdc and sdd. The fourth drive, sdb, refuses its first write at LBA 0 after its format (stormblock#626). Adding it to the layout afterwards is stormblock#599. So forge1 runs 2+1, not the owner's 3+1, because of that drive, not because of the layout.
+- **Not yet shown:** the node booting from each drive in turn, and booting degraded with one drive gone. On pvetest3, stormcentral#1479 does both through pve: the boot order set to one disk at a time, then one disk detached, then put back. On forge1 it is a person's run once sdb is in.
+

@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-19 — #902 (P1): install-time storage layout
+
+- Contract done 11-10 (STORAGE-LAYOUT.md). Pieces all closed but stormconsole#328 (P2). Seen: pvetest3 4/4 legs, set p1 over 4, ok; forge1 3 drives (2+1), sdb = stormblock#626 (P0), join = #599. Missing: each-drive and degraded boots → filed stormcentral#1479 (P1; master asked to prioritize). Doc status section. Held `--after` stormcentral#1479.
+
 ### 2026-11-19 — #1043 (P0): the registry.storm.io Image CRD and the registry's apiserver identity
 
 - 95-registry-image-crd.yaml (stormblock-registry deploy/crd at 7f91303, + addon label). 95-registry.yaml: SA kube-system/registry; ClusterRole stormcos:registry-images (images get/list/watch/create/update/patch, images/status get/update/patch) bound to it, and a binding to rustkube's system:registry (#325; rustkube#333 adds registry.storm.io there too). stormcert-sa-registry mints /data/stormcert/registry.token. 10-registry: SBREGISTRY_APISERVER=https://127.0.0.1:6443, TOKEN_FILE /etc/stormcert/registry.token, CA /etc/stormcert/ca.crt, `share uts` (node name = hostname, as stormport). Stage checks; deploy/test/registry-images-rbac.sh on real rustkube (CRD served, SA creates an Image and updates its status, no delete, no other namespace's secrets). VM, stage apiserver + stormpump, `shipped`. #905 adds storage-admin to the same SA.
