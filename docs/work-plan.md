@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-11-19 — #47 (P2): joining nodes
+
+- No stormcos code left. Join shown (stormcentral#360). Master-reboot proof = stormcentral#1272 `testhost promote-test` (trio, 1 → 3, reboots), never run live. 12.92 pair form failed (stormlb :9103 refused; stormlb#30, stormcluster#110, in 12.93+; stormcos#909 docs). Held `--after` stormcluster#110; master asked by note to run promote-test after. Commented.
+
 ### 2026-11-19 — #523 (P0): control plane health; the ≥ 320 MiB fastetcd reboot proof
 
 - Code done (a42e7dd: no stormd liveness; stage check). The pve proof (stormcentral#1169) can't reach 320 MiB: a 1 GiB fastetcd-data stops at its reclaim mark at ~240 MiB in use (fastetcd#182). **wait-owner** on the size: A 2G data + 6G backup, data_slab 20G (recommended); B keep 1G and prove on the Dell only; C grow per node day 2.
