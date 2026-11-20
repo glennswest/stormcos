@@ -186,7 +186,7 @@ start on a missing pair and the pair is minted under stormcert's stormd
 
 ## SSH host keys: each node its own (#1485)
 
-No golden carries an ssh host key; fedora-base removes whatever its packages make. On its first start, the `sshd` unit (`deploy/node/sshd-unit.sh`) makes the node's ed25519, ecdsa and rsa (3072) keys in control-data at `/srv/ssh-host` (0700, private keys 0600) and hands them to sshd with `-h`. They are kept across reboots, updates and keep-data reinstalls; a fresh install makes new ones. With no control-data volume they are made in `/run`, last that boot only, and the unit says so. Until 12.97 every node presented the same keys from the fedora golden, so the first release with this change shows each node's new key once (a `known_hosts` mismatch for clients that pinned the old one; stormcentral's own ssh does not pin). `deploy/test/sshd-hostkeys.sh` tests it.
+No golden carries an ssh host key; fedora-base removes whatever its packages make. On its first start, the `sshd` unit (`deploy/node/sshd-unit.sh`) makes the node's ed25519, ecdsa and rsa (3072) keys in control-data at `/srv/ssh-host` (0700, private keys 0600) and hands them to sshd with `-h`. They are kept across reboots, updates and keep-data reinstalls; a fresh install makes new ones. With no control-data volume they are made in `/run`, last that boot only, and the unit says so. Before this change every node presented the same keys from the fedora golden, so the first release with this change shows each node's new key once (a `known_hosts` mismatch for clients that pinned the old one; stormcentral's own ssh does not pin). `deploy/test/sshd-hostkeys.sh` tests it.
 
 ## The node host firewall (stormfw, #558, #877)
 
