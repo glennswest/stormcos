@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #823 (P2): trim fedora
 
-- Already gone via #968: locale, doc/man/info, python tests, dnf. Kept on purpose: python3 (#968 scripts/vendor installers), rpmdb (record), licenses, mstflint data (mstlink/mstreg read it). Done: 3 CLIs → links to /opt/stormcos/cli/<image> mounted ro optional from /pallets/{stormblock,registry,stormdrive} in fedora/sshd/console-tty1-4; hwdata oui/iab dropped. VM ONLY="stormpump fedora-base fedora".
+- Already gone via #968: locale, doc/man/info, python tests, dnf. Kept on purpose: python3 (#968 scripts/vendor installers), rpmdb (record), licenses, mstflint data (mstlink/mstreg read it). Done: 3 CLIs → links to /opt/stormcos/cli/<image> mounted ro optional from /pallets/{stormblock,registry,stormdrive} in fedora/sshd/console-tty1-4; hwdata oui/iab dropped. **VM PASS** sc-build-027b41e5bb (sc built in the job, INPUTS=sc): fedora 240M. Stage 186d75cbdd7f. Closed.
 
 ### 2026-11-20 — #822 (P2): one stormd
 
@@ -113,7 +113,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #810 (P1): start tiers
 
-- stormpump#212 done. stormblock first=/run/stormblock/handover-state.json; rustkube-apiserver task gets `api healthz https://127.0.0.1:6443/healthz 1000 5 ca=/data/stormcert/ca.crt`; 14 services after=rustkube-apiserver; control plane + ssh/console/stormport/stormraid/stormupdate untiered. Stage check. Readahead list already covers stormcert (in the apiserver golden). VM ONLY=stormpump (1st run failed: exact start-line greps for stormcluster/ironprom/stormrdp, fixed; 2nd run at 3b3d531 got no build slot in an hour, exit 75: rerun it); stage; `shipped` (proof the apiserver's healthz row in the console's health view; the HDD timing is the master's measurement).
+- stormpump#212 done. stormblock first=/run/stormblock/handover-state.json; rustkube-apiserver task gets `api healthz https://127.0.0.1:6443/healthz 1000 5 ca=/data/stormcert/ca.crt`; 14 services after=rustkube-apiserver; control plane + ssh/console/stormport/stormraid/stormupdate untiered. Stage check. Readahead list already covers stormcert (in the apiserver golden). VM PASS sc-build-027b41e5bb (start tiers 17 early / 14 after); stage 186d75cbdd7f; shipped, proof console 'stormdrive: rustkube-apiserver is up after'. (1st run failed: exact start-line greps for stormcluster/ironprom/stormrdp, fixed; 2nd run at 3b3d531 got no build slot in an hour, exit 75: rerun it); stage; `shipped` (proof the apiserver's healthz row in the console's health view; the HDD timing is the master's measurement).
 
 ### 2026-11-20 — #1469 (P0): finding ddc62177b282, compose's NVMe attach
 

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **test:** stage-build.sh `INPUTS` names platform inputs the caller placed beforehand (fedora's `sc`). Start-line checks accept #810's `after=` tier.
 - **perf:** fedora (the control container) no longer copies stormblock, sbregistry and stormdrive. They are links to the node's own images, mounted read-only and optional in the fedora, sshd and console-tty units. hwdata's oui/iab lists are dropped (#823). sc stays a copy, since its image is not carried. Stage checks for the links, the mounts and hwdata.
 - **perf:** modules golden pruned (#824):
   - firmware for hardware no fleet machine has (dpaa2, netronome, nxp, liquidio, vxge, rtl_bt, ti, atmel) moves to the optional misc image;
