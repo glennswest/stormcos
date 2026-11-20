@@ -82,6 +82,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Engine reviews a destructive call as `destroy` on the path's resource (goldens POST = create). Not storage-admin: new ClusterRole stormcos:registry-engine (destroy fstemplates/volumes/images/pallets/goldens, create goldens) bound to kube-system/registry (95-registry.yaml); 10-registry SBREGISTRY_STORMBLOCK_ADMIN_TOKEN_FILE=/etc/stormcert/registry.token; stage check; registry-images-rbac.sh SAR yes/no lists. VM; stage apiserver + stormpump; then #368's engine-audit rerun.
 - **Paused 11-20 for P0s #1240/#385** with 41bfb9a pushed and its VM run in flight (tmp/sc-905.log: registry-images-rbac + ONLY="stormpump rustkube-apiserver"). On return: read it; if PASS, stage both, `shipped` (proof: the engine audit has no node-token registry calls), hand #368 its rerun.
+  - **That run (41bfb9a):** registry-images-rbac PASS (the registry may destroy fstemplates/volumes/images/pallets/goldens and create goldens; not drives/slabs/arrays/forge/synonyms). The stage check failed: #1043's check wanted exactly two roles. Fixed with #1240 (d461b13 onward: it expects registry-engine and both subjects). On return: rerun `ONLY="stormpump rustkube-apiserver"` stage-build only.
 
 ### 2026-11-20 — #368 (P2): drop STORMBLOCK_ADMIN_GATE=audit
 
