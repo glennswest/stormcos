@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **docs:** #191 closed: nodes take their name from reverse DNS (stormblock#560 in 12.75+). Seen on pvetest1 12.95 (Node `pvetest1`) and forge1 12.96 (`forge1-p2`, the reservation of the NIC it boots from).
 - **feat:** one project per node service (#1020, owner: option A). `deploy/node/projects.toml` holds the rule (`storm-` plus the name without a leading `storm`; kube-system for the control plane and the kubelet). `08-projects.yaml` carries the 23 Namespaces it gives, and the kubelet's golden carries `mirror-namespaces.json` (rustkube-node#418). `deploy/test/projects.sh` keeps them in step. See docs/PROJECTS.md.
 - **feat:** the core `modules` golden carries `scsi_debug.ko` (#850), for stormraid's `pi-scsi-debug` and `bringup-scsi-debug` tests. It comes from Fedora's signed `kernel-modules-internal`, from which only that module is taken, and `kernel-rpms` keeps the package. Stage checks cover both.
 - **feat:** `82-stormblock-crds.yaml` is re-copied at stormblock 9f0493a3 (#1049, stormblock#690). Volume now has `spec.grow` and the `Used%` column. stormblock-objects.sh checks on a real rustkube that a grow policy and the engine's `VolumeFilling` condition are kept.
