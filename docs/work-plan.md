@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #1485: review findings (sshd)
 
-- 162f8cb1bd56 (stormcertdata) and dd10224337bf (share pid): already in the sshd spec since #968. e59ffd125534: fedora-base removes ssh_host_*; sshd-unit makes per-node keys in /srv/ssh-host (control-data), -h to sshd; /run without control-data. Test sshd-hostkeys.sh + stage check. VM; stages stormpump (sshd-unit), fedora-base, fedora.
+- 162f8cb1bd56 (stormcertdata) and dd10224337bf (share pid): already in the sshd spec since #968. e59ffd125534: fedora-base removes ssh_host_*; sshd-unit makes per-node keys in /srv/ssh-host (control-data), -h to sshd; /run without control-data. Test sshd-hostkeys.sh + stage check. **VM PASS** sc-build-3958dbc046; stage 351b23c83557; closed.
 
 ### 2026-11-20 — #1483: stormcert-renew helper = true
 
