@@ -41,3 +41,46 @@ component that names its identity, such as:
 
 It needs one release in which each component reads its new namespace: #1240
 has the plan.
+
+### The identities, and where each one goes (#1240)
+
+Each `stormcert-agent sa-token` mint in build-goldens.sh, and the
+ServiceAccount, Roles and bindings in its manifest, move together. The token
+file keeps its path (`/data/stormcert/<sa>.token`), so a service that only reads
+the file needs no change. What changes is the subject, from
+`system:serviceaccount:kube-system:<sa>` to `system:serviceaccount:<project>:<sa>`.
+
+| ServiceAccount (kube-system today) | moves to | its manifest |
+|---|---|---|
+| stormblock | storm-block | 88-storage-identities |
+| stormdrive | storm-drive | 88-storage-identities, 83-stormdrive |
+| stormstorage | storm-storage | 88-storage-identities, 88-stormstorage-service |
+| stormcluster | storm-cluster | 87-stormcluster |
+| stormconsole, stormconsole-admin | storm-console | 89-stormconsole |
+| registry | storm-registry | 95-registry |
+| ironprom | storm-ironprom | 95-ironprom |
+| cadvisor, cadvisor-scraper | storm-cadvisor | 96-cadvisor |
+| stormraid | storm-raid | 94-stormraid |
+| stormimds | storm-imds | 93-stormimds |
+| stormrdp | storm-rdp | 86-stormrdp |
+| stormport | storm-port | 99-stormport |
+| stormupdate | storm-update | 99-stormupdate |
+| stormoptions | storm-options | 98-stormoptions |
+| vmimages | storm-vmimages | 98-vmimages |
+| stormcert-forge | storm-cert | 84-forge-signer |
+| ssh-keys | storm-control | 98-ssh-keys |
+| stormfw | storm-fw | 95-stormfw |
+| stormfn, sectionsystems | their own projects (`storm-fn`, `storm-sectionsystems`) | 98-stormfn, 96-sectionsystems |
+| vm-migration | **kube-system** (the kubelet's credential; the kubelet stays) | 88-storage-identities |
+| cilium-certs, coredns, the cilium SAs, snapshot-controller | **kube-system** (the network and the control plane) | 2x–8x, 93 |
+
+**Code that names one of these namespaces, filed per component:**
+- stormcluster: `tokens::NAMESPACE` for every account it issues (stormcluster#120);
+- stormupdate: its Lease and its hook namespace (stormupdate#49);
+- vmimages: `lease_namespace`, which is already a setting (the registry's config, set at the switch);
+- stormfw: its ConfigMaps (stormfw#6);
+- stormcentral: it reads node-service pods in kube-system. This breaks in phase 1 already, when rustkube-node#418 moves them (stormcentral#1524).
+
+stormblock and stormstorage name `kube-system` only for the control plane's own claims (fastetcd), which stay. stormcert's bootstrap tokens stay in kube-system, as Kubernetes requires.
+
+`storm-fw`, `storm-fn` and `storm-sectionsystems` are added to projects.toml at the switch: they are pod workloads, not PID 1 assets, so the rule doesn't give them.

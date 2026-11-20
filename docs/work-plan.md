@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1240 (P1): projects phase 2, identities into their projects
+
+- Inventory in docs/PROJECTS.md (24 SAs: which project each; vm-migration, cilium, coredns, snapshot-controller stay kube-system). Token paths unchanged, so file readers need nothing; the code naming kube-system: stormcluster#120 (tokens NAMESPACE), stormupdate#49 (Lease/hooks), stormfw#6 (ConfigMaps), vmimages lease_namespace (registry config), and stormcentral#1524 (P0: its node-service pod reads break in phase 1 with rustkube-node#418). Then stormcos switches manifests + mints in one release, old kube-system SAs kept one release. Held after those + #418.
+
 ### 2026-11-20 — #1239 (P0): 12.96.1, forge1's first in-place update
 
 - Pick list on the issue (service images changed since 12.96); stormblock/stormpump/stormupdate out (reboot). Recommended rustkube-apiserver out too: its newer images ship 82-stormblock-crds (Volume publisher on, a #1238 suspect, stormblock#689 open). Compose + `testhost update forge1 12.96.1` are the master's: wait-owner --action card. Checks: updatePath inPlace, in-place ok annotation, boot id unchanged.
