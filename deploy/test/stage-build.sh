@@ -1898,7 +1898,7 @@ PY
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
 kinds = sorted(d["kind"] for d in docs)
-assert kinds == ["Role", "RoleBinding", "ServiceAccount"], kinds   # no ClusterRole
+assert kinds == ["Role", "RoleBinding", "ServiceAccount", "ServiceAccount"], kinds   # no ClusterRole; its SA in kube-system and storm-control (#1240)
 role = next(d for d in docs if d["kind"] == "Role")
 assert role["metadata"]["namespace"] == "kube-system"
 assert role["rules"] == [{"apiGroups": [""], "resources": ["configmaps"], "verbs": ["get", "create", "update"]}], role["rules"]
