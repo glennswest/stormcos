@@ -518,6 +518,25 @@ PY
     # The kubelet sees the placed manifests on the host's /run (#559).
     knu=$(awk '$1 == "spec" && $2 == "rustkube-node" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
     grep -qx '  mount     hostrun /run' <<< "$knu" || fail "kubelet: the host's /run is not bound in, so it never sees the static pods (#559)"
+    # Start tiers (#810, stormpump#212): stormblock first, the control plane and
+    # what a node needs without an apiserver (ssh, console, the NIC pin, RAID,
+    # stormupdate's rollback) untiered, everything else after the apiserver
+    # answers (an api line on its task, not the task running).
+    python3 -I - "$units" << 'TIERS' || fail "boot.d start tiers are not as #810 sets them"
+import re, sys
+u = sys.argv[1]
+starts = {m.group(1): m.group(0) for m in re.finditer(r"(?m)^start +(\S+).*$", u)}
+assert "first=/run/stormblock/handover-state.json" in starts["stormblock"], starts["stormblock"]
+api = re.search(r"(?ms)^spec +rustkube-apiserver\n(.*?)(?=^spec |\Z)", u).group(1)
+assert re.search(r"(?m)^  api +healthz https://127\.0\.0\.1:6443/healthz .*ca=/data/stormcert/ca\.crt", api), api
+late = "stormimds stormdrive stormcluster stormstorage stormconsole cadvisor ironprom stormlb vmimages stormvm stormrdp stormoptions stormipmi minismbd".split()
+for n in late:
+    assert n in starts and "after=rustkube-apiserver" in starts[n], (n, starts.get(n))
+early = "stormcert fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node registry timesync sshd fedora ssh-keys tlshd stormport stormraid stormupdate kernel-optional boot-ok".split()
+for n in early:
+    assert n in starts and "after=" not in starts[n], (n, starts.get(n))
+print(f"   start tiers: stormblock first; {len(early)} early; {len(late)} after the apiserver answers (#810)")
+TIERS
     # VM backup stores (#1027): install-config's backupStores, read-only.
     grep -qx 'volume  kbackup    /state/config/backup' <<< "$units" && grep -qx '  mount     kbackup /etc/stormcos/backup ro optional' <<< "$knu" \
         || fail "kubelet: no read-only, optional bind of /state/config/backup at /etc/stormcos/backup (#1027)"

@@ -64,6 +64,17 @@ server7; ST2000DM008, drive-managed SMR).
 | Dell R6415 12.58-12.61 | 187.6 | 3 | firmware 59.8 s (32 %); stormbootx_bootloader_kernel 58.9 s (31 %); initramfs 25.7 s (14 %); stormpump_apiserver 48.6 s (26 %); phases overlap by 5.5 s |
 | X9 12.58-12.61 | 225.0 | 4 | firmware 52.0 s (23 %); stormbootx 12.4 s (6 %); bootloader 3.2 s (1 %); kernel 6.5 s (3 %); initramfs 57.2 s (25 %); stormpump 9.7 s (4 %); apiserver 61.9 s (28 %); kubelet 0.5 s (0 %); node 21.9 s (10 %) |
 
+**Start tiers (#810, fix 4):** the node's units no longer all start at once.
+stormblock goes first (every other line waits for its hand-over to say
+`serving`). The control plane, and what a node needs whether or not its
+apiserver comes up (ssh, the console, the NIC pin, RAID, stormupdate), start
+right after it. The other 14 services (stormdrive, stormconsole, cadvisor,
+ironprom, stormlb, stormvm, …) start `after=rustkube-apiserver`, once the
+apiserver's `/healthz` answers. That's an `api` line on the task that places its
+static pod, so the wait is for the apiserver itself. Target: R6415 root ready →
+Ready 46 → < 25 s, X9 44–87 → < 45 s, all pods no later than before. Not
+measured on a node yet.
+
 ### Install: power to reported laid, and the flow-over
 
 | machine | installed s | n | flow-over MB/s (median) | validation MB/s (median) | validation s (median) |

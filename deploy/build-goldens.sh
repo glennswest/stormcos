@@ -2611,7 +2611,10 @@ spec    stormblock
   # a moment; nothing waits on it.
   api       volumes https://127.0.0.1:9090/api/v1/volumes?limit=1 200 10 token=/run/stormblock/engine/api_token ca=/data/stormcert/ca.crt
   argv      /usr/bin/stormblock adopt-ublk --api 0.0.0.0:9090 --data-dir /run/stormblock/engine
-start   stormblock
+# The first tier (#810, stormpump#212): every other start line waits until the
+# engine's hand-over says `serving`, so nothing opens a volume it has not
+# adopted yet (120 s at most, then a WARN and on).
+start   stormblock first=/run/stormblock/handover-state.json
 UNIT
 
 cat > "$MNT/etc/stormpump/boot.d/10-registry" << 'UNIT'
@@ -2992,6 +2995,11 @@ spec    fastetcd
 spec    rustkube-apiserver
   domain    task
   argv      /usr/bin/busybox sh /usr/libexec/stormcos/static-pod rustkube-apiserver kube-apiserver
+  # The apiserver itself, not the task (#810): this task only places the static
+  # pod, so its running says nothing. `after=rustkube-apiserver` on the late
+  # tier waits for this to answer. /healthz is anonymous (the kubelet's ready
+  # probe reads it the same way); DOWN while it comes up is expected.
+  api       healthz https://127.0.0.1:6443/healthz 1000 5 ca=/data/stormcert/ca.crt
 
 spec    rustkube-controller-manager
   domain    task
@@ -3901,45 +3909,45 @@ fi
 # with no hostname, no keys and no identity, and there is no cluster-wide
 # instance of this to fall back to — by design. See `stormimds` above.
 [ -n "${STORMIMDS_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   stormimds
+start   stormimds after=rustkube-apiserver
 UNIT
 [ -n "${STORMDRIVE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 
-start   stormdrive
+start   stormdrive after=rustkube-apiserver
 UNIT
 # stormcluster on every profile (#210): every node announces itself and any
 # node can be the seed of a cluster.
 [ -n "${STORMCLUSTER_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   stormcluster
+start   stormcluster after=rustkube-apiserver
 UNIT
 if [ "$PROFILE" = sno ]; then
     [ -n "${STORMSTORAGE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 # Masters only (#354): one elected leader per cluster, and a worker has no local
 # fastetcd or a pair from the cluster CA. An SNO is its own.
-start   stormstorage roles=sno,master
+start   stormstorage roles=sno,master after=rustkube-apiserver
 UNIT
     [ -n "${STORMCONSOLE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   stormconsole
+start   stormconsole after=rustkube-apiserver
 UNIT
     [ -n "${CADVISOR_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   cadvisor
+start   cadvisor after=rustkube-apiserver
 UNIT
     [ -n "${IRONPROM_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   ironprom
+start   ironprom after=rustkube-apiserver
 UNIT
     # The router follows the control plane: it serves what HTTPRoutes
     # declare, and the apiserver holding them is the thing sno starts.
     [ -n "${STORMLB_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   stormlb
+start   stormlb after=rustkube-apiserver
 UNIT
     [ -n "${VMIMAGES_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   vmimages
+start   vmimages after=rustkube-apiserver
 UNIT
     [ -n "${STORMVM_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   stormvm
+start   stormvm after=rustkube-apiserver
 UNIT
     [ -n "${STORMRDP_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   stormrdp
+start   stormrdp after=rustkube-apiserver
 UNIT
     # The cluster updater on every node (#208): the agent for itself, the
     # controller on the Lease holder.
@@ -3950,18 +3958,18 @@ UNIT
     # services component every release starts; the operators it installs stay
     # carried and not started until an Option enables them.
     [ -n "${STORMOPTIONS_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   stormoptions                 roles=sno,master
+start   stormoptions                 roles=sno,master after=rustkube-apiserver
 UNIT
     # Every SNO manages servers (#269, owner 2026-10-09): stormipmi on every
     # SNO, as forge is (stormblock#287). Idle with no BareMetalHosts. A node
     # that joins a cluster stops it (roles=sno); keeping it there while it
     # still holds BareMetalHosts is stormcluster's to decide.
     [ -n "${STORMIPMI_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   stormipmi                    roles=sno
+start   stormipmi                    roles=sno after=rustkube-apiserver
 UNIT
     # BMC virtual media beside stormipmi, on every SNO (#364).
     [ -n "${MINISMBD_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   minismbd                     roles=sno
+start   minismbd                     roles=sno after=rustkube-apiserver
 UNIT
     # add-component: new start lines go above this line.
     #

@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #810 (P1): start tiers
+
+- stormpump#212 done. stormblock first=/run/stormblock/handover-state.json; rustkube-apiserver task gets `api healthz https://127.0.0.1:6443/healthz 1000 5 ca=/data/stormcert/ca.crt`; 14 services after=rustkube-apiserver; control plane + ssh/console/stormport/stormraid/stormupdate untiered. Stage check. Readahead list already covers stormcert (in the apiserver golden). VM ONLY=stormpump; stage; `shipped` (proof the apiserver's healthz row in the console's health view; the HDD timing is the master's measurement).
+
 ### 2026-11-20 — #1469 (P0): finding ddc62177b282, compose's NVMe attach
 
 - attach() matched /sys/block nvme* by nsid only (a local drive or another target's nsid 1 could be overwritten) and defaulted nsid 1. Now nvme_device_for(subsystem, nsid) also checks device/subsysnqn, skips path devices, and attach refuses an export with no nsid. Test deploy/test/compose-attach.py (fake sysfs: local nvme0n1 sorts first). **VM PASS 9499d59**; closed.
