@@ -40,6 +40,9 @@ The checks:
     cannot mean what it says, and which one a `rd.stormblock.mount=` entry
     reaches would be decided by attach order.
 
+7.  **A grow policy is whole and on a -data volume** (#1049): `grow = {max,
+    step}` with max given and step not over it, only in `[data_slab]`.
+
 Run: check-image-spec.py deploy/image.toml
 """
 
@@ -113,6 +116,22 @@ def main(path):
             names = {g.get("clone") or g["name"]} | set(g.get("clones", []))
             have |= names
             in_slab[which] |= names
+
+            # 7. A grow policy (#1049, stormblock#691) is whole: max given, step not
+            # over it, and only on a volume the node writes (a data-slab -data).
+            if "grow" in g:
+                gr = g["grow"]
+                def size(v):
+                    if isinstance(v, int): return v
+                    v = str(v).strip().rstrip("iB").rstrip("i")
+                    m = {"K": 1 << 10, "M": 1 << 20, "G": 1 << 30, "T": 1 << 40}
+                    return int(float(v[:-1]) * m[v[-1].upper()]) if v and v[-1].upper() in m else int(v)
+                if not isinstance(gr, dict) or set(gr) - {"max", "step"} or "max" not in gr:
+                    problems.append(f"{which} golden {g['name']!r}: grow must be {{max, step}} with max given, not {gr!r}")
+                elif size(gr.get("step", "1G")) <= 0 or size(gr.get("step", "1G")) > size(gr["max"]):
+                    problems.append(f"{which} golden {g['name']!r}: grow's step must be over 0 and not over max: {gr!r}")
+                elif which != "data_slab" or not g["name"].endswith("-data"):
+                    problems.append(f"{which} golden {g['name']!r} has a grow policy: only a [data_slab] -data volume grows (logs rotate, the system slab is the image's)")
 
             # 3. Pallet references resolve.
             src = g.get("from", "")

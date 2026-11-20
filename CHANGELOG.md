@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** grow policies in `deploy/image.toml` (#1049): `registry-data` up to 1T by 8G and `ironprom-data` up to 32G by 2G. Compose sets them on the release's copy (stormcentral#1510), the engine grows at 80 % used (stormblock#690), and a kept volume takes the policy at install. check-image-spec.py checks a policy is whole and on a data-slab `-data` volume.
 - **feat:** `82-stormblock-crds.yaml` is re-copied at stormblock 9f0493a3 (#1049, stormblock#690). Volume now has `spec.grow` and the `Used%` column. stormblock-objects.sh checks on a real rustkube that a grow policy and the engine's `VolumeFilling` condition are kept.
 - **docs:** #1021: ironprom grows `ironprom-data` for 90 days itself (ironprom#64). METRICS.md says how, and which registry flags turn it on. No unit change is needed: it already binds the node CA and the engine token.
 - **feat:** the node mints the console's `:9094` serving pair, `stormconsole-serving` (#200), covering the node's name and address and loopback. It is used once the console's config turns sign-in on, which waits on stormpump#242 and stormconsole#372. There is a stage check.

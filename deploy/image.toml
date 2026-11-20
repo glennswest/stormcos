@@ -537,6 +537,10 @@ tier = "hot"
   [[data_slab.golden]]
   name = "registry-data"
   from = "pallet:data1/registry-data"
+  # Grown by the engine at 80 % used, a step at a time up to max, within the
+  # pool's room (#1049, stormblock#690/#691; compose sets it, stormcentral#1510);
+  # a forge-role node syncs tens of GB (#1042); the registry grows it ahead of a sync too (stormblock-registry#194).
+  grow = { max = "1T", step = "8G" }
 
   [[data_slab.golden]]
   name = "stormdrive-data"
@@ -557,6 +561,10 @@ tier = "hot"
   [[data_slab.golden]]
   name = "ironprom-data"
   from = "pallet:data1/ironprom-data"
+  # Grown by the engine at 80 % used, a step at a time up to max, within the
+  # pool's room (#1049, stormblock#690/#691; compose sets it, stormcentral#1510);
+  # 90 days of the node's series is 8-18 GB measured (#1021); ironprom also sizes it itself (ironprom#64).
+  grow = { max = "32G", step = "2G" }
 
   [[data_slab.golden]]
   name = "stormlb-data"
