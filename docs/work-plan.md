@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1027 (P0): VM backup store for every node
+
+- Owner (via master): B, a per-node backup credential minted by the store's engine, revocable per node; the forge admin token never leaves forge. stormblock#399/#400 closed. Here: kubelet binds /state/config/backup ro optional at /etc/stormcos/backup (kbackup) + stage check; INSTALL-CONFIG.md `backupStores`. Filed stormblock#693 (the credential), stormpump#254 (write token + env.d BACKUP_STORES), stormcentral#1522 (mint per install, install-config). storminstall for ISO sites later. VM ONLY=stormpump.
+
 ### 2026-11-20 — #1020 (P0): a project per node service
 
 - Owner: A (storm-<name without storm>; kube-system = control plane). Phase 1 here: deploy/node/projects.{toml,py} (rule + exceptions over build-goldens' specs; control plane + kubelet → kube-system, control container → storm-control, plumbing → storm-node), 08-projects.yaml (23 Namespaces), the kubelet golden's /etc/kubernetes/mirror-namespaces.json, test projects.sh + stage check, docs/PROJECTS.md. Filed rustkube-node#418 (mirror pods by the map), stormconsole#375 (admins see system projects). Phase 2 (identities/Secrets/Services/RBAC into the projects): a follow-up stormcos issue. **VM PASS 94021f3** (projects.sh; ONLY="rustkube-apiserver rustkube-node": the map in the kubelet golden). Both staged; filed stormcos#1240 (phase 2). Held after rustkube-node#418, stormconsole#375, #1240.

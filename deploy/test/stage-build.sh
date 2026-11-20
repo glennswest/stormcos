@@ -517,6 +517,9 @@ PY
     # The kubelet sees the placed manifests on the host's /run (#559).
     knu=$(awk '$1 == "spec" && $2 == "rustkube-node" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
     grep -qx '  mount     hostrun /run' <<< "$knu" || fail "kubelet: the host's /run is not bound in, so it never sees the static pods (#559)"
+    # VM backup stores (#1027): install-config's backupStores, read-only.
+    grep -qx 'volume  kbackup    /state/config/backup' <<< "$units" && grep -qx '  mount     kbackup /etc/stormcos/backup ro optional' <<< "$knu" \
+        || fail "kubelet: no read-only, optional bind of /state/config/backup at /etc/stormcos/backup (#1027)"
     # stormcluster reads the kernel's module tables to offer optional images (#529).
     scu=$(awk '$1 == "spec" && $2 == "stormcluster" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
     if [ -n "$scu" ]; then

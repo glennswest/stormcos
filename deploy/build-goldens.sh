@@ -3110,6 +3110,13 @@ volume  hostcnibin  /opt/cni/bin
 # A node agent having the node's filesystem is what a kubelet is — upstream
 # runs on the host and has it by default.
 volume  hostroot   /
+# VM backup stores (#1027, rustkube-node#380): site data from install-config's
+# backupStores, which stormpump writes under /state/config/backup/ (one
+# <store>.token per store, 0600, a per-node credential the store's engine
+# minted for backups alone, owner's B); the kubelet's BACKUP_STORES (env.d)
+# names /etc/stormcos/backup/<store>.token. Read-only, and optional: a node
+# with no store has no directory.
+volume  kbackup    /state/config/backup
 spec    rustkube-node
   domain    container
   root      nodeagent
@@ -3144,6 +3151,7 @@ spec    rustkube-node
   # together with /hostroot, not instead of it.
   mount     hostrun /run
   mount     stormcertdata /data/stormcert ro
+  mount     kbackup /etc/stormcos/backup ro optional
   # The engine's token, through the host's /run above (#104). The kubelet
   # provisions claims and VM disks through the engine and must present it
   # (rustkube-node#66).

@@ -46,6 +46,7 @@ applied.
 | `stormupdate.updateToken` | the node's stormupdate takes update calls (upgrade, pause, resume, rollback) with it, never stormcentral's agent token; rotated by every install (#604) |
 | `stormupdate.catalogToken` | the node's stormupdate reads the release catalog with it (`releases:read` only); none = an anonymous read (#656) |
 | `options` | optional services enabled at first boot (#128) |
+| `backupStores` | where this node's VM backups go (#1027, rustkube-node#380): a list of `{name, url, node, token}`, `forge` by default. `token` is a credential the store's engine minted for **this node's backups alone**, revocable per node (owner's B; the store's admin token never leaves it). stormpump writes each as `/state/config/backup/<name>.token` (0600) and the kubelet's `BACKUP_STORES` in env.d. The kubelet binds the directory read-only at `/etc/stormcos/backup`. The store's own node lists itself with no token |
 | `hosts[]` | this machine's name, interface and address (by `bootMACAddress`) |
 
 ## Test machines: install-config from forge (#604)
