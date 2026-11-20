@@ -104,6 +104,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Inventory in docs/PROJECTS.md (24 SAs: which project each; vm-migration, cilium, coredns, snapshot-controller stay kube-system). Token paths unchanged, so file readers need nothing; the code naming kube-system: stormcluster#120 (tokens NAMESPACE), stormupdate#49 (Lease/hooks), stormfw#6 (ConfigMaps), vmimages lease_namespace (registry config), and stormcentral#1524 (P0: its node-service pod reads break in phase 1 with rustkube-node#418). Then stormcos switches manifests + mints in one release, old kube-system SAs kept one release. Held after those + #418.
 - **Back 11-20 (P0), all five closed.** Release 1 of the switch: tmp/switch1240.py added 21 SAs in their projects, the new subject beside the old in 40 bindings, 22 mints to the new identity; storm-fw/storm-fn/storm-sectionsystems as projects.toml [extra] (26 Namespaces); stage checks expect both subjects (and #905's registry-engine); 14 real-rustkube tests make the projects first (deploy/test/projects-ns.py). Release 2 (drop the old, the master's configs) after.
+- **VM PASS:** 14 tests (sc-build-0c47a34cd5) + stages (8b32dd0, sc-build-e59b0a5494) after fixes (TLS strict, test namespaces, mint name, ssh-keys kinds). Staged; `shipped` (proof storm-block/stormblock SA); release 2 filed and held after #1240.
 
 ### 2026-11-20 — #1239 (P0): 12.96.1, forge1's first in-place update
 
