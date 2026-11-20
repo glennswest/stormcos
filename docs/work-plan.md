@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #47 (P?): joining nodes — closed
+
+- Paired test 8da0423770 (pvetest1+2, 12.97): form 16 s, join Ready 12 s, one API, first pod on the worker. Closed with that. Found: stormcluster#126 (worker Ready before its cilium agent: 318 s first pod). The image step's failure is #842/stormblock-registry#187.
+
 ### 2026-11-20 — #458 (P0): service API rows
 
 - 5 of 13 service declarations closed (cadvisor, stormimds, stormlb, stormstorage, stormupdate), 8 open; pvetest1's console still shows the same 8 rows (release lag). Nothing in stormcos. Came straight back (plain --after met by shipped declarations), so `shipped` with the proof a service row (container stormlb) on a node; reopens with what was seen if not.
