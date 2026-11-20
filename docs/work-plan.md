@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1239 (P0): 12.96.1, forge1's first in-place update
+
+- Pick list on the issue (service images changed since 12.96); stormblock/stormpump/stormupdate out (reboot). Recommended rustkube-apiserver out too: its newer images ship 82-stormblock-crds (Volume publisher on, a #1238 suspect, stormblock#689 open). Compose + `testhost update forge1 12.96.1` are the master's: wait-owner --action card. Checks: updatePath inPlace, in-place ok annotation, boot id unchanged.
+
 ### 2026-11-20 — #1027 (P0): VM backup store for every node
 
 - Owner (via master): B, a per-node backup credential minted by the store's engine, revocable per node; the forge admin token never leaves forge. stormblock#399/#400 closed. Here: kubelet binds /state/config/backup ro optional at /etc/stormcos/backup (kbackup) + stage check; INSTALL-CONFIG.md `backupStores`. Filed stormblock#693 (the credential), stormpump#254 (write token + env.d BACKUP_STORES), stormcentral#1522 (mint per install, install-config). storminstall for ISO sites later. **VM PASS e25da8f** (ONLY=stormpump); stormpump staged; held after the three.
