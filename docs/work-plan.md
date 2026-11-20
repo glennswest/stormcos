@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1465: closed, not needed
+
+- stormipmi starts on every SNO since #269 (`start stormipmi roles=sno`); its short suite passes 8/0/0 on pvetest1/2/3. Closed not planned; told stormipmi#17, stormcentral#659.
+
 ### 2026-11-20 — #1455: service clones born claimed (owner)
 
 - On wip/1455-owner: 67 owners (namespace = the service's project; control plane kube-system; shared goldens none), compose-release.py passes owner, check-image-spec check 8. Not merged: forge's engine 24.2.2 < 24.39.0 refuses the field; stormcentral compose drops it → filed stormcentral#1540. Held after #1540 + #1049 (the forge upgrade card).
