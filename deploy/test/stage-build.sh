@@ -1432,6 +1432,16 @@ PY
     grep -q "^  enable-l2-announcements: 'true'$" "$OUT/rustkube-apiserver/etc/kubernetes/network/cilium/50-cilium-config.yaml" \
         || fail "rustkube-apiserver: Cilium does not announce LoadBalancer addresses (#215)"
     echo "   LoadBalancer: CRDs, pool link and L2 policy, cilium only"
+    # And on the flowsdn flavor (#385, flowsdn#475): the site's pool, and the
+    # fixed L2 policy, both through /pallets/flowsdn, after 60-flowsdn's CRDs.
+    [ "$(readlink "$_md/61-flowsdn-lb-pool.yaml")" = /pallets/flowsdn/manifests/../../../state/config/lb-pool-flowsdn.yaml ] \
+        || fail "rustkube-apiserver: 61-flowsdn-lb-pool.yaml does not link the site's flowsdn pool (#385)"
+    [ "$(readlink "$_md/62-flowsdn-l2-announcement.yaml")" = /pallets/flowsdn/manifests/../../../etc/kubernetes/network/flowsdn/62-flowsdn-l2-announcement.yaml ] \
+        || fail "rustkube-apiserver: 62-flowsdn-l2-announcement.yaml is not a flowsdn-only link (#385)"
+    python3 -I -c "import yaml,sys; d=yaml.safe_load(open(sys.argv[1])); assert d['kind']=='FlowsdnL2AnnouncementPolicy' and d['spec']['loadBalancerIPs'] is True, d" \
+        "$OUT/rustkube-apiserver/etc/kubernetes/network/flowsdn/62-flowsdn-l2-announcement.yaml" \
+        || fail "rustkube-apiserver: the flowsdn L2 policy does not announce LoadBalancer addresses (#385)"
+    echo "   LoadBalancer on flowsdn: the pool link and the L2 policy, flowsdn only (#385)"
     # stormcos-cilium@44f0084's render, copied verbatim (#482): a /23 per node
     # for 250 Pods (#329), the agent may hold the L2 announcement leases
     # (#215; without the rule nothing claims an address), and the operator

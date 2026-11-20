@@ -1,0 +1,21 @@
+# LoadBalancer Services on the flowsdn flavor (#385, flowsdn#475): flowsdn's
+# Kubernetes-mode agent does LB-IPAM and answers ARP for the assigned addresses
+# itself (one agent holds Lease kube-system/flowsdn-lb-ipam). It does nothing
+# until the cluster has a pool and this policy. The pool is the site's
+# (install-config networking.loadBalancerPool, written by stormpump as
+# lb-pool-flowsdn.yaml, linked as 61-flowsdn-lb-pool.yaml); this policy is
+# fixed, the counterpart of cilium's 58-cilium-l2-announcement.yaml.
+#
+# loadBalancerIPs: true is required (it defaults to false, as on cilium). No
+# `interfaces`: the agent answers on the uplinks with carrier that are on the
+# address's subnet (flowsdn docs/runtime.md#loadbalancer-services-475).
+# Linked through /pallets/flowsdn, so it applies only on the flowsdn flavor;
+# after 60-flowsdn.yaml, whose CRDs it needs.
+apiVersion: flowsdn.io/v1alpha1
+kind: FlowsdnL2AnnouncementPolicy
+metadata:
+  name: default
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  loadBalancerIPs: true

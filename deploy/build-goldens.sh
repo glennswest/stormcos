@@ -7977,6 +7977,13 @@ STRICT
             # carries them, built from the same commit as its binaries, and
             # this link resolves only where that golden is mounted.
             ln -s /pallets/flowsdn/manifests/flowsdn.yaml "$stage/etc/kubernetes/manifests.d/60-flowsdn.yaml"
+            # The site's LoadBalancer pool on the flowsdn flavor (#385, flowsdn#475):
+            # a FlowsdnLoadBalancerIPPool stormpump writes from the same
+            # networking.loadBalancerPool (lb-pool-flowsdn.yaml, stormpump#256).
+            # Through /pallets/flowsdn, so only on that flavor; with no pool the
+            # link dangles and is skipped, as cilium's 57- does.
+            ln -s /pallets/flowsdn/manifests/../../../state/config/lb-pool-flowsdn.yaml \
+                "$stage/etc/kubernetes/manifests.d/61-flowsdn-lb-pool.yaml"
             # stormcos's own additions for the flowsdn edition, if any, live in
             # network/flowsdn/ and are linked the same way as Cilium's. There
             # is no kube-proxy: ClusterIPs are flowsdn's own (owner, #265;
