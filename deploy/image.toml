@@ -325,6 +325,10 @@ members = [
   # binaries golden (bin/stormraid, static musl), run on the host as a task
   # from /pallets/stormraid: it needs the host's /dev, /sys and ublk.
   { name = "stormraid", role = "service", kind = "raw", file = "build/goldens/stormraid.img" },
+  # stormfw: the node host firewall (#877, stormcos#558). A tree golden
+  # (usr/sbin/stormfw static, opt/stormfw/bpf/stormfw-boot), run on the host
+  # as a task from /pallets/stormfw: tc on the uplinks needs the host's network.
+  { name = "stormfw", role = "service", kind = "raw", file = "build/goldens/stormfw.img" },
 ]
 
 # The control plane, in its own pallet.
@@ -976,6 +980,10 @@ tier = "hot"
   name = "stormraid"
   from = "pallet:system1/stormraid"
 
+  [[slab.golden]]
+  name = "stormfw"
+  from = "pallet:system1/stormfw"
+
 # The volumes the initramfs exports and mounts at boot (#259, stormblock#262):
 # no longer on the kernel command line, whose 2047 bytes they had filled
 # (11.68 booted with nothing mounted, #236). build-goldens.sh writes this list
@@ -1069,6 +1077,7 @@ list = [
   "stormpanel:/p/stormpanel",
   "snapshot-controller:/p/snapshot-controller",
   "stormraid:/p/stormraid",
+  "stormfw:/p/stormfw",
 ]
 # In the list, and optional (`?vol` in /etc/stormblock/mounts): mounted when the
 # release carries the volume, left out when it does not. For a volume new to

@@ -2267,6 +2267,17 @@ UNIT
 # task from the stormraid golden (/pallets/stormraid). The script says what it
 # runs and why: deploy/node/stormraid.sh. Needs stormraid >= v0.20.1.
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/stormraid.sh" "$MNT/usr/libexec/stormcos/stormraid"
+# stormfw, the node host firewall (#877, stormcos#558): its boot window and
+# controller, a host task from the stormfw image member (/pallets/stormfw).
+# What it runs and why: deploy/node/stormfw.sh. Early (58), before the network
+# backend, so the boot window covers the time before the CNI enforces.
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/stormfw.sh" "$MNT/usr/libexec/stormcos/stormfw"
+cat > "$MNT/etc/stormpump/boot.d/58-stormfw" << 'UNIT'
+spec    stormfw
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/stormfw
+start   stormfw runs-from=/p/stormfw
+UNIT
 # Which ssh keys the node lets in, published as a ConfigMap (#521); run in a
 # fedora container (boot.d 20-fedora `ssh-keys`): deploy/node/ssh-keys-report.sh.
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/ssh-keys-report.sh" "$MNT/usr/libexec/stormcos/ssh-keys-report"

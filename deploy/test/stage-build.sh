@@ -783,6 +783,23 @@ TIERS
     # #545's clean console: stormraid waits for its stormcert files (#548);
     # coldplug does not ask for the sound drivers the image leaves out (#551).
     grep -q 'stormraid.token \]; }; do' "$OUT/stormpump/usr/libexec/stormcos/stormraid" || fail "stormraid: does not wait for its CA and token (#548)"
+    # stormfw (#877): a host task from /p/stormfw, early; its wrapper, under
+    # this golden's own busybox, finds the node network on the uplink (not
+    # loopback, not a CNI device) and writes a kubeconfig to the loopback
+    # apiserver with the node CA and stormfw's token.
+    golden_cat stormpump ./etc/stormpump/boot.d/58-stormfw | grep -qx 'start   stormfw runs-from=/p/stormfw' \
+        || fail "stormfw: no 58-stormfw unit running from /p/stormfw (#877)"
+    SFT="$WORK/stormfw-unit"; mkdir -p "$SFT/t0" "$SFT/run"
+    printf '%s\n' '1: lo    inet 127.0.0.1/8 scope host lo' '4: cilium_host    inet 10.0.0.12/32 scope global cilium_host' \
+        '2: enp6s18    inet 192.168.31.172/20 brd 192.168.31.255 scope global dynamic enp6s18' > "$SFT/ip"
+    echo n1 > "$SFT/host"; echo ca > "$SFT/t0/ca.crt"; echo tok > "$SFT/t0/stormfw.token"
+    sfo=$(STORMFW_UNIT_BB="$OUT/stormpump/usr/bin/busybox" STORMFW_UNIT_IP_OUTPUT="$SFT/ip" STORMFW_UNIT_HOSTNAME="$SFT/host" \
+          STORMFW_UNIT_TIER0="$SFT/t0" STORMFW_UNIT_RUN="$SFT/run" STORMFW_UNIT_PRINT=1 \
+          "$OUT/stormpump/usr/bin/busybox" sh "$OUT/stormpump/usr/libexec/stormcos/stormfw" 2>&1) || fail "stormfw: the wrapper failed under the golden's busybox: $sfo (#877)"
+    grep -q 'node network 192.168.16.0/20, pods 10.0.0.0/8' <<< "$sfo" || fail "stormfw: wrong node network: $sfo (#877)"
+    grep -qx '    tokenFile: '"$SFT"'/t0/stormfw.token' "$SFT/run/kubeconfig" || fail "stormfw: kubeconfig has no tokenFile (#877)"
+    grep -qx '    server: https://127.0.0.1:6443' "$SFT/run/kubeconfig" || fail "stormfw: kubeconfig is not the loopback apiserver (#877)"
+    echo "   stormfw: 58-stormfw from /p/stormfw; wrapper under the golden's busybox: node network 192.168.16.0/20 from the uplink, kubeconfig to 127.0.0.1:6443 with stormfw.token (#877)"
     grep -qxF 'exec /usr/sbin/sshd -D -e "${HOSTKEYS[@]}"' "$OUT/stormpump/usr/libexec/stormcos/sshd-unit" || fail "sshd-unit: does not exec sshd in the foreground (#547)"
     for m in snd_hda_intel snd_pcsp; do
         golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx "blacklist $m" || fail "stormpump: $m not blacklisted (#551)"
