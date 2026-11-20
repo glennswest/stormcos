@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1020 (P0): a project per node service
+
+- Owner: A (storm-<name without storm>; kube-system = control plane). Phase 1 here: deploy/node/projects.{toml,py} (rule + exceptions over build-goldens' specs; control plane + kubelet → kube-system, control container → storm-control, plumbing → storm-node), 08-projects.yaml (23 Namespaces), the kubelet golden's /etc/kubernetes/mirror-namespaces.json, test projects.sh + stage check, docs/PROJECTS.md. Filed rustkube-node#418 (mirror pods by the map), stormconsole#375 (admins see system projects). Phase 2 (identities/Secrets/Services/RBAC into the projects): a follow-up stormcos issue. VM: projects.sh + ONLY="rustkube-apiserver rustkube-node".
+
 ### 2026-11-20 — #850 (P3): scsi_debug.ko for stormraid's real-kernel tests
 
 - Fedora ships scsi_debug in kernel-modules-internal (not fetched). Doing: fetch it with the 3 (mirrors/archive/Koji/cache; a pre-#850 kernel-rpms input may lack it: said, not failed), signature-checked with the rest, extract only drivers/scsi/scsi_debug.ko* into the core modules golden (depmod indexes it). In every release (no test edition exists; it loads only by a privileged finit_module). Stage checks: kernel-rpms 4 RPMs incl. internal; modules has scsi_debug (dif parm, modules.dep). VM: KERNEL=7.3.4-300.fc45 ONLY="kernel-rpms modules".

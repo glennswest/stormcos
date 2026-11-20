@@ -1,0 +1,42 @@
+# Which project (namespace) each node service is shown in (#1020).
+#
+# Owner, 2026-11-18: "namespace usage similar to openshift": each platform
+# component in its own project, as openshift-<component>; kube-system for the
+# control plane alone. 2026-11-19: "#4 project name per services" = A: `storm-`
+# plus the component's name without a leading `storm` (stormblock → storm-block,
+# cadvisor → storm-cadvisor), one rule, no doubled storm.
+#
+# Read by:
+#   - build-goldens.sh: written into the rustkube-node golden as
+#     /etc/kubernetes/mirror-namespaces.json, the kubelet's map from a PID 1
+#     asset to its mirror pod's namespace (rustkube-node `--mirror-namespaces`);
+#   - deploy/manifests/08-projects.yaml: one Namespace per project here, which
+#     deploy/test/projects.sh checks against this file both ways.
+#
+# `rule` is the default for an asset not listed; `[project]` names the
+# exceptions to it and the projects that hold several assets.
+rule = "storm-<name without a leading storm>"
+
+[project]
+# The control plane: Kubernetes itself, as OpenShift leaves it in kube-system.
+fastetcd = "kube-system"
+rustkube-apiserver = "kube-system"
+rustkube-controller-manager = "kube-system"
+rustkube-scheduler = "kube-system"
+# The node agent is Kubernetes' own (the kubelet), not a storm service.
+rustkube-node = "kube-system"
+# The control container (CONTROL.md, #968): ssh root@<node> lands in it.
+fedora = "storm-control"
+sshd = "storm-control"
+ssh-keys = "storm-control"
+# The node's own plumbing: one-shots and small daemons that belong to no
+# service of their own.
+boot-ok = "storm-node"
+console-tty1 = "storm-node"
+console-tty2 = "storm-node"
+console-tty3 = "storm-node"
+console-tty4 = "storm-node"
+kernel-optional = "storm-node"
+stormbootx-stick = "storm-node"
+timesync = "storm-node"
+tlshd = "storm-node"

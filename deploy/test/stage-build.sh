@@ -2442,6 +2442,11 @@ case " $ONLY " in *" rustkube-node "*)
     done
     "$OUT/rustkube-node/usr/bin/kubelet" --help 2>&1 | grep -q -- '--migration-tls-cert' || fail "kubelet: this kubelet has no --migration-tls-cert (rustkube-node#40)"
     echo "   kubelet: live migration's TLS is the kubelet-serving pair (#682)"
+    # Each node service's project (#1020): the mirror-pod namespace map.
+    golden_cat rustkube-node ./etc/kubernetes/mirror-namespaces.json | python3 -I -c "import json,sys; m=json.load(sys.stdin)
+assert m['stormblock']=='storm-block' and m['rustkube-apiserver']=='kube-system' and len(m)>20, m" \
+        || fail "rustkube-node: no /etc/kubernetes/mirror-namespaces.json with every service's project (#1020)"
+    echo "   kubelet: mirror-namespaces.json (stormblock -> storm-block, the control plane -> kube-system)"
 esac
 # CoreDNS's probes against the staged binary and the shipped Corefile (#377).
 case " $ONLY " in *" coredns "*) [ -x "$OUT/coredns/stormcoredns" ] || fail "coredns: no stormcoredns at the golden's root ($OUT/coredns)" ;; esac

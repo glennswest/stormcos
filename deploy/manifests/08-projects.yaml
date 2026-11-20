@@ -1,0 +1,194 @@
+# One project per node service (#1020; owner: OpenShift's model, a project per
+# service named storm-<component>, kube-system for the control plane alone).
+# Generated from deploy/node/projects.toml by `deploy/node/projects.py namespaces`; edit
+# that file, then this one; deploy/test/projects.sh fails when they differ.
+#
+# Each node service's mirror pod is shown here (the kubelet's
+# --mirror-namespaces, from the same table), so `sc get pods -n storm-block`
+# shows stormblock. A service's identity, Secrets, ConfigMaps and Services move
+# into its project in phase 2 (docs/PROJECTS.md); until then they stay where
+# they are, mostly kube-system.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-block
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-cadvisor
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-cert
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-cluster
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-console
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-control
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-drive
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-imds
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-ipmi
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-ironprom
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-lb
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-minismbd
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-node
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-options
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-panel
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-port
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-raid
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-rdp
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-registry
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-storage
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-update
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-vm
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-vmimages
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"

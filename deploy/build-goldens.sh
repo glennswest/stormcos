@@ -8708,6 +8708,13 @@ CONF
         # env.d/rustkube-node (#282, stormcluster#21).
         env_default_flag "$stage/etc/stormd/config.toml" kubelet --apiserver APISERVER_URL || exit 1
         stormd_api_tls "$stage/etc/stormd/config.toml" || exit 1
+        # Each node service's project (#1020): the kubelet shows a PID 1 asset's
+        # mirror pod in the namespace this map names (rustkube-node reads
+        # /etc/kubernetes/mirror-namespaces.json when it is there; before that,
+        # kube-system for all). From deploy/node/projects.toml, as 08-projects.yaml.
+        mkdir -p "$stage/etc/kubernetes"
+        python3 "$(cd "$(dirname "$0")" && pwd)/node/projects.py" map > "$stage/etc/kubernetes/mirror-namespaces.json" \
+            || { echo "   ERROR: deploy/node/projects.py could not make the mirror-pod namespace map (#1020)" >&2; exit 1; }
         golden_stormd rustkube-node 64M "$stage" "rustkube-node@$(src_commit rustkube-node)"
     else
         echo "   MISSING: kubelet or kube-proxy in $NB"
