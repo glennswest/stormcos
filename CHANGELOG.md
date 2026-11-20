@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** `fastetcd-data` is 2 GiB and `fastetcd-backup` 6 GiB, and the image's data partition goes from 16 to 20 GiB (#523, owner's A). The 1 GiB volume stopped the store at about 240 MiB in use, under the 320 MiB #523's proof needs. The volumes are thin. A node that keeps its data half keeps its old volume, which can be grown day 2. STORAGE.md and goldens.md updated.
 - **feat:** the node's ironprom scrapes stormraid at `127.0.0.1:9470` as job `stormraid` (#1466, stormraid#80), so the RAID integrity counters trend for ironprom#53's rules and the console. check-metrics has a row for it, judged by `up`; METRICS.md updated.
 - **feat:** stormraid's CRDs are re-copied verbatim at 83b7e19 (#1017, stormraid#80, #37). RaidSet keeps `spec.scrubEvery`, `spec.writeCache`, `status.integrity`, `members[].integrity` and `status.conditions` (BitRot); this also covers #1015. stormraid-crds.sh checks they survive on a real rustkube. Release note: `stormraid daemon` now scrubs one pass every 7 days by default.
 - **feat:** the node registry learns its cluster (#842, stormblock-registry#159). `10-registry` binds `/state/cluster/registry` (stormcluster's `cluster-peers.json`, stormcluster#28) read-only at `/etc/cluster` and sets `SBREGISTRY_CLUSTER_PEERS_FILE`. There is a stage check. A worker's registry reaching the cluster's API is stormcluster#124.

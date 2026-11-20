@@ -9489,7 +9489,10 @@ fi
 if true; then   # every profile (the storage profile was retired, #77)
 # fastetcd keeps a real datastore; the rest keep nothing but their logs.
 #
-# 1 GiB. Sizing is not "how big is the data" — a fastetcd volume has to hold
+# 2 GiB (#523, owner's A, 2026-11-20): the 1 GiB volume stopped the store at
+# its reclaim mark with ~240 MiB in use (fastetcd#182, stormcentral#1169), under
+# the 320 MiB #523's reboot proof needs, and a product ceiling for any cluster;
+# 2 GiB is upstream etcd's default quota. Before: 1 GiB. Sizing is not "how big is the data" — a fastetcd volume has to hold
 # the database *and*, transiently, a raft snapshot, which is a full copy of it,
 # plus the raft log between snapshots. So the floor is roughly
 # 2 x (live data + retained history) + log headroom. For a 100-node cluster
@@ -9498,16 +9501,16 @@ if true; then   # every profile (the storage profile was retired, #77)
 # volume filled outright (fastetcd#14). The image is sparse, so an oversized
 # blank costs nothing until it is written.
 wanted fastetcd-data && echo "== fastetcd data =="
-blank_golden fastetcd-data 1G
+blank_golden fastetcd-data 2G
 # fastetcd's periodic backups (#132), sized against their retention (#648):
 # each backup is a full copy of the store, which can grow to its data volume
-# (1G above). The etcd pod keeps 2 (FASTETCD_BACKUP_RETAIN, etcd.yaml), and a
-# new one is written before the oldest goes, so 3 copies at the peak: 3G. Was
-# 2G with fastetcd's default of 4, which only held a store up to ~500 MiB.
+# (2G above, #523). The etcd pod keeps 2 (FASTETCD_BACKUP_RETAIN, etcd.yaml), and a
+# new one is written before the oldest goes, so 3 copies at the peak: 6G (#523;
+# 3G with the 1 GiB store, 2G before that with fastetcd's default of 4).
 # Thin, so unused room costs nothing until written. A node that keeps its data
 # half keeps its old 2G clone: 2 retained fit there up to a ~650 MiB store.
 wanted fastetcd-backup && echo "== fastetcd backups =="
-blank_golden fastetcd-backup 3G
+blank_golden fastetcd-backup 6G
 
 for who in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
     wanted "$who-logs" && echo "== $who logs =="

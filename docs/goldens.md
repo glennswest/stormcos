@@ -202,9 +202,9 @@ Two limits compose enforces, each with a test that fails before a compose does:
   command-line bytes.
   `deploy/test/cmdline-fits.sh`.
 - **The data slab holds its goldens.** A slab reserves each golden's full size,
-  not what it occupies, so `[data_slab]` needs an explicit size (16G in
-  `image.toml`) and the data goldens must add up to
-  less (about 13.3 GiB today). `deploy/test/slab-fits.sh` adds them up from the
+  not what it occupies, so `[data_slab]` needs an explicit size (20G in
+  `image.toml`, #523) and the data goldens must add up to
+  less (about 17.3 GiB today). `deploy/test/slab-fits.sh` adds them up from the
   sizes above (#122).
 
 **Every member names where it came from** (#447, owner 2026-10-08: not

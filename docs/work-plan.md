@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #523 (P0): fastetcd-data 2G (owner's A)
+
+- Owner 11-20: A. fastetcd-data 1G → 2G, fastetcd-backup 3G → 6G, [data_slab] 16G → 20G (build-goldens, image.toml, STORAGE.md, goldens.md). No [process.liveness] left; the remaining ready_probes are start-order gates. VM: slab-fits + check-image-spec + ONLY="fastetcd-data fastetcd-backup"; stage both blanks. Proof: the pve reboot with a ≥ 320 MiB store (stormcentral's step).
+
 ### 2026-11-20 — #47 (P?): joining nodes — closed
 
 - Paired test 8da0423770 (pvetest1+2, 12.97): form 16 s, join Ready 12 s, one API, first pod on the worker. Closed with that. Found: stormcluster#126 (worker Ready before its cilium agent: 318 s first pod). The image step's failure is #842/stormblock-registry#187.

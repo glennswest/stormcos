@@ -212,7 +212,7 @@ later claims clone it. sbregistry's `SBREGISTRY_PVC_SIZES` is only the image's
 five, which it reports on; it does not decide the ladder.
 
 **What the image's data slab carries.** `[data_slab]` in `deploy/image.toml`
-is 16 GiB. The slab reserves each blank's full
+is 20 GiB (16 until #523). The slab reserves each blank's full
 size in slots, not what it occupies, so the size must hold them all;
 `deploy/test/slab-fits.sh` adds them up. The blanks, from `build-goldens.sh`:
 
@@ -220,8 +220,8 @@ size in slots, not what it occupies, so the size must hold them all;
 |---|---|---|---|
 | `kubelet-data` | 4 GiB | `/var/lib/kubelet` | data |
 | `registry-data` | 4 GiB | `/d/registry` (the node registry's blobs, #122) | data |
-| `fastetcd-data` | 1 GiB | `/d/fastetcd` | data |
-| `fastetcd-backup` | 3 GiB | `/d/fe-backup` (fastetcd's backups, #132; 2 kept, a store up to its 1 GiB data volume, #648) | data |
+| `fastetcd-data` | 2 GiB (#523; 1 GiB capped the store at ~240 MiB in use) | `/d/fastetcd` | data |
+| `fastetcd-backup` | 6 GiB | `/d/fe-backup` (fastetcd's backups, #132; 2 kept, 3 at the peak, a store up to its 2 GiB data volume, #648, #523) | data |
 | `pvc-ext4j-1m` … `-1024m` | 1 MiB – 1 GiB | (claims clone them) | data |
 | `stormblock-data`, `stormcert-data`, each service's `-data` | 64 MiB | `/d/<service>` | data |
 | `stormcos-state` | 64 MiB | `/state` (with `/config`) | data |
@@ -232,7 +232,10 @@ size in slots, not what it occupies, so the size must hold them all;
 | `node-logs` (recipe only, #647) | 2 GiB | `/l`, a directory per service | system. Built by `build-goldens.sh` (`ONLY=node-logs`) but not in the release: the switch from 19 `-logs` to this one volume waits on its registry entry (branch `wip/647-node-logs`) |
 
 All are thin: the size costs nothing until written. On an installed node the
-data slab grows to the rest of the disk, so 16 GiB is only the image's share.
+data slab grows to the rest of the disk, so 20 GiB is only the image's share.
+A node that keeps its data half across an install keeps its old 1 GiB
+`fastetcd-data`; it can be grown in place through the engine's Volume
+(`spec.sizeBytes`, stormblock v24.26.0).
 
 **A blank's size is the image's share, not the node's** (#1042). A node that
 needs more grows the volume in place on day 2, through the engine's Volume
