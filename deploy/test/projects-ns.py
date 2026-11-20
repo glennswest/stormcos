@@ -17,6 +17,10 @@ import yaml
 
 url, ca, token = sys.argv[1:4]
 ctx = ssl.create_default_context(cafile=ca)
+# The tests' own throwaway CA has no keyUsage extension, which Python 3.13+
+# refuses by default (VERIFY_X509_STRICT); curl in the same tests takes it. The
+# chain is still verified against that CA.
+ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
 for d in yaml.safe_load_all(open("deploy/manifests/08-projects.yaml")):
     if not d:
         continue
