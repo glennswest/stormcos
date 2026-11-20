@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #1242 (P1): stormdrive's HostBusAdapter + CardOperation
 
-- 82-stormdrive-crds.yaml re-copied verbatim at stormdrive cdd6451 (6 kinds); 83-stormdrive.yaml controller rules = upstream's stormdrive-controller (hostbusadapters, cardoperations, their status). stormdrive-crds.sh: both served; stormdrive writes an HBA + status, may not create a CardOperation (storage-admin does), writes its status; bad op refused. VM + ONLY=rustkube-apiserver; stage; `shipped`.
+- 82-stormdrive-crds.yaml re-copied verbatim at stormdrive cdd6451 (6 kinds); 83-stormdrive.yaml controller rules = upstream's stormdrive-controller (hostbusadapters, cardoperations, their status). stormdrive-crds.sh: both served; stormdrive writes an HBA + status, may not create a CardOperation (storage-admin does), writes its status; bad op refused. **VM PASS 101806e** (first run: the #369 stage check still wanted 4 CRDs; updated). apiserver staged; `shipped` (proof on forge1 hostbusadapters).
 
 ### 2026-11-20 — #961 (P1): stormipmi reads the release's manifest
 
