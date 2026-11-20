@@ -2626,6 +2626,11 @@ cat > "$MNT/etc/stormpump/boot.d/10-registry" << 'UNIT'
 volume  reg     /pallets/registry
 volume  regdata /data/registry
 volume  regauth /state/config/registry
+# The cluster's other registries (#842, stormblock-registry#159): stormcluster
+# writes cluster-peers.json here on form, join and release (stormcluster#28),
+# the same file on every member; none on an SNO. The directory, not the file:
+# it is replaced by rename.
+volume  regcluster /state/cluster/registry
 spec    registry
   domain    container
   root      reg
@@ -2678,6 +2683,11 @@ spec    registry
   # At /etc/registry: an empty directory every registry golden already has, so
   # no golden needs a new mount point and this stormpump pairs with any.
   mount     regauth /etc/registry ro
+  # Read at every use; a change is acted on within 5 s. The registry skips its
+  # own entry by its name, the host's (`share uts` above), which is what
+  # stormcluster lists, so SBREGISTRY_LOCAL_HOSTS needs nothing.
+  mount     regcluster /etc/cluster ro optional
+  env       SBREGISTRY_CLUSTER_PEERS_FILE=/etc/cluster/cluster-peers.json
   env       SBREGISTRY_UPSTREAM_AUTH_FILE=/etc/registry/pull-secret.json
   # The forge peer (#271): stormupdate's pre-pull and stormcentral's test
   # images ask `from: forge`. sbregistry (v0.54.0) finds the forge by itself,

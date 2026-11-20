@@ -569,7 +569,7 @@ PY
     echo "   engine callers in boot.d (#374): PID 1's api line, the registry and stormvm over https against the node CA"
     # The registry is the Image controller (#1043): the node's apiserver, its own
     # token from tier-0, the node CA, and the node's hostname.
-    for l in '  env       SBREGISTRY_APISERVER=https://127.0.0.1:6443' '  env       SBREGISTRY_APISERVER_TOKEN_FILE=/etc/stormcert/registry.token' '  env       SBREGISTRY_STORMBLOCK_ADMIN_TOKEN_FILE=/etc/stormcert/registry.token' \
+    for l in '  env       SBREGISTRY_APISERVER=https://127.0.0.1:6443' '  env       SBREGISTRY_APISERVER_TOKEN_FILE=/etc/stormcert/registry.token' '  env       SBREGISTRY_STORMBLOCK_ADMIN_TOKEN_FILE=/etc/stormcert/registry.token' '  mount     regcluster /etc/cluster ro optional' '  env       SBREGISTRY_CLUSTER_PEERS_FILE=/etc/cluster/cluster-peers.json' \
              '  env       SBREGISTRY_APISERVER_CA_FILE=/etc/stormcert/ca.crt' '  share     uts'; do
         grep -qxF "$l" <<< "$_reg" || fail "10-registry: no '${l#  }' (#1043)"
     done

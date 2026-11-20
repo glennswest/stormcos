@@ -100,6 +100,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Master 11-20: the first real update is #1239 (12.96.1 on forge1, stormupdate#38 A, #47). Closed not planned, pointing there.
 
+### 2026-11-20 — #842 (P0): the registry reads stormcluster's peers
+
+- stormcluster#28 writes /state/cluster/registry/cluster-peers.json. 10-registry: volume regcluster, mount ro optional at /etc/cluster, SBREGISTRY_CLUSTER_PEERS_FILE; stage check. Self is skipped by name = host name (share uts), so no LOCAL_HOSTS (boot.d env doesn't expand ${NODE_*} anyway). Worker's API (127.0.0.1:6443 has no apiserver there): filed stormcluster#124 (env.d/registry + the registry token on join). VM ONLY=stormpump.
+
 ### 2026-11-20 — #385 (P0): the LB pool on the flowsdn flavor
 
 - flowsdn#475 (agent does LB-IPAM + L2, no operator). Here: network-flowsdn/62-flowsdn-l2-announcement.yaml (FlowsdnL2AnnouncementPolicy, loadBalancerIPs true) and 61-flowsdn-lb-pool.yaml → /pallets/flowsdn/…/state/config/lb-pool-flowsdn.yaml, both flowsdn-only, after 60-flowsdn's CRDs; stage check. Filed stormpump#256 (write lb-pool-flowsdn.yaml from the same blocks). Then storminstall drops its warning.
