@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #1466 (P1): ironprom scrapes stormraid
 
-- ironprom-node.yml job stormraid at 127.0.0.1:9470 (stormraid runs on every node, --http loopback); check-metrics row (judged by up); METRICS.md row. The ironprom golden takes the file at its build (config_from): component build ironprom --force. `shipped` (proof on pvetest3: up{job=stormraid} and stormraid_member_blocks_repaired_total).
+- ironprom-node.yml job stormraid at 127.0.0.1:9470 (stormraid runs on every node, --http loopback); check-metrics row (judged by up); METRICS.md row. The ironprom golden takes the file at its build (config_from): component build ironprom --force (the master's: my token builds stormcos images only; noted). **VM PASS 6c01569** (ironprom-node.sh: ironprom d42eb13 starts on it). `shipped` (proof on pvetest3: up{job="stormraid"} == 1).
 
 ### 2026-11-20 — #1017 (P?): stormraid v0.27.0's RaidSet CRD
 
