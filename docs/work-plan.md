@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #661 (P2): deferred struct page init
+
+- Owner said no to the kernel-ark MR; master retasked as 'carry it in our own kernel build', which doesn't exist (kernel goldens = Fedora's signed RPMs). Asked the owner: A don't carry (recommended), B build+sign our own kernel, C another Fedora channel. wait-owner.
+
 ### 2026-11-20 — #825 (P2): strip cni-bin, one libcrypto in flowsdn
 
 - members/cni-plugins.sh strips after the sha check, provenance says so; flowsdn runtime: lib64 → usr/lib64 link first, /lib64 paths taken as /usr, box's libssl/libcrypto skipped, fetched pair copied -a (link + one file). Stage checks. VM: cni-bin 93→63 MiB (sc-build-4d4495ce71), flowsdn EDITION=flowsdn PASS (sc-build-9b2570863d). Stages fa586a98cdaf, 2a8717cc4f32. Closed (and spurious build-failure #1478).
