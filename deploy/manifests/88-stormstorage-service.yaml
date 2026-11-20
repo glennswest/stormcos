@@ -51,6 +51,7 @@ roleRef:
   name: stormcos:stormstorage-endpoints
 subjects:
   - { kind: ServiceAccount, name: stormstorage, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormstorage, namespace: storm-storage }
 ---
 # Which nodes there are comes from stormcluster's ClusterMembers, so a new leader
 # reaches the legs the old one placed. Read only.
@@ -77,3 +78,4 @@ roleRef:
   name: stormcos:stormstorage-members
 subjects:
   - { kind: ServiceAccount, name: stormstorage, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormstorage, namespace: storm-storage }

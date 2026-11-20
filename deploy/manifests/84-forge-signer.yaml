@@ -83,6 +83,16 @@ metadata:
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormcert-forge
+  namespace: storm-cert
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -106,3 +116,4 @@ roleRef:
   name: stormcos:forge-trust
 subjects:
   - { kind: ServiceAccount, name: stormcert-forge, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormcert-forge, namespace: storm-cert }

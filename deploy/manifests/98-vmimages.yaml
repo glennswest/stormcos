@@ -18,6 +18,16 @@ metadata:
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vmimages
+  namespace: storm-vmimages
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -62,6 +72,7 @@ roleRef:
   name: stormcos:vmimages
 subjects:
   - { kind: ServiceAccount, name: vmimages, namespace: kube-system }
+  - { kind: ServiceAccount, name: vmimages, namespace: storm-vmimages }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -92,6 +103,7 @@ roleRef:
   name: stormcos:vmimages-lease
 subjects:
   - { kind: ServiceAccount, name: vmimages, namespace: kube-system }
+  - { kind: ServiceAccount, name: vmimages, namespace: storm-vmimages }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -105,3 +117,4 @@ roleRef:
   name: storage-user
 subjects:
   - { kind: ServiceAccount, name: vmimages, namespace: kube-system }
+  - { kind: ServiceAccount, name: vmimages, namespace: storm-vmimages }

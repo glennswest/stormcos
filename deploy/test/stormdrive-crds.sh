@@ -42,6 +42,8 @@ code() { local t="$1" m="$2" p="$3"; shift 3
     curl -s -o "$W/body" -w '%{http_code}' --cacert "$W/ca.crt" -H "Authorization: Bearer $t" -H 'Content-Type: application/json' -X "$m" "$@" "$A$p"; }
 for _ in $(seq 360); do [ "$(code "$admin" GET /readyz)" = 200 ] && break; sleep 1; done
 [ "$(code "$admin" GET /readyz)" = 200 ] || fail "the apiserver never became ready"
+# The projects the node-service identities live in (#1240), as manifests.d makes them first.
+python3 -I deploy/test/projects-ns.py "$A" "$W/ca.crt" "$admin" || fail "cannot make the projects (#1240)"
 
 python3 - "$W" deploy/manifests/82-stormdrive-crds.yaml deploy/manifests/83-stormdrive.yaml << 'PY' || fail "cannot split the manifests"
 import json, sys, yaml

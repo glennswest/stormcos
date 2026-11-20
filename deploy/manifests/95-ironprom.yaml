@@ -18,6 +18,16 @@ metadata:
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ironprom
+  namespace: storm-ironprom
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -30,3 +40,4 @@ roleRef:
   name: system:monitoring
 subjects:
   - { kind: ServiceAccount, name: ironprom, namespace: kube-system }
+  - { kind: ServiceAccount, name: ironprom, namespace: storm-ironprom }

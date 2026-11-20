@@ -38,6 +38,16 @@ metadata:
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormblock
+  namespace: storm-block
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -46,11 +56,31 @@ metadata:
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormdrive
+  namespace: storm-drive
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: stormstorage
   namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormstorage
+  namespace: storm-storage
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
@@ -67,11 +97,14 @@ roleRef:
   name: stormcos:token-reviewer
 subjects:
   - { kind: ServiceAccount, name: stormblock, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormblock, namespace: storm-block }
   - { kind: ServiceAccount, name: stormdrive, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormdrive, namespace: storm-drive }
   # The cluster's stormstorage reviews the kubelet's bearer on its disk-migration
   # verbs (stormstorage#117, #682): TokenReview, then a SubjectAccessReview on
   # storage.storm.io vmmigrations.
   - { kind: ServiceAccount, name: stormstorage, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormstorage, namespace: storm-storage }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -85,8 +118,11 @@ roleRef:
   name: storage-admin
 subjects:
   - { kind: ServiceAccount, name: stormdrive, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormdrive, namespace: storm-drive }
   - { kind: ServiceAccount, name: stormstorage, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormstorage, namespace: storm-storage }
   - { kind: ServiceAccount, name: stormcluster, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormcluster, namespace: storm-cluster }
 ---
 # stormstorage reads each node volume's PV and PVC (stormstorage#28, #290),
 # with the same token. storage-admin is storage.storm.io only, so the reads
@@ -114,6 +150,7 @@ roleRef:
   name: stormcos:stormstorage
 subjects:
   - { kind: ServiceAccount, name: stormstorage, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormstorage, namespace: storm-storage }
 ---
 # Live migration's credential for the cluster stormstorage (#682,
 # stormstorage#117): the kubelet's --stormstorage-token-file. Exactly what the

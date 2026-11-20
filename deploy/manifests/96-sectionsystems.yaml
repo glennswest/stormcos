@@ -14,6 +14,16 @@ metadata:
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sectionsystems
+  namespace: storm-sectionsystems
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -37,6 +47,7 @@ roleRef:
   name: stormcos:sectionsystems
 subjects:
   - { kind: ServiceAccount, name: sectionsystems, namespace: kube-system }
+  - { kind: ServiceAccount, name: sectionsystems, namespace: storm-sectionsystems }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -63,3 +74,4 @@ roleRef:
   name: stormcos:sectionsystems-events
 subjects:
   - { kind: ServiceAccount, name: sectionsystems, namespace: kube-system }
+  - { kind: ServiceAccount, name: sectionsystems, namespace: storm-sectionsystems }

@@ -6637,7 +6637,7 @@ name = "stormcert-sa-stormrdp"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormrdp",
+  "sa-token", "--serviceaccount", "storm-rdp/stormrdp",
   "--out", "/data/stormcert/stormrdp.token",
 ]
 on_failure = "ignore"
@@ -6653,7 +6653,7 @@ name = "stormcert-sa-stormcluster"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormcluster",
+  "sa-token", "--serviceaccount", "storm-cluster/stormcluster",
   "--out", "/data/stormcert/stormcluster.token",
 ]
 on_failure = "ignore"
@@ -6669,7 +6669,7 @@ name = "stormcert-sa-stormcert-forge"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormcert-forge",
+  "sa-token", "--serviceaccount", "storm-cert/stormcert-forge",
   "--out", "/data/stormcert/stormcert-forge.token",
 ]
 on_failure = "ignore"
@@ -6681,7 +6681,7 @@ name = "stormcert-sa-stormfn"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormfn",
+  "sa-token", "--serviceaccount", "storm-fn/stormfn",
   "--out", "/data/stormcert/stormfn.token",
 ]
 on_failure = "ignore"
@@ -6694,7 +6694,7 @@ name = "stormcert-sa-stormblock"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormblock",
+  "sa-token", "--serviceaccount", "storm-block/stormblock",
   "--out", "/data/stormcert/stormblock.token",
 ]
 on_failure = "ignore"
@@ -6707,7 +6707,7 @@ name = "stormcert-sa-stormdrive"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormdrive",
+  "sa-token", "--serviceaccount", "storm-drive/stormdrive",
   "--out", "/data/stormcert/stormdrive.token",
 ]
 on_failure = "ignore"
@@ -6720,7 +6720,7 @@ name = "stormcert-sa-stormstorage"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormstorage",
+  "sa-token", "--serviceaccount", "storm-storage/stormstorage",
   "--out", "/data/stormcert/stormstorage.token",
 ]
 on_failure = "ignore"
@@ -6735,7 +6735,7 @@ name = "stormcert-sa-stormimds"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormimds",
+  "sa-token", "--serviceaccount", "storm-imds/stormimds",
   "--out", "/data/stormcert/stormimds.token",
 ]
 on_failure = "ignore"
@@ -6750,7 +6750,7 @@ name = "stormcert-sa-vmimages"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/vmimages",
+  "sa-token", "--serviceaccount", "storm-vmimages/vmimages",
   "--out", "/data/stormcert/vmimages.token",
 ]
 on_failure = "ignore"
@@ -6765,7 +6765,7 @@ name = "stormcert-sa-stormraid"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormraid",
+  "sa-token", "--serviceaccount", "storm-raid/stormraid",
   "--out", "/data/stormcert/stormraid.token",
 ]
 on_failure = "ignore"
@@ -6779,7 +6779,7 @@ name = "stormcert-sa-stormport"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormport",
+  "sa-token", "--serviceaccount", "storm-port/stormport",
   "--out", "/data/stormcert/stormport.token",
 ]
 on_failure = "ignore"
@@ -6794,7 +6794,7 @@ name = "stormcert-sa-registry"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/registry",
+  "sa-token", "--serviceaccount", "storm-registry/registry",
   "--out", "/data/stormcert/registry.token",
 ]
 on_failure = "ignore"
@@ -6829,7 +6829,7 @@ name = "stormcert-sa-stormconsole"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormconsole",
+  "sa-token", "--serviceaccount", "storm-console/stormconsole",
   "--out", "/data/stormcert/stormconsole.token",
 ]
 on_failure = "ignore"
@@ -6843,7 +6843,7 @@ name = "stormcert-sa-ironprom"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/ironprom",
+  "sa-token", "--serviceaccount", "storm-ironprom/ironprom",
   "--out", "/data/stormcert/ironprom.token",
 ]
 on_failure = "ignore"
@@ -6858,7 +6858,7 @@ name = "stormcert-sa-cadvisor"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/cadvisor",
+  "sa-token", "--serviceaccount", "storm-cadvisor/cadvisor",
   "--out", "/data/stormcert/cadvisor.token",
 ]
 on_failure = "ignore"
@@ -6872,7 +6872,7 @@ name = "stormcert-sa-cadvisor-scraper"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/cadvisor-scraper",
+  "sa-token", "--serviceaccount", "storm-cadvisor/cadvisor-scraper",
   "--out", "/data/stormcert/cadvisor-scraper.token",
 ]
 on_failure = "ignore"
@@ -6887,7 +6887,7 @@ name = "stormcert-sa-stormfw"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormfw",
+  "sa-token", "--serviceaccount", "storm-fw/stormfw",
   "--out", "/data/stormcert/stormfw.token",
 ]
 on_failure = "ignore"
@@ -6901,7 +6901,7 @@ name = "stormcert-sa-sectionsystems"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/sectionsystems",
+  "sa-token", "--serviceaccount", "storm-sectionsystems/sectionsystems",
   "--out", "/data/stormcert/sectionsystems.token",
 ]
 on_failure = "ignore"
@@ -6921,7 +6921,7 @@ name = "stormcert-console-admin"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormconsole-admin",
+  "sa-token", "--serviceaccount", "storm-console/stormconsole-admin",
   "--out", "/data/stormcert/console-admin.token",
 ]
 on_failure = "ignore"
@@ -7403,7 +7403,7 @@ name = "stormcert-sa-stormoptions"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormoptions",
+  "sa-token", "--serviceaccount", "storm-options/stormoptions",
   "--out", "/data/stormcert/stormoptions.token",
 ]
 on_failure = "ignore"
@@ -7417,7 +7417,7 @@ name = "stormcert-sa-ssh-keys"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/ssh-keys",
+  "sa-token", "--serviceaccount", "storm-control/ssh-keys",
   "--out", "/data/stormcert/ssh-keys.token",
 ]
 on_failure = "ignore"
@@ -7432,7 +7432,7 @@ name = "stormcert-sa-stormupdate"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormupdate",
+  "sa-token", "--serviceaccount", "storm-update/stormupdate",
   "--out", "/data/stormcert/stormupdate.token",
 ]
 on_failure = "ignore"

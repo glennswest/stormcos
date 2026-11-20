@@ -84,3 +84,17 @@ the file needs no change. What changes is the subject, from
 stormblock and stormstorage name `kube-system` only for the control plane's own claims (fastetcd), which stay. stormcert's bootstrap tokens stay in kube-system, as Kubernetes requires.
 
 `storm-fw`, `storm-fn` and `storm-sectionsystems` are added to projects.toml at the switch: they are pod workloads, not PID 1 assets, so the rule doesn't give them.
+
+### The switch, in two releases (#1240)
+
+**Release 1 (this one):**
+- every node service's ServiceAccount also exists in its project;
+- every `sa-token` mint makes the token from the new identity;
+- every binding names both subjects, `kube-system/<sa>` and `<project>/<sa>`.
+
+The old kube-system ServiceAccounts stay. A component still asking for a kube-system identity (stormcluster's worker tokens, a Lease in kube-system) keeps working, and a node that has the new tokens holds the same rights. Namespaced Roles stay where their objects are: stormfw's on Cilium's `cilium-config` stays in kube-system, with the subject `storm-fw/stormfw` (stormfw#6), and storage-users' in storm-users.
+
+**Release 2, once release 1 is on every node:**
+- the old ServiceAccounts and their subjects go;
+- the master points each component's settings at its project: stormcluster's `service_tokens.accounts` as `<project>/<name>` (stormcluster#120), stormupdate's Lease namespace (stormupdate#49), vmimages' `lease_namespace`.
+

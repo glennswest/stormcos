@@ -20,6 +20,16 @@ metadata:
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormoptions
+  namespace: storm-options
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -92,3 +102,4 @@ roleRef:
   name: stormcos:stormoptions
 subjects:
   - { kind: ServiceAccount, name: stormoptions, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormoptions, namespace: storm-options }

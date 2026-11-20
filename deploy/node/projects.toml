@@ -40,3 +40,8 @@ kernel-optional = "storm-node"
 stormbootx-stick = "storm-node"
 timesync = "storm-node"
 tlshd = "storm-node"
+
+# Projects for components that run as pods, not PID 1 assets, so the rule over
+# build-goldens' specs doesn't give them; their identities move here (#1240).
+[extra]
+namespaces = ["storm-fw", "storm-fn", "storm-sectionsystems"]

@@ -48,6 +48,8 @@ print(str(o).lower() if isinstance(o,bool) else o)" "$1"; }
 ok2() { [ "$1" = 200 ] || [ "$1" = 201 ]; }
 for _ in $(seq 360); do [ "$(code "$root" GET /readyz)" = 200 ] && break; sleep 1; done
 [ "$(code "$root" GET /readyz)" = 200 ] || fail "the apiserver never became ready"
+# The projects the node-service identities live in (#1240), as manifests.d makes them first.
+python3 -I deploy/test/projects-ns.py "$A" "$W/ca.crt" "$root" || fail "cannot make the projects (#1240)"
 
 # The shipped manifests, in manifests.d's order (the namespace before its Roles).
 python3 - "$W" deploy/manifests/47-storage-rbac.yaml deploy/manifests/89-storm-users.yaml deploy/manifests/89-stormconsole.yaml << 'PY' || fail "cannot split the manifests"

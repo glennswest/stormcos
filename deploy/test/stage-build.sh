@@ -1753,9 +1753,11 @@ import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
 assert not [d for d in docs if d["kind"] == "Namespace"], "storm-users is 89-storm-users.yaml's"
 sa = {"kind": "ServiceAccount", "name": "stormconsole", "namespace": "kube-system"}
+# Both during the move to its project (#1240): kube-system's, then storm-console's.
+sas = [sa, dict(sa, namespace="storm-console")]
 for d in docs:
     if d["kind"].endswith("Binding"):
-        assert d["subjects"] == [sa], d
+        assert d["subjects"] == sas, d
         assert d["roleRef"]["name"] != "cluster-admin", d
 users = next(d for d in docs if d["kind"] == "Role" and d["metadata"]["name"] == "stormconsole-users")
 assert users["metadata"]["namespace"] == "storm-users"
@@ -1782,8 +1784,9 @@ assert crd["metadata"]["name"] == "images.registry.storm.io" and crd["spec"]["sc
 assert crd["spec"]["versions"][0]["subresources"] == {"status": {}}
 docs = [x for x in yaml.safe_load_all(open(f"{d}/95-registry.yaml")) if x]
 sa = {"kind": "ServiceAccount", "name": "registry", "namespace": "kube-system"}
-roles = {b["roleRef"]["name"] for b in docs if b["kind"] == "ClusterRoleBinding" and b["subjects"] == [sa]}
-assert roles == {"stormcos:registry-images", "system:registry"}, roles
+sas = [sa, dict(sa, namespace="storm-registry")]  # both during the move (#1240)
+roles = {b["roleRef"]["name"] for b in docs if b["kind"] == "ClusterRoleBinding" and b["subjects"] == sas}
+assert roles == {"stormcos:registry-images", "system:registry", "stormcos:registry-engine"}, roles  # + #905
 cr = next(x for x in docs if x["kind"] == "ClusterRole")
 got = {(r, v) for rule in cr["rules"] for r in rule["resources"] for v in rule["verbs"]}
 assert ("images/status", "update") in got and ("images", "create") in got and not any(v in ("delete", "*") for _, v in got), got
@@ -1830,7 +1833,7 @@ assert {("shelves", "create"), ("shelves", "patch"), ("shelves", "list"), ("shel
 assert {("hostbusadapters", "create"), ("hostbusadapters/status", "patch"), ("cardoperations", "list"), ("cardoperations/status", "patch")} <= got, "no HostBusAdapter/CardOperation rights (#1242)"
 assert ("cardoperations", "create") not in got, "the controller may create a CardOperation: a flash is storage-admin's (#1242)"
 b = next(x for x in docs if x["kind"] == "ClusterRoleBinding" and x["roleRef"]["name"] == "stormdrive-controller")
-assert b["subjects"] == [{"kind": "ServiceAccount", "name": "stormdrive", "namespace": "kube-system"}], b
+assert b["subjects"] == [{"kind": "ServiceAccount", "name": "stormdrive", "namespace": ns} for ns in ("kube-system", "storm-drive")], b  # both, #1240
 print("   stormdrive: 6 CRDs (Shelf, HostBusAdapter, CardOperation; DriveOperation protection and details; Drive format, pages, link, Link column) and the controller role with shelves, HBAs and card operations")
 PY
     # The control plane's metrics (#384): ironprom's token and binding, and the
@@ -1841,7 +1844,7 @@ import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
 b = next(d for d in docs if d["kind"] == "ClusterRoleBinding")
 assert b["roleRef"]["name"] == "system:monitoring", b
-assert b["subjects"] == [{"kind": "ServiceAccount", "name": "ironprom", "namespace": "kube-system"}], b
+assert b["subjects"] == [{"kind": "ServiceAccount", "name": "ironprom", "namespace": ns} for ns in ("kube-system", "storm-ironprom")], b  # both, #1240
 PY
     for c in kube-controller-manager kube-scheduler; do
         f="$T/$c-serving.crt"
@@ -1900,7 +1903,7 @@ role = next(d for d in docs if d["kind"] == "Role")
 assert role["metadata"]["namespace"] == "kube-system"
 assert role["rules"] == [{"apiGroups": [""], "resources": ["configmaps"], "verbs": ["get", "create", "update"]}], role["rules"]
 rb = next(d for d in docs if d["kind"] == "RoleBinding")
-assert rb["subjects"] == [{"kind": "ServiceAccount", "name": "ssh-keys", "namespace": "kube-system"}], rb["subjects"]
+assert rb["subjects"] == [{"kind": "ServiceAccount", "name": "ssh-keys", "namespace": ns} for ns in ("kube-system", "storm-control")], rb["subjects"]  # both, #1240
 print("   ssh-keys: token minted; config maps in kube-system only")
 PY
     for f in 99-stormupdate.yaml; do [ -f "$B/etc/kubernetes/manifests.d/$f" ] || fail "rustkube-apiserver: no $f (#208)"; done

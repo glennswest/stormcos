@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** node-service identities in their projects, release 1 of 2 (#1240). Every node service's ServiceAccount also exists in `storm-<component>`, its token is minted from that identity, and every binding names both the old and the new subject. The kube-system ones stay one release. `storm-fw`, `storm-fn` and `storm-sectionsystems` are added (26 projects). The tests create the projects first (`deploy/test/projects-ns.py`). PROJECTS.md describes both releases.
 - **feat:** the registry sends its own identity on the engine's admin verbs (#905, stormblock-registry#142): seals, deletes of its templates and goldens, images/build and the pallet verbs. A new role, `stormcos:registry-engine`, allows only those (`destroy` on fstemplates, volumes, images, pallets and goldens; `create` on goldens), not storage-admin. 10-registry sets `SBREGISTRY_STORMBLOCK_ADMIN_TOKEN_FILE`. registry-images-rbac.sh checks the role on a real rustkube. This unblocks #368.
 - **feat:** stormdrive's `HostBusAdapter` and `CardOperation` kinds (#1242, stormdrive#166). `82-stormdrive-crds.yaml` is re-copied verbatim at cdd6451, and the controller role writes HBAs and reads CardOperations. `stormdrive-crds.sh` checks both on a real rustkube, including that a card flash stays a storage-admin's to start.
 - **feat:** stormipmi's unit binds `/etc/stormcos/release` read-only, following a release switch (rslave) (#961, stormipmi#106), so it reads the release's own boot-helper rows. The #803 stage check covers the new bind.

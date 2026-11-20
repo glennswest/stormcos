@@ -44,6 +44,8 @@ pids+=($!)
 A=https://127.0.0.1:36543
 for _ in $(seq 360); do curl -sf --cacert "$W/ca.crt" -H "Authorization: Bearer $admin" "$A/readyz" > /dev/null && break; sleep 1; done
 curl -sf --cacert "$W/ca.crt" -H "Authorization: Bearer $admin" "$A/readyz" > /dev/null || fail "the apiserver never became ready"
+# The projects the node-service identities live in (#1240), as manifests.d makes them first.
+python3 -I deploy/test/projects-ns.py "$A" "$W/ca.crt" "$admin" || fail "cannot make the projects (#1240)"
 
 # Status code of a call as <token>; the body in $W/body.
 code() { local t="$1" m="$2" p="$3"; shift 3

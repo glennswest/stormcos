@@ -13,3 +13,14 @@ metadata:
   namespace: kube-system
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
+
+---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormimds
+  namespace: storm-imds
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile

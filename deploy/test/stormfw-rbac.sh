@@ -42,6 +42,8 @@ for k in sys.argv[1].split('.'): o=o.get(k,{}) if isinstance(o,dict) else {}
 print(str(o).lower() if isinstance(o,bool) else o)" "$1"; }
 for _ in $(seq 360); do [ "$(code "$admin" GET /readyz)" = 200 ] && break; sleep 1; done
 [ "$(code "$admin" GET /readyz)" = 200 ] || fail "the apiserver never became ready"
+# The projects the node-service identities live in (#1240), as manifests.d makes them first.
+python3 -I deploy/test/projects-ns.py "$A" "$W/ca.crt" "$admin" || fail "cannot make the projects (#1240)"
 
 # The shipped 96-cadvisor.yaml, 95-ironprom.yaml's ServiceAccount, and an unbound one.
 

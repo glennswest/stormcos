@@ -9,6 +9,7 @@
 # into its project in phase 2 (docs/PROJECTS.md); until then they stay where
 # they are, mostly kube-system.
 ---
+---
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -61,6 +62,22 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: storm-drive
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-fn
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-fw
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
     storm.io/system: "true"
@@ -157,6 +174,14 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: storm-registry
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    storm.io/system: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storm-sectionsystems
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
     storm.io/system: "true"

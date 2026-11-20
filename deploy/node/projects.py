@@ -46,7 +46,7 @@ def main(argv: list[str]) -> int:
     if what == "map":
         print(json.dumps(m, indent=2, sort_keys=True))
     elif what == "namespaces":
-        for ns in sorted(set(m.values()) - {"kube-system"}):
+        for ns in sorted((set(m.values()) | set(cfg.get("extra", {}).get("namespaces", []))) - {"kube-system"}):
             print(ns)
     else:
         raise SystemExit(__doc__)

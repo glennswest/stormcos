@@ -14,7 +14,9 @@ cd "$(dirname "$0")/../.."
 python3 -I - << 'PY'
 import json, subprocess, sys, yaml
 m = json.loads(subprocess.check_output([sys.executable, "-I", "deploy/node/projects.py", "map"]))
-want = sorted(set(m.values()) - {"kube-system"})
+import tomllib
+extra = tomllib.load(open("deploy/node/projects.toml", "rb")).get("extra", {}).get("namespaces", [])
+want = sorted((set(m.values()) | set(extra)) - {"kube-system"})
 docs = [d for d in yaml.safe_load_all(open("deploy/manifests/08-projects.yaml")) if d]
 got = sorted(d["metadata"]["name"] for d in docs)
 bad = []

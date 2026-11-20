@@ -47,6 +47,8 @@ print(str(o).lower() if isinstance(o,bool) else o)" "$1"; }
 ok2() { [ "$1" = 200 ] || [ "$1" = 201 ]; }
 for _ in $(seq 360); do [ "$(code "$root" GET /readyz)" = 200 ] && break; sleep 1; done
 [ "$(code "$root" GET /readyz)" = 200 ] || fail "the apiserver never became ready"
+# The projects the node-service identities live in (#1240), as manifests.d makes them first.
+python3 -I deploy/test/projects-ns.py "$A" "$W/ca.crt" "$root" || fail "cannot make the projects (#1240)"
 
 # The shipped manifest.
 python3 -I - "$W" deploy/manifests/88-storage-identities.yaml << 'SPLIT' || fail "cannot split the manifest"

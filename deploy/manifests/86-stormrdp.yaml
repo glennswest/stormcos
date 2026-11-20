@@ -14,6 +14,16 @@ metadata:
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormrdp
+  namespace: storm-rdp
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -39,3 +49,6 @@ subjects:
   - kind: ServiceAccount
     name: stormrdp
     namespace: kube-system
+  - kind: ServiceAccount
+    name: stormrdp
+    namespace: storm-rdp

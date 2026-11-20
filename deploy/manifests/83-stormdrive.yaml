@@ -50,3 +50,6 @@ subjects:
   - kind: ServiceAccount
     name: stormdrive
     namespace: kube-system
+  - kind: ServiceAccount
+    name: stormdrive
+    namespace: storm-drive

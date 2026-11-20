@@ -19,6 +19,16 @@ metadata:
     addonmanager.kubernetes.io/mode: Reconcile
   namespace: kube-system
 ---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormfn
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+  namespace: storm-fn
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -62,3 +72,6 @@ subjects:
   - kind: ServiceAccount
     name: stormfn
     namespace: kube-system
+  - kind: ServiceAccount
+    name: stormfn
+    namespace: storm-fn

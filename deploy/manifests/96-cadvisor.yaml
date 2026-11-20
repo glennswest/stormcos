@@ -12,6 +12,16 @@ metadata:
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cadvisor
+  namespace: storm-cadvisor
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
 # cadvisor's reviews: create TokenReviews and SubjectAccessReviews, nothing else.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -25,6 +35,7 @@ roleRef:
   name: system:auth-delegator
 subjects:
   - { kind: ServiceAccount, name: cadvisor, namespace: kube-system }
+  - { kind: ServiceAccount, name: cadvisor, namespace: storm-cadvisor }
 ---
 # The apiserver's identity when it reads each node's cadvisor for metrics.k8s.io
 # (rustkube --cadvisor-token-file).
@@ -33,6 +44,16 @@ kind: ServiceAccount
 metadata:
   name: cadvisor-scraper
   namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cadvisor-scraper
+  namespace: storm-cadvisor
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
@@ -62,4 +83,6 @@ roleRef:
   name: stormcos:node-metrics
 subjects:
   - { kind: ServiceAccount, name: ironprom, namespace: kube-system }
+  - { kind: ServiceAccount, name: ironprom, namespace: storm-ironprom }
   - { kind: ServiceAccount, name: cadvisor-scraper, namespace: kube-system }
+  - { kind: ServiceAccount, name: cadvisor-scraper, namespace: storm-cadvisor }

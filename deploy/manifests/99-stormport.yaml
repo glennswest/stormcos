@@ -30,6 +30,16 @@ metadata:
   name: stormport
   namespace: kube-system
 ---
+# The same identity in its project (#1240, docs/PROJECTS.md): the token is
+# minted from this one; the kube-system one is kept for one release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+  name: stormport
+  namespace: storm-port
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -44,3 +54,6 @@ subjects:
   - kind: ServiceAccount
     name: stormport
     namespace: kube-system
+  - kind: ServiceAccount
+    name: stormport
+    namespace: storm-port
