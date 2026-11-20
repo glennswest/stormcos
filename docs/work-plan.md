@@ -92,7 +92,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #1474: registry provenance
 
-- SRCFULL_<name> = rev-parse HEAD in the preflight; registry stamp stormblock-registry@<40>:<digest>. Readers checked: compose regex ok; stormcentral alias() keeps stormblock-registry. Stage check. **VM PASS** sc-build-49ca6f8a52: `stormblock-registry@ebbdbfb7bd17…:<digest>`. Left: stage registry, close.
+- SRCFULL_<name> = rev-parse HEAD in the preflight; registry stamp stormblock-registry@<40>:<digest>. Readers checked: compose regex ok; stormcentral alias() keeps stormblock-registry. Stage check. **VM PASS** sc-build-49ca6f8a52: `stormblock-registry@ebbdbfb7bd17…:<digest>`. Stage requested; closed.
 
 ### 2026-11-20 — #811 (P2): kept DaemonSet pods keep old spec
 
