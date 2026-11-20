@@ -78,6 +78,11 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #355 (P0): :5100 TLS + auth
+
+- Ready: kubelet (rustkube-node#167), vmimages (#39), stormcentral (#1483 via registryAccounts → auth.json merge, stormpump#253), console (#104). Not ready, filed: stormupdate#55 (/v1/replicate, no CA), stormipmi#113 (minismbd.registry no caFile), stormcluster#127 (cluster-peers http, no credential). Held after them; master asked for P0.
+- Then: stormcert mint `serving --cn sbregistry` (NODE_NAME, localhost, NODE_IP, 127.0.0.1); 10-registry SBREGISTRY_TLS_CERT/KEY=/etc/stormcert/sbregistry.{crt,key}; create /data/sbregistry/auth.json with no anonymous grant (PID 1 path /data/registry/sbregistry/auth.json) if absent; kubelet --registry https + --registry-ca; api catalog probe https + ca; client CA per stormcluster#127.
+
 ### 2026-11-20 — #810 (P1): start tiers
 
 - stormpump#212 done. stormblock first=/run/stormblock/handover-state.json; rustkube-apiserver task gets `api healthz https://127.0.0.1:6443/healthz 1000 5 ca=/data/stormcert/ca.crt`; 14 services after=rustkube-apiserver; control plane + ssh/console/stormport/stormraid/stormupdate untiered. Stage check. Readahead list already covers stormcert (in the apiserver golden). VM ONLY=stormpump (1st run failed: exact start-line greps for stormcluster/ironprom/stormrdp, fixed; 2nd run in flight when preempted by P0 #355); stage; `shipped` (proof the apiserver's healthz row in the console's health view; the HDD timing is the master's measurement).
