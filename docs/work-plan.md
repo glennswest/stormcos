@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1466 (P1): ironprom scrapes stormraid
+
+- ironprom-node.yml job stormraid at 127.0.0.1:9470 (stormraid runs on every node, --http loopback); check-metrics row (judged by up); METRICS.md row. The ironprom golden takes the file at its build (config_from): component build ironprom --force. `shipped` (proof on pvetest3: up{job=stormraid} and stormraid_member_blocks_repaired_total).
+
 ### 2026-11-20 — #1017 (P?): stormraid v0.27.0's RaidSet CRD
 
 - 94-stormraid-crds.yaml re-copied verbatim at stormraid 83b7e19 (v0.27.0's scrubEvery/integrity/members[].integrity, v0.26.0's conditions, #37's writeCache; covers #1015). stormraid-crds.sh: a RaidSet with scrubEvery + writeCache, the controller's integrity/member integrity/BitRot kept. VM + ONLY=rustkube-apiserver; stage; `shipped`.

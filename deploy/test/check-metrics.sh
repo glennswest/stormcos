@@ -46,6 +46,7 @@ scheduler                      | https://$NODE:10259/metrics              | kube
 datastore (fastetcd)           | http://$NODE:2381/metrics                | open    | fastetcd           | stormcos#242
 cluster DNS (coredns)          | -                                        | -       | coredns            | the node scraper reads it at the cluster DNS address
 host ports (stormport)         | -                                        | -       | stormport          | loopback only (stormport --listen 127.0.0.1), #960
+RAID integrity (stormraid)     | -                                        | -       | stormraid          | loopback only (stormraid --http 127.0.0.1:9470), #1466
 VMs (stormvm)                  | -                                        | -       | stormvm            | loopback only (stormvm --addr), stormcentral#90
 network: cilium agent          | -                                        | cilium  | cilium-agent       | loopback only since #482
 network: cilium operator       | -                                        | cilium  | cilium-operator    | mTLS since #482, the scraper's client pair (#327)

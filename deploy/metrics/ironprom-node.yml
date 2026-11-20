@@ -56,6 +56,15 @@ scrape_configs:
     static_configs:
       - targets: ["127.0.0.1:9112"]
 
+  # RAID integrity (#1466, stormraid#80): per member checksum mismatches,
+  # blocks repaired, read/write/PI errors and the last rot; per set unrecoverable
+  # rows and the scrub's passes. stormraid runs on every node (60-stormraid,
+  # deploy/node/stormraid.sh), on loopback only. ironprom#53's rules and the
+  # console's Integrity trend (stormconsole#368) read these.
+  - job_name: stormraid
+    static_configs:
+      - targets: ["127.0.0.1:9470"]
+
   # The kubelet: node metrics and its cadvisor view, under upstream's paths.
   - job_name: kubelet
     scheme: https

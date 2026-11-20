@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** the node's ironprom scrapes stormraid at `127.0.0.1:9470` as job `stormraid` (#1466, stormraid#80), so the RAID integrity counters trend for ironprom#53's rules and the console. check-metrics has a row for it, judged by `up`; METRICS.md updated.
 - **feat:** stormraid's CRDs are re-copied verbatim at 83b7e19 (#1017, stormraid#80, #37). RaidSet keeps `spec.scrubEvery`, `spec.writeCache`, `status.integrity`, `members[].integrity` and `status.conditions` (BitRot); this also covers #1015. stormraid-crds.sh checks they survive on a real rustkube. Release note: `stormraid daemon` now scrubs one pass every 7 days by default.
 - **feat:** the node registry learns its cluster (#842, stormblock-registry#159). `10-registry` binds `/state/cluster/registry` (stormcluster's `cluster-peers.json`, stormcluster#28) read-only at `/etc/cluster` and sets `SBREGISTRY_CLUSTER_PEERS_FILE`. There is a stage check. A worker's registry reaching the cluster's API is stormcluster#124.
 - **feat:** LoadBalancer Services on the flowsdn flavor (#385, flowsdn#475). The flowsdn pallet carries a fixed `FlowsdnL2AnnouncementPolicy` (`62-`) and a link to the site's `lb-pool-flowsdn.yaml` (`61-`), which stormpump writes from install-config (stormpump#256). There is a stage check. INSTALL-CONFIG.md updated.

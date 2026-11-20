@@ -11,7 +11,7 @@ SC_BUILD_NO_ISSUE=1 sc-build 'NODE=192.168.30.2 deploy/test/check-metrics.sh'   
 
 It probes from off the node, the way stormcentral's install checks do, and
 since ironprom is on every node (#1019) it also asks the node's own scraper.
-A level served on loopback only (stormdrive, stormport, stormvm, coredns, the
+A level served on loopback only (stormdrive, stormport, stormraid, stormvm, coredns, the
 cilium agent, operator and Hubble), or behind a token or client pair the
 check does not hold (the engine, kubelet, controller-manager, scheduler), is
 **ok** when its job is `up` in the node's ironprom (`:9091`, `up{job=…}`):
@@ -45,6 +45,7 @@ pvetest2 (flowsdn): 1 missing, flowsdn#420.
 | workloads per container | cadvisor `:9096/metrics` | serves every `/stormpump/w…` workload; pod labels from the kubelet's identity records (host `/run` read-only at `/hostrun`, #391, rustkube-node#84) | cadvisor#3 |
 | each NIC's MTU and speed | cadvisor `:9096/metrics`: `machine_nic_mtu_bytes{device, mac}`, `machine_nic_speed_mbps` (-1: the driver reports none), refreshed every 5 min | serves (cadvisor ≥ 32b167d); `EXPECT_MTU=9000 deploy/test/check-metrics.sh` fails while no NIC runs at 9000 (#637) | cadvisor#29 (done) |
 | host ports: link, speed, FEC, FEC corrected/uncorrectable blocks, rx/tx, errors, drops, pause, module temperature and power | stormport `127.0.0.1:9112/metrics` (`storm_port_*`, labelled `node`, `ifname`, `mac`; `/healthz`), loopback only: the node's ironprom reads it (`stormport` job) | new in #960; its object per port is `NetworkPort` (docs/NIC.md) | stormpump#236 |
+| RAID integrity: per member checksum mismatches, blocks repaired, read/write/PI errors, last rot; per set unrecoverable rows, scrub passes and the last one | stormraid `127.0.0.1:9470/metrics` (`stormraid_member_*`, `stormraid_set_*`, `stormraid_scrub_*`, labelled `node, set, drive, bay, slot, member`), loopback only: the node's ironprom reads it (`stormraid` job) | new in #1466 (stormraid v0.27.0); ironprom#53's rules and the console's Integrity trend read it | stormraid#80 |
 | node and containers | kubelet `:10250/metrics`, `/metrics/cadvisor` | guarded (bearer) | rustkube-node#36 (done), #21 |
 | apiserver | `:6443/metrics` (needs a bearer with `get /metrics` since #384) | ok; unauthenticated on 11.50 | rustkube#90 |
 | controller-manager, scheduler | `:10257`, `:10259` (HTTPS, node-CA pairs; `/metrics` needs a bearer with `get /metrics`, ironprom's own `kube-system/ironprom` token bound to `system:monitoring`, #384) | ok, thin | rustkube#90 |
