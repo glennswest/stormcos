@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #665 (P1) arm64 umbrella status
+
+- Done: #666, stormcentral#1118/#1153, stormblock#514. Filed #1489 (aarch64 special goldens; build-goldens refuses all but the kernel set). Open: stormbootx#172, stormnic-realtek#2, stormuefi#69, #671; owner's lspci on the board unreported. Held after #1489 + stormuefi#69.
+
 ### 2026-11-20 — #877 (P1): stormfw on the node, part 2
 
 - On wip/877-stormfw (9aeac22): image member + slab + /p/stormfw mount, 58-stormfw host task, deploy/node/stormfw.sh (node CIDR from uplink, pods 10/8, kubeconfig w/ tokenFile, --mode audit), stage check under the golden's busybox. VM PASS sc-build-4392ff127e (image-spec, slab-fits, stormpump). Waiting on stormfw's first image (master's build); then merge, SHIPS_WITH stormfw@>=<image>, stage, ship (proof: hfp default READY).
