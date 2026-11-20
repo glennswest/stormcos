@@ -434,31 +434,95 @@ def esp_volume(engine, spec_dir, esp, subsystem):
             h.update(os.path.relpath(p, src).encode())
             h.update(digest_of(p).encode())
     name = f"esp-{h.hexdigest()[:16]}"
+    # The loader is what firmware boots; an ESP without one is refused before
+    # anything is made (#1486).
+    loaders = esp_loaders(src)
+    if not loaders:
+        raise RuntimeError(f"esp: {src} has no .EFI loader; refusing to build a boot partition firmware cannot boot")
     existing = engine.volume_named(name)
     if existing:
-        print(f"    esp {name} reused")
-        return existing["id"]
+        # Trusted by name only once sealed with content in it (#1486, finding
+        # b1f023b660ea): the name is taken before mkfs and the copy, so an
+        # interrupted build leaves a volume of this name that is open and
+        # empty or half written. That is rebuilt, never reused.
+        if existing.get("sealed") and existing.get("allocated_bytes", 0) > 0:
+            print(f"    esp {name} reused")
+            return existing["id"]
+        print(f"    esp {name} found unsealed (an interrupted build); rebuilding it")
+        discard_volume(engine, existing["id"])
 
     vol = engine.post("/volumes", {"name": name, "size": esp["size"], "tier": "hot", **placement(engine)})
-    dev, ex = attach(engine, vol["id"], subsystem)
     try:
-        run(f"mkfs.vfat {mkfs_args} -n {esp.get('label', 'EFI')} {dev}")
-        fat, clusters, bps = esp_fat(dev)
-        print(f"    esp {name}: FAT{fat}, {clusters} clusters of {bps}-byte sectors")
-        mnt = f"/tmp/esp-{os.getpid()}"
-        os.makedirs(mnt, exist_ok=True)
-        run(f"mount {dev} {mnt}")
+        dev, ex = attach(engine, vol["id"], subsystem)
         try:
-            run(f"cp -a {src}/. {mnt}/")
-            run("sync")
+            run(f"mkfs.vfat {mkfs_args} -n {esp.get('label', 'EFI')} {dev}")
+            fat, clusters, bps = esp_fat(dev)
+            print(f"    esp {name}: FAT{fat}, {clusters} clusters of {bps}-byte sectors")
+            mnt = f"/tmp/esp-{os.getpid()}"
+            os.makedirs(mnt, exist_ok=True)
+            run(f"mount {dev} {mnt}")
+            try:
+                run(f"cp -a {src}/. {mnt}/")
+                run("sync")
+                bad = esp_tree_problems(src, mnt)
+            finally:
+                run(f"umount {mnt}", check=False)
+                os.rmdir(mnt)
+            if bad:
+                raise RuntimeError(f"esp {name}: the copy does not read back: " + "; ".join(bad[:5]))
+            r = subprocess.run(["fsck.fat", "-n", dev], capture_output=True, text=True)
+            if r.returncode != 0:
+                raise RuntimeError(f"esp {name}: fsck.fat -n: {(r.stdout + r.stderr).strip()[:300]}")
         finally:
-            run(f"umount {mnt}", check=False)
-            os.rmdir(mnt)
-    finally:
-        detach(engine, ex)
-    engine.post(f"/volumes/{vol['id']}/seal", {})
-    print(f"    esp {name} written")
+            detach(engine, ex)
+        engine.post(f"/volumes/{vol['id']}/seal", {})
+    except BaseException:
+        # Nothing half made is left under the ESP's name (#1486).
+        discard_volume(engine, vol["id"])
+        raise
+    print(f"    esp {name} written ({', '.join(loaders)}), checked and sealed")
     return vol["id"]
+
+
+def esp_loaders(src):
+    """The EFI loaders in an ESP's source: every *.EFI file, by its path in the
+    ESP (EFI/BOOT/BOOTX64.EFI where firmware looks by default). An ESP with
+    none boots nothing."""
+    out = []
+    for root, _, files in os.walk(src):
+        for f in files:
+            if f.upper().endswith(".EFI"):
+                out.append(os.path.relpath(os.path.join(root, f), src))
+    return sorted(out)
+
+
+def esp_tree_problems(src, mnt):
+    """Every file of the source, read back from the written FAT: missing or
+    different is a problem (#1486). FAT names are case-insensitive, so a
+    name is matched as the filesystem stores it."""
+    bad = []
+    for root, _, files in os.walk(src):
+        for f in sorted(files):
+            p = os.path.join(root, f)
+            rel = os.path.relpath(p, src)
+            q = os.path.join(mnt, rel)
+            if not os.path.isfile(q):
+                bad.append(f"{rel} missing")
+            elif digest_of(q) != digest_of(p):
+                bad.append(f"{rel} differs")
+    return bad
+
+
+def discard_volume(engine, volume_id):
+    """Withdraw a volume's exports (a served volume cannot be deleted) and
+    delete it. Best effort: what is left is said, never hidden."""
+    try:
+        for e in engine.get("/exports").get("items", []):
+            if e.get("volume_id") == volume_id:
+                detach(engine, e["id"])
+        engine.delete(f"/volumes/{volume_id}")
+    except Exception as e:  # noqa: BLE001 - said, and the caller's error is the one raised
+        print(f"    could not discard volume {volume_id}: {e}")
 
 
 # The edition this run is composing, set from the build manifest in main().
