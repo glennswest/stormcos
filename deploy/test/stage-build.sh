@@ -5,6 +5,7 @@
 #   deploy/test/stage-build.sh                      # ONLY below, each at main
 #   ONLY="stormpump" deploy/test/stage-build.sh
 #   PIN="rustkube=eea726b sc=e269386" deploy/test/stage-build.sh
+#   WORK=<dir> INPUTS=sc ONLY="fedora-base fedora" …   # sc/bin/sc placed in <dir>/out first (#823)
 #   ONLY="modules gpu misc" KERNEL=7.2.8-200.fc44 deploy/test/stage-build.sh   # kernel goldens (#199)
 #   ONLY=kernel-rpms KERNEL=<nvr> KRPMS_KEEP=<dir> …; STAGE_IN=<dir holding kernel-rpms/> ONLY=modules …   # (#578)
 #
@@ -168,7 +169,10 @@ for g in $ONLY; do
     fi
 done
 # Nothing asked for but the named goldens, and nothing left in the stage.
-extra=$(cd "$OUT" && ls | grep -vxF -f <(tr ' ' '\n' <<< "$ONLY") || true)
+# INPUTS names platform input goldens the caller placed in $WORK/out
+# beforehand (a service golden fedora copies from, e.g. sc/bin/sc): inputs,
+# not goldens this run made.
+extra=$(cd "$OUT" && ls | grep -vxF -f <(tr ' ' '\n' <<< "$ONLY ${INPUTS:-}") || true)
 [ -z "$extra" ] || fail "asked for goldens not in ONLY: $extra"
 extra=$(cd "$STAGE" && ls | grep -vE '\.(size|kind)$|^manifest\.tsv$|^tmp$' || true)
 [ -z "$extra" ] || fail "left in the stage: $extra"
