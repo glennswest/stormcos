@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #1468 (P0): forge1 12.97 kept-data upgrade broke
 
-- Cause: stormblock#700 (16 kept volumes with extents on slab 29edf745, nowhere → ext4 EBADMSG, stormraid exec fails, apiserver never listens). Filed stormcentral#1561 (name the failure, not 'no install report'). Master asked for P0 on #700. Held after both. Nothing in stormcos.
+- Cause: stormblock#700 (16 kept volumes with extents on slab 29edf745, nowhere → ext4 EBADMSG, stormraid exec fails, apiserver never listens). Filed stormcentral#1557 (name the failure, not 'no install report'). Master asked for P0 on #700. Held after both. Nothing in stormcos.
 
 ### 2026-11-20 — #523 (P0): fastetcd-data 2G (owner's A)
 
