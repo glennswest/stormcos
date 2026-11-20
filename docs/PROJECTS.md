@@ -75,7 +75,7 @@ the file needs no change. What changes is the subject, from
 | cilium-certs, coredns, the cilium SAs, snapshot-controller | **kube-system** (the network and the control plane) | 2x–8x, 93 |
 
 **Code that names one of these namespaces, filed per component:**
-- stormcluster: `tokens::NAMESPACE` for every account it issues (stormcluster#120);
+- stormcluster: `tokens::NAMESPACE` for every account it issues (stormcluster#120, done: an account may be `<namespace>/<name>`). **At the switch, `stormcos:stormcluster-tokens` must grant `serviceaccounts/token` create in every new namespace that holds one of those accounts.** The hand-over is all-or-nothing, so one missing grant leaves a worker with no tokens at all;
 - stormupdate: its Lease and its hook namespace (stormupdate#49);
 - vmimages: `lease_namespace`, which is already a setting (the registry's config, set at the switch);
 - stormfw: its ConfigMaps (stormfw#6);
