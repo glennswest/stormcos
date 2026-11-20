@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #368 (P2): drop STORMBLOCK_ADMIN_GATE=audit
+
+- The proof run (stormcos_qa short 0d9dfce58c, pvetest1 12.95) has 63 node-token allowed-audit-only calls, all the registry's fstemplate seals/deletes (no admin token for it). Held after #905 (P1, the registry's storage-admin token). Then: rerun `stormcentral test run stormcos_qa short`, engine-audit clean with records → drop the env line, flip its stage check, stage stormpump.
+
 ### 2026-11-20 — #1242 (P1): stormdrive's HostBusAdapter + CardOperation
 
 - 82-stormdrive-crds.yaml re-copied verbatim at stormdrive cdd6451 (6 kinds); 83-stormdrive.yaml controller rules = upstream's stormdrive-controller (hostbusadapters, cardoperations, their status). stormdrive-crds.sh: both served; stormdrive writes an HBA + status, may not create a CardOperation (storage-admin does), writes its status; bad op refused. **VM PASS 101806e** (first run: the #369 stage check still wanted 4 CRDs; updated). apiserver staged; `shipped` (proof on forge1 hostbusadapters).
