@@ -242,6 +242,7 @@ case " $ONLY " in *" stormpump "*)
     _bd=$(for f in 10-registry 30-kube 40-services 50-stormpanel 60-stormraid 65-stormbootx-stick; do golden_cat stormpump ./etc/stormpump/boot.d/$f 2>/dev/null; done)
     for want in 'mount     sturel /etc/stormcos/release rshared' 'mount     stublk /etc/stormblock ro' 'mount     stup /p rshared' \
                 'mount     stormcosrel /etc/stormcos/release ro rslave' 'mount     soptrel /etc/stormcos/release ro rslave' \
+                'mount     stipmirel /etc/stormcos/release ro rslave' \
                 'mount     hostpallets /pallets ro rslave' 'mount     hostroot /hostroot rslave' 'mount     apipallets /pallets ro rslave'; do
         grep -qxF "  $want" <<< "$_bd" || fail "stormpump: no '$want' (#803)"
     done

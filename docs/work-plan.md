@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #961 (P1): stormipmi reads the release's manifest
+
+- Bind /etc/stormcos/release ro rslave into stormipmi (stipmirel), added to the #803 release-bind stage check. Its config key minismbd.manifest is the registry's (stormcentral#1399). VM ONLY=stormpump; stage; `shipped` (proof rowsFrom manifest).
+
 ### 2026-11-20 — #774: closed, superseded
 
 - Master 11-20: the first real update is #1239 (12.96.1 on forge1, stormupdate#38 A, #47). Closed not planned, pointing there.

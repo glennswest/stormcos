@@ -3623,6 +3623,11 @@ cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 volume  storm      /pallets/stormipmi
 volume  stormdata  /data/stormipmi
 volume  stormlogs  /logs/stormipmi
+# The release's own manifest (#961, stormipmi#106): its boot-helper rows, read
+# when stormcentral can't be, and always for a carried row (its volume is only on
+# this node's release). Read-only, and rslave so it follows a release switch
+# (#803), as stormcosrel and soptrel do.
+volume  stipmirel  /etc/stormcos/release
 spec    stormipmi
   domain    container
   root      storm
@@ -3639,6 +3644,7 @@ spec    stormipmi
   # next door (the node is a forge, stormblock#287), which refuses every call
   # without it.
   mount     sbrun /run/stormblock ro
+  mount     stipmirel /etc/stormcos/release ro rslave
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
   argv      /stormd
