@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #458 (P0): service API rows
+
+- 5 of 13 service declarations closed (cadvisor, stormimds, stormlb, stormstorage, stormupdate), 8 open; pvetest1's console still shows the same 8 rows (release lag). Nothing in stormcos. Held after the 8.
+
 ### 2026-11-20 — #303: closed, superseded
 
 - flowsdn#337's operator (64-flowsdn-operator.yaml in the golden's manifests/flowsdn.yaml) registers the 22 flowsdn.io CRDs with its own RBAC; stormcos applies nothing more. Closed (no queue item); releases flowsdn#478/#482.
