@@ -1133,6 +1133,13 @@ case " $ONLY " in *" flowsdn "*)
         n=$(chroot "$OUT/flowsdn" /usr/sbin/nft --version 2>&1) || fail "flowsdn: nft does not start in its own root: $n"
         [ -f "$OUT/flowsdn/etc/pki/tls/openssl.cnf" ] && [ -s "$OUT/flowsdn/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem" ] \
             || fail "flowsdn: no OpenSSL config or CA trust in the golden (#171)"
+        # One copy of libssl/libcrypto (#825): lib64 a link, .so.3 a link to the
+        # one real file each.
+        [ -L "$OUT/flowsdn/lib64" ] || fail "flowsdn: lib64 is a directory, not a link to usr/lib64 (#825)"
+        for l in libssl libcrypto; do
+            nreal=$(find "$OUT/flowsdn" -name "$l.so.3*" -type f | wc -l)
+            [ "$nreal" = 1 ] || fail "flowsdn: $nreal real copies of $l.so.3 (#825): $(find "$OUT/flowsdn" -name "$l.so.3*" -type f | tr '\n' ' ')"
+        done
         echo "   flowsdn: agent in its own root: $v; $n; runtime from $(cut -f2 "$OUT/flowsdn/usr/share/flowsdn/runtime-rpms.txt" | sort -u | tr '\n' ' ')"
     else
         python3 -c 'import sys; d=open(sys.argv[1],"rb").read(4096); sys.exit(1 if b"ld-linux" in d else 0)' "$OUT/flowsdn/flowsdn-agent" \
@@ -1234,7 +1241,11 @@ case " $ONLY " in *" cni-bin "*)
         ! file "$f" | grep -q 'dynamically linked' || fail "cni-bin: $b is dynamically linked (#495)"
     done
     grep -q '^cni-plugins@adc3e6b5b581638afbd194cf2e9319ecbb0151a1 (v1.9.1, ' "$OUT/cni-bin/.PROVENANCE" || fail "cni-bin: .PROVENANCE is not the pin (#495)"
-    echo "   cni-bin: $(ls "$OUT/cni-bin" | wc -l) static plugins, v1.9.1 as pinned"
+    # Stripped (#825), and saying so in the provenance.
+    ns=$(for f in "$OUT"/cni-bin/*; do file "$f"; done | grep -c 'not stripped\|with debug_info' || true)
+    [ "$ns" = 0 ] || fail "cni-bin: $ns plugin(s) not stripped (#825)"
+    grep -q 'stripped: strip --strip-all' "$OUT/cni-bin/.PROVENANCE" || fail "cni-bin: .PROVENANCE does not say it was stripped (#825)"
+    echo "   cni-bin: $(ls "$OUT/cni-bin" | wc -l) static plugins, v1.9.1 as pinned, stripped ($(du -sh "$OUT/cni-bin" | cut -f1))"
 esac
 case " $ONLY " in *" fastetcd "*)
     # Metrics readable off the node (#242): the golden's own argv, run in a

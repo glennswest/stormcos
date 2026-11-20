@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **perf:** cni-bin's upstream static plugins are stripped after the pinned tgz's sha256 is checked, and `.PROVENANCE` says so. flowsdn's golden carries one real libssl and libcrypto (lib64 a link to usr/lib64, `.so.3` the RPM's link) instead of three copies. Stage checks for both (#825; estimated 26 + 5 MiB off a compressed ISO, docs/ISO-SIZE.md).
 - **feat:** boot.d start tiers (#810, stormpump#212). stormblock goes `first=` its hand-over. The rustkube-apiserver task gets an `api healthz` line, and 14 services start `after=rustkube-apiserver`. The control plane and what a node needs without an apiserver (ssh, console, the NIC pin, RAID, stormupdate) are untiered. There is a stage check; SPEED.md updated.
 - **fix:** compose-release.py finds the composed volume's NVMe namespace by its subsystem NQN as well as its nsid, and refuses an export with no nsid (#1469, finding ddc62177b282). nsid alone could match the machine's own NVMe drive or another target's namespace, and the compose would write a slab over it. `deploy/test/compose-attach.py` covers both on a fake /sys/block.
 - **feat:** `fastetcd-data` is 2 GiB and `fastetcd-backup` 6 GiB, and the image's data partition goes from 16 to 20 GiB (#523, owner's A). The 1 GiB volume stopped the store at about 240 MiB in use, under the 320 MiB #523's proof needs. The volumes are thin. A node that keeps its data half keeps its old volume, which can be grown day 2. STORAGE.md and goldens.md updated.

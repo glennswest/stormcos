@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #825 (P2): strip cni-bin, one libcrypto in flowsdn
+
+- members/cni-plugins.sh strips after the sha check, provenance says so; flowsdn runtime: lib64 → usr/lib64 link first, /lib64 paths taken as /usr, box's libssl/libcrypto skipped, fetched pair copied -a (link + one file). Stage checks. VM ONLY="cni-bin flowsdn"; request stages; close.
+
 ### 2026-11-20 — #355 (P0): :5100 TLS + auth
 
 - Ready: kubelet (rustkube-node#167), vmimages (#39), stormcentral (#1483 via registryAccounts → auth.json merge, stormpump#253), console (#104). Not ready, filed: stormupdate#55 (/v1/replicate, no CA), stormipmi#113 (minismbd.registry no caFile), stormcluster#127 (cluster-peers http, no credential). Held after them; master asked for P0.

@@ -10,7 +10,7 @@
 #   cni-plugins@<commit> (<tag>, <asset> sha256 <sha256>, <notes-url>)
 # Exit 1, writing nothing, if the asset cannot be fetched or its sha256 is not
 # the pinned one, or if a plugin in it is not statically linked (the node's
-# root has no libc for it). Not built from source (#447): the trace is the
+# root has no libc for it). Stripped after the check (#825). Not built from source (#447): the trace is the
 # binaries -> this script's commit -> upstream's release.
 set -euo pipefail
 out=${1:?usage: $0 <out-dir> [cache-dir]}
@@ -45,5 +45,14 @@ for p in "$x"/*; do
     b=${p##*/}
     case "$b" in LICENSE) install -m 644 "$p" "$out/LICENSE" ;; README.md) ;; *) install -m 755 "$p" "$out/bin/$b" ;; esac
 done
-printf 'cni-plugins@%s (%s, %s sha256 %s, %s)\n' "$commit" "$tag" "${url##*/}" "$sha" "$notes" > "$out/.provenance"
-echo "cni-plugins $tag ($commit): ${url##*/} sha256 $sha, $n plugins, all static"
+# Stripped (#825): upstream's static Go plugins keep their symbol tables and
+# DWARF, 30 MiB of 94 that nothing on a node reads (Go's runtime uses its own
+# pclntab, so panics still name functions). After the tgz's sha256 is checked,
+# so the trace stays the pinned release; the provenance says it was stripped.
+command -v strip > /dev/null || { echo "cni-plugins: no strip (binutils) on this build box" >&2; exit 1; }
+before=$(du -sb "$out/bin" | cut -f1)
+strip --strip-all "$out"/bin/*
+after=$(du -sb "$out/bin" | cut -f1)
+sv=$(strip --version | head -1 | awk '{print $NF}')
+printf 'cni-plugins@%s (%s, %s sha256 %s, %s; stripped: strip --strip-all, binutils %s)\n' "$commit" "$tag" "${url##*/}" "$sha" "$notes" "$sv" > "$out/.provenance"
+echo "cni-plugins $tag ($commit): ${url##*/} sha256 $sha, $n plugins, all static; stripped $((before / 1048576)) -> $((after / 1048576)) MiB"

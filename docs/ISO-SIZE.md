@@ -75,7 +75,7 @@ Largest first by mapped MiB, blanks left out (below).
 | 1 | cilium | 1048 | 719 | 226 | cilium-agent 128, clang + llc 119, cilium-envoy 98, cilium-dbg 94, hubble CLI 71, Debian base |
 | 2 | fedora | 512 | 419 | 124 | usr/lib64 and usr/bin 115, stormblock + sbregistry + stormdrive + sc copies 65, locale 46, mstflint 45, python 44 |
 | 3 | modules | 259 | 215 | 147 | firmware 58, .ko.xz 63, vmlinuz 18, System.map 12, kheaders 5 |
-| 4 | cni-bin | 256 | 130 | 53 | 18 static Go plugins, unstripped (dhcp 13, others 5 each) |
+| 4 | cni-bin | 256 | 130 | 53 | 18 static Go plugins, unstripped at 12.58 (stripped since #825) |
 | 5 | cilium-operator | 256 | 125 | 32 | cilium-operator-generic 116 (upstream, already stripped) |
 | 6 | qemu | 160 | 98 | 29 | qemu-system 25, shared libraries 50, firmware 7 |
 | 7 | snapshot-controller | 256 | 97 | 35 | one binary 89, of which symbols + debug 27 (upstream) |
@@ -84,7 +84,7 @@ Largest first by mapped MiB, blanks left out (below).
 | 10 | rustkube-node | 96 | 56 | 18 | kubelet 26, stormd 12, kube-proxy 7 |
 | 11 | initramfs | 50 | 49 | 48 | the initramfs (boot payload, already compressed) |
 | 12 | fastetcd | 96 | 47 | 15 | fastetcd 18, stormd 12, ctl 5, migrate 3 |
-| 13 | flowsdn | 96 | 47 | 17 | agent 11, stormd 12, three real copies of libcrypto + libssl |
+| 13 | flowsdn | 96 | 47 | 17 | agent 11, stormd 12, three real copies of libcrypto + libssl at 12.58 (one since #825) |
 | 14 | stormipmi | 64 | 36 | 12 | stormipmi 20, stormd 12 |
 | 15 | stormblock | 80 | 35 | 12 | the engine 27 (no stormd) |
 | 16 | stormupdate | 64 | 34 | 11 | stormupdate 18, stormd 12 |
@@ -122,7 +122,7 @@ item 1 and the rows marked "none" are measured on the pool directly.
 | 3 | trim `fedora`: service binaries 65/27.5, locale 46/12, python 44/11, docs 15/8, mstflint 45/8, rpmdb + dnf 19/6, hwdata 10/2 | 244 | 75 | stormcos | stormcos#823 |
 | 4 | cilium image: `cilium-dbg` 94/25.5, `hubble` CLI 71/19; `clang` + `llc` 119/50 only if BPF is prebuilt, so not counted | 165 | 45 | stormcos-cilium | stormcos-cilium#49 |
 | 5 | prune `modules`: `vmlinuz` 18/18, firmware for hardware we can't have 15/15, kheaders 5/5, System.map 12/2, iio + touchscreen + gadget + dsa + can 4/4 | 54 | 44 | stormcos | stormcos#824 |
-| 6 | strip `cni-bin` (static upstream Go plugins, debug info in) | 30 | 26 | stormcos | stormcos#825 |
+| 6 | strip `cni-bin` (static upstream Go plugins, debug info in) | 30 | 26 | stormcos | stormcos#825 (done; the saving is an estimate until a release is measured) |
 | 7 | strip our own Rust binaries (symbols only; costs panic backtraces their names) | 57 | 13 | each repo's `dist` profile, or the image builders | stormcentral#1239 |
 | 8 | `flowsdn`'s three real copies of libcrypto + libssl | 13 | 5 | stormcos | with stormcos#825 |
 | — | no blanks | 316 | none (0.1) | stormcos#36 | no new issue |

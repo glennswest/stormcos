@@ -8410,6 +8410,12 @@ if [ "$EDITION" = flowsdn ] && wanted flowsdn; then
         # The runtime closure: every library the two binaries load, at its own
         # path, and the files OpenSSL reads.
         rt="$fsd_stage/usr/share/flowsdn/runtime-rpms.txt"; mkdir -p "$(dirname "$rt")"
+        # One copy of each library (#825): /lib64 is a link to usr/lib64 from
+        # the start (as on Fedora), every path is taken as its /usr one, and
+        # the box's libssl/libcrypto are never copied, since the fetched pair
+        # below replaces them. That left three real copies of each before:
+        # lib64/, usr/lib64/*.so.3 and usr/lib64/*.so.3.x.y.
+        mkdir -p "$fsd_stage/usr/lib64"; ln -sfn usr/lib64 "$fsd_stage/lib64"
         {
             for b in "$fsd_stage/flowsdn-agent" "$fsd_stage/usr/sbin/nft"; do
                 ldd "$b" | awk '/=> \//{print $3} /^\t\/lib64\/ld-linux/{print $1}'
@@ -8418,23 +8424,25 @@ if [ "$EDITION" = flowsdn ] && wanted flowsdn; then
             find /etc/crypto-policies/back-ends /usr/share/crypto-policies/back-ends/DEFAULT -maxdepth 1 2>/dev/null
             find /usr/lib64/ossl-modules -maxdepth 1 -type f 2>/dev/null
             echo /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
-        } | sort -u | while read -r f; do
+        } | sed 's#^/lib64/#/usr/lib64/#' | sort -u | while read -r f; do
             [ -e "$f" ] || continue
+            case "${f##*/}" in libssl.so.3*|libcrypto.so.3*) continue ;; esac
             mkdir -p "$fsd_stage$(dirname "$f")"
             cp -aL "$f" "$fsd_stage$f" 2>/dev/null || cp -L "$f" "$fsd_stage$f"
             printf '%s\t%s\n' "$f" "$(rpm -qf "$f" 2>/dev/null | head -1)" >> "$rt"
         done
         # libssl/libcrypto and the providers are the fetched pair, not the box's.
+        # As shipped: the versioned file, and .so.3 the RPM's own link to it.
         for f in "$ossl"/root/usr/lib64/libssl.so.3* "$ossl"/root/usr/lib64/libcrypto.so.3* ; do
             [ -e "$f" ] || continue
-            cp -L "$f" "$fsd_stage/usr/lib64/$(basename "$f")"
+            rm -f "$fsd_stage/usr/lib64/$(basename "$f")"
+            cp -a "$f" "$fsd_stage/usr/lib64/$(basename "$f")"
         done
         if [ -d "$ossl/root/usr/lib64/ossl-modules" ]; then
             mkdir -p "$fsd_stage/usr/lib64/ossl-modules"; cp -L "$ossl"/root/usr/lib64/ossl-modules/* "$fsd_stage/usr/lib64/ossl-modules/"
         fi
         sed -i '/libssl\.so\.3\|libcrypto\.so\.3\|ossl-modules/d' "$rt"
         for f in libssl.so.3 libcrypto.so.3; do printf '/usr/lib64/%s\t%s\n' "$f" "$(basename "$ossl"/rpm/openssl-libs-*.rpm .rpm)" >> "$rt"; done
-        ln -sfn usr/lib64 "$fsd_stage/lib64"
         mkdir -p "$fsd_stage/etc/pki/tls/certs"
         ln -sfn /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem "$fsd_stage/etc/pki/tls/certs/ca-bundle.crt"
         echo "   flowsdn: Kubernetes agent (GNU, Fedora OpenSSL $osslv), runtime $(wc -l < "$rt") files from $(cut -f2 "$rt" | sort -u | grep -c .) RPMs; nft $(nft --version 2>/dev/null | awk '{print $2}')"
