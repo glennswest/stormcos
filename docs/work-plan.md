@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #1486: finding b1f023b660ea (ESP reuse)
 
-- esp_volume: reuse only sealed+allocated; unsealed → discard_volume (exports withdrawn) and rebuild; failure deletes own volume; pre-seal: .EFI loader present, esp_tree_problems read-back, fsck.fat -n. Test esp-reuse.py (fake engine). VM with esp-fat.sh; close.
+- esp_volume: reuse only sealed+allocated; unsealed → discard_volume (exports withdrawn) and rebuild; failure deletes own volume; pre-seal: .EFI loader present, esp_tree_problems read-back, fsck.fat -n. Test esp-reuse.py (fake engine). **VM PASS** sc-build-e3537185aa (with esp-fat.sh). Closed.
 
 ### 2026-11-20 — #1485: review findings (sshd)
 
