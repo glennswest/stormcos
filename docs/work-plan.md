@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #824 (P2): prune the modules golden
 
-- FW_MISC += dpaa2 netronome nxp liquidio vxge rtl_bt ti atmel; modsplit wireless(misc) += iio, touchscreen, usb gadget, dsa, can, kheaders; System.map excluded. vmlinuz: stormcentral reads it from modules golden (goldens.rs ~4442, silent skip) → filed stormcentral#1572; then drop it here. VM: KERNEL=<current> ONLY="modules misc".
+- FW_MISC += dpaa2 netronome nxp liquidio vxge rtl_bt ti atmel; modsplit wireless(misc) += iio, touchscreen, usb gadget, dsa, can, kheaders; System.map excluded. vmlinuz: stormcentral reads it from modules golden (goldens.rs ~4442, silent skip) → filed stormcentral#1572; then drop it here. **VM PASS** 7.3.4-300.fc45 (sc-build-0c144a576b): core modules 96M + firmware 48M; stages requested; held after stormcentral#1572.
 
 ### 2026-11-20 — #661 (P2): deferred struct page init
 
