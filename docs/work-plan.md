@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #961 (P1): stormipmi reads the release's manifest
 
-- Bind /etc/stormcos/release ro rslave into stormipmi (stipmirel), added to the #803 release-bind stage check. Its config key minismbd.manifest is the registry's (stormcentral#1399). VM ONLY=stormpump; stage; `shipped` (proof rowsFrom manifest).
+- Bind /etc/stormcos/release ro rslave into stormipmi (stipmirel), added to the #803 release-bind stage check. Its config key minismbd.manifest is the registry's (stormcentral#1399). **VM PASS 3532cf3**; stormpump staged; `shipped` (proof rowsFrom manifest); key asked of the master.
 
 ### 2026-11-20 — #774: closed, superseded
 
