@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1469 (P0): finding ddc62177b282, compose's NVMe attach
+
+- attach() matched /sys/block nvme* by nsid only (a local drive or another target's nsid 1 could be overwritten) and defaulted nsid 1. Now nvme_device_for(subsystem, nsid) also checks device/subsysnqn, skips path devices, and attach refuses an export with no nsid. Test deploy/test/compose-attach.py (fake sysfs: local nvme0n1 sorts first). VM; close.
+
 ### 2026-11-20 — #1468 (P0): forge1 12.97 kept-data upgrade broke
 
 - Cause: stormblock#700 (16 kept volumes with extents on slab 29edf745, nowhere → ext4 EBADMSG, stormraid exec fails, apiserver never listens). Filed stormcentral#1557 (name the failure, not 'no install report'). Master asked for P0 on #700. Held after both. Nothing in stormcos.

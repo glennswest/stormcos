@@ -151,31 +151,61 @@ def placement(engine):
     return dict(_PLACEMENT)
 
 
+# Where the kernel lists block devices; a test points it at a fake tree.
+SYS_BLOCK = "/sys/block"
+
+
+def nvme_device_for(subsystem, nsid, sys_block=None):
+    """The block device of namespace `nsid` *in subsystem `subsystem`*, or None.
+
+    A namespace id is unique only within one NVMe subsystem: the machine's own
+    NVMe drive is nsid 1, and so is the first namespace of every other
+    subsystem it is connected to. Matching on nsid alone picked the first
+    nvme*n<nsid> the kernel listed, which could be a local disk or another
+    target's volume, and the compose then wrote a slab over it (finding
+    ddc62177b282, #1469). So the namespace's own subsystem NQN must be ours:
+    a namespace's `device` link leads to its controller (or, with native
+    multipath, its subsystem), and both carry `subsysnqn`.
+    """
+    root = sys_block or SYS_BLOCK
+    for blk in sorted(os.listdir(root)):
+        if not re.fullmatch(r"nvme\d+n\d+", blk):  # namespaces, not nvmeXcYnZ paths
+            continue
+        try:
+            if open(f"{root}/{blk}/nsid").read().strip() != str(nsid):
+                continue
+            nqn = open(f"{root}/{blk}/device/subsysnqn").read().strip()
+        except OSError:
+            continue
+        if nqn == subsystem:
+            return f"/dev/{blk}"
+    return None
+
+
 def attach(engine, volume_id, subsystem):
     """Export a volume and attach it here. Returns (device, export_id).
 
     The engine serves exports through one subsystem and distinguishes volumes
-    by namespace id, so the device is found by matching `nsid` rather than by
-    trusting enumeration order — two builds running at once would otherwise
-    each pick up whichever namespace appeared first.
+    by namespace id, so the device is the namespace with that nsid **in that
+    subsystem** (nvme_device_for): never by enumeration order, and never by
+    nsid alone, which a local NVMe drive or another target shares (#1469).
     """
     ex = engine.post("/exports", {"volume_id": volume_id, "protocol": "nvmeof"})
-    nsid = ex.get("nsid", 1)
+    nsid = ex.get("nsid")
+    if not nsid:
+        # Guessing 1 is exactly the id a local NVMe drive has.
+        detach(engine, ex["id"])
+        raise RuntimeError(f"the engine's export {ex.get('id')} names no nsid; refusing to guess one")
     run(f"nvme connect -t tcp -a {engine.host} -s 4420 -n {subsystem}", check=False)
     for _ in range(40):
         time.sleep(0.5)
-        for blk in sorted(os.listdir("/sys/block")):
-            if not blk.startswith("nvme"):
-                continue
-            try:
-                if open(f"/sys/block/{blk}/nsid").read().strip() == str(nsid):
-                    return f"/dev/{blk}", ex["id"]
-            except OSError:
-                pass
+        dev = nvme_device_for(subsystem, nsid)
+        if dev:
+            return dev, ex["id"]
     # Nothing appeared: withdraw the export, or the volume is left served by
     # nobody and cannot be deleted or rebuilt next time.
     detach(engine, ex["id"])
-    raise RuntimeError(f"no device appeared for nsid {nsid} on {subsystem}")
+    raise RuntimeError(f"no namespace {nsid} of {subsystem} appeared")
 
 
 def detach(engine, export_id):
