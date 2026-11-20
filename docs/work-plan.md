@@ -143,6 +143,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-19 — #1237 (P1): nextnfs-operator 'shared' leaves a pve node with no apiserver
 
 - pvetest2 still failed: 6443/9090 refused; every other port (9094, 9091, 2381, 9096, stormd 9192…, 10250) accepts TCP and never answers → node-wide hang, not the apiserver. Suspect nfsop-csi-node's Bidirectional hostPath /var/lib/kubelet (mount propagation storm), PVC step new on 12.96. Collection needs a person (no node ssh): tmp/1237-collect.sh on a wait-owner --action card; master asked not to reinstall pvetest2. Then: fix on nfsop + a stormcos guard.
+- **Back 11-20:** pvetest2 reinstalled before collection. Code: Bidirectional → rshared bind (rustkube-node stormpump_runtime.rs), the suspect stands. Filed stormpump#257 (kernel + PID 1 logs forwarded at runtime). New card: reproduce on pvetest3 + collect while stuck.
 
 ### 2026-11-19 — #200 (P1): the console's :9094 closed (sign-in + TLS)
 
