@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1452 (P1): projects release 2
+
+- Handed early (plain --after met by #1240's shipped). Must wait for #1240's proof (release 1 on a node). --after-install can't name a stormcos commit → filed stormcentral#1536; held by a card (Done when #1240 closes).
+
 ### 2026-11-20 — #905 (P1): the registry's engine admin verbs on its own identity
 
 - Engine reviews a destructive call as `destroy` on the path's resource (goldens POST = create). Not storage-admin: new ClusterRole stormcos:registry-engine (destroy fstemplates/volumes/images/pallets/goldens, create goldens) bound to kube-system/registry (95-registry.yaml); 10-registry SBREGISTRY_STORMBLOCK_ADMIN_TOKEN_FILE=/etc/stormcert/registry.token; stage check; registry-images-rbac.sh SAR yes/no lists. VM; stage apiserver + stormpump; then #368's engine-audit rerun.
