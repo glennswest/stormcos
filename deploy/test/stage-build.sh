@@ -149,6 +149,10 @@ for g in $ONLY; do
     # plus CLIs, and says so in its own form.
     # The kernel goldens say which kernel they hold (`kernel <uname -r>`, #199).
     # A Fedora package root (fedora-base, fips-base, #172) names its release.
+    # The registry golden names its repo and the full commit (#1474).
+    if [ "$g" = registry ] && ! grep -qE '^stormblock-registry@[0-9a-f]{40}:' <<< "$prov"; then
+        fail "registry: provenance is not stormblock-registry@<40-hex commit>: '$prov' (#1474)"
+    fi
     if [ "$g" != fedora ] && ! grep -qE '^[A-Za-z0-9_.-]+@[0-9a-f]{7,40}\b|^kernel [0-9]|^blank |^(fips-base )?fedora [0-9]+ ' <<< "$prov"; then
         fail "$g: provenance is not <component>@<commit>: '$prov'"
     fi

@@ -768,6 +768,8 @@ SOURCES_UPDATED=0
             # Together these answer "is the thing in the image the thing this
             # commit produces", which a commit hash alone cannot.
             local head; head=$(git -C "$src" log --format=%h -1 2>/dev/null || echo unknown)
+            # The full commit too, for provenance a checker resolves (#1474).
+            eval "SRCFULL_$(printf '%s' "$name" | tr '-' '_')='$(git -C "$src" rev-parse HEAD 2>/dev/null || echo unknown)'"
             # A binary older than the tree's last code change — reported,
             # not refused.
             #
@@ -4125,7 +4127,11 @@ if [ -f "$REGISTRY_SRC/ca-certificates.crt" ]; then
     cp "$REGISTRY_SRC/ca-certificates.crt" "$MNT/etc/ssl/certs/ca-certificates.crt"
 fi
 seal "$MNT"
-stamp_golden registry "$GOLDEN_KEY" "registry@$(SRCKEY_PREFIX=SRCPROV_ srckey registry | tr -d ' ')"
+# The repo and the full commit (#1474): `registry` is the component, and a
+# short sha resolves to nothing for the compliance check
+# (stormcentral-compliance-operations#196). The binaries' digest as before.
+_regprov=$(SRCKEY_PREFIX=SRCPROV_ srckey registry | tr -d ' ')
+stamp_golden registry "$GOLDEN_KEY" "stormblock-registry@${SRCFULL_registry:-unknown}:${_regprov#*:}"
 report registry
 fi
 fi   # wanted registry
