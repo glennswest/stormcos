@@ -2753,6 +2753,14 @@ cat > "$MNT/etc/stormpump/boot.d/20-fedora" << 'UNIT'
 # Somewhere for a human or an API to get in and take over, which is the last
 # thing PID 1 owes the node.
 volume  fed     /pallets/fedora
+# The platform's CLIs from the node's own images, not copies (#823: 65 MiB of
+# binaries byte-identical to these three). /usr/local/bin/{stormblock,
+# sbregistry,stormdrive} in the fedora golden are links into these mounts,
+# read-only and optional: a release that does not carry stormdrive has no
+# stormdrive command, as it has no stormdrive.
+volume  fedclisb   /pallets/stormblock
+volume  fedclireg  /pallets/registry
+volume  fedclisd   /pallets/stormdrive
 # The node's logs, read-only. This is the container someone gets into when
 # something is wrong, and what they want first is the log of whatever failed.
 volume  splogs  /run/stormpump/logs
@@ -2767,6 +2775,9 @@ volume  podlogs /var/log/pods
 spec    fedora
   domain    container
   root      fed
+  mount     fedclisb /opt/stormcos/cli/stormblock ro optional
+  mount     fedclireg /opt/stormcos/cli/registry ro optional
+  mount     fedclisd /opt/stormcos/cli/stormdrive ro optional
   profile   host
   # The host's PID namespace, so PID 1 here is stormpump rather than this
   # container's own init. That is what makes `reboot` and `poweroff` work from
@@ -2864,6 +2875,9 @@ volume  ctldata   /data/control
 spec    sshd
   domain    container
   root      fed
+  mount     fedclisb /opt/stormcos/cli/stormblock ro optional
+  mount     fedclireg /opt/stormcos/cli/registry ro optional
+  mount     fedclisd /opt/stormcos/cli/stormdrive ro optional
   profile   host
   share     uts
   share     pid
@@ -2924,6 +2938,9 @@ volume  spissue /run/stormpump
 spec    console-tty1
   domain    container
   root      fed
+  mount     fedclisb /opt/stormcos/cli/stormblock ro optional
+  mount     fedclireg /opt/stormcos/cli/registry ro optional
+  mount     fedclisd /opt/stormcos/cli/stormdrive ro optional
   profile   host
   share     pid
   mount     spissue /run/stormpump-host ro
@@ -2934,6 +2951,9 @@ start   console-tty1
 spec    console-tty2
   domain    container
   root      fed
+  mount     fedclisb /opt/stormcos/cli/stormblock ro optional
+  mount     fedclireg /opt/stormcos/cli/registry ro optional
+  mount     fedclisd /opt/stormcos/cli/stormdrive ro optional
   profile   host
   share     pid
   mount     spissue /run/stormpump-host ro
@@ -2944,6 +2964,9 @@ start   console-tty2
 spec    console-tty3
   domain    container
   root      fed
+  mount     fedclisb /opt/stormcos/cli/stormblock ro optional
+  mount     fedclireg /opt/stormcos/cli/registry ro optional
+  mount     fedclisd /opt/stormcos/cli/stormdrive ro optional
   profile   host
   share     pid
   mount     spissue /run/stormpump-host ro
@@ -2954,6 +2977,9 @@ start   console-tty3
 spec    console-tty4
   domain    container
   root      fed
+  mount     fedclisb /opt/stormcos/cli/stormblock ro optional
+  mount     fedclireg /opt/stormcos/cli/registry ro optional
+  mount     fedclisd /opt/stormcos/cli/stormdrive ro optional
   profile   host
   share     pid
   mount     spissue /run/stormpump-host ro
@@ -4249,6 +4275,9 @@ rm -f "$MNT/usr/lib/locale/locale-archive"*
 # What nothing on a node reads: debug-id links, the leap-second zone copies,
 # Python's own test suite, IDLE, Tk and the bundled pip wheels, and compiled
 # bytecode, which Python remakes on first import (this root is writable).
+# hwdata's vendor registries (#823): the IEEE OUI and IAB lists, which nothing
+# on a node reads. pci.ids and usb.ids stay (lspci, lsusb).
+rm -f "$MNT"/usr/share/hwdata/oui.txt "$MNT"/usr/share/hwdata/iab.txt
 rm -rf "$MNT/usr/lib/.build-id" "$MNT/usr/share/zoneinfo/right" "$MNT/usr/share/zoneinfo/posix" \
        "$MNT/usr/share/python-wheels" 2>/dev/null
 for py in "$MNT"/usr/lib64/python3.* "$MNT"/usr/lib/python3.*; do
@@ -4711,7 +4740,12 @@ fi   # wanted fedora-base
 # is mapped, what the registry has, or which pods run here. The static builds,
 # because this container has its own root and does not share the host's
 # libraries.
-FEDORA_CLIS="stormblock:stormblock/usr/bin/stormblock sbregistry:registry/usr/bin/registry stormdrive:stormdrive/usr/sbin/stormdrive sc:sc/bin/sc"
+FEDORA_CLIS="sc:sc/bin/sc"
+# The other three are links into the node's own images (#823), mounted by the
+# units that run in this root (20-fedora: fedclisb, fedclireg, fedclisd). The
+# binaries are those images' own, so the console runs the release's engine CLI
+# and never a second copy of it.
+FEDORA_LINKS="stormblock:/opt/stormcos/cli/stormblock/usr/bin/stormblock sbregistry:/opt/stormcos/cli/registry/usr/bin/registry stormdrive:/opt/stormcos/cli/stormdrive/usr/sbin/stormdrive"
 if wanted fedora; then
 echo "== fedora — fedora-base plus the platform's CLIs =="
 [ -n "$STAGE_DIR" ] && [ -n "$STAGE_IN" ] || {
@@ -4735,6 +4769,12 @@ for tool in $FEDORA_CLIS; do
     chmod 755 "$MNT/usr/local/bin/$name"
     echo "  cli:         $name ($(du -h "$bin" | cut -f1))"
 done
+for link in $FEDORA_LINKS; do
+    name="${link%%:*}"; target="${link#*:}"
+    mkdir -p "$MNT$(dirname "$(dirname "$(dirname "$target")")")"
+    ln -sfn "$target" "$MNT/usr/local/bin/$name"
+    echo "  cli:         $name -> $target (the node's own image, #823)"
+done
 # oc and kubectl are sc (#1025, sc#41: every oc command, the same output), by
 # relative link beside it, so they resolve inside this root wherever it is
 # mounted. sc reads the name it was run by (sc#44), so `oc` speaks as oc.
@@ -4743,7 +4783,7 @@ for alias in oc kubectl; do
 done
 echo "  cli:         oc, kubectl -> sc"
 seal "$MNT"
-golden_source fedora "fedora-base + stormblock, sbregistry, stormdrive, sc goldens; oc, kubectl -> sc"
+golden_source fedora "fedora-base + the sc golden; oc, kubectl -> sc; stormblock, sbregistry, stormdrive link to the node's own images (#823)"
 stamp_golden fedora "$GOLDEN_KEY"
 report fedora
 fi

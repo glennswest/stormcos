@@ -738,6 +738,16 @@ TIERS
             || fail "console: tty$n does not run console-vt (#218)"
         awk "/^spec    console-tty$n\$/{f=1} f&&/^  argv/{exit} f" <<< "$fed" | grep -qx "  tty       tty$n" || fail "console: tty$n spec does not hold tty$n (#218)"
     done
+    # The CLIs' images in every unit a person types into (#823).
+    for u in fedora sshd console-tty1 console-tty2 console-tty3 console-tty4; do
+        blk=$(awk "/^spec    $u\$/{f=1;next} f&&/^spec /{exit} f" <<< "$fed")
+        for m in "fedclisb /opt/stormcos/cli/stormblock" "fedclireg /opt/stormcos/cli/registry" "fedclisd /opt/stormcos/cli/stormdrive"; do
+            grep -qx "  mount     $m ro optional" <<< "$blk" || fail "fedora: $u does not mount ${m#* } (#823)"
+        done
+    done
+    for v in "fedclisb   /pallets/stormblock" "fedclireg  /pallets/registry" "fedclisd   /pallets/stormdrive"; do
+        grep -qx "volume  $v" <<< "$fed" || fail "fedora: no volume ${v%% *} (#823)"
+    done
     grep -qx '  mount     spissue /run/stormpump-host ro' <<< "$fed" || fail "console: the banner's directory is not read-only (#218)"
     # The fedora unit takes no terminal (#543): its stealing claim on
     # /dev/console took tty1 where the console is a VT, and console-tty1 was
@@ -1026,6 +1036,17 @@ case " $ONLY " in *" fedora "*)
         [ "$(readlink "$OUT/fedora/usr/local/bin/$alias")" = sc ] || fail "fedora: /usr/local/bin/$alias is not a link to sc (#1025)"
     done
     echo "   fedora: oc and kubectl -> sc (#1025)"
+    # The engine, registry and stormdrive CLIs are the node's own images (#823):
+    # links into mounts, never copies, and every unit a person types into
+    # binds them.
+    for t in stormblock:/opt/stormcos/cli/stormblock/usr/bin/stormblock sbregistry:/opt/stormcos/cli/registry/usr/bin/registry stormdrive:/opt/stormcos/cli/stormdrive/usr/sbin/stormdrive; do
+        [ "$(readlink "$OUT/fedora/usr/local/bin/${t%%:*}")" = "${t#*:}" ] || fail "fedora: /usr/local/bin/${t%%:*} is not a link to ${t#*:} (#823)"
+        d=${t#*:}; d=${d%/usr/*}
+        [ -d "$OUT/fedora$d" ] || fail "fedora: no mount point $d (#823)"
+    done
+    for f in oui.txt iab.txt; do [ ! -e "$OUT/fedora/usr/share/hwdata/$f" ] || fail "fedora: hwdata/$f is carried (#823)"; done
+    [ -e "$OUT/fedora/usr/share/hwdata/pci.ids" ] || fail "fedora: hwdata/pci.ids is gone; lspci needs it (#823)"
+    echo "   fedora: stormblock, sbregistry, stormdrive -> the node's images; hwdata without oui/iab ($(du -sh "$OUT/fedora" | cut -f1)) (#823)"
     golden_cat fedora ./etc/ssh/sshd_config.d/10-stormcos.conf \
         | grep -qx 'AuthorizedKeysFile /etc/ssh/stormcos_authorized_keys /state/config/ssh/authorized_keys' \
         || fail "fedora: sshd does not read the install-config's keys (#256)"

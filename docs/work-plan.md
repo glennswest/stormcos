@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #823 (P2): trim fedora
+
+- Already gone via #968: locale, doc/man/info, python tests, dnf. Kept on purpose: python3 (#968 scripts/vendor installers), rpmdb (record), licenses, mstflint data (mstlink/mstreg read it). Done: 3 CLIs → links to /opt/stormcos/cli/<image> mounted ro optional from /pallets/{stormblock,registry,stormdrive} in fedora/sshd/console-tty1-4; hwdata oui/iab dropped. VM ONLY="stormpump fedora-base fedora".
+
 ### 2026-11-20 — #822 (P2): one stormd
 
 - Owner decision asked: A one mounted stormd image (recommended), B aligned copies for dedup, C leave. Changes the input model in the cross-project rules, so it's the owner's.
