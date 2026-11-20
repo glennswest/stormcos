@@ -427,7 +427,7 @@ PY
     svc40=$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)
     case " ${ABSENT-} " in
     *" stormcluster "*)
-        ! grep -q '^start   stormcluster$' <<< "$svc40" || fail "stormcluster: started though ABSENT names it (#217)" ;;
+        ! grep -qE '^start   stormcluster( |$)' <<< "$svc40" || fail "stormcluster: started though ABSENT names it (#217)" ;;
     *)
         sc=$(awk '/^spec    stormcluster/{f=1} f&&/^  argv/{exit} f' <<< "$svc40")
         # The lifecycle's node side (#38, #282): tier-0 and /state writable,
@@ -440,7 +440,7 @@ PY
         grep -q '^  mount     kapi /opt/rustkube-apiserver ro$' <<< "$sc" || fail "stormcluster: no stormcert-agent in reach (#282)"
         grep -q '^  mount     stormcosrel /etc/stormcos/release ro rslave$' <<< "$sc" || fail "stormcluster: no release manifest (#210)"
         grep -q '^  profile   host$' <<< "$sc" || fail "stormcluster: not on the host network (#210)"
-        grep -q '^start   stormcluster$' <<< "$svc40" || fail "stormcluster: not started (#210)" ;;
+        grep -qE '^start   stormcluster( |$)' <<< "$svc40" || fail "stormcluster: not started (#210)" ;;
     esac
     # The clock (#213): the unit runs the script, and the build filled in its floor.
     golden_cat stormpump ./etc/stormpump/boot.d/00-timesync | grep -q '^  argv      /usr/bin/busybox sh /usr/libexec/stormcos/timesync$' \
@@ -493,7 +493,7 @@ PY
     # slab and the credentials its scrape config reads, read-only.
     ipu=$(awk '$1 == "spec" && $2 == "ironprom" {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
     [ -n "$ipu" ] || fail "ironprom: no unit (#1019)"
-    grep -qx 'start   ironprom' <<< "$units" || fail "ironprom: not started (#1019)"
+    grep -qE '^start   ironprom( |$)' <<< "$units" || fail "ironprom: not started (#1019)"
     for want in 'volume  iprom     /pallets/ironprom' 'volume  ipromdata /data/ironprom' 'volume  ipromlogs /logs/ironprom'; do
         grep -qx "$want" <<< "$units" || fail "ironprom: no '$want' (#1019)"
     done
@@ -654,14 +654,14 @@ TIERS
     # default until stormcentral#86, and `ABSENT=` (empty) stages them.
     absent="${ABSENT-}"
     case " $absent " in
-        *" stormrdp "*) ! grep -q '^start   stormrdp$' <<< "$svc" || fail "stormrdp: started though ABSENT names it (#217)" ;;
+        *" stormrdp "*) ! grep -qE '^start   stormrdp( |$)' <<< "$svc" || fail "stormrdp: started though ABSENT names it (#217)" ;;
         *) grep -q '^spec    stormrdp$' <<< "$svc" || fail "stormrdp: no unit — not in the ONLY carried list? (#69)" ;;
     esac
     if ! case " $absent " in *" stormrdp "*) true ;; *) false ;; esac; then
         rdp=$(awk '/^spec    stormrdp/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
         grep -q '^  mount     hostrun /run$' <<< "$rdp" || fail "stormrdp: no host /run (#69)"
         grep -q '^  mount     stormcertdata /data/stormcert ro$' <<< "$rdp" || fail "stormrdp: no tier-0 (#69)"
-        [ "$PROFILE" != sno ] || grep -q '^start   stormrdp$' <<< "$svc" || fail "stormrdp: not started on sno (#69)"
+        [ "$PROFILE" != sno ] || grep -qE '^start   stormrdp( |$)' <<< "$svc" || fail "stormrdp: not started on sno (#69)"
     fi
     # Every SNO manages servers (#269): stormipmi starts with roles=sno and can
     # read the engine's token (it drives boothost on this node's forge).
