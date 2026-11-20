@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #1027 (P0): VM backup store for every node
 
-- Owner (via master): B, a per-node backup credential minted by the store's engine, revocable per node; the forge admin token never leaves forge. stormblock#399/#400 closed. Here: kubelet binds /state/config/backup ro optional at /etc/stormcos/backup (kbackup) + stage check; INSTALL-CONFIG.md `backupStores`. Filed stormblock#693 (the credential), stormpump#254 (write token + env.d BACKUP_STORES), stormcentral#1522 (mint per install, install-config). storminstall for ISO sites later. VM ONLY=stormpump.
+- Owner (via master): B, a per-node backup credential minted by the store's engine, revocable per node; the forge admin token never leaves forge. stormblock#399/#400 closed. Here: kubelet binds /state/config/backup ro optional at /etc/stormcos/backup (kbackup) + stage check; INSTALL-CONFIG.md `backupStores`. Filed stormblock#693 (the credential), stormpump#254 (write token + env.d BACKUP_STORES), stormcentral#1522 (mint per install, install-config). storminstall for ISO sites later. **VM PASS e25da8f** (ONLY=stormpump); stormpump staged; held after the three.
 
 ### 2026-11-20 — #1020 (P0): a project per node service
 
