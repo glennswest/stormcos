@@ -81,7 +81,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-20 — #1017 (P?): stormraid v0.27.0's RaidSet CRD
 
 - 94-stormraid-crds.yaml re-copied verbatim at stormraid 83b7e19 (v0.27.0's scrubEvery/integrity/members[].integrity, v0.26.0's conditions, #37's writeCache; covers #1015). stormraid-crds.sh: a RaidSet with scrubEvery + writeCache, the controller's integrity/member integrity/BitRot kept. VM + ONLY=rustkube-apiserver; stage; `shipped`.
-- **VM PASS e03afd4**; apiserver staged f616befed570; #1017 and #1015 `shipped`.
+- **VM PASS e03afd4**; apiserver staged f616befed570; #1017 `shipped`; #1015 closed into it (no queue item).
 
 ### 2026-11-20 — #1465: closed, not needed
 
