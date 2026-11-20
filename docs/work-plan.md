@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #1469 (P0): finding ddc62177b282, compose's NVMe attach
 
-- attach() matched /sys/block nvme* by nsid only (a local drive or another target's nsid 1 could be overwritten) and defaulted nsid 1. Now nvme_device_for(subsystem, nsid) also checks device/subsysnqn, skips path devices, and attach refuses an export with no nsid. Test deploy/test/compose-attach.py (fake sysfs: local nvme0n1 sorts first). VM; close.
+- attach() matched /sys/block nvme* by nsid only (a local drive or another target's nsid 1 could be overwritten) and defaulted nsid 1. Now nvme_device_for(subsystem, nsid) also checks device/subsysnqn, skips path devices, and attach refuses an export with no nsid. Test deploy/test/compose-attach.py (fake sysfs: local nvme0n1 sorts first). **VM PASS 9499d59**; closed.
 
 ### 2026-11-20 — #1468 (P0): forge1 12.97 kept-data upgrade broke
 
