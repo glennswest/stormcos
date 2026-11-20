@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #1483: stormcert-renew helper = true
 
-- One line + stage check (only helper). stormd parses without deny_unknown_fields; newest stormd golden d757285 has helper. VM ONLY=rustkube-apiserver; stage; ship with proof on the processes API.
+- One line + stage check (only helper). stormd parses without deny_unknown_fields; newest stormd golden d757285 has helper. VM PASS sc-build-057f5b9b92; stage requested; shipped (proof :9082 processes "helper":true).
 
 ### 2026-11-20 — #823 (P2): trim fedora
 
