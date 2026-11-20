@@ -109,6 +109,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-20 — #1239 (P0): 12.96.1, forge1's first in-place update
 
 - Pick list on the issue (service images changed since 12.96); stormblock/stormpump/stormupdate out (reboot). Recommended rustkube-apiserver out too: its newer images ship 82-stormblock-crds (Volume publisher on, a #1238 suspect, stormblock#689 open). Compose + `testhost update forge1 12.96.1` are the master's: wait-owner --action card. Checks: updatePath inPlace, in-place ok annotation, boot id unchanged.
+- **11-20:** master ran `testhost update pvetest3 12.97` (12.96→12.97): failed BEFORE boot at stormupdate's pre-pull: the registry refuses 10 digest-pinned upstream refs naming a host other than peer forge (replication.rs source_of). 12.97 tombstoned wrongly. Filed P0 stormblock-registry#215, stormupdate#51 (skip unchanged digests), stormcentral#1532 (no tombstone pre-boot). Held after the three.
 
 ### 2026-11-20 — #1027 (P0): VM backup store for every node
 
