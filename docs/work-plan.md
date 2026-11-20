@@ -103,6 +103,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-20 — #385 (P0): the LB pool on the flowsdn flavor
 
 - flowsdn#475 (agent does LB-IPAM + L2, no operator). Here: network-flowsdn/62-flowsdn-l2-announcement.yaml (FlowsdnL2AnnouncementPolicy, loadBalancerIPs true) and 61-flowsdn-lb-pool.yaml → /pallets/flowsdn/…/state/config/lb-pool-flowsdn.yaml, both flowsdn-only, after 60-flowsdn's CRDs; stage check. Filed stormpump#256 (write lb-pool-flowsdn.yaml from the same blocks). Then storminstall drops its warning.
+- **VM PASS 558c7c4** (ONLY=rustkube-apiserver: both links, the policy, flavour-prune 29). apiserver staged; held after stormpump#256.
 
 ### 2026-11-20 — #1240 (P1): projects phase 2, identities into their projects
 
