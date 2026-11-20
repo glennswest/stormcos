@@ -57,12 +57,12 @@ python3 -I deploy/test/projects-ns.py "$A" "$W/ca.crt" "$admin" || fail "cannot 
 
 python3 - "$MANIFEST" "$W" << 'PY' || fail "cannot split the manifest"
 import json, sys, yaml
-P = {"ServiceAccount": "/api/v1/namespaces/kube-system/serviceaccounts",
+P = {"ServiceAccount": "/api/v1/namespaces/{ns}/serviceaccounts",
      "ClusterRole": "/apis/rbac.authorization.k8s.io/v1/clusterroles",
      "ClusterRoleBinding": "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings"}
 with open(f"{sys.argv[2]}/paths", "w") as out:
     for i, d in enumerate(o for o in yaml.safe_load_all(open(sys.argv[1])) if o):
-        json.dump(d, open(f"{sys.argv[2]}/o{i}.json", "w")); print(i, P[d["kind"]], file=out)
+        json.dump(d, open(f"{sys.argv[2]}/o{i}.json", "w")); print(i, P[d["kind"]].format(ns=d["metadata"].get("namespace", "")), file=out)  # its own project (#1240)
 PY
 while read -r i p; do
     c=$(code "$admin" POST "$p" --data-binary "@$W/o$i.json"); [ "$c" = 201 ] || fail "applying $p: HTTP $c: $(cat "$W/body")"

@@ -49,7 +49,7 @@ python3 -I deploy/test/projects-ns.py "$A" "$W/ca.crt" "$admin" || fail "cannot 
 # The shipped 96-cadvisor.yaml, 95-ironprom.yaml's ServiceAccount, and an unbound one.
 python3 - "$W" << 'PY' || fail "cannot split the manifests"
 import json, sys, yaml
-P = {"ServiceAccount": "/api/v1/namespaces/kube-system/serviceaccounts",
+P = {"ServiceAccount": "/api/v1/namespaces/{ns}/serviceaccounts",
      "ClusterRole": "/apis/rbac.authorization.k8s.io/v1/clusterroles",
      "ClusterRoleBinding": "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings"}
 docs = [d for d in yaml.safe_load_all(open("deploy/manifests/96-cadvisor.yaml")) if d]
@@ -57,7 +57,7 @@ docs += [d for d in yaml.safe_load_all(open("deploy/manifests/95-ironprom.yaml")
 docs.append({"apiVersion": "v1", "kind": "ServiceAccount", "metadata": {"name": "nobody", "namespace": "kube-system"}})
 with open(f"{sys.argv[1]}/paths", "w") as out:
     for i, d in enumerate(docs):
-        json.dump(d, open(f"{sys.argv[1]}/o{i}.json", "w")); print(i, P[d["kind"]], file=out)
+        json.dump(d, open(f"{sys.argv[1]}/o{i}.json", "w")); print(i, P[d["kind"]].format(ns=d["metadata"].get("namespace", "")), file=out)  # its own project (#1240)
 PY
 while read -r i p; do
     c=$(code "$admin" POST "$p" --data-binary "@$W/o$i.json"); [ "$c" = 201 ] || fail "applying $p: HTTP $c: $(cat "$W/body")"

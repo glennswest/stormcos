@@ -51,11 +51,11 @@ python3 -I deploy/test/projects-ns.py "$A" "$W/ca.crt" "$admin" || fail "cannot 
 # Cilium's policy CRD (its real one ships with the cilium flavour).
 python3 - "$W" << 'PY' || fail "cannot split the manifests"
 import json, sys, yaml
-P = {"ServiceAccount": "/api/v1/namespaces/kube-system/serviceaccounts",
+P = {"ServiceAccount": "/api/v1/namespaces/{ns}/serviceaccounts",
      "ClusterRole": "/apis/rbac.authorization.k8s.io/v1/clusterroles",
      "ClusterRoleBinding": "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings",
-     "Role": "/apis/rbac.authorization.k8s.io/v1/namespaces/kube-system/roles",
-     "RoleBinding": "/apis/rbac.authorization.k8s.io/v1/namespaces/kube-system/rolebindings",
+     "Role": "/apis/rbac.authorization.k8s.io/v1/namespaces/{ns}/roles",
+     "RoleBinding": "/apis/rbac.authorization.k8s.io/v1/namespaces/{ns}/rolebindings",
      "CustomResourceDefinition": "/apis/apiextensions.k8s.io/v1/customresourcedefinitions"}
 docs = []
 for f in ("95-stormfw-crd.yaml", "95-stormfw.yaml"):
@@ -68,7 +68,7 @@ docs.append({"apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDef
                            "schema": {"openAPIV3Schema": {"type": "object", "x-kubernetes-preserve-unknown-fields": True}}}]}})
 with open(f"{sys.argv[1]}/paths", "w") as out:
     for i, d in enumerate(docs):
-        json.dump(d, open(f"{sys.argv[1]}/o{i}.json", "w")); print(i, P[d["kind"]], file=out)
+        json.dump(d, open(f"{sys.argv[1]}/o{i}.json", "w")); print(i, P[d["kind"]].format(ns=d["metadata"].get("namespace", "")), file=out)  # its own project (#1240)
 d = [x for x in yaml.safe_load_all(open("deploy/manifests/95-stormfw-default.yaml")) if x]
 assert len(d) == 1 and d[0]["kind"] == "HostFirewallPolicy" and d[0]["spec"]["mode"] == "audit", d
 assert d[0]["metadata"]["labels"]["addonmanager.kubernetes.io/mode"] == "EnsureExists", d[0]["metadata"]
