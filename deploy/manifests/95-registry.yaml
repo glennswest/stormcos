@@ -67,3 +67,43 @@ subjects:
   - kind: ServiceAccount
     name: registry
     namespace: kube-system
+---
+# The engine's admin verbs the registry makes (#905, stormblock-registry#142):
+# seals of the goldens it builds (fstemplates, volumes), deletes of its
+# templates, goldens and clones, a namespace move, images/build and the pallet
+# verbs (gpt, convert, prune, adopt). The engine reviews each as `destroy` on the
+# resource its path names (a delete of its goldens is `destroy` on goldens), and
+# a golden made from a disk as `create` on goldens
+# (stormblock serve/api.rs review_attributes). Exactly those, not storage-admin:
+# no drive, slab, array, forge or boothost verb is reachable on this token.
+# 10-registry sends this token (registry.token) only on those verbs
+# (SBREGISTRY_STORMBLOCK_ADMIN_TOKEN_FILE); everything else stays on the node
+# token.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:registry-engine
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["storage.storm.io"]
+    resources: ["fstemplates", "volumes", "images", "pallets", "goldens"]
+    verbs: ["destroy"]
+  - apiGroups: ["storage.storm.io"]
+    resources: ["goldens"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:registry-engine
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:registry-engine
+subjects:
+  - kind: ServiceAccount
+    name: registry
+    namespace: kube-system

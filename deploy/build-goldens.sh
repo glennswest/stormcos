@@ -2645,6 +2645,11 @@ spec    registry
   # than left to default. An older registry ignores all three.
   env       SBREGISTRY_APISERVER=https://127.0.0.1:6443
   env       SBREGISTRY_APISERVER_TOKEN_FILE=/etc/stormcert/registry.token
+  # The engine's admin verbs on this same identity (#905): seals, deletes, a
+  # namespace move, images/build, the pallet verbs, reviewed against
+  # stormcos:registry-engine (95-registry.yaml). Read at each use, sent only on
+  # those verbs, so #368 can drop the engine's audit gate.
+  env       SBREGISTRY_STORMBLOCK_ADMIN_TOKEN_FILE=/etc/stormcert/registry.token
   env       SBREGISTRY_APISERVER_CA_FILE=/etc/stormcert/ca.crt
   # Its name in an Image's status.nodes is the Node's: the kernel's hostname,
   # which PID 1 set (as stormport). Without this it sees its own UTS

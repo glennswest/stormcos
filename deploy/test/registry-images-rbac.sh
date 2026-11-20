@@ -4,7 +4,8 @@
 #
 #   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build deploy/test/registry-images-rbac.sh
 #
-# Applies the shipped 95-registry-image-crd.yaml and 95-registry.yaml, mints
+# Applies the shipped 95-registry-image-crd.yaml and 95-registry.yaml (with the
+# engine's admin verbs, #905), mints
 # kube-system/registry's token as stormcert-sa-registry does on the node, and
 # does what the registry's Image controller does (stormblock-registry
 # src/imageobj.rs): creates an Image for a push in a project, lists and reads
@@ -124,6 +125,20 @@ c=$(code "$reg" GET /api/v1/namespaces/kube-system/secrets); [ "$c" = 403 ] || f
 bind='{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"ClusterRoleBinding","metadata":{"name":"x"},"roleRef":{"apiGroup":"rbac.authorization.k8s.io","kind":"ClusterRole","name":"cluster-admin"},"subjects":[{"kind":"ServiceAccount","name":"registry","namespace":"kube-system"}]}'
 c=$(code "$reg" POST /apis/rbac.authorization.k8s.io/v1/clusterrolebindings -d "$bind"); [ "$c" = 403 ] || fail "the registry may bind cluster-admin: HTTP $c"
 echo "   it may not delete an Image, read kube-system's Secrets or bind a role"
+
+# The engine's admin verbs (#905): the engine reviews a destructive call as
+# `destroy` on the resource its path names (`create` on goldens for a golden from
+# a disk). The registry may make its own, and none of storage-admin's others.
+ssar() { code "$reg" POST /apis/authorization.k8s.io/v1/selfsubjectaccessreviews \
+    -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SelfSubjectAccessReview\",\"spec\":{\"resourceAttributes\":{\"group\":\"storage.storm.io\",\"resource\":\"$1\",\"verb\":\"$2\"}}}" > /dev/null
+    field status.allowed; }
+for rv in fstemplates:destroy volumes:destroy images:destroy pallets:destroy goldens:destroy goldens:create; do
+    [ "$(ssar "${rv%:*}" "${rv#*:}")" = true ] || fail "the registry may not ${rv#*:} ${rv%:*} on the engine (#905): $(cat "$W/body")"
+done
+for rv in drives:destroy slabs:destroy arrays:destroy forge:destroy synonyms:destroy; do
+    [ "$(ssar "${rv%:*}" "${rv#*:}")" != true ] || fail "the registry may ${rv#*:} ${rv%:*}: more than its own engine verbs (#905)"
+done
+echo "   the engine's admin verbs: destroy fstemplates/volumes/images/pallets/goldens and create goldens; not drives, slabs, arrays, forge, synonyms (#905)"
 
 # rustkube's system:registry, the second binding (#325); said, not required.
 if [ "$(code "$root" GET /apis/rbac.authorization.k8s.io/v1/clusterroles/system:registry)" = 200 ]; then

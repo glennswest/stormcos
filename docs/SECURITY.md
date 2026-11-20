@@ -64,6 +64,7 @@ that no other role in the release can write `storage.storm.io`.
   - stormcluster: forge on/off, stormcluster#27;
   - stormstorage: arrays, stormstorage#47;
   - stormdrive: slab format and drive close, stormdrive#46.
+  - the registry: golden seals and deletes, images/build and the pallet verbs (#905). Its own `kube-system/registry` token, bound to `stormcos:registry-engine` (`95-registry.yaml`), which allows only those (`destroy` on fstemplates, volumes, images, pallets and goldens; `create` on goldens), not storage-admin. The 12.95 audit run found it the last caller on the node token.
   Each now has its own `kube-system` token from tier-0, bound to
   `storage-admin` (`88-storage-identities.yaml`, #296), and the engine
   reviews such bearers against the node's apiserver as `kube-system/stormblock`
