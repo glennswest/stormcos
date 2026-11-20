@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** the core `modules` golden carries `scsi_debug.ko` (#850), for stormraid's `pi-scsi-debug` and `bringup-scsi-debug` tests. It comes from Fedora's signed `kernel-modules-internal`, from which only that module is taken, and `kernel-rpms` keeps the package. Stage checks cover both.
 - **feat:** `82-stormblock-crds.yaml` is re-copied at stormblock 9f0493a3 (#1049, stormblock#690). Volume now has `spec.grow` and the `Used%` column. stormblock-objects.sh checks on a real rustkube that a grow policy and the engine's `VolumeFilling` condition are kept.
 - **docs:** #1021: ironprom grows `ironprom-data` for 90 days itself (ironprom#64). METRICS.md says how, and which registry flags turn it on. No unit change is needed: it already binds the node CA and the engine token.
 - **feat:** the node mints the console's `:9094` serving pair, `stormconsole-serving` (#200), covering the node's name and address and loopback. It is used once the console's config turns sign-in on, which waits on stormpump#242 and stormconsole#372. There is a stage check.

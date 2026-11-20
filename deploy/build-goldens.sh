@@ -5333,7 +5333,10 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
                [ -n "$NVR" ] || { echo "   ERROR: no kernel-core in '$KERNEL'" >&2; exit 1; }
                echo "   $KERNEL resolves to $NVR" ;;
     esac
-    SEL="kernel-core-$NVR kernel-modules-core-$NVR kernel-modules-$NVR"
+    # kernel-modules-internal (#850): Fedora's test-only modules, from the same
+    # build and signed by the same key. Only scsi_debug is taken from it (below),
+    # for stormraid's real-kernel tests (pi-scsi-debug, bringup-scsi-debug).
+    SEL="kernel-core-$NVR kernel-modules-core-$NVR kernel-modules-$NVR kernel-modules-internal-$NVR"
     # Signed by a key this host trusts, or not used. A kernel is the one
     # artefact every other byte of the image runs under.
     #
@@ -5384,6 +5387,7 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
         cp "$KCACHE"/kernel-core-"$NVR".$KARCH.rpm "$KCACHE"/kernel-modules-core-"$NVR".$KARCH.rpm \
            "$KCACHE"/kernel-modules-"$NVR".$KARCH.rpm "$DL"/ \
             || { echo "   ERROR: $KCACHE is incomplete for $NVR" >&2; exit 1; }
+        cp "$KCACHE"/kernel-modules-internal-"$NVR".$KARCH.rpm "$DL"/ 2>/dev/null || true
         KSRC="$KCACHE"
     else
         # dnf's own words are kept: "cannot download" alone hid a log-file
@@ -5406,7 +5410,7 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
                 rm -f "$DL"/*.rpm
                 _kv=${NVR%-*}; _kr=${NVR##*-}
                 _koji="https://kojipkgs.fedoraproject.org/packages/kernel/$_kv/$_kr/data/signed/$_kkeyid/$KARCH"
-                for _p in kernel-core kernel-modules-core kernel-modules; do
+                for _p in kernel-core kernel-modules-core kernel-modules kernel-modules-internal; do
                     curl -fsSL --retry 3 -o "$DL/$_p-$NVR.$KARCH.rpm" "$_koji/$_p-$NVR.$KARCH.rpm" || {
                         echo "   ERROR: $NVR is on none of: the mirrors, $_karch, $_koji/ ($_p)" >&2
                         rm -rf "$KSTAGE" "$DL"; exit 1; }
@@ -5418,8 +5422,26 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     echo "   $NVR from $KSRC"
     rpmkeys --dbpath "$BUILD/kkeys" -K "$DL"/*.rpm | grep -v "digests signatures OK" | grep . && {
         echo "   ERROR: kernel RPMs failed signature verification against $_kkey" >&2; rm -rf "$KSTAGE" "$DL"; exit 1; }
-    [ "$(ls "$DL"/*.rpm | wc -l)" -eq 3 ] || { echo "   ERROR: want exactly the 3 kernel RPMs of $NVR, have: $(ls "$DL")" >&2; exit 1; }
-    for r in "$DL"/*.rpm; do ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ); done
+    # The three the kernel is, plus kernel-modules-internal (#850) when the source
+    # has it: a kernel-rpms input made before #850 carries only the three, and a
+    # stage from one says so rather than failing.
+    _kn=$(ls "$DL"/*.rpm | wc -l)
+    [ "$_kn" -eq 4 ] || { [ "$_kn" -eq 3 ] && [ ! -e "$DL/kernel-modules-internal-$NVR.$KARCH.rpm" ]; } \
+        || { echo "   ERROR: want the 3 kernel RPMs of $NVR and kernel-modules-internal, have: $(ls "$DL")" >&2; exit 1; }
+    for r in "$DL"/*.rpm; do
+        case "${r##*/}" in
+            # Only scsi_debug from the test-only package (#850); nothing else in
+            # it (kunit, the self-tests) ships.
+            kernel-modules-internal-*) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet '*/kernel/drivers/scsi/scsi_debug.ko*' ) ;;
+            *) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ) ;;
+        esac
+    done
+    if ls "$KSTAGE"/lib/modules/*/kernel/drivers/scsi/scsi_debug.ko* >/dev/null 2>&1 \
+       || ls "$KSTAGE"/usr/lib/modules/*/kernel/drivers/scsi/scsi_debug.ko* >/dev/null 2>&1; then
+        echo "   scsi_debug: from kernel-modules-internal-$NVR (#850)"
+    else
+        echo "   scsi_debug: not carried: $KSRC has no kernel-modules-internal-$NVR (#850)"
+    fi
     # The firmware, from the same release's signed packages (#465), never from
     # the build host: a build VM has no /usr/lib/firmware at all, and a host's
     # disk traces to nothing (#447). Every package of the linux-firmware source

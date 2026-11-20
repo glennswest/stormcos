@@ -816,7 +816,8 @@ case " $ONLY " in *" kernel-rpms "*)
     # RPM signed by its release's Fedora key. KRPMS_KEEP=<dir> copies it out,
     # so a second run can take it as $STAGE_IN/kernel-rpms (no network).
     K="$OUT/kernel-rpms"; nvr=$(cd "$K" 2>/dev/null && ls | head -1)
-    [ -n "$nvr" ] && [ "$(ls "$K/$nvr/kernel"/*.rpm 2>/dev/null | wc -l)" = 3 ] || fail "kernel-rpms: not exactly 3 kernel RPMs (#578)"
+    [ -n "$nvr" ] && [ "$(ls "$K/$nvr/kernel"/*.rpm 2>/dev/null | wc -l)" = 4 ] || fail "kernel-rpms: not exactly 4 kernel RPMs (#578; kernel-modules-internal since #850)"
+    ls "$K/$nvr/kernel"/kernel-modules-internal-"$nvr".*.rpm >/dev/null 2>&1 || fail "kernel-rpms: no kernel-modules-internal (#850)"
     [ -n "$(ls "$K/$nvr/firmware"/*.rpm 2>/dev/null)" ] || fail "kernel-rpms: no firmware RPMs (#578)"
     ( cd "$K/$nvr" && sha256sum -c --quiet SHA256SUMS ) || fail "kernel-rpms: SHA256SUMS does not match (#578)"
     _fc=$(sed -n 's/.*\.fc\([0-9][0-9]*\).*/\1/p' <<< "$nvr")
@@ -910,6 +911,13 @@ PY
         grep -q "^$p:" <<< "$mparm" || fail "modules: mpi3mr has no $p parameter (#1016): $mparm"
     done
     echo "   modules: mpi3mr in the core with prot_mask and prot_guard_mask (#1016)"
+    # scsi_debug (#850), from kernel-modules-internal, for stormraid's real-kernel
+    # tests; in modules.dep, so the kernel's own tables know it.
+    sd=$(grep -oE " \./lib/modules/$kv/kernel/drivers/scsi/scsi_debug\.ko(\.xz|\.zst)?$" <<< "$ml" | head -1) \
+        || fail "modules: no scsi_debug in the core golden (#850)"
+    modinfo -F parm "$OUT/modules/${sd# ./}" 2>/dev/null | grep -q '^dif:' || fail "modules: scsi_debug has no dif parameter (#850)"
+    grep -q 'kernel/drivers/scsi/scsi_debug\.ko' "$OUT/modules/lib/modules/$kv/modules.dep" || fail "modules: scsi_debug is not in modules.dep (#850)"
+    echo "   modules: scsi_debug in the core, with dif (#850)"
     # NFSv4.1, which nextnfs serves: its session code is in nfsv4.ko (the 7.2
     # kernels have no CONFIG_NFS_V4_1 to check).
     python3 - "$OUT/modules/lib/modules/$kv/kernel/fs/nfs" << 'PY' || fail "modules: nfsv4.ko has no NFSv4.1 session code (#519)"

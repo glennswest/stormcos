@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #850 (P3): scsi_debug.ko for stormraid's real-kernel tests
+
+- Fedora ships scsi_debug in kernel-modules-internal (not fetched). Doing: fetch it with the 3 (mirrors/archive/Koji/cache; a pre-#850 kernel-rpms input may lack it: said, not failed), signature-checked with the rest, extract only drivers/scsi/scsi_debug.ko* into the core modules golden (depmod indexes it). In every release (no test edition exists; it loads only by a privileged finit_module). Stage checks: kernel-rpms 4 RPMs incl. internal; modules has scsi_debug (dif parm, modules.dep). VM: KERNEL=7.3.4-300.fc45 ONLY="kernel-rpms modules".
+
 ### 2026-11-19 — #1238 (P0): forge1 lost registry-data on the 12.95→12.96 upgrade
 
 - registry-data blank identical in 12.94/95/96; engine 894cec0→a5f40df, registry 9290c51→65e2d21. Leading candidate: registry-data was grown 4→128 GiB by PATCH during 12.95 (12.94→95 upgraded an ungrown one, no loss). #672's /init sort key ruled out. forge1's forwarded log has only stormbootx lines. Evidence = forge1's engine (uuid/created, orphan, data-half log): not readable here. Issues for stormblock (root cause) and stormcentral (install record proves kept volumes + marker test) refused by the permission check: texts in tmp/1238-*.md, wait-owner --action card; master asked to keep forge1's volumes.
