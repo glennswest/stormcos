@@ -63,9 +63,9 @@ G=/apis/storage.storm.io/v1
 for _ in $(seq 60); do code "$admin" GET "$G" > /dev/null; grep -q '"shelves"' "$W/body" && break; sleep 1; done
 python3 -I -c "
 import json; r={x['name'] for x in json.load(open('$W/body'))['resources']}
-want={'drives','driveoperations','drivepolicies','shelves','shelves/status'}
+want={'drives','driveoperations','drivepolicies','shelves','shelves/status','hostbusadapters','hostbusadapters/status','cardoperations','cardoperations/status'}
 assert want <= r, sorted(r)" || fail "storage.storm.io/v1 does not serve every kind: $(cat "$W/body")"
-echo "   storage.storm.io/v1 serves drives, driveoperations, drivepolicies, shelves (+status)"
+echo "   storage.storm.io/v1 serves drives, driveoperations, drivepolicies, shelves, hostbusadapters, cardoperations (+status)"
 
 # A Shelf as stormdrive reports a backplane behind an HBA (stormdrive#152).
 shelf='{"apiVersion":"storage.storm.io/v1","kind":"Shelf","metadata":{"name":"sas-500605b00000aa00"},"spec":{"identify":false}}'
@@ -97,6 +97,25 @@ c=$(code "$admin" POST "$G/driveoperations" -d "$op"); [ "$c" = 201 ] || fail "a
 bad=${op//details/bogus}; bad=${bad//\"d1\"/\"d2\"}
 c=$(code "$admin" POST "$G/driveoperations" -d "$bad"); [ "$c" = 422 ] || [ "$c" = 400 ] || fail "a step op outside the enum was accepted (HTTP $c), so the schema is not the one applied"
 echo "   Drive status.pages and status.link kept; op: details accepted; stormdrive may not create a DriveOperation (403)"
+# A SAS card as the node reports it, and a flash of it (#1242, stormdrive#166):
+# stormdrive writes the HostBusAdapter and its status, and reads a CardOperation
+# but may not make one; that is storage-admin's.
+hba='{"apiVersion":"storage.storm.io/v1","kind":"HostBusAdapter","metadata":{"name":"n1-0000-01-00-0","labels":{"storm.io/node":"n1"}},"spec":{}}'
+c=$(code "$sd" POST "$G/hostbusadapters" -d "$hba"); [ "$c" = 201 ] || fail "stormdrive could not create a HostBusAdapter: HTTP $c: $(cat "$W/body")"
+c=$(code "$sd" PATCH "$G/hostbusadapters/n1-0000-01-00-0/status" -H 'Content-Type: application/merge-patch+json' -d '{"status":{"node":"n1","present":true,"pci":"0000:01:00.0"}}')
+[ "$c" = 200 ] || fail "stormdrive could not patch a HostBusAdapter's status: HTTP $c: $(cat "$W/body")"
+code "$admin" GET "$G/hostbusadapters/n1-0000-01-00-0" > /dev/null
+python3 -I -c "import json; s=json.load(open('$W/body'))['status']; assert s['pci']=='0000:01:00.0' and s['present'] is True, s" \
+    || fail "HostBusAdapter status not kept: $(cat "$W/body")"
+cop='{"apiVersion":"storage.storm.io/v1","kind":"CardOperation","metadata":{"name":"fw1"},"spec":{"node":"n1","card":"n1-0000-01-00-0","op":"flash","region":"firmware","image":{"name":"fw.bin","sha256":"'$(printf 0%.0s $(seq 64))'","source":"https://example.invalid/fw.bin"},"dryRun":true}}'
+c=$(code "$sd" POST "$G/cardoperations" -d "$cop"); [ "$c" = 403 ] || fail "stormdrive may create a CardOperation (HTTP $c)"
+c=$(code "$admin" POST "$G/cardoperations" -d "$cop"); [ "$c" = 201 ] || fail "a storage-admin's CardOperation was refused: HTTP $c: $(cat "$W/body")"
+c=$(code "$sd" GET "$G/cardoperations/fw1"); [ "$c" = 200 ] || fail "stormdrive may not read a CardOperation: HTTP $c"
+c=$(code "$sd" PATCH "$G/cardoperations/fw1/status" -H 'Content-Type: application/merge-patch+json' -d '{"status":{"phase":"Running"}}')
+[ "$c" = 200 ] || fail "stormdrive could not write a CardOperation's status: HTTP $c: $(cat "$W/body")"
+bad=${cop//\"fw1\"/\"fw3\"}; bad=${bad//\"flash\"/\"bogus\"}
+c=$(code "$admin" POST "$G/cardoperations" -d "$bad"); [ "$c" = 422 ] || [ "$c" = 400 ] || fail "a CardOperation op outside the enum was accepted (HTTP $c)"
+echo "   HostBusAdapter and its status written by stormdrive; a CardOperation is storage-admin's (stormdrive 403), its status stormdrive's; a bad op refused (#1242)"
 # The blades' policy shape (#1039, stormdrive#157): an SSD beside a rotating
 # system drive enrolled as an empty fast data slab. tier fast and
 # drives.systemDrive are in the copied CRD; a tier outside the enum is refused.

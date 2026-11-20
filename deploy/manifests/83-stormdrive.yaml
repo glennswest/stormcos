@@ -1,7 +1,8 @@
 # stormdrive's controller role (#369, stormdrive#45): keep this node's Drive
-# and Shelf objects, read DriveOperations and DrivePolicies and keep their status, read
+# Shelf and HostBusAdapter objects, read DriveOperations, DrivePolicies and
+# CardOperations and keep their status, read
 # this node's labels (a policy's nodeSelector), post Events. The ClusterRole is
-# copied from stormdrive's deploy/rbac.yaml at v0.51.0 (d1e1de1; #683 added shelves) with only the
+# copied from stormdrive's deploy/rbac.yaml at cdd6451 (#683 added shelves, #1242 hostbusadapters and cardoperations) with only the
 # addon label added; it is bound to kube-system/stormdrive, the identity whose
 # token stormdrive presents (tier-0 stormdrive.token, #296).
 #
@@ -19,13 +20,13 @@ metadata:
     addonmanager.kubernetes.io/mode: Reconcile
 rules:
   - apiGroups: ["storage.storm.io"]
-    resources: ["drives", "shelves"]
+    resources: ["drives", "shelves", "hostbusadapters"]
     verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
   - apiGroups: ["storage.storm.io"]
-    resources: ["drives/status", "shelves/status", "driveoperations/status", "drivepolicies/status"]
+    resources: ["drives/status", "shelves/status", "hostbusadapters/status", "driveoperations/status", "drivepolicies/status", "cardoperations/status"]
     verbs: ["get", "patch", "update"]
   - apiGroups: ["storage.storm.io"]
-    resources: ["driveoperations", "drivepolicies"]
+    resources: ["driveoperations", "drivepolicies", "cardoperations"]
     verbs: ["get", "list", "watch"]
   # A DrivePolicy's nodeSelector is matched against this node's labels (#50).
   - apiGroups: [""]

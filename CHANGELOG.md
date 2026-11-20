@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** stormdrive's `HostBusAdapter` and `CardOperation` kinds (#1242, stormdrive#166). `82-stormdrive-crds.yaml` is re-copied verbatim at cdd6451, and the controller role writes HBAs and reads CardOperations. `stormdrive-crds.sh` checks both on a real rustkube, including that a card flash stays a storage-admin's to start.
 - **feat:** stormipmi's unit binds `/etc/stormcos/release` read-only, following a release switch (rslave) (#961, stormipmi#106), so it reads the release's own boot-helper rows. The #803 stage check covers the new bind.
 - **docs:** #1240: PROJECTS.md lists every node-service identity and the project it moves to, and the code in each component that names `kube-system`, filed per component (stormcluster#120, stormupdate#49, stormfw#6, stormcentral#1524).
 - **feat:** the kubelet binds `/state/config/backup` read-only at `/etc/stormcos/backup` (#1027), where install-config's `backupStores` credentials land: per-node and backups-only, revocable per node (owner's B). INSTALL-CONFIG.md documents the field. stormblock#693, stormpump#254 and stormcentral#1522 do the rest.

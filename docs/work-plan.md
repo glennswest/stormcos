@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1242 (P1): stormdrive's HostBusAdapter + CardOperation
+
+- 82-stormdrive-crds.yaml re-copied verbatim at stormdrive cdd6451 (6 kinds); 83-stormdrive.yaml controller rules = upstream's stormdrive-controller (hostbusadapters, cardoperations, their status). stormdrive-crds.sh: both served; stormdrive writes an HBA + status, may not create a CardOperation (storage-admin does), writes its status; bad op refused. VM + ONLY=rustkube-apiserver; stage; `shipped`.
+
 ### 2026-11-20 — #961 (P1): stormipmi reads the release's manifest
 
 - Bind /etc/stormcos/release ro rslave into stormipmi (stipmirel), added to the #803 release-bind stage check. Its config key minismbd.manifest is the registry's (stormcentral#1399). **VM PASS 3532cf3**; stormpump staged; `shipped` (proof rowsFrom manifest); key asked of the master.
