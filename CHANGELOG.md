@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** `82-stormblock-crds.yaml` is re-copied at stormblock 9f0493a3 (#1049, stormblock#690). Volume now has `spec.grow` and the `Used%` column. stormblock-objects.sh checks on a real rustkube that a grow policy and the engine's `VolumeFilling` condition are kept.
 - **docs:** #1021: ironprom grows `ironprom-data` for 90 days itself (ironprom#64). METRICS.md says how, and which registry flags turn it on. No unit change is needed: it already binds the node CA and the engine token.
 - **feat:** the node mints the console's `:9094` serving pair, `stormconsole-serving` (#200), covering the node's name and address and loopback. It is used once the console's config turns sign-in on, which waits on stormpump#242 and stormconsole#372. There is a stage check.
 - **feat:** a new manifest, `82-stormblock-crds.yaml` (#1050, stormblock#655), copied verbatim from stormblock's file. It carries stormblock's Volume and Replication CRDs and binds `kube-system/stormblock` to write them, so `sc get volumes` lists every node's volumes and a storage-admin's `spec.sizeBytes` patch grows one. Checked by `stormblock-objects.sh` on a real rustkube. CLUSTER.md and STORAGE.md updated.

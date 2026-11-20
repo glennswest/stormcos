@@ -113,6 +113,24 @@ code "$root" GET "$G/volumes/$U" > /dev/null
 c=$(code "$tok_bob" PATCH "$G/volumes/$U" -H 'Content-Type: application/merge-patch+json' -d '{"spec":{"sizeBytes":1}}'); [ "$c" = 403 ] || fail "a storage-viewer may change a Volume: HTTP $c"
 c=$(code "$tok_bob" GET "$G/volumes"); [ "$c" = 200 ] || fail "a storage-viewer may not list Volumes: HTTP $c"
 echo "   a storage-admin grows it (spec.sizeBytes), the engine's status kept; a storage-viewer reads, may not change it"
+# A grow policy (#1049, stormblock#690): spec.grow kept as written, and the
+# engine's fill conditions and filesystem block kept in status.
+c=$(code "$tok_alice" PATCH "$G/volumes/$U" -H 'Content-Type: application/merge-patch+json' -d '{"spec":{"grow":{"max":"1T","step":"8G"}}}')
+ok2 "$c" || fail "a storage-admin cannot set spec.grow (#1049): HTTP $c: $(cat "$W/body")"
+code "$sb" GET "$G/volumes/$U" > /dev/null
+python3 -I - "$W/body" > "$W/status2.json" << 'COND'
+import json, sys
+o = json.load(open(sys.argv[1]))
+assert o["spec"]["grow"] == {"max": "1T", "step": "8G"}, o["spec"]
+o["status"]["filesystem"] = {"sizeBytes": 4294967296, "usedBytes": 3650722201, "usedPercent": 85}
+o["status"]["conditions"] = [{"type": "VolumeFilling", "status": "True", "reason": "Above80", "message": "85 % used", "lastTransitionTime": "2026-11-20T00:00:00Z"}]
+print(json.dumps(o))
+COND
+c=$(code "$sb" PUT "$G/volumes/$U/status" --data-binary "@$W/status2.json"); ok2 "$c" || fail "the engine cannot write fill conditions: HTTP $c: $(cat "$W/body")"
+code "$root" GET "$G/volumes/$U" > /dev/null
+grep -q '"type":"VolumeFilling"' "$W/body" && [ "$(field status.filesystem.usedPercent)" = 85 ] \
+    || fail "the fill condition or status.filesystem did not read back: $(cat "$W/body")"
+echo "   spec.grow kept; the engine's VolumeFilling condition and status.filesystem kept (#1049)"
 
 # A Replication, made by the engine, runs where its label says.
 rep='{"apiVersion":"storage.storm.io/v1","kind":"Replication","metadata":{"name":"r1","labels":{"storm.io/node":"node-a"}},"spec":{"from":"https://peer:9090","volume":"registry-data"}}'
@@ -133,7 +151,7 @@ cells = t["rows"][0]["cells"]
 assert names[0] == "Name" and cells[0] == "6f1c2a9e-0b7d-4c55-9a51-3e2f7d0c1b44", (names, cells)
 crd = dict(zip(names[1:], cells[1:]))
 assert names[1] == "Name" and cells[1] == "registry-data", (names, cells)
-assert {"Node", "Size", "Health", "Sealed"} <= set(names), names
+assert {"Node", "Size", "Health", "Sealed", "Used%"} <= set(names), names
 assert crd["Health"] == "ok" and crd["Size"] == 4294967296, crd
 # Node's jsonPath escapes the label key's dot (storm\.io/node); rustkube
 # leaves the cell empty (rustkube#341). Said, not failed: it is rustkube's.

@@ -102,6 +102,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - The Volume object is the engine's (stormblock serves it, statfs's the mounts, does #655's resize), so conditions (VolumeFilling 80 %, VolumeFull 95 %, status.used/capacityBytes) and the grow controller (spec.grow {max, step}, whole GiB from the role's slabs, status.grown) are stormblock's. stormcos's part after: per-volume grow policy in image.toml (data goldens that accumulate: ironprom-data, registry-data, stormgit; logs don't grow) and the proof test. sc view: sc#34. **Filing the stormblock issue was refused by the session's permission check (11-19); waiting for the owner.**
 - **Back 11-19:** master filed it as stormblock#690 (P1). Held after it; then image.toml grow policy + stage check + the pve proof.
+- **Back 11-20:** #690 done (v24.35.0; spec.grow {max, step}; recommends the policy on the blank at compose). 82-stormblock-crds.yaml re-copied at 9f0493a3 (spec.grow, Used%); stormblock-objects.sh checks spec.grow + VolumeFilling + status.filesystem. NOT yet in image.toml: stormblock's GoldenSpec is deny_unknown_fields with no `grow` (a key would break an engine image build), and stormcentral compose doesn't apply it. File stormblock (GoldenSpec grow) + stormcentral (compose PATCHes the release copy). Policies meant: registry-data {max 1T, step 8G}, ironprom-data {max 32G, step 2G}; fastetcd-data left to #523.
 
 ### 2026-11-19 — #1047 (P2): stormcluster-tokens may issue vm-migration
 
