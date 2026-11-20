@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1237 (P1): still unreproduced
+
+- No nextnfs-operator run since 11-19; pvetest2 reinstalled. Filed #1479 (engine runs from its own ublk root, can never restart). Held after stormcluster#128 + stormpump#257; on return, card the master: `stormcentral test run nextnfs-operator shared --tag pvetest3` + tmp/1237-collect.sh.
+
 ### 2026-11-20 — #842 (P0) hand-off: proof blocked outside stormcos
 
 - Paired test 8da0423770 (12.97) failed at seed pull: empty seed catalog → stormcentral#1575; 12.97 has stormcluster 3248344 < ea9f18c. Test machines' pre-check refuses all runs since 13:21Z: stormcluster :9102 breaks h2 (curl h2 decode error; http/1.1 200/401) → stormcluster#128 P0; stormlb registry config [metrics] listen auto:9104 vs probe 9111 → master asked to component edit (#909). Held after #1575, stormcluster#128, install stormcluster>=ea9f18c.
