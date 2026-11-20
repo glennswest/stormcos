@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #842 (P0) hand-off: proof blocked outside stormcos
+
+- Paired test 8da0423770 (12.97) failed at seed pull: empty seed catalog → stormcentral#1575; 12.97 has stormcluster 3248344 < ea9f18c. Test machines' pre-check refuses all runs since 13:21Z: stormcluster :9102 breaks h2 (curl h2 decode error; http/1.1 200/401) → stormcluster#128 P0; stormlb registry config [metrics] listen auto:9104 vs probe 9111 → master asked to component edit (#909). Held after #1575, stormcluster#128, install stormcluster>=ea9f18c.
+
 ### 2026-11-20 — #824 (P2): prune the modules golden
 
 - FW_MISC += dpaa2 netronome nxp liquidio vxge rtl_bt ti atmel; modsplit wireless(misc) += iio, touchscreen, usb gadget, dsa, can, kheaders; System.map excluded. vmlinuz: stormcentral reads it from modules golden (goldens.rs ~4442, silent skip) → filed stormcentral#1572; then drop it here. **VM PASS** 7.3.4-300.fc45 (sc-build-0c144a576b): core modules 96M + firmware 48M; stages requested; held after stormcentral#1572.
