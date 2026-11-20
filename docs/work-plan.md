@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #458 (P0): service API rows
 
-- 5 of 13 service declarations closed (cadvisor, stormimds, stormlb, stormstorage, stormupdate), 8 open; pvetest1's console still shows the same 8 rows (release lag). Nothing in stormcos. Held after the 8.
+- 5 of 13 service declarations closed (cadvisor, stormimds, stormlb, stormstorage, stormupdate), 8 open; pvetest1's console still shows the same 8 rows (release lag). Nothing in stormcos. Came straight back (plain --after met by shipped declarations), so `shipped` with the proof a service row (container stormlb) on a node; reopens with what was seen if not.
 
 ### 2026-11-20 — #303: closed, superseded
 
