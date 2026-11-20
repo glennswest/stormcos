@@ -40,6 +40,9 @@ The checks:
     cannot mean what it says, and which one a `rd.stormblock.mount=` entry
     reaches would be decided by attach order.
 
+8.  **An owner is a whole Service reference** (#1455): `owner = {kind =
+    "Service", namespace, name}`, in kube-system or a `storm-` project.
+
 Run: check-image-spec.py deploy/image.toml
 """
 
@@ -113,6 +116,15 @@ def main(path):
             names = {g.get("clone") or g["name"]} | set(g.get("clones", []))
             have |= names
             in_slab[which] |= names
+
+            # 8. An owner (#1455, stormblock#670) is a whole Service reference in a
+            # project this image ships (deploy/node/projects.toml) or kube-system.
+            if "owner" in g:
+                o = g["owner"]
+                if not isinstance(o, dict) or set(o) != {"kind", "namespace", "name"} or o.get("kind") != "Service":
+                    problems.append(f"{which} golden {g['name']!r}: owner must be {{kind = \"Service\", namespace, name}}, not {o!r}")
+                elif o["namespace"] != "kube-system" and not o["namespace"].startswith("storm-"):
+                    problems.append(f"{which} golden {g['name']!r}: owner's namespace {o['namespace']!r} is neither kube-system nor a storm- project")
 
             # 3. Pallet references resolve.
             src = g.get("from", "")

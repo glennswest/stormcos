@@ -631,7 +631,9 @@ def slab_volume(engine, spec, section, role, name, size, blob_of, version, editi
             sys.exit(f"{name}: golden '{g['name']}' has no pallet: or volume: source ({src!r}); "
                      "a composed slab shares volumes and cannot take a file")
         entry = {"name": g["name"], "volume": volume, "template": bool(g.get("template", False))}
-        for k in ("golden_name", "clone", "size"):
+        # owner (#1455, stormblock#670, engine >= 24.39.0): the clone is born
+        # claimed by its service.
+        for k in ("golden_name", "clone", "size", "owner"):
             if g.get(k) is not None:
                 entry[k] = g[k]
         if g.get("clones"):
