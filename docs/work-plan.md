@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1468 (P0): forge1 12.97 kept-data upgrade broke
+
+- Cause: stormblock#700 (16 kept volumes with extents on slab 29edf745, nowhere → ext4 EBADMSG, stormraid exec fails, apiserver never listens). Filed stormcentral#1561 (name the failure, not 'no install report'). Master asked for P0 on #700. Held after both. Nothing in stormcos.
+
 ### 2026-11-20 — #523 (P0): fastetcd-data 2G (owner's A)
 
 - Owner 11-20: A. fastetcd-data 1G → 2G, fastetcd-backup 3G → 6G, [data_slab] 16G → 20G (build-goldens, image.toml, STORAGE.md, goldens.md). No [process.liveness] left; the remaining ready_probes are start-order gates. **VM PASS cf8f50c** (slab-fits 47 MiB left, spec, both blanks); staged; `shipped` (proof: fastetcd-data Volume 2 GiB). Proof: the pve reboot with a ≥ 320 MiB store (stormcentral's step).
