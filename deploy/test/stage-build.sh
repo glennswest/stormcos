@@ -779,7 +779,7 @@ TIERS
     # #545's clean console: stormraid waits for its stormcert files (#548);
     # coldplug does not ask for the sound drivers the image leaves out (#551).
     grep -q 'stormraid.token \]; }; do' "$OUT/stormpump/usr/libexec/stormcos/stormraid" || fail "stormraid: does not wait for its CA and token (#548)"
-    grep -qx 'exec /usr/sbin/sshd -D -e "${HOSTKEYS[@]}"' "$OUT/stormpump/usr/libexec/stormcos/sshd-unit" || fail "sshd-unit: does not exec sshd in the foreground (#547)"
+    grep -qxF 'exec /usr/sbin/sshd -D -e "${HOSTKEYS[@]}"' "$OUT/stormpump/usr/libexec/stormcos/sshd-unit" || fail "sshd-unit: does not exec sshd in the foreground (#547)"
     for m in snd_hda_intel snd_pcsp; do
         golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx "blacklist $m" || fail "stormpump: $m not blacklisted (#551)"
     done
