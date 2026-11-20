@@ -153,3 +153,5 @@ sc-build tools/isosize/real-iso.sh     # real ISOs on a build VM, signed with a 
 
 About 5.5 GiB of cache in `tmp/isosize`. These ISOs are measured and deleted, never
 published.
+
+**#824 (2026-11-20):** the firmware, module groups, kheaders and System.map listed above are out of the modules golden. Firmware and modules go to misc; System.map stays only in kernel-rpms. vmlinuz's second copy stays until stormcentral#1572 makes the vmlinuz blob from kernel-rpms. The saving is still an estimate until a release carrying it is measured.

@@ -28,6 +28,14 @@ SETS = {
         "kernel/drivers/net/wireless/", "kernel/net/wireless/", "kernel/net/mac80211/",
         "kernel/drivers/bluetooth/", "kernel/net/bluetooth/", "kernel/sound/",
         "kernel/drivers/media/",
+        # Nothing a server here has (#824): industrial I/O sensors, touchscreens,
+        # USB gadget (device-side) mode, DSA switch chips, CAN buses, and the
+        # in-kernel headers archive (kheaders, 5 MiB: BPF tools that compile on
+        # the node; flowsdn and Cilium ship their programs built). The misc
+        # image still carries them for a machine that wants one.
+        "kernel/drivers/iio/", "kernel/drivers/input/touchscreen/",
+        "kernel/drivers/usb/gadget/", "kernel/net/dsa/", "kernel/drivers/net/dsa/",
+        "kernel/net/can/", "kernel/drivers/net/can/", "kernel/kernel/kheaders.ko",
     ],
 }
 

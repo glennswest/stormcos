@@ -5820,7 +5820,14 @@ FW_MISC="mediatek ath9k_htc ath10k ath11k ath12k ath6k ar3k brcm cypress rtw88
          rtw89 rtlwifi iwlwifi cirrus qca ti-connectivity mrvl libertas mwl8k
          rsi wfx av7110 cpia2 as102 ene-ubox go7007 s2250 s5p-mfc vpu mt76
          rockchip amlogic sun8i-a83t meson tegra qcom mellanox
-         intel/iwlwifi intel/ibt intel/avs intel/catpt intel/ish intel/ipu intel/vsc"
+         intel/iwlwifi intel/ibt intel/avs intel/catpt intel/ish intel/ipu intel/vsc
+         dpaa2 netronome nxp liquidio vxge rtl_bt ti atmel"
+# The last line (#824, 15 MiB that hardly compresses): NXP Layerscape SoC
+# networking (dpaa2) and NXP's wireless/Bluetooth (nxp), Netronome Agilio and
+# Cavium LiquidIO SmartNICs, Neterion X3100 (vxge), Realtek Bluetooth (rtl_bt;
+# the r8169 NIC's firmware is rtl_nic and stays), TI audio/DSP parts (ti; the
+# TI wireless is ti-connectivity, already here), Atmel wireless/touch. None is
+# on a machine of the fleet listed above; misc keeps them for one that is.
 [ -n "${FW_PROFILE:-}" ] && echo "   FW_PROFILE is no longer used (#254): every set is built, the release picks"
 
 # Sized from what goes in: a read-only golden that is mostly free space is slab
@@ -5909,7 +5916,10 @@ GOLDEN_KEY="kernel $KVER split tree $(tree_key "$MODSRC" "$FWSRC")@$(recipe_at $
 if ! golden_unchanged modules "$GOLDEN_KEY"; then
 MNT=$(golden_for modules $(( MOD_K + FW_K - EXCL_K )))
 mkdir -p "$MNT/lib/modules/$KVER" "$MNT/lib/firmware"
-( cd "$MODCORE" && tar --exclude=./extra -cf - . ) | ( cd "$MNT/lib/modules/$KVER" && tar -xf - )
+# System.map is not carried (#824, 12 MiB): nothing on a node reads it
+# (/proc/kallsyms is the running kernel's), and the kernel-rpms golden keeps
+# kernel-core's RPM, which has it, for a vmcore read off the node.
+( cd "$MODCORE" && tar --exclude=./extra --exclude=./System.map -cf - . ) | ( cd "$MNT/lib/modules/$KVER" && tar -xf - )
 mkdir -p "$MNT/lib/modules/$KVER/extra"
 ln -s "$OPT_GPU/modules" "$MNT/lib/modules/$KVER/extra/gpu"
 ln -s "$OPT_WIRELESS/modules" "$MNT/lib/modules/$KVER/extra/wireless"

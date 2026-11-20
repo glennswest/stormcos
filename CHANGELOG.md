@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **perf:** modules golden pruned (#824):
+  - firmware for hardware no fleet machine has (dpaa2, netronome, nxp, liquidio, vxge, rtl_bt, ti, atmel) moves to the optional misc image;
+  - so do sensor (iio), touchscreen, USB gadget, DSA, CAN and kheaders modules (modsplit.py);
+  - System.map is no longer carried (the kernel-rpms golden keeps it).
+  vmlinuz's duplicate waits on stormcentral#1572. Stage checks for each.
 - **perf:** cni-bin's upstream static plugins are stripped after the pinned tgz's sha256 is checked, and `.PROVENANCE` says so. flowsdn's golden carries one real libssl and libcrypto (lib64 a link to usr/lib64, `.so.3` the RPM's link) instead of three copies. Stage checks for both (#825; estimated 26 + 5 MiB off a compressed ISO, docs/ISO-SIZE.md).
 - **feat:** boot.d start tiers (#810, stormpump#212). stormblock goes `first=` its hand-over. The rustkube-apiserver task gets an `api healthz` line, and 14 services start `after=rustkube-apiserver`. The control plane and what a node needs without an apiserver (ssh, console, the NIC pin, RAID, stormupdate) are untiered. There is a stage check; SPEED.md updated.
 - **fix:** compose-release.py finds the composed volume's NVMe namespace by its subsystem NQN as well as its nsid, and refuses an export with no nsid (#1469, finding ddc62177b282). nsid alone could match the machine's own NVMe drive or another target's namespace, and the compose would write a slab over it. `deploy/test/compose-attach.py` covers both on a fake /sys/block.

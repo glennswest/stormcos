@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #824 (P2): prune the modules golden
+
+- FW_MISC += dpaa2 netronome nxp liquidio vxge rtl_bt ti atmel; modsplit wireless(misc) += iio, touchscreen, usb gadget, dsa, can, kheaders; System.map excluded. vmlinuz: stormcentral reads it from modules golden (goldens.rs ~4442, silent skip) → filed stormcentral#1572; then drop it here. VM: KERNEL=<current> ONLY="modules misc".
+
 ### 2026-11-20 — #661 (P2): deferred struct page init
 
 - Owner said no to the kernel-ark MR; master retasked as 'carry it in our own kernel build', which doesn't exist (kernel goldens = Fedora's signed RPMs). Asked the owner: A don't carry (recommended), B build+sign our own kernel, C another Fedora channel. wait-owner.

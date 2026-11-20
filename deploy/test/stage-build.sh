@@ -875,6 +875,7 @@ case " $ONLY " in *" modules "*)
     kv=$(cd "$OUT/modules/lib/modules" 2>/dev/null && ls | head -1)
     echo "   modules: modules.dep found at: $(grep -oE '\./[^ ]*/modules\.dep$' <<< "$ml" | tr '\n' ' ')"
     [ -d "$OUT/modules/lib/modules/$kv/kernel" ] || fail "modules: no lib/modules/$kv/kernel (#246)"
+    [ ! -e "$OUT/modules/lib/modules/$kv/System.map" ] || fail "modules: System.map is carried (#824)"
     for f in modules.dep modules.dep.bin modules.alias; do
         [ -s "$OUT/modules/lib/modules/$kv/$f" ] || fail "modules: no lib/modules/$kv/$f (#246): the initramfs cannot close its driver set"
     done
@@ -966,7 +967,7 @@ PY
     [ -d "$OUT/modules/lib/firmware/tigon" ] || [ -d "$OUT/modules/lib/firmware/bnx2x" ] \
         || fail "modules: no NIC firmware (tigon/bnx2x) in the core golden (#465)"
     # Not the fleet's hardware, so in the optional images, not the core (#465).
-    for d in qcom mellanox; do
+    for d in qcom mellanox dpaa2 netronome nxp liquidio vxge rtl_bt ti atmel; do
         [ -e "$OUT/modules/lib/firmware/$d" ] && [ ! -L "$OUT/modules/lib/firmware/$d" ] \
             && fail "modules: firmware/$d is in the core, not the misc image (#465)"
     done
@@ -991,7 +992,8 @@ for line in open(os.path.join(core, "modules.dep")):
     bad += [f"{mod} needs {d}" for d in rest.split() if d.startswith("extra/")]
 names = {re.sub(r"\.ko(\.xz|\.zst)?$", "", os.path.basename(l.split(":")[0]))
          for l in open(os.path.join(core, "modules.dep")) if not l.startswith("extra/")}
-for gone in ("amdgpu", "i915", "iwlwifi", "snd-hda-intel"):
+# #824: sensors, touchscreens, USB gadget, DSA, CAN and kheaders went to misc.
+for gone in ("amdgpu", "i915", "iwlwifi", "snd-hda-intel", "kheaders", "industrialio", "can", "dsa_core", "libcomposite"):
     if gone in names: bad.append(f"{gone} is still in the core")
 for kept in ("ast", "mgag200", "mlx4_en"):
     if kept not in names: bad.append(f"{kept} left the core")
