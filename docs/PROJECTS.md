@@ -25,9 +25,9 @@ that `08-projects.yaml` holds exactly the Namespaces that table gives.
 - The kubelet's golden carries `/etc/kubernetes/mirror-namespaces.json`, which
   maps each PID 1 asset to its project. The kubelet puts each mirror pod there,
   so `sc get pods -n storm-block` shows stormblock (rustkube-node#418 reads it).
-  Until then every mirror pod stays in `kube-system`.
-- The console lists `storm-*` as system projects, hidden from a user's project
-  list. An admin should see them with their pods (stormconsole#375).
+  Seen on pvetest2, 12.97-flowsdn: stormblock's pod is in `storm-block`.
+- The console lists `storm-*` as system projects. An admin sees them with their
+  pods, marked as system, with an All / Mine / System filter (stormconsole#375).
 
 ## Phase 2: each service's own objects in its project
 
