@@ -119,6 +119,15 @@ assert (m.get('integrity') or {}).get('readErrors')==1, ('members[].integrity pr
 assert any(c.get('type')=='BitRot' for c in s.get('conditions') or []), ('conditions pruned', s.get('conditions'))
 " || fail "status.integrity, members[].integrity or the BitRot condition did not come back: $(cat "$W/body")"
 echo "   RaidSet: spec.scrubEvery and writeCache kept; status.integrity, members[].integrity and a BitRot condition kept (#1017)"
+# stormraid v0.32.0's node data set (#1488, stormraid#96): spec.role kept,
+# with parity 0, which only that role allows. Pruned, stormblock's node-data
+# set would be made as an ordinary one and the next boot would not find it.
+set3='{"apiVersion":"storage.storm.io/v1alpha1","kind":"RaidSet","metadata":{"name":"r3"},"spec":{"node":"n1","parity":0,"role":"node-data","drives":[{"path":"/dev/sdi"},{"path":"/dev/sdj"}]}}'
+c=$(code "$sadmin" POST "$G/raidsets" -d "$set3"); [ "$c" = 201 ] || fail "posting a node-data RaidSet: HTTP $c: $(cat "$W/body")"
+c=$(code "$sadmin" GET "$G/raidsets/r3"); [ "$c" = 200 ] || fail "reading the node-data RaidSet back: HTTP $c"
+python3 -I -c 'import json,sys; o=json.load(open(sys.argv[1])); assert o["spec"].get("role") == "node-data", o["spec"]' "$W/body" \
+    || fail "the RaidSet's spec.role was pruned: $(cat "$W/body") (#1488)"
+echo "   RaidSet: spec.role node-data kept, parity 0 (#1488)"
 
 bench='{"apiVersion":"storage.storm.io/v1alpha1","kind":"RaidBench","metadata":{"name":"b1"},"spec":{"node":"n1","parity":2,"destroyData":true,"seconds":30,"drives":[{"path":"/dev/sdb"},{"path":"/dev/sdc"},{"path":"/dev/sdd"},{"path":"/dev/sde"}],"notInTheSchema":"x"}}'
 c=$(code "$raid" POST "$G/raidbenches" -d "$bench"); [ "$c" = 403 ] || fail "the controller made a RaidBench: HTTP $c, want 403"

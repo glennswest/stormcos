@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** 94-stormraid-crds.yaml re-copied from stormraid v0.32.0 (aed2c42): RaidSet `spec.role` (`node-data`, the node's data set; stormraid#96, stormblock#623), so the apiserver keeps it instead of pruning it (#1488). Test: stormraid-crds.sh keeps a node-data RaidSet's role.
 - **fix:** the registry golden's provenance reads `stormblock-registry@<full commit>:<digest>`, not `registry@<short>` (#1474, stormcentral-compliance-operations#196). The build records each component's full commit beside the short one; a stage check enforces the form.
 - **fix:** compose-release.py reuses an ESP volume only when it is sealed with content in it (#1486, finding b1f023b660ea). An unsealed remnant of an interrupted build is withdrawn, deleted and rebuilt, and a build that fails partway deletes its own volume. Before sealing, the source must have a `.EFI` loader, every file must read back byte-identical from the FAT, and `fsck.fat -n` must pass. Test: `deploy/test/esp-reuse.py`.
 - **fix(security):** no ssh host keys in any golden (#1485, finding e59ffd125534). Each node's sshd unit makes its own ed25519/ecdsa/rsa keys on first start in control-data (`/srv/ssh-host`) and keeps them; with no control-data they last one boot. Findings 162f8cb1bd56 and dd10224337bf were already fixed by #968: sshd mounts `/data/stormcert` and shares the host PID namespace. Tests: `deploy/test/sshd-hostkeys.sh` and a fedora stage check. docs/SECURITY.md.
