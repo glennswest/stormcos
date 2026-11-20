@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** the stormpump golden builds for `GOLDEN_ARCH=aarch64` (#1489, first of the aarch64 special goldens): stormpump and stormport static aarch64-musl (rust-lld, stormpump's `linux-arm`), busybox from Fedora's signed aarch64 RPM (signature checked), and no x86_64 loader or libraries. The stage check asserts static aarch64 ELF and runs stormport through qemu-user.
 - **feat:** 94-stormraid-crds.yaml re-copied from stormraid v0.32.0 (aed2c42): RaidSet `spec.role` (`node-data`, the node's data set; stormraid#96, stormblock#623), so the apiserver keeps it instead of pruning it (#1488). Test: stormraid-crds.sh keeps a node-data RaidSet's role.
 - **fix:** the registry golden's provenance reads `stormblock-registry@<full commit>:<digest>`, not `registry@<short>` (#1474, stormcentral-compliance-operations#196). The build records each component's full commit beside the short one; a stage check enforces the form.
 - **fix:** compose-release.py reuses an ESP volume only when it is sealed with content in it (#1486, finding b1f023b660ea). An unsealed remnant of an interrupted build is withdrawn, deleted and rebuilt, and a build that fails partway deletes its own volume. Before sealing, the source must have a `.EFI` loader, every file must read back byte-identical from the FAT, and `fsck.fat -n` must pass. Test: `deploy/test/esp-reuse.py`.

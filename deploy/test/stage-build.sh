@@ -709,11 +709,24 @@ TIERS
     grep -qE '^  argv +/usr/bin/stormport .*--token-file /data/stormcert/stormport.token .*--listen 127.0.0.1:9112$' <<< "$spu" \
         || fail "stormport: argv lacks its token or the loopback listener (#960)"
     SPR="$OUT/stormpump/usr/lib/stormport"
+    # aarch64 (#1489): static musl, so no loader; run through qemu-user when
+    # this box is not aarch64.
+    SPRUN=("$SPR/lib64/ld-linux-x86-64.so.2" --library-path "$SPR/lib64" "$SPR/usr/bin/stormport")
+    if [ "${GOLDEN_ARCH:-x86_64}" = aarch64 ]; then
+        for b in "$OUT/stormpump/sbin/init" "$SPR/usr/bin/stormport" "$OUT/stormpump/usr/bin/busybox"; do
+            file -L "$b" | grep -q 'ARM aarch64.*statically linked' || fail "aarch64: $b is not a static aarch64 binary: $(file -L "$b") (#1489)"
+        done
+        echo "   aarch64: sbin/init, stormport and busybox are static aarch64 ELF (#1489)"
+        SPRUN=("$SPR/usr/bin/stormport")
+        [ "$(uname -m)" = aarch64 ] || SPRUN=(qemu-aarch64-static "$SPR/usr/bin/stormport")
+        [ -x "$SPR/usr/bin/stormport" ] || fail "stormport: no binary in its root (#960)"
+    else
     [ -x "$SPR/usr/bin/stormport" ] && [ -e "$SPR/lib64/ld-linux-x86-64.so.2" ] || fail "stormport: no binary or loader in its root (#960)"
+    fi
     for d in proc sys dev tmp run/stormpump data/stormcert; do [ -d "$SPR/$d" ] || fail "stormport: its root has no /$d to bind on (#960)"; done
     spw=$(mktemp -d "${TMPDIR:-/tmp}/sport.XXXXXX"); mkdir -p "$spw/ports.d"
     printf '%s\n' '{"ports":[{"name":"ens1f0np0","mac":"e8:eb:d3:94:a2:80","link":true,"speed":25000,"supported_speed":25000,"fec_want":"rs","fec_source":"table","fec_configured":"rs","fec_active":"rs","counters":{"rx_packets":5,"fec_corrected_blocks":7}}]}' > "$spw/ports.json"
-    "$SPR/lib64/ld-linux-x86-64.so.2" --library-path "$SPR/lib64" "$SPR/usr/bin/stormport" --node n1 --no-kube \
+    "${SPRUN[@]}" --node n1 --no-kube \
         --ports-json "$spw/ports.json" --ports-d "$spw/ports.d" --listen 127.0.0.1:19112 > "$spw/log" 2>&1 &
     sppid=$!
     for _ in $(seq 50); do curl -sf http://127.0.0.1:19112/healthz > "$spw/h" 2>/dev/null && grep -q ok "$spw/h" && break; sleep 0.2; done

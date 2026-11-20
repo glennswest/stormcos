@@ -115,8 +115,8 @@ case "$KARCH" in
         echo "@@ARCH aarch64"
         [ -n "$ONLY" ] || { echo "GOLDEN_ARCH=aarch64 needs ONLY: only the kernel set is built for it (#666)" >&2; exit 1; }
         for _n in $ONLY; do
-            case "$_n" in kernel-rpms|modules|gpu|misc) ;;
-                *) echo "GOLDEN_ARCH=aarch64: $_n is built for x86_64 only; aarch64 has the kernel set (kernel-rpms modules gpu misc) so far (#666)" >&2; exit 1 ;;
+            case "$_n" in kernel-rpms|modules|gpu|misc|stormpump) ;;
+                *) echo "GOLDEN_ARCH=aarch64: $_n is built for x86_64 only; aarch64 has the kernel set (kernel-rpms modules gpu misc) and stormpump so far (#666, #1489)" >&2; exit 1 ;;
             esac
         done ;;
     *) echo "GOLDEN_ARCH=$GOLDEN_ARCH: x86_64 or aarch64 (#666)" >&2; exit 1 ;;
@@ -1909,10 +1909,19 @@ stage_record() {
 # libraries, and the boot manifest that starts everything else.
 if wanted stormpump; then
 echo "== stormpump — PID 1 =="
+if [ "$KARCH" = aarch64 ]; then
+    # aarch64 (#1489): static musl, cross-linked by rust-lld (stormpump's own
+    # .cargo/config.toml, its `make linux-arm`), so PID 1 and stormport need no
+    # libraries from this x86_64 box.
+    ( cd "$STORMPUMP_SRC" && cargo build $(profile_flag "$STORMPUMP_SRC") --quiet --locked \
+          --target aarch64-unknown-linux-musl -p stormpump -p stormport )
+    STORMPUMP_BIN="$(target_dir "$STORMPUMP_SRC")/aarch64-unknown-linux-musl/$(cargo_profile "$STORMPUMP_SRC")/stormpump"
+else
 ( cd "$STORMPUMP_SRC" && cargo build $(profile_flag "$STORMPUMP_SRC") --quiet --locked )
 # Where cargo put it, asked rather than assumed: a builder's CARGO_TARGET_DIR
 # is not the tree's own target/.
 STORMPUMP_BIN="$(target_dir "$STORMPUMP_SRC")/$(cargo_profile "$STORMPUMP_SRC")/stormpump"
+fi
 # The mount list it carries (#259) is part of its key: a volume added to
 # image.toml's [mounts] is a different stormpump golden.
 # deploy/node/*.sh are installed into this golden (boot-ok, timesync,
@@ -2221,17 +2230,52 @@ cp "$STORMPUMP_BIN" "$MNT/sbin/init"
 mkdir -p "$MNT/usr/sbin"
 ln -sf init "$MNT/sbin/modprobe"
 ln -sf ../../sbin/init "$MNT/usr/sbin/modprobe"
+if [ "$KARCH" != aarch64 ]; then
 for lib in $(ldd "$STORMPUMP_BIN" | grep -o '/[^ ]*\.so[^ ]*'); do
     cp -L "$lib" "$MNT/lib64/" 2>/dev/null || true
 done
 cp -L /lib64/ld-linux-x86-64.so.2 "$MNT/lib64/" 2>/dev/null || true
+fi
 
 # busybox, for the handful of things PID 1's own root needs to be able to do
 # without a container. Static, so it depends on nothing here.
 mkdir -p "$MNT/usr/bin"
+if [ "$KARCH" = aarch64 ]; then
+    # Fedora's signed aarch64 busybox (static), fetched onto the build's drive
+    # (#1489): this box's own is x86_64.
+    _bbd="$BUILD/tmp/busybox-aarch64"; rm -rf "$_bbd"; mkdir -p "$_bbd/rpm" "$_bbd/root" "$_bbd/cache" "$_bbd/persist" "$_bbd/log"
+    # fedora_repo_args is defined further down (it runs when reached), so the
+    # same two signed repositories are named here.
+    _fr="${FEDORA_RELEASE:-44}"; _key="/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$_fr-aarch64"
+    [ -s "$_key" ] || { echo "   ERROR: no Fedora $_fr aarch64 key on this box ($_key, fedora-gpg-keys)" >&2; exit 1; }
+    _BBREPO=(
+        "--repofrompath=bb-fedora,https://download.fedoraproject.org/pub/fedora/linux/releases/$_fr/Everything/aarch64/os/"
+        "--repofrompath=bb-updates,https://download.fedoraproject.org/pub/fedora/linux/updates/$_fr/Everything/aarch64/"
+        --repo=bb-fedora --repo=bb-updates
+        "--setopt=bb-fedora.metalink=https://mirrors.fedoraproject.org/metalink?repo=fedora-$_fr&arch=aarch64"
+        "--setopt=bb-updates.metalink=https://mirrors.fedoraproject.org/metalink?repo=updates-released-f$_fr&arch=aarch64"
+        --setopt=bb-fedora.gpgcheck=1 "--setopt=bb-fedora.gpgkey=file://$_key"
+        --setopt=bb-updates.gpgcheck=1 "--setopt=bb-updates.gpgkey=file://$_key"
+    )
+    ( cd "$_bbd/rpm" && dnf -q --releasever="$_fr" --forcearch=aarch64 "${_BBREPO[@]}" \
+          --setopt=cachedir="$_bbd/cache" --setopt=persistdir="$_bbd/persist" --setopt=logdir="$_bbd/log" --setopt=countme=0 \
+          download --arch=aarch64 busybox ) > "$_bbd/dnf.out" 2>&1 \
+        || { echo "   ERROR: cannot fetch Fedora's aarch64 busybox:"; tail -n 8 "$_bbd/dnf.out" | sed 's/^/     /'; exit 1; }
+    # Its signature checked against Fedora's key, as the kernel's RPMs are.
+    mkdir -p "$_bbd/keys"; rpmkeys --dbpath "$_bbd/keys" --import "$_key" \
+        || { echo "   ERROR: cannot import $_key" >&2; exit 1; }
+    rpmkeys --dbpath "$_bbd/keys" -K "$_bbd"/rpm/busybox-*.rpm | grep -v "digests signatures OK" | grep . \
+        && { echo "   ERROR: Fedora's aarch64 busybox is not signed by $_key" >&2; exit 1; }
+    ( cd "$_bbd/root" && rpm2cpio "$_bbd"/rpm/busybox-*.rpm | cpio -idm --quiet )
+    _bb=$(ls "$_bbd"/root/usr/sbin/busybox "$_bbd"/root/usr/bin/busybox "$_bbd"/root/sbin/busybox 2>/dev/null | head -1)
+    [ -x "$_bb" ] || { echo "   ERROR: no busybox in $(ls "$_bbd"/rpm)" >&2; exit 1; }
+    cp "$_bb" "$MNT/usr/bin/busybox"; chmod 755 "$MNT/usr/bin/busybox"
+    echo "   busybox: $(basename "$_bbd"/rpm/busybox-*.rpm .rpm) (aarch64, signed)"
+else
 for cand in /usr/bin/busybox /bin/busybox /usr/sbin/busybox; do
     [ -x "$cand" ] && { cp "$cand" "$MNT/usr/bin/busybox"; chmod 755 "$MNT/usr/bin/busybox"; break; }
 done
+fi
 
 # boot-ok (#130): once the engine is healthy and the apiserver answers (#584;
 # it was 300 s of engine health, and three power cuts inside them left a node
@@ -2315,10 +2359,12 @@ SPR="$MNT/usr/lib/stormport"
 mkdir -p "$SPR/usr/bin" "$SPR/lib64" "$SPR/proc" "$SPR/sys" "$SPR/dev" "$SPR/tmp" \
     "$SPR/run/stormpump" "$SPR/data/stormcert" "$SPR/etc" "$SPR/var/log/stormd"
 install -m 755 "$STORMPORT_BIN" "$SPR/usr/bin/stormport"
+if [ "$KARCH" != aarch64 ]; then   # aarch64's is static (#1489)
 for lib in $(ldd "$STORMPORT_BIN" | grep -o '/[^ ]*\.so[^ ]*'); do
     cp -L "$lib" "$SPR/lib64/" 2>/dev/null || true
 done
 cp -L /lib64/ld-linux-x86-64.so.2 "$SPR/lib64/" 2>/dev/null || true
+fi
 cat > "$MNT/etc/stormpump/boot.d/62-stormport" << 'UNIT'
 # stormport (#960, stormpump#236): one NetworkPort per host port, its spec
 # handed to PID 1, its status and the ports' metrics. Its own volume names:
@@ -4160,9 +4206,9 @@ FEDORA_RELEASE="${FEDORA_RELEASE:-44}"
 # A reposdir of our own was not enough (#916): on the platform's stage host,
 # with --use-host-config, its own repositories still won and installed fc45.
 # Signed by the release's key from the box's fedora-gpg-keys.
-fedora_repo_args() {
+fedora_repo_args() {   # [arch] (default this box's; #1489)
     local r=$FEDORA_RELEASE a key
-    a=$(uname -m)
+    a=${1:-$(uname -m)}
     key="/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$r-$a"
     [ -s "$key" ] || { echo "   no Fedora $r key on this box ($key, fedora-gpg-keys)" >&2; return 1; }
     FEDORA_REPO_ARGS=(

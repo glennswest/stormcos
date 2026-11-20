@@ -78,6 +78,11 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1489 (P1): aarch64 special goldens
+
+- Step 1, stormpump: GOLDEN_ARCH=aarch64 allows stormpump; static aarch64-musl stormpump/stormport; Fedora aarch64 busybox (rpmkeys -K); no lib64 loader; stage check per arch (file + qemu-aarch64-static). VM: x86 ONLY=stormpump regression + aarch64 ONLY=stormpump.
+- Next: fedora-base/fedora (dnf --forcearch, sc aarch64), control plane + fastetcd (musl aarch64), stormblock/registry, network flavour; qemu/passt/c-h left out of the first arm64 release.
+
 ### 2026-11-20 — #665 (P1) arm64 umbrella status
 
 - Done: #666, stormcentral#1118/#1153, stormblock#514. Filed #1489 (aarch64 special goldens; build-goldens refuses all but the kernel set). Open: stormbootx#172, stormnic-realtek#2, stormuefi#69, #671; owner's lspci on the board unreported. Held after #1489 + stormuefi#69.
