@@ -184,6 +184,10 @@ start on a missing pair and the pair is minted under stormcert's stormd
 (stormd#71), and because the console needs `[node_tls]` in the registry first
 (the master's step). `deploy/test/stormd-tls.sh` runs a first boot with it on.
 
+## SSH host keys: each node its own (#1485)
+
+No golden carries an ssh host key; fedora-base removes whatever its packages make. On its first start, the `sshd` unit (`deploy/node/sshd-unit.sh`) makes the node's ed25519, ecdsa and rsa (3072) keys in control-data at `/srv/ssh-host` (0700, private keys 0600) and hands them to sshd with `-h`. They are kept across reboots, updates and keep-data reinstalls; a fresh install makes new ones. With no control-data volume they are made in `/run`, last that boot only, and the unit says so. Until 12.97 every node presented the same keys from the fedora golden, so the first release with this change shows each node's new key once (a `known_hosts` mismatch for clients that pinned the old one; stormcentral's own ssh does not pin). `deploy/test/sshd-hostkeys.sh` tests it.
+
 ## The node host firewall (stormfw, #558, #877)
 
 The policy is a `HostFirewallPolicy`. stormfw renders it into the network backend's cluster-wide policy, and a boot-time eBPF program holds it until the backend enforces. The apiserver image ships the CRD, the default policy and stormfw's identity. The default policy is in **audit**: it guards engine 9090, registry 5100, cilium-health 4240 and envoy 9964 to nodes, metrics 9096/9104 to the cluster, and VM migration 49152–49215 to nodes, and it counts what enforce would drop without dropping anything. sshd 22 stays unguarded until a site names its admin network in the policy. During audit, Cilium nodes run no host firewall (owner, 2026-11-10, #877 (B)): Cilium's audit mode is cluster-wide and would stop every pod NetworkPolicy, so Cilium gets `enable-host-firewall` only in the release that moves the default policy to enforce. The evidence for enforce comes from flowsdn's per-policy counters (flowsdn#402) and stormfw's boot-window counters, on both flavours. stormfw itself and its boot unit are not on the node yet (stormfw#3).

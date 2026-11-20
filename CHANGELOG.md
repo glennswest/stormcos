@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **fix(security):** no ssh host keys in any golden (#1485, finding e59ffd125534). Each node's sshd unit makes its own ed25519/ecdsa/rsa keys on first start in control-data (`/srv/ssh-host`) and keeps them; with no control-data they last one boot. Findings 162f8cb1bd56 and dd10224337bf were already fixed by #968: sshd mounts `/data/stormcert` and shares the host PID namespace. Tests: `deploy/test/sshd-hostkeys.sh` and a fedora stage check. docs/SECURITY.md.
 - **feat:** stormcert-renew is a stormd helper (`helper = true`, #1483, stormd#80): its mirror pod shows it as its own container (rustkube-node#378). It is the only helper; a stage check enforces that.
 - **test:** stage-build.sh `INPUTS` names platform inputs the caller placed beforehand (fedora's `sc`). Start-line checks accept #810's `after=` tier.
 - **perf:** fedora (the control container) no longer copies stormblock, sbregistry and stormdrive. They are links to the node's own images, mounted read-only and optional in the fedora, sshd and console-tty units. hwdata's oui/iab lists are dropped (#823). sc stays a copy, since its image is not carried. Stage checks for the links, the mounts and hwdata.

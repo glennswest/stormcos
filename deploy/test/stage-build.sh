@@ -1051,6 +1051,9 @@ case " $ONLY " in *" fedora "*)
     for f in oui.txt iab.txt; do [ ! -e "$OUT/fedora/usr/share/hwdata/$f" ] || fail "fedora: hwdata/$f is carried (#823)"; done
     [ -e "$OUT/fedora/usr/share/hwdata/pci.ids" ] || fail "fedora: hwdata/pci.ids is gone; lspci needs it (#823)"
     echo "   fedora: stormblock, sbregistry, stormdrive -> the node's images; hwdata without oui/iab ($(du -sh "$OUT/fedora" | cut -f1)) (#823)"
+    # No host key in a golden (#1485): every node would share it.
+    ! ls "$OUT"/fedora/etc/ssh/ssh_host_* > /dev/null 2>&1 || fail "fedora: carries ssh host keys: $(ls "$OUT"/fedora/etc/ssh/ssh_host_* | tr '\n' ' ') (#1485)"
+    echo "   fedora: no ssh host keys in the golden; each node makes its own (#1485)"
     golden_cat fedora ./etc/ssh/sshd_config.d/10-stormcos.conf \
         | grep -qx 'AuthorizedKeysFile /etc/ssh/stormcos_authorized_keys /state/config/ssh/authorized_keys' \
         || fail "fedora: sshd does not read the install-config's keys (#256)"

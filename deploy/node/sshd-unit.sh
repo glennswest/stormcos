@@ -58,4 +58,35 @@ if [ -z "${SSHD_UNIT_ONCE:-}" ]; then
         fi
     fi
 fi
-exec /usr/sbin/sshd -D -e
+# **This node's own host keys** (#1485, finding e59ffd125534). The fedora
+# golden carries none: keys baked into a golden are every node's, so one node's
+# key impersonates all of them. They are made here once, on first start, in
+# the kept control-data (/srv/ssh-host), so an update or a keep-data reinstall
+# keeps the node's identity. With no control-data they go to /run (this boot
+# only: a new identity at each boot), and that is said.
+KEPT="${SSHD_UNIT_KEPT:-/srv}"
+if [ -d "$KEPT/root" ]; then
+    HK="${SSHD_UNIT_HOSTKEYS:-$KEPT/ssh-host}"
+else
+    HK="${SSHD_UNIT_HOSTKEYS:-/run/stormcos-ssh-host}"
+    echo "sshd: no control-data at $KEPT; host keys in $HK last this boot only"
+fi
+mkdir -p "$HK" && chmod 700 "$HK"
+made=
+for t in ed25519 ecdsa rsa; do
+    f="$HK/ssh_host_${t}_key"
+    [ -s "$f" ] && continue
+    case "$t" in rsa) bits="-b 3072" ;; *) bits="" ;; esac
+    # shellcheck disable=SC2086
+    ssh-keygen -q -t "$t" $bits -N '' -C "$(hostname 2>/dev/null)" -f "$f" < /dev/null \
+        || { echo "sshd: could not make the $t host key in $HK"; continue; }
+    made="$made $t"
+done
+[ -n "$made" ] && echo "sshd: made this node's host keys ($made ) in $HK"
+HOSTKEYS=()
+for t in ed25519 ecdsa rsa; do
+    [ -s "$HK/ssh_host_${t}_key" ] && HOSTKEYS+=(-h "$HK/ssh_host_${t}_key")
+done
+[ "${#HOSTKEYS[@]}" -gt 0 ] || { echo "sshd: no host key in $HK; sshd cannot start"; exit 1; }
+[ -n "${SSHD_UNIT_PRINT:-}" ] && { echo "sshd args: -D -e ${HOSTKEYS[*]}"; exit 0; }
+exec /usr/sbin/sshd -D -e "${HOSTKEYS[@]}"

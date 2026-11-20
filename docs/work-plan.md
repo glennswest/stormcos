@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1485: review findings (sshd)
+
+- 162f8cb1bd56 (stormcertdata) and dd10224337bf (share pid): already in the sshd spec since #968. e59ffd125534: fedora-base removes ssh_host_*; sshd-unit makes per-node keys in /srv/ssh-host (control-data), -h to sshd; /run without control-data. Test sshd-hostkeys.sh + stage check. VM; stages stormpump (sshd-unit), fedora-base, fedora.
+
 ### 2026-11-20 — #1483: stormcert-renew helper = true
 
 - One line + stage check (only helper). stormd parses without deny_unknown_fields; newest stormd golden d757285 has helper. VM PASS sc-build-057f5b9b92; stage requested; shipped (proof :9082 processes "helper":true).

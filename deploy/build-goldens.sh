@@ -4291,7 +4291,10 @@ for pm in dnf dnf5 dnf-3 yum microdnf; do
         echo "   fedora-base: $pm is in the control container; nothing installs on a node (#968)" >&2; exit 1
     fi
 done
-ssh-keygen -A -f "$MNT" >/dev/null 2>&1 || true
+# **No host keys in the golden** (#1485, finding e59ffd125534): a key here is
+# every node's identity at once. sshd-unit makes each node's own on first start,
+# kept in control-data. Whatever the packages left is removed.
+rm -f "$MNT"/etc/ssh/ssh_host_*
 mkdir -p "$MNT/usr/local/bin" "$MNT/usr/local/sbin"
 echo "  packages:    $(printf '%s' "$FEDORA_PACKAGES" | wc -w) asked, $(ls "$MNT/usr/lib/sysimage/rpm" >/dev/null 2>&1 && rpm --root "$MNT" -qa 2>/dev/null | wc -l) installed"
 echo "  size:        $(du -sm "$MNT" | cut -f1) MiB (the control container's userland, #968)"
