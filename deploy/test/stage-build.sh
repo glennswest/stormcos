@@ -670,7 +670,7 @@ TIERS
     # Every SNO manages servers (#269): stormipmi starts with roles=sno and can
     # read the engine's token (it drives boothost on this node's forge).
     if ! case " $absent " in *" stormipmi "*) true ;; *) false ;; esac && [ "$PROFILE" = sno ]; then
-        grep -qE '^start +stormipmi +roles=sno$' <<< "$svc" || fail "stormipmi: not started on every SNO (roles=sno, #269)"
+        grep -qE '^start +stormipmi +roles=sno( after=rustkube-apiserver)?$' <<< "$svc" || fail "stormipmi: not started on every SNO (roles=sno, #269)"
         awk '/^spec    stormipmi/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -q '^  mount     sbrun /run/stormblock ro$' \
             || fail "stormipmi: cannot read the engine token"
         echo "   stormipmi: started on every SNO (roles=sno)"
@@ -786,14 +786,14 @@ TIERS
     echo "   ssh: sshd a boot service (restarted by PID 1, reads /state), console-login defers to it, ssh-keys reporter started"
     # minismbd beside stormipmi on every SNO (#364), its state on its data.
     if ! case " $absent " in *" minismbd "*) true ;; *) false ;; esac && [ "$PROFILE" = sno ]; then
-        grep -qE '^start +minismbd +roles=sno$' <<< "$svc" || fail "minismbd: not started on every SNO (#364)"
+        grep -qE '^start +minismbd +roles=sno( after=rustkube-apiserver)?$' <<< "$svc" || fail "minismbd: not started on every SNO (#364)"
         awk '/^spec    minismbd/{f=1} f&&/^  argv/{exit} f' <<< "$svc" | grep -qxF '  mount     msmbdata /var/lib/minismbd' \
             || fail "minismbd: its data is not /var/lib/minismbd (#364)"
         echo "   minismbd: started on every SNO; state on its data volume"
     fi
     # stormoptions on the control plane (#346).
     if ! case " $absent " in *" stormoptions "*) true ;; *) false ;; esac; then
-        grep -qE '^start +stormoptions +roles=sno,master$' <<< "$svc" || fail "stormoptions: not started on the control plane (#346)"
+        grep -qE '^start +stormoptions +roles=sno,master( after=rustkube-apiserver)?$' <<< "$svc" || fail "stormoptions: not started on the control plane (#346)"
         so=$(awk '/^spec    stormoptions/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
         for want in '  mount     stormcertdata /data/stormcert ro' '  mount     soptrel /etc/stormcos/release ro rslave'; do
             grep -qxF "$want" <<< "$so" || fail "stormoptions: unit lacks '$want' (#346)"
