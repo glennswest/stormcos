@@ -91,6 +91,34 @@ l=json.load(open('$W/body')).get('status',{}).get('lastScrub') or {}
 assert l.get('request')=='2026-11-07' and l.get('state')=='Done' and l.get('stripesScanned')==12, ('status.lastScrub pruned', l)
 " || fail "status.lastScrub did not come back: $(cat "$W/body")"
 echo "   RaidSet: spec.scrubRequest and spec.pi kept, status.lastScrub kept (written by the controller), an undeclared field pruned"
+# stormraid v0.27.0's integrity (#1017, stormraid#80) and the write cache
+# (stormraid#37): spec.scrubEvery and spec.writeCache kept, the controller's
+# status.integrity (totals, per member) and members[].integrity kept, with a
+# BitRot condition. A copy without them would prune them.
+set2='{"apiVersion":"storage.storm.io/v1alpha1","kind":"RaidSet","metadata":{"name":"r2"},"spec":{"node":"n1","parity":1,"drives":[{"path":"/dev/sdf"},{"path":"/dev/sdg"},{"path":"/dev/sdh"}],"scrubEvery":"7d","writeCache":true}}'
+c=$(code "$sadmin" POST "$G/raidsets" -d "$set2"); [ "$c" = 201 ] || fail "posting a RaidSet with scrubEvery/writeCache: HTTP $c: $(cat "$W/body")"
+code "$admin" GET "$G/raidsets/r2" > /dev/null
+python3 -I - "$W/body" > "$W/st2.json" << 'ST2' || fail "the RaidSet's spec.scrubEvery or writeCache was pruned: $(cat "$W/body")"
+import json, sys
+o = json.load(open(sys.argv[1]))
+assert o["spec"].get("scrubEvery") == "7d" and o["spec"].get("writeCache") is True, o["spec"]
+t = {"blocksRepaired": 3, "readErrors": 1, "piErrors": 0, "unrecoverableRows": 0, "lastRepair": "2026-11-20T00:00:00Z"}
+o["status"] = {"phase": "Ready", "integrity": {"scrubEvery": "7d", "scrubbing": False, "scrubPasses": 2, "nextScrub": "2026-11-27T00:00:00Z", "totals": t},
+               "members": [{"path": "/dev/sdf", "role": "data", "state": "ok", "integrity": t}],
+               "conditions": [{"type": "BitRot", "status": "False", "reason": "Clean", "message": "no mismatch", "lastTransitionTime": "2026-11-20T00:00:00Z"}]}
+print(json.dumps(o))
+ST2
+c=$(code "$raid" PUT "$G/raidsets/r2/status" --data-binary "@$W/st2.json"); [ "$c" = 200 ] || fail "the controller writing integrity: HTTP $c: $(cat "$W/body")"
+code "$admin" GET "$G/raidsets/r2" > /dev/null
+python3 -I -c "
+import json; s=json.load(open('$W/body')).get('status',{})
+i=s.get('integrity') or {}
+assert i.get('scrubPasses')==2 and (i.get('totals') or {}).get('blocksRepaired')==3, ('status.integrity pruned', i)
+m=(s.get('members') or [{}])[0]
+assert (m.get('integrity') or {}).get('readErrors')==1, ('members[].integrity pruned', m)
+assert any(c.get('type')=='BitRot' for c in s.get('conditions') or []), ('conditions pruned', s.get('conditions'))
+" || fail "status.integrity, members[].integrity or the BitRot condition did not come back: $(cat "$W/body")"
+echo "   RaidSet: spec.scrubEvery and writeCache kept; status.integrity, members[].integrity and a BitRot condition kept (#1017)"
 
 bench='{"apiVersion":"storage.storm.io/v1alpha1","kind":"RaidBench","metadata":{"name":"b1"},"spec":{"node":"n1","parity":2,"destroyData":true,"seconds":30,"drives":[{"path":"/dev/sdb"},{"path":"/dev/sdc"},{"path":"/dev/sdd"},{"path":"/dev/sde"}],"notInTheSchema":"x"}}'
 c=$(code "$raid" POST "$G/raidbenches" -d "$bench"); [ "$c" = 403 ] || fail "the controller made a RaidBench: HTTP $c, want 403"
