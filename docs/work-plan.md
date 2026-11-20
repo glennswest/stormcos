@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #523 (P0): fastetcd-data 2G (owner's A)
 
-- Owner 11-20: A. fastetcd-data 1G → 2G, fastetcd-backup 3G → 6G, [data_slab] 16G → 20G (build-goldens, image.toml, STORAGE.md, goldens.md). No [process.liveness] left; the remaining ready_probes are start-order gates. VM: slab-fits + check-image-spec + ONLY="fastetcd-data fastetcd-backup"; stage both blanks. Proof: the pve reboot with a ≥ 320 MiB store (stormcentral's step).
+- Owner 11-20: A. fastetcd-data 1G → 2G, fastetcd-backup 3G → 6G, [data_slab] 16G → 20G (build-goldens, image.toml, STORAGE.md, goldens.md). No [process.liveness] left; the remaining ready_probes are start-order gates. **VM PASS cf8f50c** (slab-fits 47 MiB left, spec, both blanks); staged; `shipped` (proof: fastetcd-data Volume 2 GiB). Proof: the pve reboot with a ≥ 320 MiB store (stormcentral's step).
 
 ### 2026-11-20 — #47 (P?): joining nodes — closed
 
