@@ -1680,6 +1680,10 @@ p = c["process"][i]
 assert p["args"] == ["--tier0", "/data/stormcert", "renew"], p["args"]
 assert p["on_failure"] == "restart" and p["on_exit"] == "restart", p
 assert sorted(p["depends_on"]) == ["stormcert-init", "stormcert-sa"], p["depends_on"]
+# #1483: renew is the one helper; nothing that exits is marked.
+assert p.get("helper") is True, "stormcert-renew is not helper = true (#1483)"
+others = [x["name"] for x in c["process"] if x.get("helper") and x["name"] != "stormcert-renew"]
+assert not others, f"helper on {others} (#1483)"
 PY
     # The wildcard pairs (router.crt, hubble-server.crt) are re-issued on every
     # pass until stormcert#69; every other pair must be kept.

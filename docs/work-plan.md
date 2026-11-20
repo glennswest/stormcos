@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-20 — #1483: stormcert-renew helper = true
+
+- One line + stage check (only helper). stormd parses without deny_unknown_fields; newest stormd golden d757285 has helper. VM ONLY=rustkube-apiserver; stage; ship with proof on the processes API.
+
 ### 2026-11-20 — #823 (P2): trim fedora
 
 - Already gone via #968: locale, doc/man/info, python tests, dnf. Kept on purpose: python3 (#968 scripts/vendor installers), rpmdb (record), licenses, mstflint data (mstlink/mstreg read it). Done: 3 CLIs → links to /opt/stormcos/cli/<image> mounted ro optional from /pallets/{stormblock,registry,stormdrive} in fedora/sshd/console-tty1-4; hwdata oui/iab dropped. **VM PASS** sc-build-027b41e5bb (sc built in the job, INPUTS=sc): fedora 240M. Stage 186d75cbdd7f. Closed.

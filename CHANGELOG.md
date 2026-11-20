@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** stormcert-renew is a stormd helper (`helper = true`, #1483, stormd#80): its mirror pod shows it as its own container (rustkube-node#378). It is the only helper; a stage check enforces that.
 - **test:** stage-build.sh `INPUTS` names platform inputs the caller placed beforehand (fedora's `sc`). Start-line checks accept #810's `after=` tier.
 - **perf:** fedora (the control container) no longer copies stormblock, sbregistry and stormdrive. They are links to the node's own images, mounted read-only and optional in the fedora, sshd and console-tty units. hwdata's oui/iab lists are dropped (#823). sc stays a copy, since its image is not carried. Stage checks for the links, the mounts and hwdata.
 - **perf:** modules golden pruned (#824):

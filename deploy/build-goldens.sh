@@ -7762,6 +7762,11 @@ args = ["--tier0", "/data/stormcert", "renew"]
 on_failure = "restart"
 on_exit = "restart"
 depends_on = ["stormcert-init", "stormcert-sa"]
+# A helper (#1483, stormd#80): a long-running loop beside the service's work,
+# so the mirror pod shows it as its own container with its own status
+# (rustkube-node#378). The one-shots above stay unmarked: stormd refuses
+# `helper` on a process that exits. An older stormd ignores the key.
+helper = true
 
 # Cilium's four TLS Secrets (#327), written by stormcert-agent k8s-secret as
 # kube-system/cilium-certs. **No shell** (#579): they first used /bin/sh,
