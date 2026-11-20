@@ -103,6 +103,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-20 — #842 (P0): the registry reads stormcluster's peers
 
 - stormcluster#28 writes /state/cluster/registry/cluster-peers.json. 10-registry: volume regcluster, mount ro optional at /etc/cluster, SBREGISTRY_CLUSTER_PEERS_FILE; stage check. Self is skipped by name = host name (share uts), so no LOCAL_HOSTS (boot.d env doesn't expand ${NODE_*} anyway). Worker's API (127.0.0.1:6443 has no apiserver there): filed stormcluster#124 (env.d/registry + the registry token on join). VM ONLY=stormpump.
+- **VM PASS 9e91687**; stormpump staged; held after stormcluster#124 + stormcentral#1529 (the pair proof).
 
 ### 2026-11-20 — #385 (P0): the LB pool on the flowsdn flavor
 
