@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #810 (P1): start tiers
 
-- stormpump#212 done. stormblock first=/run/stormblock/handover-state.json; rustkube-apiserver task gets `api healthz https://127.0.0.1:6443/healthz 1000 5 ca=/data/stormcert/ca.crt`; 14 services after=rustkube-apiserver; control plane + ssh/console/stormport/stormraid/stormupdate untiered. Stage check. Readahead list already covers stormcert (in the apiserver golden). VM ONLY=stormpump; stage; `shipped` (proof the apiserver's healthz row in the console's health view; the HDD timing is the master's measurement).
+- stormpump#212 done. stormblock first=/run/stormblock/handover-state.json; rustkube-apiserver task gets `api healthz https://127.0.0.1:6443/healthz 1000 5 ca=/data/stormcert/ca.crt`; 14 services after=rustkube-apiserver; control plane + ssh/console/stormport/stormraid/stormupdate untiered. Stage check. Readahead list already covers stormcert (in the apiserver golden). VM ONLY=stormpump (1st run failed: exact start-line greps for stormcluster/ironprom/stormrdp, fixed; 2nd run in flight when preempted by P0 #355); stage; `shipped` (proof the apiserver's healthz row in the console's health view; the HDD timing is the master's measurement).
 
 ### 2026-11-20 — #1469 (P0): finding ddc62177b282, compose's NVMe attach
 
