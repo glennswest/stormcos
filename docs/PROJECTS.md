@@ -39,5 +39,5 @@ component that names its identity, such as:
 - stormstorage's published Service, `stormblock-system/stormstorage`;
 - stormcentral's checks and proofs.
 
-It needs one release in which each component reads its new namespace. The plan
-and its issues are #1020's follow-up.
+It needs one release in which each component reads its new namespace: #1240
+has the plan.
