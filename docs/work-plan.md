@@ -81,6 +81,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-20 — #850 (P3): scsi_debug.ko for stormraid's real-kernel tests
 
 - Fedora ships scsi_debug in kernel-modules-internal (not fetched). Doing: fetch it with the 3 (mirrors/archive/Koji/cache; a pre-#850 kernel-rpms input may lack it: said, not failed), signature-checked with the rest, extract only drivers/scsi/scsi_debug.ko* into the core modules golden (depmod indexes it). In every release (no test edition exists; it loads only by a privileged finit_module). Stage checks: kernel-rpms 4 RPMs incl. internal; modules has scsi_debug (dif parm, modules.dep). VM: KERNEL=7.3.4-300.fc45 ONLY="kernel-rpms modules".
+- **Paused 11-20 for P0s #1020/#1027** with 6c0baa1 pushed and its VM run in flight (output tmp/sc-850.log). On return: read it; if PASS, stage kernel-rpms + modules, `shipped` (proof: a stormraid pi-scsi-debug run that no longer skips); else fix.
 
 ### 2026-11-19 — #1238 (P0): forge1 lost registry-data on the 12.95→12.96 upgrade
 
