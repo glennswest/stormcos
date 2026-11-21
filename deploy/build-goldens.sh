@@ -6417,8 +6417,15 @@ if ! golden_unchanged rtbench "$GOLDEN_KEY"; then
     rm -rf "$MNT/var/cache/dnf" "$MNT/var/cache/libdnf5" "$MNT/var/log/dnf5.log"* "$MNT/var/lib/dnf" "$RTD"
     rm -rf "$MNT"/usr/share/{doc,man,info} "$MNT"/usr/share/locale/* 2>/dev/null
     fedora_release_only "$MNT" rtbench || exit 1
-    for b in cyclictest stress-ng; do
-        [ -x "$MNT/usr/bin/$b" ] || { echo "   rtbench: no /usr/bin/$b after the install" >&2; exit 1; }
+    # Where the packages put them, asked of rpm, not assumed; a link from
+    # /usr/bin when that is not where (a pod's command names /usr/bin/<b>).
+    for pb in rt-tests:cyclictest stress-ng:stress-ng; do
+        b=${pb#*:}
+        f=$(rpm --root "$MNT" -ql "${pb%%:*}" 2>/dev/null | grep -E "/$b\$" | head -1)
+        [ -n "$f" ] && [ -x "$MNT$f" ] || {
+            echo "   rtbench: no $b in ${pb%%:*}: $(rpm --root "$MNT" -q "${pb%%:*}" 2>&1); its files: $(rpm --root "$MNT" -ql "${pb%%:*}" 2>&1 | grep -E 'bin/' | head -5 | tr '\n' ' ')" >&2; exit 1; }
+        [ "$f" = "/usr/bin/$b" ] || ln -sfn "$f" "$MNT/usr/bin/$b"
+        echo "   rtbench: $b at $f"
     done
     RTV=$(rpm --root "$MNT" -q rt-tests stress-ng | tr '\n' ' ')
     echo "   rtbench: $RTV; $(rpm --root "$MNT" -qa | wc -l) packages, $(du -sm "$MNT" | cut -f1) MiB"
