@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-21 — #802 (P0) admin login umbrella status
+
+- Done: stormpump#210, storminstall#28, stormconsole#266, stormcos parts; #200 shipped. Open: stormcentral#1222 (print on test installs), sc#27, stormcentral#807. Then: master sets stormdrive admin_gate = "enforce". Held after stormcentral#1222.
+
 ### 2026-11-21 — #200: console sign-in + TLS
 
 - Master's registry edit + forced build done; golden-stormconsole-6a826c80c4c0 (0.41.0) built after it. Merged wip route (backend-protocol https) + SHIPS_WITH rustkube-apiserver stormconsole@>=6a826c80c4c0 + stage check. **VM PASS** sc-build-bc1f4bb482; stage requested; shipped.
