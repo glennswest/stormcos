@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** network-operator carried, not started, for the VLAN option (#1475, network-operator#27, stormcos-options#23), as nfsop, smbop and dirop are. Nothing in boot.d, no data or logs volumes.
+- **fix(security):** the console's ingress route goes to an https backend (`storm.io/backend-protocol: https`, #200). The apiserver golden ships with `stormconsole@>=golden-stormconsole-6a826c80c4c0`, the first stormconsole built after the registry turned on sign-in and TLS ([api] users namespace, admin password, auth token, the stormconsole-serving pair). A stage check covers the route.
 - **feat:** RuntimeClasses `realtime-soft` and `realtime-hard` (`48-runtimeclasses.yaml`, handler = name) in the apiserver golden (#1477, stormpump#252). Test: `deploy/test/runtimeclasses.sh` on a real rustkube.
 - **feat:** the stormpump golden builds for `GOLDEN_ARCH=aarch64` (#1489, first of the aarch64 special goldens): stormpump and stormport static aarch64-musl (rust-lld, stormpump's `linux-arm`), busybox from Fedora's signed aarch64 RPM (signature checked), and no x86_64 loader or libraries. The stage check asserts static aarch64 ELF and runs stormport through qemu-user.
 - **feat:** 94-stormraid-crds.yaml re-copied from stormraid v0.32.0 (aed2c42): RaidSet `spec.role` (`node-data`, the node's data set; stormraid#96, stormblock#623), so the apiserver keeps it instead of pruning it (#1488). Test: stormraid-crds.sh keeps a node-data RaidSet's role.

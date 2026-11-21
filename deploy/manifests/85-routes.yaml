@@ -29,6 +29,11 @@ metadata:
   namespace: default
   annotations:
     storm.io/backend: "127.0.0.1:9094"
+    # The console serves TLS from the node CA once sign-in is on (#200,
+    # stormconsole#48: the stormconsole-serving pair, 127.0.0.1 an IP SAN);
+    # plain HTTP there then answers health only. Ships with the stormconsole
+    # image whose registry config sets [api] tls_cert_file.
+    storm.io/backend-protocol: https
 spec:
   hostnames:
     - console.storm1.g8.lo

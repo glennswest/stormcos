@@ -348,7 +348,7 @@ case " $ONLY " in *" stormpump "*)
     rm -rf "$RP"
     # Carried, not started and not mounted (#140, #390, #826, #820): in carried, not
     # in mounts, and nothing in boot.d. No mount point on the root either.
-    for n in nextnfs nfsop rocketsmbd smbop stormgit irondirectory dirop stormblock-csi stormblock-operator csi-provisioner csi-attacher csi-resizer csi-node-driver-registrar csi-snapshotter rtbench; do
+    for n in nextnfs nfsop rocketsmbd smbop stormgit irondirectory dirop stormblock-csi stormblock-operator csi-provisioner csi-attacher csi-resizer csi-node-driver-registrar csi-snapshotter rtbench network-operator; do
         golden_cat stormpump ./etc/stormblock/carried | grep -qx "$n:/p/$n" \
             || fail "stormpump: /etc/stormblock/carried lacks $n:/p/$n (#826)"
         ! golden_cat stormpump ./etc/stormblock/mounts | grep -qE "^[?]?$n:" \
@@ -359,7 +359,7 @@ case " $ONLY " in *" stormpump "*)
     done
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx "snapshot-controller:/p/snapshot-controller" \
         || fail "stormpump: /etc/stormblock/mounts lacks snapshot-controller:/p/snapshot-controller (#357)"
-    echo "   15 optional images carried (rtbench, #1477), not mounted, no boot.d spec or start (#826, #820)"
+    echo "   16 optional images carried (rtbench #1477, network-operator #1475), not mounted, no boot.d spec or start (#826, #820)"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
     # has) is exactly image.toml's [mounts] for that edition (#259 phase 2).
@@ -1620,6 +1620,15 @@ assert [v["name"] for v in mp["spec"]["versions"] if v.get("served") and v.get("
 print("   migrations.kubevirt.io MigrationPolicy baked (#1038)")
 PY
     # The storage roles ride in the apiserver's manifests (#250).
+    # The console route is https (#200), to the stormconsole that serves TLS.
+    golden_cat rustkube-apiserver ./etc/kubernetes/manifests.d/85-routes.yaml | python3 -I -c '
+import sys, yaml
+r = [d for d in yaml.safe_load_all(sys.stdin) if d and d.get("kind") == "HTTPRoute" and d["metadata"]["name"] == "console"]
+assert r, "no console route"
+a = r[0]["metadata"].get("annotations", {})
+assert a.get("storm.io/backend") == "127.0.0.1:9094" and a.get("storm.io/backend-protocol") == "https", a' \
+        || fail "apiserver: the console route is not https to 127.0.0.1:9094 (#200)"
+    echo "   apiserver: console route https to 127.0.0.1:9094 (#200)"
     golden_cat rustkube-apiserver ./etc/kubernetes/manifests.d/47-storage-rbac.yaml | grep -q '^  name: storage-admin$' \
         || fail "rustkube-apiserver: no storage-admin ClusterRole in manifests.d (#250)"
     l=$(listing rustkube-apiserver)

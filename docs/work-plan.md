@@ -78,9 +78,26 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-21 — #1475: carry network-operator
+
+- image.toml member + slab + carried, stage check 15. Registry needs goldens=["network-operator"], placement=["network-operator@system1"] (master). **VM PASS** sc-build-ad208f6229; stormpump stage requested; shipped. (wip/1477-rtbench: carried count 15 → 16.)
+
+### 2026-11-21 — #647 (P2): node-logs, still on the registry
+
+- Registry has no node-logs (card re-set with the exact steps; resumed early, stormcentral#1622). On return: re-apply the switch by reverting b5c7532/881f45a (the reverts) onto main, add the -logs members added since (ironprom #1019; sectionsystems if merged), rerun the stage checks, then SHIPS_WITH stormpump node-logs@>=<image>, stage stormpump, measure `N volume(s) mounted`.
+
+### 2026-11-21 — #802 (P0) admin login umbrella status
+
+- Done: stormpump#210, storminstall#28, stormconsole#266, stormcos parts; #200 shipped. Open: stormcentral#1222 (print on test installs), sc#27, stormcentral#807. Then: master sets stormdrive admin_gate = "enforce". Held after stormcentral#1222.
+
+### 2026-11-21 — #200: console sign-in + TLS
+
+- Master's registry edit + forced build done; golden-stormconsole-6a826c80c4c0 (0.41.0) built after it. Merged wip route (backend-protocol https) + SHIPS_WITH rustkube-apiserver stormconsole@>=6a826c80c4c0 + stage check. **VM PASS** sc-build-bc1f4bb482; stage requested; shipped.
+
 ### 2026-11-21 — #1477 (P2): real-time measurement assets
 
-- Done: 48-runtimeclasses.yaml + runtimeclasses.sh (VM PASS sc-build-f86be2031c; apiserver stage requested). Per-machine isolation: stormpump#295. Next: cyclictest and stress-ng goldens from signed Fedora RPMs (dnf download + rpm2cpio, closure from the RPMs, origins recorded).
+- Done: 48-runtimeclasses.yaml + runtimeclasses.sh (VM PASS sc-build-f86be2031c; apiserver stage requested). Per-machine isolation: stormpump#295.
+- rtbench (realtime-tests + stress-ng) on wip/1477-rtbench, VM PASS sc-build-d374cf1c22 (131M). Card: master `component add rtbench --kind special`; then merge + `component stage rtbench stormpump` at once. Next: cyclictest and stress-ng goldens from signed Fedora RPMs (dnf download + rpm2cpio, closure from the RPMs, origins recorded).
 
 ### 2026-11-20 — #1489 (P1): aarch64 special goldens
 
@@ -105,7 +122,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #811 (P2): kept DaemonSet pods keep old spec
 
-- Cause: rustkube DaemonSet controller has no rollout (daemonset.rs: no revision hash, no RollingUpdate; updatedNumberScheduled counts stale). Filed rustkube#369 P1; held after it. Affects in-place updates too.
+- Cause: rustkube DaemonSet controller has no rollout (daemonset.rs: no revision hash, no RollingUpdate; updatedNumberScheduled counts stale). Filed rustkube#369 P1, fixed there at 0d1c85c; #811 shipped (proof: DaemonSet pods carry controller-revision-hash).
 
 ### 2026-11-20 — #1486: finding b1f023b660ea (ESP reuse)
 
