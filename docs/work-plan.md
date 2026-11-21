@@ -130,6 +130,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Done: #666, stormcentral#1118/#1153, stormblock#514. Filed #1489 (aarch64 special goldens; build-goldens refuses all but the kernel set). Open: stormbootx#172, stormnic-realtek#2, stormuefi#69, #671; owner's lspci on the board unreported. Held after #1489 + stormuefi#69.
 
+### 2026-11-21 — #1452: release 2 of #1240
+
+- stormcentral#1536 closed (19f0f19), but the running stormcentral (24e6961) refuses `--after-install stormcos>=…`; no image with 19f0f19. #1240 still open (release 1 not on a node). Parked on a card (component build stormcentral, master asked). Next: `propose --after-install stormcos>=8b32dd0`, then the work once it's met.
+
 ### 2026-11-21 — #45 (P2): a node proves its release
 
 - Verifier = sectionsystems (#49 shipped, #227 unit on main). Endpoint exists: GET :9103/api/v1/status. `sc verify` missing → filed sc#187 (gap; master asked to propose). #45 held after sc#187 + #49. Then ship, proof get:http://{node}:9103/api/v1/status ~ "result":"(pass|incomplete)".
