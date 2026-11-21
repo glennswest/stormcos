@@ -5336,6 +5336,10 @@ stormdbase_stage() {
     # volume failed to mount still starts and logs to its own root — noisily
     # wrong beats not starting.
     mkdir -p "$stage/var/log/stormd"
+    # The mount point for the release's one stormd (#822, phase 1,
+    # docs/STORMD-SHARED.md). Empty until the units and the kubelet bind it; the
+    # image keeps its own /stormd until phase 3.
+    mkdir -p "$stage/.stormd"
     cp "$STORMD_STATIC" "$stage/stormd"
     chmod 755 "$stage/stormd"
     local cmd applets

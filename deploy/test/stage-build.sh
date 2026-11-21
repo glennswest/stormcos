@@ -169,6 +169,7 @@ for g in $ONLY; do
             [ "$got" = "$want" ] || fail "$g: /$d links to stormd differ from its applets: $(diff <(echo "$want") <(echo "$got") | grep '^[<>]' | tr '\n' ' ')"
         done
         [ ! -e "$OUT/$g/bin/ps" ] && [ ! -L "$OUT/$g/bin/ps" ] || fail "$g: /bin/ps exists (#66)"
+        [ -d "$OUT/$g/.stormd" ] || fail "$g: no /.stormd mount point for the release's stormd (#822, phase 1)"
         echo "   $g: $(wc -l <<< "$want") applet links in /bin and /usr/bin, no ps"
     fi
 done

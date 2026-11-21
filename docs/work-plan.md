@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-21 — #822 (P2): one stormd (A)
+
+- Contract docs/STORMD-SHARED.md; phase 1 here (stormdbase_stage mkdir /.stormd + stage check). Filed stormcentral#1628 (builder /.stormd, compose member, link), rustkube-node#465 (bind into pods). Phase 2 here after #1628's member: volume stormdbin /pallets/stormd + mount /.stormd ro in every stormd container unit. Phase 3: specials' /stormd → link + SHIPS_WITH stormd.
+
 ### 2026-11-21 — #395: stormlb's identity
 
 - 85-stormlb.yaml (storm-lb/stormlb, role per stormlb#37/#42 table), mint stormcert-sa-stormlb, stormlb-rbac.sh, stage check. **VM PASS** sc-build-d7ac9830ef; stage requested; shipped. Next stormlb#33 (registry token_file), then #76.
