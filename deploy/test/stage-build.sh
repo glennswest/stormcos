@@ -490,7 +490,7 @@ PY
     grep -qx 'volume  sphealth /run/stormpump/health.d' <<< "$units" || fail "stormpump: no sphealth volume (#458)"
     nh=0
     for sp in stormcert rustkube-node \
-              cadvisor ironprom minismbd stormcluster stormconsole stormdrive stormimds stormipmi stormlb \
+              cadvisor ironprom minismbd sectionsystems stormcluster stormconsole stormdrive stormimds stormipmi stormlb \
               stormoptions stormrdp stormstorage stormupdate stormvm vmimages; do
         u=$(awk -v s="$sp" '$1 == "spec" && $2 == s {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
         [ -n "$u" ] || continue   # a service this profile does not carry
@@ -802,6 +802,21 @@ TIERS
         golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx "blacklist $m" || fail "stormpump: $m not blacklisted (#551)"
     done
     echo "   ssh: sshd a boot service (restarted by PID 1, reads /state), console-login defers to it, ssh-keys reporter started"
+    # sectionsystems on every node (#227): the unit as its issue sketched it, and
+    # a stormlb whose VIP API is off its port 9103 (stormlb#30).
+    if ! case " $absent " in *" sectionsystems "*) true ;; *) false ;; esac; then
+        grep -qx 'start   sectionsystems' <<< "$svc" || fail "sectionsystems: not started on every node (#227)"
+        ss=$(awk '/^spec    sectionsystems/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
+        for want in "  profile   host" "  share     uts pid" "  mount     sectsdata /var/lib/sectionsystems" \
+                    "  mount     sectslogs /var/log/stormd" "  mount     sbrun /run/stormblock ro" "  mount     hostdev2 /dev" \
+                    "  mount     hostsys /sys ro" "  mount     stormcosrel /etc/stormcos/release ro rslave" \
+                    "  mount     stormcertdata /data/stormcert ro" "  mount     stormcertdata /etc/stormcert ro"; do
+            grep -qxF "$want" <<< "$ss" || fail "sectionsystems: unit lacks '$want' (#227)"
+        done
+        grep -q '^echo "@@SHIPS_WITH stormpump .*stormlb@>=golden-stormlb-2d03e5032e58' "$(cd "$(dirname "$0")/.." && pwd)/build-goldens.sh" \
+            || fail "sectionsystems: stormpump does not ship with a stormlb off :9103 (#227, stormlb#30)"
+        echo "   sectionsystems: started on every node; host net + pid, engine token, /dev, /sys ro, release, tier-0 ro; ships with stormlb >= 2d03e5032e58"
+    fi
     # minismbd beside stormipmi on every SNO (#364), its state on its data.
     if ! case " $absent " in *" minismbd "*) true ;; *) false ;; esac && [ "$PROFILE" = sno ]; then
         grep -qE '^start +minismbd +roles=sno( after=rustkube-apiserver)?$' <<< "$svc" || fail "minismbd: not started on every SNO (#364)"

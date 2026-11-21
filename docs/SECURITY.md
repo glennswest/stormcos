@@ -103,12 +103,15 @@ Changes since the 11.50 table below:
   group, minted by the apiserver golden, #294), at `https://127.0.0.1:9102`
   (stormconsole#89). stormcluster also announces on the stormcast multicast
   group, `239.255.42.1:5514/udp`, and its stormd is on `0.0.0.0:9202`.
-- **sectionsystems** (#227, not in a release yet: its unit waits on #259):
-  `0.0.0.0:9103`, read-only status (`/api/v1/status`) and `/healthz`; its
+- **sectionsystems** (#227, on every node once the registry places its
+  image): `0.0.0.0:9103`, read-only status (`/api/v1/status`) and `/healthz`; its
   stormd on `0.0.0.0:9203`. It reads goldens through read-only engine exports
   with the node's engine token, and posts an Event on its Node as
   `kube-system/sectionsystems` (get nodes, create events in `default`,
-  `96-sectionsystems.yaml`); it never acts on what it finds.
+  `96-sectionsystems.yaml`); it never acts on what it finds. Its unit: host
+  network and host PIDs (it reads each process's binary through the host's
+  `/proc`), the engine token, `/dev` (read-only exports), `/sys` read-only,
+  the release and tier-0 read-only.
 - **9099, vmimages** (#320): TLS from its node-CA serving pair (`vmimages`,
   the node's name and address and loopback). Every call but health is
   authenticated (a bearer by TokenReview, or a node-CA client certificate
@@ -128,8 +131,10 @@ Changes since the 11.50 table below:
   (stormdrive) are verified against the node CA (`backend_ca_file`).
 - **9104, stormlb metrics** (stormlb#12, #367): `/metrics`, plain HTTP,
   read-only, no token, on the node's address and loopback.
-- **9103, stormlb's VIP API** (stormlb#16): loopback only
-  (`127.0.0.1:9103`); stormcluster drives the cluster API VIP through it.
+- **9109, stormlb's VIP API** (stormlb#16): loopback only
+  (`127.0.0.1:9109` since stormlb e8dee08, golden-stormlb-2d03e5032e58; it was
+  9103, sectionsystems' port, stormlb#30); stormcluster drives the cluster API
+  VIP through it (its default URL = stormcluster#110).
 - **stormrdp** (sno, #69): RDP on `0.0.0.0:3389`, the RD gateway on
   `0.0.0.0:8443` (TLS), admin on loopback `9101`, and its stormd on
   `0.0.0.0:9201` (stormd#32), as every service's stormd.

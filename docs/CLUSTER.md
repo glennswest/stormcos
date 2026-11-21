@@ -440,8 +440,8 @@ Work that does not exist anywhere yet:
   through the VIP, pod + claim + VM on the worker, reboot and rejoin, release to
   SNO, dissolve) passed twice on the pvetest pair (stormcentral#360, 12.70 and
   12.71-flowsdn); the VIP is in the apiserver's certificate (#362). stormlb's
-  API moved to `127.0.0.1:9109` (stormlb#30); stormcluster still dials 9103
-  by default (stormcluster#110).
+  API moved to `127.0.0.1:9109` (stormlb#30), and stormcluster dials it there
+  (stormcluster#110). sectionsystems runs on every node (#227).
 - The bootstrap-only check that makes refusing a lossy join possible.
 - A registry operator and its CRs.
 - fastetcd learner-then-promote as a single supported operation rather than two
