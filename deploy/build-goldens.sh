@@ -1913,8 +1913,17 @@ if [ "$KARCH" = aarch64 ]; then
     # aarch64 (#1489): static musl, cross-linked by rust-lld (stormpump's own
     # .cargo/config.toml, its `make linux-arm`), so PID 1 and stormport need no
     # libraries from this x86_64 box.
-    ( cd "$STORMPUMP_SRC" && cargo build $(profile_flag "$STORMPUMP_SRC") --quiet --locked \
-          --target aarch64-unknown-linux-musl -p stormpump -p stormport )
+    # ring's build script compiles C: zig's cross compiler when the box has
+    # cargo-zigbuild (as stormblock's aarch64 build does), else clang for the
+    # target (ring's C is freestanding) with llvm-ar.
+    if command -v cargo-zigbuild > /dev/null; then
+        ( cd "$STORMPUMP_SRC" && cargo zigbuild $(profile_flag "$STORMPUMP_SRC") --quiet --locked \
+              --target aarch64-unknown-linux-musl -p stormpump -p stormport )
+    else
+        ( cd "$STORMPUMP_SRC" && CC_aarch64_unknown_linux_musl=clang CFLAGS_aarch64_unknown_linux_musl=--target=aarch64-linux-musl \
+              AR_aarch64_unknown_linux_musl="$(command -v llvm-ar || command -v aarch64-linux-gnu-ar)" \
+              cargo build $(profile_flag "$STORMPUMP_SRC") --quiet --locked --target aarch64-unknown-linux-musl -p stormpump -p stormport )
+    fi
     STORMPUMP_BIN="$(target_dir "$STORMPUMP_SRC")/aarch64-unknown-linux-musl/$(cargo_profile "$STORMPUMP_SRC")/stormpump"
 else
 ( cd "$STORMPUMP_SRC" && cargo build $(profile_flag "$STORMPUMP_SRC") --quiet --locked )
