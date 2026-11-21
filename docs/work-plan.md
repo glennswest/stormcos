@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-21 — #1495: 3 minor findings
 
-- c2e38020c9c3 add-component mounts → [mounts] list + template mounts (test 37/37); 95b91d6f2eb8 kernel-optional strips comments (+2 cases); cf33fae68b27 → stormpump#308 (verbatim copy). VM: kernel-optional.sh + test-add-component.py.
+- c2e38020c9c3 add-component mounts → [mounts] list + template mounts (test 37/37); 95b91d6f2eb8 kernel-optional strips comments (+2 cases); cf33fae68b27 → stormpump#308 (verbatim copy). **VM PASS** sc-build-f0065ebdf2; stormpump stage requested; held after stormpump#308 for the CRD.
 
 ### 2026-11-21 — #227: sectionsystems merge reverted (data slab full)
 
