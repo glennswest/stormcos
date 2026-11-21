@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-21 — #200: console sign-in + TLS
 
-- Master's registry edit + forced build done; golden-stormconsole-6a826c80c4c0 (0.41.0) built after it. Merged wip route (backend-protocol https) + SHIPS_WITH rustkube-apiserver stormconsole@>=6a826c80c4c0 + stage check. VM ONLY=rustkube-apiserver; stage; ship (proof: plain http :9094 non-health path says 'this port speaks TLS').
+- Master's registry edit + forced build done; golden-stormconsole-6a826c80c4c0 (0.41.0) built after it. Merged wip route (backend-protocol https) + SHIPS_WITH rustkube-apiserver stormconsole@>=6a826c80c4c0 + stage check. **VM PASS** sc-build-bc1f4bb482; stage requested; shipped.
 
 ### 2026-11-21 — #1477 (P2): real-time measurement assets
 
