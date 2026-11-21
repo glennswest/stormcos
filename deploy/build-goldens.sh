@@ -267,7 +267,6 @@ STORMCLUSTER_SRC="${STORMCLUSTER_SRC:-$SRC_DEFAULT/stormcluster}"
 STORMUPDATE_SRC="${STORMUPDATE_SRC:-$SRC_DEFAULT/stormupdate}"
 STORMOPTIONS_SRC="${STORMOPTIONS_SRC:-$SRC_DEFAULT/stormcos-options}"
 MINISMBD_SRC="${MINISMBD_SRC:-$SRC_DEFAULT/minismbd}"
-SECTIONSYSTEMS_SRC="${SECTIONSYSTEMS_SRC:-$SRC_DEFAULT/sectionsystems}"
 IRONDIRECTORY_SRC="${IRONDIRECTORY_SRC:-$SRC_DEFAULT/irondirectory}"
 
 # Which pod network this image carries.
@@ -503,7 +502,6 @@ stormcluster|$STORMCLUSTER_SRC|stormcluster|no
 stormupdate|$STORMUPDATE_SRC|stormupdate|no
 stormoptions|$STORMOPTIONS_SRC|stormoptions|no
 minismbd|$MINISMBD_SRC|minismbd|no
-sectionsystems|$SECTIONSYSTEMS_SRC|sectionsystems|no
 "
 if [ "$EDITION" = flowsdn ]; then
     # Two binaries from one tree: the agent that runs on every node and the
@@ -1162,7 +1160,6 @@ STORMCLUSTER_BUILT="$HAVE_stormcluster"
 STORMUPDATE_BUILT="$HAVE_stormupdate"
 STORMOPTIONS_BUILT="$HAVE_stormoptions"
 MINISMBD_BUILT="$HAVE_minismbd"
-SECTIONSYSTEMS_BUILT="$HAVE_sectionsystems"
 # Under ONLY these mean "the release carries it", not "this run built it".
 #
 # They decide the stormpump golden's boot.d start lines and each service's
@@ -1177,7 +1174,7 @@ SECTIONSYSTEMS_BUILT="$HAVE_sectionsystems"
 # kept every staged stormpump from starting them. Empty by default.
 if [ -n "$ONLY" ]; then
     ABSENT="${ABSENT-}"
-    for _svc in stormdrive stormstorage stormconsole cadvisor ironprom stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd sectionsystems; do
+    for _svc in stormdrive stormstorage stormconsole cadvisor ironprom stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd; do
         _v="$(echo "$_svc" | tr "[:lower:]" "[:upper:]")_BUILT"
         case " ${ABSENT:-} " in
             *" $_svc "*) eval "$_v=''" ;;
@@ -2338,7 +2335,7 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/static-pod.sh" "$MNT/usr/lib
 # and a stormbootx-stick one (/p/stormbootx-stick, #589), and the
 # snapshot-controller image its mount list carries (#357).
 # rustkube-node: clones what /etc/stormblock/carried lists with nothing mounted (cfb9471, #826).
-echo "@@SHIPS_WITH stormpump rustkube-node@>=golden-rustkube-node-53fe7e4a535e snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196 stormblock@>=golden-stormblock-9e36b0662d66 registry@>=golden-registry-ad86ad944865 stormvm@>=golden-stormvm-0c64dda8e77b stormlb@>=golden-stormlb-2d03e5032e58 sectionsystems@>=golden-sectionsystems-0fdad5fc3dd1"
+echo "@@SHIPS_WITH stormpump rustkube-node@>=golden-rustkube-node-53fe7e4a535e snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196 stormblock@>=golden-stormblock-9e36b0662d66 registry@>=golden-registry-ad86ad944865 stormvm@>=golden-stormvm-0c64dda8e77b"
 # The node keeps its stormbootx boot stick current (#589, owner 2026-10-14):
 # a host task from the stormbootx-stick image member, once the network is up
 # and then daily. deploy/node/stormbootx-stick.sh says what it does and why;
@@ -3954,49 +3951,6 @@ spec    stormoptions
 UNIT
 fi
 
-if [ -n "${SECTIONSYSTEMS_BUILT:-}" ]; then
-cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-
-# sectionsystems — the node's own integrity check (#227, #49, sectionsystems#1):
-# at boot and at random intervals it compares each running process's binary,
-# and each golden it came from, with the release manifest, and reports (an
-# Event on the Node, its history on its data volume). It never acts on what it
-# finds: no reboot, quarantine or restart. On every node, as stormcluster.
-volume  sects       /pallets/sectionsystems
-volume  sectsdata   /data/sectionsystems
-volume  sectslogs   /logs/sectionsystems
-spec    sectionsystems
-  domain    container
-  root      sects
-  mount     sphealth /run/stormpump/health.d
-  # Host network: the engine on 127.0.0.1:9090, the apiserver for its Event.
-  # Host PIDs: each process's binary through the host's /proc.
-  profile   host
-  share     uts pid
-  mount     sectsdata /var/lib/sectionsystems
-  mount     sectslogs /var/log/stormd
-  # The engine's token (/run/stormblock/engine/api_token, its default
-  # engine.token_file) and stormd's [api] pair (#371). Read-only, as for every
-  # engine caller (#104). Its only engine writes are a read-only export of a
-  # golden it hashes and that export's removal.
-  mount     sbrun /run/stormblock ro
-  # Each sealed golden through its read-only ublk export (/dev/ublkbN) ...
-  mount     hostdev2 /dev
-  # ... found from a process's file by /sys/dev/block/<maj>:<min>/uevent.
-  mount     hostsys /sys ro
-  # The release it checks against: manifest.json and version.
-  # rslave: follows an in-place release switch (#803).
-  mount     stormcosrel /etc/stormcos/release ro rslave
-  # Tier-0: the node CA and its own token for the Event (kube.ca_file,
-  # kube.token_file, 96-sectionsystems.yaml), and at /etc/stormcert the CA for
-  # an https engine (engine.ca_file, #374, sectionsystems#12).
-  mount     stormcertdata /data/stormcert ro
-  mount     stormcertdata /etc/stormcert ro
-  logs      combined
-  argv      /stormd
-UNIT
-fi
-
 if [ -n "${MINISMBD_BUILT:-}" ]; then
 cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 
@@ -4048,10 +4002,6 @@ UNIT
 # node can be the seed of a cluster.
 [ -n "${STORMCLUSTER_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 start   stormcluster after=rustkube-apiserver
-UNIT
-# sectionsystems on every node (#227): every node checks itself.
-[ -n "${SECTIONSYSTEMS_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
-start   sectionsystems
 UNIT
 if [ "$PROFILE" = sno ]; then
     [ -n "${STORMSTORAGE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
@@ -9408,19 +9358,6 @@ else
     drop_stale_golden minismbd-logs
 fi
 
-if [ -n "${SECTIONSYSTEMS_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
-    # Its config is stormcentral's registry entry; the staged harness's stand-in.
-    service_golden sectionsystems 32M "$SECTIONSYSTEMS_SRC" 9103 \
-'# sectionsystems under stormd, in a golden.
-listen = "0.0.0.0:9103"
-data_dir = "/var/lib/sectionsystems"' /healthz
-else
-    echo "== sectionsystems — SKIPPED: no source at $SECTIONSYSTEMS_SRC =="
-    drop_stale_golden sectionsystems
-    drop_stale_golden sectionsystems-data
-    drop_stale_golden sectionsystems-logs
-fi
-
 if [ -n "${STORMOPTIONS_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
     # Its config is stormcentral's registry entry; the staged harness's stand-in.
     service_golden stormoptions 32M "$STORMOPTIONS_SRC" 9106 \
@@ -9745,7 +9682,7 @@ fi
 # One writer each. A single shared volume would be several containers writing
 # one ext4 filesystem at once, which corrupts it: the rule that governs every
 # other volume on this node.
-for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd sectionsystems; do
+for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd; do
     var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
     [ -n "${!var:-}" ] || continue
     wanted_any "$who-data" "$who-logs" && echo "== $who data and logs =="

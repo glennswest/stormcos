@@ -279,9 +279,6 @@ members = [
   # minismbd: read-only SMB for BMC virtual media, on every SNO (#364, #269).
   { name = "minismbd", role = "service", kind = "raw", file = "build/goldens/minismbd.img" },
   { name = "minismbd-logs", role = "logs", kind = "raw", file = "build/goldens/minismbd-logs.img" },
-  # sectionsystems: the node's integrity check, on every node (#227, #49).
-  { name = "sectionsystems", role = "service", kind = "raw", file = "build/goldens/sectionsystems.img" },
-  { name = "sectionsystems-logs", role = "logs", kind = "raw", file = "build/goldens/sectionsystems-logs.img" },
   # stormpanel: the graphical node status panel on tty8 (#229, stormpanel#1).
   # A binaries golden (bin/stormpanel, static musl), run on the host as a
   # task from /pallets/stormpanel; no data or logs of its own.
@@ -477,7 +474,6 @@ members = [
   { name = "stormupdate-data", role = "data", kind = "raw", file = "build/goldens/stormupdate-data.img" },
   { name = "stormoptions-data", role = "data", kind = "raw", file = "build/goldens/stormoptions-data.img" },
   { name = "minismbd-data", role = "data", kind = "raw", file = "build/goldens/minismbd-data.img" },
-  { name = "sectionsystems-data", role = "data", kind = "raw", file = "build/goldens/sectionsystems-data.img" },
   # The kubelet's /var/lib/kubelet (pod volumes, its state), off the root (#231).
   { name = "kubelet-data", role = "data", kind = "raw", file = "build/goldens/kubelet-data.img" },
   # The control container's kept /root and /maint (#968): scripts and firmware.
@@ -650,10 +646,6 @@ tier = "hot"
   [[data_slab.golden]]
   name = "minismbd-data"
   from = "pallet:data1/minismbd-data"
-
-  [[data_slab.golden]]
-  name = "sectionsystems-data"
-  from = "pallet:data1/sectionsystems-data"
 
   [[data_slab.golden]]
   name = "kubelet-data"
@@ -923,14 +915,6 @@ tier = "hot"
   from = "pallet:system1/minismbd-logs"
 
   [[slab.golden]]
-  name = "sectionsystems"
-  from = "pallet:system1/sectionsystems"
-
-  [[slab.golden]]
-  name = "sectionsystems-logs"
-  from = "pallet:system1/sectionsystems-logs"
-
-  [[slab.golden]]
   name = "stormpanel"
   from = "pallet:system1/stormpanel"
 
@@ -1092,9 +1076,6 @@ list = [
   "minismbd:/p/minismbd",
   "minismbd-data:/d/minismbd",
   "minismbd-logs:/l/minismbd",
-  "sectionsystems:/p/sectionsystems",
-  "sectionsystems-data:/d/sectionsystems",
-  "sectionsystems-logs:/l/sectionsystems",
   "stormpanel:/p/stormpanel",
   "snapshot-controller:/p/snapshot-controller",
   "stormraid:/p/stormraid",
