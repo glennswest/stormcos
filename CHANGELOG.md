@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **fix:** review findings (#1495).
+  - c2e38020c9c3: `scripts/add-component.py` adds a component's mounts to `[mounts] list` instead of the retired kernel command line, and its unit template carries the health.d, tier-0 and engine-token mounts every service has. `scripts/test-add-component.py` passes 37/37 (it had failed since #613).
+  - 95b91d6f2eb8: `kernel-optional.sh` ignores TOML comments, so `optional = [] # gpu` asks for nothing; two test cases.
+  - cf33fae68b27 (NetworkPort conditions lose lastTransitionTime) is stormpump's CRD, copied verbatim here: filed stormpump#308, re-copy on its fix.
 - **perf:** 60-cilium-agent.yaml re-copied from stormcos-cilium 89cdb54 (#1481, stormcos-cilium#58): the agent starts a detached sequential read of clang and the BPF sources before its first compile (24–55 s on spinning disks), then runs as before. A measurement on an X9 decides whether it stays.
 - **feat:** one stormd per release, phase 1 (#822, decided A): every stormd-based golden built here gains an empty `/.stormd` mount point (stage check); `docs/STORMD-SHARED.md` is the contract. Filed stormcentral#1628 (service images, compose member, the link) and rustkube-node#465 (bind it into pods).
 - **feat:** stormlb's own identity (#395, #76 step 2): `85-stormlb.yaml` adds the ServiceAccount `storm-lb/stormlb` and ClusterRole `stormcos:stormlb`, exactly the router's polls (list HTTPRoutes, ReferenceGrants, Services, Endpoints, EndpointSlices; patch HTTPRoutes' status). The apiserver golden mints `/data/stormcert/stormlb.token`. Tests: `deploy/test/stormlb-rbac.sh` on a real rustkube, and a stage check.

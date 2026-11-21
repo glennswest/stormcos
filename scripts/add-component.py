@@ -47,10 +47,13 @@ volume  {abbr}logs  /logs/{name}
 {optional_note}spec    {name}
   domain    container
   root      {abbr}
+  mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts
   mount     {abbr}data /var/lib/{name}
   mount     {abbr}logs /var/log/stormd
+  mount     stormcertdata /data/stormcert ro
+  mount     sbrun /run/stormblock ro
   logs      combined
   argv      /stormd
 UNIT
@@ -255,13 +258,29 @@ def edit_image_toml(src_text, c):
         f'  from = "pallet:data1/{name}-data"\n'
     ), "data_slab.golden")
 
-    # 13 — the three mounts on the kernel command line. A name here that does
-    # not match a slab golden makes stormblock exit in early boot, which means
-    # no root device either: the node dies entirely for a missing log volume.
-    anchor = " ip=dhcp rw\" }"
-    mounts = f",{name}:/p/{name},{name}-data:/d/{name},{name}-logs:/l/{name}"
-    t = replace_once(t, anchor, mounts + anchor, "cmdline mounts")
+    # 13 — the three mounts in `[mounts] list` (#259: the kernel command line
+    # no longer carries them; #1495, finding c2e38020c9c3). A name here that
+    # does not match a slab golden makes stormblock exit in early boot, which
+    # means no root device either: the node dies entirely for a missing log
+    # volume. Appended at the end of the list, before its closing `]`.
+    t = append_mounts_list(t, [f"{name}:/p/{name}", f"{name}-data:/d/{name}", f"{name}-logs:/l/{name}"])
     return t
+
+
+def append_mounts_list(t, entries):
+    """Add entries at the end of `[mounts] list = [ … ]`, one per line."""
+    try:
+        sec = t.index("\n[mounts]\n")
+        start = t.index("\nlist = [\n", sec)
+    except ValueError:
+        raise SystemExit("add-component: no `[mounts] list = [` in image.toml (#259)")
+    end = t.index("\n]\n", start + 1)
+    have = t[start:end]
+    for e in entries:
+        if f'"{e}"' in have:
+            raise SystemExit(f"add-component: {e} is already in [mounts] list")
+    add = "".join(f'\n  "{e}",' for e in entries)
+    return t[:end] + add + t[end:]
 
 
 def insert_after_last_block(t, section, block_head, new_text, what):

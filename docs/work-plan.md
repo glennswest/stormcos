@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-21 — #1495: 3 minor findings
+
+- c2e38020c9c3 add-component mounts → [mounts] list + template mounts (test 37/37); 95b91d6f2eb8 kernel-optional strips comments (+2 cases); cf33fae68b27 → stormpump#308 (verbatim copy). VM: kernel-optional.sh + test-add-component.py.
+
 ### 2026-11-21 — #227: sectionsystems merge reverted (data slab full)
 
 - Registry placed sectionsystems; merged wip onto main (9b03cca) with SHIPS_WITH sectionsystems, but slab-fits failed: data goldens 20,497 MiB of 20G (-17). Reverted (422e118); merge kept at wip/227-sectionsystems = 9b03cca. Owner asked: A data slab 21G (recommended), B history_keep 200 + 32M, C no data volume. Lesson: run the image-spec/slab checks on the merge before pushing it to main.
