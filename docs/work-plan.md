@@ -114,7 +114,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #811 (P2): kept DaemonSet pods keep old spec
 
-- Cause: rustkube DaemonSet controller has no rollout (daemonset.rs: no revision hash, no RollingUpdate; updatedNumberScheduled counts stale). Filed rustkube#369 P1; held after it. Affects in-place updates too.
+- Cause: rustkube DaemonSet controller has no rollout (daemonset.rs: no revision hash, no RollingUpdate; updatedNumberScheduled counts stale). Filed rustkube#369 P1, fixed there at 0d1c85c; #811 shipped (proof: DaemonSet pods carry controller-revision-hash).
 
 ### 2026-11-20 — #1486: finding b1f023b660ea (ESP reuse)
 
