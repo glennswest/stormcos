@@ -2281,7 +2281,7 @@ if [ "$KARCH" = aarch64 ]; then
     rpmkeys --dbpath "$_bbd/keys" -K "$_bbd"/rpm/busybox-*.rpm | grep -v "digests signatures OK" | grep . \
         && { echo "   ERROR: Fedora's aarch64 busybox is not signed by $_key" >&2; exit 1; }
     ( cd "$_bbd/root" && rpm2cpio "$_bbd"/rpm/busybox-*.rpm | cpio -idm --quiet )
-    _bb=$(ls "$_bbd"/root/usr/sbin/busybox "$_bbd"/root/usr/bin/busybox "$_bbd"/root/sbin/busybox 2>/dev/null | head -1)
+    _bb=$(ls "$_bbd"/root/usr/sbin/busybox "$_bbd"/root/usr/bin/busybox "$_bbd"/root/sbin/busybox 2>/dev/null | head -1 || true)
     [ -x "$_bb" ] || { echo "   ERROR: no busybox in $(ls "$_bbd"/rpm)" >&2; exit 1; }
     cp "$_bb" "$MNT/usr/bin/busybox"; chmod 755 "$MNT/usr/bin/busybox"
     echo "   busybox: $(basename "$_bbd"/rpm/busybox-*.rpm .rpm) (aarch64, signed)"
