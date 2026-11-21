@@ -86,6 +86,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Registry placed sectionsystems; merged wip onto main (9b03cca) with SHIPS_WITH sectionsystems, but slab-fits failed: data goldens 20,497 MiB of 20G (-17). Reverted (422e118); merge kept at wip/227-sectionsystems = 9b03cca. Owner asked: A data slab 21G (recommended), B history_keep 200 + 32M, C no data volume. Lesson: run the image-spec/slab checks on the merge before pushing it to main.
 - 2026-11-21: the master turned the wait down as session work, rec A. Reverted the revert (422e118) and grew [data_slab] 20G → 21G (image.toml, goldens.md, STORAGE.md). On wip/227-sectionsystems first: image-spec, slab-fits, cmdline-fits, stormpump stage; main only after they pass.
+- VM PASS sc-build-3fa3e3150d (slab 20497 MiB of 21G, 1007 left; spec; cmdline; stormpump stage). main 9052896; stormpump stage 0087ab070357; shipped (proof: a sectionsystems Event in default).
 
 ### 2026-11-21 — #822 (P2): one stormd (A)
 
