@@ -130,6 +130,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Done: #666, stormcentral#1118/#1153, stormblock#514. Filed #1489 (aarch64 special goldens; build-goldens refuses all but the kernel set). Open: stormbootx#172, stormnic-realtek#2, stormuefi#69, #671; owner's lspci on the board unreported. Held after #1489 + stormuefi#69.
 
+### 2026-11-21 — #45 (P2): a node proves its release
+
+- Verifier = sectionsystems (#49 shipped, #227 unit on main). Endpoint exists: GET :9103/api/v1/status. `sc verify` missing → filed sc#187 (gap; master asked to propose). #45 held after sc#187 + #49. Then ship, proof get:http://{node}:9103/api/v1/status ~ "result":"(pass|incomplete)".
+
 ### 2026-11-21 — #49 (P2): sectionsystems verifies the node (umbrella)
 
 - stormcos's part = #227 (shipped today, main 9052896). Unit binds tier-0 at /data/stormcert and /etc/stormcert, so sectionsystems#13's default CA path exists. Shipped; proof: a default Event with reason VerificationPassed|VerificationIncomplete (Incomplete on network boot, sectionsystems#7).
