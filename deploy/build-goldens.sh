@@ -2336,6 +2336,9 @@ spec    stormfw
   argv      /usr/bin/busybox sh /usr/libexec/stormcos/stormfw
 start   stormfw runs-from=/p/stormfw
 UNIT
+# The unit is rooted in /p/stormfw, so this golden ships only with a stormfw
+# image (the first: stormfw@d2a1318, usr/sbin/stormfw + opt/stormfw/bpf).
+echo "@@SHIPS_WITH stormpump stormfw@>=golden-stormfw-33daf7d3340d"
 # Which ssh keys the node lets in, published as a ConfigMap (#521); run in a
 # fedora container (boot.d 20-fedora `ssh-keys`): deploy/node/ssh-keys-report.sh.
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/ssh-keys-report.sh" "$MNT/usr/libexec/stormcos/ssh-keys-report"

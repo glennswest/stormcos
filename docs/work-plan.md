@@ -131,6 +131,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-20 — #877 (P1): stormfw on the node, part 2
 
 - On wip/877-stormfw (9aeac22): image member + slab + /p/stormfw mount, 58-stormfw host task, deploy/node/stormfw.sh (node CIDR from uplink, pods 10/8, kubeconfig w/ tokenFile, --mode audit), stage check under the golden's busybox. VM PASS sc-build-4392ff127e (image-spec, slab-fits, stormpump). Waiting on stormfw's first image (master's build); then merge, SHIPS_WITH stormfw@>=<image>, stage, ship (proof: hfp default READY).
+- 2026-11-21: first image golden-stormfw-33daf7d3340d (stormfw d2a1318; layout usr/sbin/stormfw + opt/stormfw/bpf/stormfw-boot checked against its build-golden.sh). Merged main into the branch, added `@@SHIPS_WITH stormpump stormfw@>=golden-stormfw-33daf7d3340d`. Next: image-spec + slab + stormpump stage checks on the merge, then main, stage stormpump, ship.
 
 ### 2026-11-20 — #1488 (P0): stormraid v0.32.0 CRD spec.role
 

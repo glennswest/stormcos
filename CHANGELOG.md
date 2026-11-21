@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-21
+- **feat:** #877 part 2, stormfw on the node (stormcos#558): the stormfw image member (system1, `/p/stormfw`), boot.d `58-stormfw`, a host task rooted in it that starts before the network backend, and `deploy/node/stormfw.sh` (node network from the uplink, pods 10.0.0.0/8, a loopback kubeconfig with `tokenFile: /data/stormcert/stormfw.token`, `stormfw run --mode audit`). The stormpump golden ships with `stormfw@>=golden-stormfw-33daf7d3340d` (stormfw d2a1318). Stage check runs the wrapper under the golden's busybox.
+
 ### 2026-11-20
 - **fix:** `99-networkport-crds.yaml` re-copied from stormpump f704929: NetworkPort conditions declare `lastTransitionTime`, so the Applied condition keeps its timestamp (#1515, stormpump#308, finding cf33fae68b27). `stormport-rbac.sh` asserts it survives a status patch.
 - **feat:** the modules golden carries `sctp.ko` (#1512, flowsdn#457), taken alone from Fedora's signed `kernel-modules-extra`, which is now fetched with the kernel by every source. The stormpump golden blacklists it from alias loading, as Fedora ships it, so a pod's SCTP socket does not load it; explicit loading is the owner's decision on #1512. Stage checks for both.
