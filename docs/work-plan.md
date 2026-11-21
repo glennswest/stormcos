@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-21 — #1477 (P2): real-time measurement assets
+
+- Done: 48-runtimeclasses.yaml + runtimeclasses.sh. Per-machine isolation needs install-config in stormpump (filed). Next: cyclictest and stress-ng goldens from signed Fedora RPMs (dnf download + rpm2cpio, closure from the RPMs, origins recorded).
+
 ### 2026-11-20 — #1489 (P1): aarch64 special goldens
 
 - Step 1, stormpump: GOLDEN_ARCH=aarch64 allows stormpump; static aarch64-musl stormpump/stormport; Fedora aarch64 busybox (rpmkeys -K); no lib64 loader; stage check per arch (file + qemu-aarch64-static). x86 regression PASS (sc-build-c9bed4afd0); ring via zigbuild (aa0f993); aarch64 blocked on stormpump#294 (SYS_kexec_file_load); held.

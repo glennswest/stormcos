@@ -1,0 +1,29 @@
+# Real-time runtime classes (#1477, stormpump#252; rustkube-node#430 maps them
+# to stormpump's placement). A pod asks with `runtimeClassName`:
+#
+#   realtime-soft  whole isolated cores, SCHED_FIFO allowed, on today's
+#                  PREEMPT_DYNAMIC kernel: the latency is measured and
+#                  published, not promised (owner, 2026-11-20, (A)).
+#   realtime-hard  the same on a PREEMPT_RT kernel pallet (#1476, not yet
+#                  built): until a node boots one, a pod of this class has no
+#                  node it fits.
+#
+# The handler is the class's own name, which is what the kubelet hands
+# stormpump. Real time is never the default: a pod without runtimeClassName
+# runs as before, and only a node started with an isolated core set
+# (stormpump --isolate, a per-machine setting) has cores to give.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: realtime-soft
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+handler: realtime-soft
+---
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: realtime-hard
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+handler: realtime-hard
