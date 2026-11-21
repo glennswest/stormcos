@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-21 — #395: stormlb's identity
 
-- 85-stormlb.yaml (storm-lb/stormlb, role per stormlb#37/#42 table), mint stormcert-sa-stormlb, stormlb-rbac.sh, stage check. VM real rustkube + ONLY=rustkube-apiserver; stage; then the master's registry [router] token_file/ca_file (stormlb#33) and anonymous admin off (#76); ship.
+- 85-stormlb.yaml (storm-lb/stormlb, role per stormlb#37/#42 table), mint stormcert-sa-stormlb, stormlb-rbac.sh, stage check. **VM PASS** sc-build-d7ac9830ef; stage requested; shipped. Next stormlb#33 (registry token_file), then #76.
 
 ### 2026-11-21 — #942 (P2): boot/install speed on SMR, in software
 
