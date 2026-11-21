@@ -6792,6 +6792,21 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# stormlb's token (#395, 85-stormlb.yaml): storm-lb/stormlb, the router's own
+# identity for HTTPRoutes and their backends ([router] token_file, stormlb#33).
+# `ignore`, like stormcluster's: a router with no token routes what it routed.
+[[process]]
+name = "stormcert-sa-stormlb"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "storm-lb/stormlb",
+  "--out", "/data/stormcert/stormlb.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # stormfn's token (#636, 98-stormfn.yaml): kube-system/stormfn, the functions
 # controller's (stormfn.toml token_file). `ignore`, like stormrdp: a function
 # platform nobody uses yet is no reason to hold the apiserver back.

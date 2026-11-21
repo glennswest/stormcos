@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-19
+- **feat:** stormlb's own identity (#395, #76 step 2): `85-stormlb.yaml` adds the ServiceAccount `storm-lb/stormlb` and ClusterRole `stormcos:stormlb`, exactly the router's polls (list HTTPRoutes, ReferenceGrants, Services, Endpoints, EndpointSlices; patch HTTPRoutes' status). The apiserver golden mints `/data/stormcert/stormlb.token`. Tests: `deploy/test/stormlb-rbac.sh` on a real rustkube, and a stage check.
 - **feat:** network-operator carried, not started, for the VLAN option (#1475, network-operator#27, stormcos-options#23), as nfsop, smbop and dirop are. Nothing in boot.d, no data or logs volumes.
 - **fix(security):** the console's ingress route goes to an https backend (`storm.io/backend-protocol: https`, #200). The apiserver golden ships with `stormconsole@>=golden-stormconsole-6a826c80c4c0`, the first stormconsole built after the registry turned on sign-in and TLS ([api] users namespace, admin password, auth token, the stormconsole-serving pair). A stage check covers the route.
 - **feat:** RuntimeClasses `realtime-soft` and `realtime-hard` (`48-runtimeclasses.yaml`, handler = name) in the apiserver golden (#1477, stormpump#252). Test: `deploy/test/runtimeclasses.sh` on a real rustkube.

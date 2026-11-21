@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-21 — #395: stormlb's identity
+
+- 85-stormlb.yaml (storm-lb/stormlb, role per stormlb#37/#42 table), mint stormcert-sa-stormlb, stormlb-rbac.sh, stage check. VM real rustkube + ONLY=rustkube-apiserver; stage; then the master's registry [router] token_file/ca_file (stormlb#33) and anonymous admin off (#76); ship.
+
 ### 2026-11-21 — #942 (P2): boot/install speed on SMR, in software
 
 - Owner: no drive swap. Measured an X9 keep-data install from its console capture: ~70 s system-half replace (59 s silent carry of ctr-ct clones), flow-over 68→29 MB/s, 79 mounts in 4.5 s. Filed stormblock#723 (sequential carry + progress). stormcos levers: #647 (node-logs), #810 (tiers, shipped). Held after stormblock#723; the before/after is the master's install.

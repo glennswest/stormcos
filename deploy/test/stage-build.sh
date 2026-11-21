@@ -1453,6 +1453,11 @@ PY
     done
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '"storm-cluster/stormcluster"' \
         || fail "rustkube-apiserver: no sa-token mint for storm-cluster/stormcluster (#278; its project since #1240)"
+    # stormlb's own identity (#395): its token, from its project.
+    _sac=$(golden_cat rustkube-apiserver ./etc/stormd/config.toml)
+    grep -qF '"sa-token", "--serviceaccount", "storm-lb/stormlb",' <<< "$_sac" && grep -qF '"--out", "/data/stormcert/stormlb.token",' <<< "$_sac" \
+        || fail "rustkube-apiserver: no sa-token mint for storm-lb/stormlb into stormlb.token (#395)"
+    echo "   apiserver: mints storm-lb/stormlb's token (#395)"
     # What the schema does not declare is pruned as the object is written, so the
     # copy must declare what stormcluster reads from a Cluster (#833).
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/81-cluster-storm-io-crd.yaml" << 'PY' || fail "81-cluster-storm-io-crd.yaml: a stale copy, Cluster's spec.endpoint or spec.forge would be pruned (#833)"
