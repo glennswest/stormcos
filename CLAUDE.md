@@ -67,14 +67,14 @@ rustkube-node, flowsdn, the kernel goldens, blanks) come from
 composed by stormcentral (`release compose`); `compose-release.py` only makes a
 base, as root on dev, which is the master's.
 
-## Where things stand — 2026-11-13
+## Where things stand — 2026-11-20
 
 Releases are composed and published by stormcentral, every flavor (cilium, flowsdn) at once.
-Releases through 12.78 are composed (12.62 tombstoned, #814; installs of 12.61 to 12.78 verified on pvetest1/2); 11.89 onward sit on the 11.88 base
+Releases through 12.97 are composed (12.74 is the newest published) (12.62 tombstoned, #814; installs of 12.61 to 12.78 verified on pvetest1/2); 11.89 onward sit on the 11.88 base
 (12.03 also carries cni-bin, stormcos-state, stormblock-state and the five small PVC blanks).
 Test machines (C2NR0Q2, pvetest1, pvetest2, server3, server8) are installed by the master
 through `stormcentral testhost`. Builds and stage runs go to build VMs since the owner retired dev (10-07).
-The rest of this section is the 2026-09-23 record, still true where not
+Since 11-13: node services run in their own `storm-<component>` projects (#1240), boot.d has start tiers (#810), ironprom runs on every node (#1019), stormd is carried once per release (#822, `docs/STORMD-SHARED.md`), and #227 (sectionsystems) was reverted from main because the data slab is full. `CHANGELOG.md` has each one. The rest of this section is the 2026-09-23 record, still true where not
 superseded.
 
 ### 2026-09-23

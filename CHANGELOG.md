@@ -2,7 +2,23 @@
 
 ## [Unreleased]
 
+### 2026-11-20
+- **fix:** `99-networkport-crds.yaml` re-copied from stormpump f704929: NetworkPort conditions declare `lastTransitionTime`, so the Applied condition keeps its timestamp (#1515, stormpump#308, finding cf33fae68b27). `stormport-rbac.sh` asserts it survives a status patch.
+- **feat:** the modules golden carries `sctp.ko` (#1512, flowsdn#457), taken alone from Fedora's signed `kernel-modules-extra`, which is now fetched with the kernel by every source. The stormpump golden blacklists it from alias loading, as Fedora ships it, so a pod's SCTP socket does not load it; explicit loading is the owner's decision on #1512. Stage checks for both.
+- **docs:** refreshed from the code since 11-13: README and CLAUDE.md status (composed to 12.97, 12.74 newest published), SECURITY.md (console https route, stormlb identity, RuntimeClasses), SECRETS.md (`stormlb.token`), PROJECTS.md (`storm-lb`).
+
 ### 2026-11-19
+- **fix:** review findings (#1495).
+  - c2e38020c9c3: `scripts/add-component.py` adds a component's mounts to `[mounts] list` instead of the retired kernel command line, and its unit template carries the health.d, tier-0 and engine-token mounts every service has. `scripts/test-add-component.py` passes 37/37 (it had failed since #613).
+  - 95b91d6f2eb8: `kernel-optional.sh` ignores TOML comments, so `optional = [] # gpu` asks for nothing; two test cases.
+  - cf33fae68b27 (NetworkPort conditions lose lastTransitionTime) is stormpump's CRD, copied verbatim here: filed stormpump#308, re-copy on its fix.
+- **perf:** 60-cilium-agent.yaml re-copied from stormcos-cilium 89cdb54 (#1481, stormcos-cilium#58): the agent starts a detached sequential read of clang and the BPF sources before its first compile (24–55 s on spinning disks), then runs as before. A measurement on an X9 decides whether it stays.
+- **feat:** one stormd per release, phase 1 (#822, decided A): every stormd-based golden built here gains an empty `/.stormd` mount point (stage check); `docs/STORMD-SHARED.md` is the contract. Filed stormcentral#1628 (service images, compose member, the link) and rustkube-node#465 (bind it into pods).
+- **feat:** stormlb's own identity (#395, #76 step 2): `85-stormlb.yaml` adds the ServiceAccount `storm-lb/stormlb` and ClusterRole `stormcos:stormlb`, exactly the router's polls (list HTTPRoutes, ReferenceGrants, Services, Endpoints, EndpointSlices; patch HTTPRoutes' status). The apiserver golden mints `/data/stormcert/stormlb.token`. Tests: `deploy/test/stormlb-rbac.sh` on a real rustkube, and a stage check.
+- **feat:** network-operator carried, not started, for the VLAN option (#1475, network-operator#27, stormcos-options#23), as nfsop, smbop and dirop are. Nothing in boot.d, no data or logs volumes.
+- **fix(security):** the console's ingress route goes to an https backend (`storm.io/backend-protocol: https`, #200). The apiserver golden ships with `stormconsole@>=golden-stormconsole-6a826c80c4c0`, the first stormconsole built after the registry turned on sign-in and TLS ([api] users namespace, admin password, auth token, the stormconsole-serving pair). A stage check covers the route.
+- **feat:** RuntimeClasses `realtime-soft` and `realtime-hard` (`48-runtimeclasses.yaml`, handler = name) in the apiserver golden (#1477, stormpump#252). Test: `deploy/test/runtimeclasses.sh` on a real rustkube.
+- **feat:** the stormpump golden builds for `GOLDEN_ARCH=aarch64` (#1489, first of the aarch64 special goldens): stormpump and stormport static aarch64-musl (rust-lld, stormpump's `linux-arm`), busybox from Fedora's signed aarch64 RPM (signature checked), and no x86_64 loader or libraries. The stage check asserts static aarch64 ELF and runs stormport through qemu-user.
 - **feat:** 94-stormraid-crds.yaml re-copied from stormraid v0.32.0 (aed2c42): RaidSet `spec.role` (`node-data`, the node's data set; stormraid#96, stormblock#623), so the apiserver keeps it instead of pruning it (#1488). Test: stormraid-crds.sh keeps a node-data RaidSet's role.
 - **fix:** the registry golden's provenance reads `stormblock-registry@<full commit>:<digest>`, not `registry@<short>` (#1474, stormcentral-compliance-operations#196). The build records each component's full commit beside the short one; a stage check enforces the form.
 - **fix:** compose-release.py reuses an ESP volume only when it is sealed with content in it (#1486, finding b1f023b660ea). An unsealed remnant of an interrupted build is withdrawn, deleted and rebuilt, and a build that fails partway deletes its own volume. Before sealing, the source must have a `.EFI` loader, every file must read back byte-identical from the FAT, and `fsck.fat -n` must pass. Test: `deploy/test/esp-reuse.py`.

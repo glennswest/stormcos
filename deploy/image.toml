@@ -293,6 +293,12 @@ members = [
   # rocketsmbd and smbop (its operator), the same way (#390): smbop's pods run
   # image `rocketsmbd` (/usr/sbin/rocketsmbd).
   { name = "rocketsmbd", role = "service", kind = "raw", file = "build/goldens/rocketsmbd.img" },
+  # network-operator: the VLAN layer (#1475, network-operator#32), carried, not
+  # started. stormoptions applies its Deployment and node-agent DaemonSet (image
+  # `network-operator`, `run --controllers vlan`) when the VLAN option is on
+  # (stormcos-options#23). Registry `start = false`. Never the Cilium controller
+  # (network-operator#30; its tests/deploy.rs guards the manifest).
+  { name = "network-operator", role = "service", kind = "raw", file = "build/goldens/network-operator.img" },
   { name = "smbop", role = "service", kind = "raw", file = "build/goldens/smbop.img" },
   # stormgit, the cluster's git server for stormfn (#638, stormgit#5): carried,
   # not started, the same way. Its Deployment (`image: stormgit`,
@@ -921,6 +927,10 @@ tier = "hot"
   from = "pallet:system1/nextnfs"
 
   [[slab.golden]]
+  name = "network-operator"
+  from = "pallet:system1/network-operator"
+
+  [[slab.golden]]
   name = "nfsop"
   from = "pallet:system1/nfsop"
 
@@ -1091,6 +1101,7 @@ optional = ["control-data"]
 carried = [
   "nextnfs:/p/nextnfs",
   "nfsop:/p/nfsop",
+  "network-operator:/p/network-operator",
   "rocketsmbd:/p/rocketsmbd",
   "smbop:/p/smbop",
   "stormgit:/p/stormgit",

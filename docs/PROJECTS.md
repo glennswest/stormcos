@@ -63,6 +63,7 @@ the file needs no change. What changes is the subject, from
 | stormraid | storm-raid | 94-stormraid |
 | stormimds | storm-imds | 93-stormimds |
 | stormrdp | storm-rdp | 86-stormrdp |
+| stormlb | storm-lb | 85-stormlb |
 | stormport | storm-port | 99-stormport |
 | stormupdate | storm-update | 99-stormupdate |
 | stormoptions | storm-options | 98-stormoptions |

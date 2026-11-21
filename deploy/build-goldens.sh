@@ -115,8 +115,8 @@ case "$KARCH" in
         echo "@@ARCH aarch64"
         [ -n "$ONLY" ] || { echo "GOLDEN_ARCH=aarch64 needs ONLY: only the kernel set is built for it (#666)" >&2; exit 1; }
         for _n in $ONLY; do
-            case "$_n" in kernel-rpms|modules|gpu|misc) ;;
-                *) echo "GOLDEN_ARCH=aarch64: $_n is built for x86_64 only; aarch64 has the kernel set (kernel-rpms modules gpu misc) so far (#666)" >&2; exit 1 ;;
+            case "$_n" in kernel-rpms|modules|gpu|misc|stormpump) ;;
+                *) echo "GOLDEN_ARCH=aarch64: $_n is built for x86_64 only; aarch64 has the kernel set (kernel-rpms modules gpu misc) and stormpump so far (#666, #1489)" >&2; exit 1 ;;
             esac
         done ;;
     *) echo "GOLDEN_ARCH=$GOLDEN_ARCH: x86_64 or aarch64 (#666)" >&2; exit 1 ;;
@@ -1909,10 +1909,28 @@ stage_record() {
 # libraries, and the boot manifest that starts everything else.
 if wanted stormpump; then
 echo "== stormpump — PID 1 =="
+if [ "$KARCH" = aarch64 ]; then
+    # aarch64 (#1489): static musl, cross-linked by rust-lld (stormpump's own
+    # .cargo/config.toml, its `make linux-arm`), so PID 1 and stormport need no
+    # libraries from this x86_64 box.
+    # ring's build script compiles C: zig's cross compiler when the box has
+    # cargo-zigbuild (as stormblock's aarch64 build does), else clang for the
+    # target (ring's C is freestanding) with llvm-ar.
+    if command -v cargo-zigbuild > /dev/null; then
+        ( cd "$STORMPUMP_SRC" && cargo zigbuild $(profile_flag "$STORMPUMP_SRC") --quiet --locked \
+              --target aarch64-unknown-linux-musl -p stormpump -p stormport )
+    else
+        ( cd "$STORMPUMP_SRC" && CC_aarch64_unknown_linux_musl=clang CFLAGS_aarch64_unknown_linux_musl=--target=aarch64-linux-musl \
+              AR_aarch64_unknown_linux_musl="$(command -v llvm-ar || command -v aarch64-linux-gnu-ar)" \
+              cargo build $(profile_flag "$STORMPUMP_SRC") --quiet --locked --target aarch64-unknown-linux-musl -p stormpump -p stormport )
+    fi
+    STORMPUMP_BIN="$(target_dir "$STORMPUMP_SRC")/aarch64-unknown-linux-musl/$(cargo_profile "$STORMPUMP_SRC")/stormpump"
+else
 ( cd "$STORMPUMP_SRC" && cargo build $(profile_flag "$STORMPUMP_SRC") --quiet --locked )
 # Where cargo put it, asked rather than assumed: a builder's CARGO_TARGET_DIR
 # is not the tree's own target/.
 STORMPUMP_BIN="$(target_dir "$STORMPUMP_SRC")/$(cargo_profile "$STORMPUMP_SRC")/stormpump"
+fi
 # The mount list it carries (#259) is part of its key: a volume added to
 # image.toml's [mounts] is a different stormpump golden.
 # deploy/node/*.sh are installed into this golden (boot-ok, timesync,
@@ -1975,6 +1993,11 @@ softdep mlx4_core post: mlx4_en mlx4_ib ib_uverbs rdma_ucm
 # sound drops these two lines.
 blacklist snd_hda_intel
 blacklist snd_pcsp
+# SCTP (#1512) is carried for SCTP Services (flowsdn#457) but, as Fedora ships
+# it, never loaded by alias: a socket(…, IPPROTO_SCTP) from any pod would
+# otherwise load a protocol stack with its own CVE history. Loaded by name,
+# explicitly, where SCTP is wanted.
+blacklist sctp
 # End-to-end T10 PI (#1016): Broadcom's tri-mode HBAs (9500/9600, mpi3mr) offer
 # DIX, but the driver advertises DIF only unless asked (prot_mask def=0x07).
 # 0x77 adds DIX types 0-3 (the driver drops DIX type 0 itself on NVMe), so sd
@@ -2221,17 +2244,52 @@ cp "$STORMPUMP_BIN" "$MNT/sbin/init"
 mkdir -p "$MNT/usr/sbin"
 ln -sf init "$MNT/sbin/modprobe"
 ln -sf ../../sbin/init "$MNT/usr/sbin/modprobe"
+if [ "$KARCH" != aarch64 ]; then
 for lib in $(ldd "$STORMPUMP_BIN" | grep -o '/[^ ]*\.so[^ ]*'); do
     cp -L "$lib" "$MNT/lib64/" 2>/dev/null || true
 done
 cp -L /lib64/ld-linux-x86-64.so.2 "$MNT/lib64/" 2>/dev/null || true
+fi
 
 # busybox, for the handful of things PID 1's own root needs to be able to do
 # without a container. Static, so it depends on nothing here.
 mkdir -p "$MNT/usr/bin"
+if [ "$KARCH" = aarch64 ]; then
+    # Fedora's signed aarch64 busybox (static), fetched onto the build's drive
+    # (#1489): this box's own is x86_64.
+    _bbd="$BUILD/tmp/busybox-aarch64"; rm -rf "$_bbd"; mkdir -p "$_bbd/rpm" "$_bbd/root" "$_bbd/cache" "$_bbd/persist" "$_bbd/log"
+    # fedora_repo_args is defined further down (it runs when reached), so the
+    # same two signed repositories are named here.
+    _fr="${FEDORA_RELEASE:-44}"; _key="/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$_fr-aarch64"
+    [ -s "$_key" ] || { echo "   ERROR: no Fedora $_fr aarch64 key on this box ($_key, fedora-gpg-keys)" >&2; exit 1; }
+    _BBREPO=(
+        "--repofrompath=bb-fedora,https://download.fedoraproject.org/pub/fedora/linux/releases/$_fr/Everything/aarch64/os/"
+        "--repofrompath=bb-updates,https://download.fedoraproject.org/pub/fedora/linux/updates/$_fr/Everything/aarch64/"
+        --repo=bb-fedora --repo=bb-updates
+        "--setopt=bb-fedora.metalink=https://mirrors.fedoraproject.org/metalink?repo=fedora-$_fr&arch=aarch64"
+        "--setopt=bb-updates.metalink=https://mirrors.fedoraproject.org/metalink?repo=updates-released-f$_fr&arch=aarch64"
+        --setopt=bb-fedora.gpgcheck=1 "--setopt=bb-fedora.gpgkey=file://$_key"
+        --setopt=bb-updates.gpgcheck=1 "--setopt=bb-updates.gpgkey=file://$_key"
+    )
+    ( cd "$_bbd/rpm" && dnf -q --releasever="$_fr" --forcearch=aarch64 "${_BBREPO[@]}" \
+          --setopt=cachedir="$_bbd/cache" --setopt=persistdir="$_bbd/persist" --setopt=logdir="$_bbd/log" --setopt=countme=0 \
+          download --arch=aarch64 busybox ) > "$_bbd/dnf.out" 2>&1 \
+        || { echo "   ERROR: cannot fetch Fedora's aarch64 busybox:"; tail -n 8 "$_bbd/dnf.out" | sed 's/^/     /'; exit 1; }
+    # Its signature checked against Fedora's key, as the kernel's RPMs are.
+    mkdir -p "$_bbd/keys"; rpmkeys --dbpath "$_bbd/keys" --import "$_key" \
+        || { echo "   ERROR: cannot import $_key" >&2; exit 1; }
+    rpmkeys --dbpath "$_bbd/keys" -K "$_bbd"/rpm/busybox-*.rpm | grep -v "digests signatures OK" | grep . \
+        && { echo "   ERROR: Fedora's aarch64 busybox is not signed by $_key" >&2; exit 1; }
+    ( cd "$_bbd/root" && rpm2cpio "$_bbd"/rpm/busybox-*.rpm | cpio -idm --quiet )
+    _bb=$(ls "$_bbd"/root/usr/sbin/busybox "$_bbd"/root/usr/bin/busybox "$_bbd"/root/sbin/busybox 2>/dev/null | head -1 || true)
+    [ -x "$_bb" ] || { echo "   ERROR: no busybox in $(ls "$_bbd"/rpm)" >&2; exit 1; }
+    cp "$_bb" "$MNT/usr/bin/busybox"; chmod 755 "$MNT/usr/bin/busybox"
+    echo "   busybox: $(basename "$_bbd"/rpm/busybox-*.rpm .rpm) (aarch64, signed)"
+else
 for cand in /usr/bin/busybox /bin/busybox /usr/sbin/busybox; do
     [ -x "$cand" ] && { cp "$cand" "$MNT/usr/bin/busybox"; chmod 755 "$MNT/usr/bin/busybox"; break; }
 done
+fi
 
 # boot-ok (#130): once the engine is healthy and the apiserver answers (#584;
 # it was 300 s of engine health, and three power cuts inside them left a node
@@ -2326,10 +2384,12 @@ SPR="$MNT/usr/lib/stormport"
 mkdir -p "$SPR/usr/bin" "$SPR/lib64" "$SPR/proc" "$SPR/sys" "$SPR/dev" "$SPR/tmp" \
     "$SPR/run/stormpump" "$SPR/data/stormcert" "$SPR/etc" "$SPR/var/log/stormd"
 install -m 755 "$STORMPORT_BIN" "$SPR/usr/bin/stormport"
+if [ "$KARCH" != aarch64 ]; then   # aarch64's is static (#1489)
 for lib in $(ldd "$STORMPORT_BIN" | grep -o '/[^ ]*\.so[^ ]*'); do
     cp -L "$lib" "$SPR/lib64/" 2>/dev/null || true
 done
 cp -L /lib64/ld-linux-x86-64.so.2 "$SPR/lib64/" 2>/dev/null || true
+fi
 cat > "$MNT/etc/stormpump/boot.d/62-stormport" << 'UNIT'
 # stormport (#960, stormpump#236): one NetworkPort per host port, its spec
 # handed to PID 1, its status and the ports' metrics. Its own volume names:
@@ -4171,9 +4231,9 @@ FEDORA_RELEASE="${FEDORA_RELEASE:-44}"
 # A reposdir of our own was not enough (#916): on the platform's stage host,
 # with --use-host-config, its own repositories still won and installed fc45.
 # Signed by the release's key from the box's fedora-gpg-keys.
-fedora_repo_args() {
+fedora_repo_args() {   # [arch] (default this box's; #1489)
     local r=$FEDORA_RELEASE a key
-    a=$(uname -m)
+    a=${1:-$(uname -m)}
     key="/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$r-$a"
     [ -s "$key" ] || { echo "   no Fedora $r key on this box ($key, fedora-gpg-keys)" >&2; return 1; }
     FEDORA_REPO_ARGS=(
@@ -5292,6 +5352,10 @@ stormdbase_stage() {
     # volume failed to mount still starts and logs to its own root — noisily
     # wrong beats not starting.
     mkdir -p "$stage/var/log/stormd"
+    # The mount point for the release's one stormd (#822, phase 1,
+    # docs/STORMD-SHARED.md). Empty until the units and the kubelet bind it; the
+    # image keeps its own /stormd until phase 3.
+    mkdir -p "$stage/.stormd"
     cp "$STORMD_STATIC" "$stage/stormd"
     chmod 755 "$stage/stormd"
     local cmd applets
@@ -5433,7 +5497,10 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # kernel-modules-internal (#850): Fedora's test-only modules, from the same
     # build and signed by the same key. Only scsi_debug is taken from it (below),
     # for stormraid's real-kernel tests (pi-scsi-debug, bringup-scsi-debug).
-    SEL="kernel-core-$NVR kernel-modules-core-$NVR kernel-modules-$NVR kernel-modules-internal-$NVR"
+    # kernel-modules-extra (#1512): only net/sctp/sctp.ko is taken from it
+    # (below), for SCTP Services (flowsdn#457). Fedora builds SCTP as a module
+    # and ships it there.
+    SEL="kernel-core-$NVR kernel-modules-core-$NVR kernel-modules-$NVR kernel-modules-internal-$NVR kernel-modules-extra-$NVR"
     # Signed by a key this host trusts, or not used. A kernel is the one
     # artefact every other byte of the image runs under.
     #
@@ -5485,6 +5552,7 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
            "$KCACHE"/kernel-modules-"$NVR".$KARCH.rpm "$DL"/ \
             || { echo "   ERROR: $KCACHE is incomplete for $NVR" >&2; exit 1; }
         cp "$KCACHE"/kernel-modules-internal-"$NVR".$KARCH.rpm "$DL"/ 2>/dev/null || true
+        cp "$KCACHE"/kernel-modules-extra-"$NVR".$KARCH.rpm "$DL"/ 2>/dev/null || true
         KSRC="$KCACHE"
     else
         # dnf's own words are kept: "cannot download" alone hid a log-file
@@ -5512,6 +5580,8 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
                         echo "   ERROR: $NVR is on none of: the mirrors, $_karch, $_koji/ ($_p)" >&2
                         rm -rf "$KSTAGE" "$DL"; exit 1; }
                 done
+                curl -fsSL --retry 3 -o "$DL/kernel-modules-extra-$NVR.$KARCH.rpm" "$_koji/kernel-modules-extra-$NVR.$KARCH.rpm" \
+                    || { rm -f "$DL/kernel-modules-extra-$NVR.$KARCH.rpm"; echo "   kernel-modules-extra-$NVR: not on Koji; no sctp (#1512)"; }
                 KSRC="Koji's signed copies ($_koji)"
             fi
         fi
@@ -5522,14 +5592,22 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # The three the kernel is, plus kernel-modules-internal (#850) when the source
     # has it: a kernel-rpms input made before #850 carries only the three, and a
     # stage from one says so rather than failing.
+    # The three the kernel is must be there; internal (#850) and extra (#1512)
+    # may be missing from an older source, and are said below.
+    for _p in kernel-core kernel-modules-core kernel-modules; do
+        [ -e "$DL/$_p-$NVR.$KARCH.rpm" ] || { echo "   ERROR: no $_p-$NVR in $(ls "$DL")" >&2; exit 1; }
+    done
     _kn=$(ls "$DL"/*.rpm | wc -l)
-    [ "$_kn" -eq 4 ] || { [ "$_kn" -eq 3 ] && [ ! -e "$DL/kernel-modules-internal-$NVR.$KARCH.rpm" ]; } \
-        || { echo "   ERROR: want the 3 kernel RPMs of $NVR and kernel-modules-internal, have: $(ls "$DL")" >&2; exit 1; }
+    [ "$_kn" -le 5 ] || { echo "   ERROR: unexpected kernel RPMs for $NVR: $(ls "$DL")" >&2; exit 1; }
     for r in "$DL"/*.rpm; do
         case "${r##*/}" in
             # Only scsi_debug from the test-only package (#850); nothing else in
             # it (kunit, the self-tests) ships.
             kernel-modules-internal-*) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet '*/kernel/drivers/scsi/scsi_debug.ko*' ) ;;
+            # Only sctp from the extra modules (#1512). Fedora's own
+            # sctp-blacklist.conf is not taken: the stormpump golden's
+            # modprobe.d says the same thing for this node.
+            kernel-modules-extra-*) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet '*/kernel/net/sctp/sctp.ko*' ) ;;
             *) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ) ;;
         esac
     done
@@ -5538,6 +5616,12 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
         echo "   scsi_debug: from kernel-modules-internal-$NVR (#850)"
     else
         echo "   scsi_debug: not carried: $KSRC has no kernel-modules-internal-$NVR (#850)"
+    fi
+    if ls "$KSTAGE"/lib/modules/*/kernel/net/sctp/sctp.ko* >/dev/null 2>&1 \
+       || ls "$KSTAGE"/usr/lib/modules/*/kernel/net/sctp/sctp.ko* >/dev/null 2>&1; then
+        echo "   sctp: from kernel-modules-extra-$NVR (#1512)"
+    else
+        echo "   sctp: not carried: $KSRC has no kernel-modules-extra-$NVR (#1512)"
     fi
     # The firmware, from the same release's signed packages (#465), never from
     # the build host: a build VM has no /usr/lib/firmware at all, and a host's
@@ -6743,6 +6827,21 @@ args = [
   "--tier0", "/data/stormcert",
   "sa-token", "--serviceaccount", "storm-cluster/stormcluster",
   "--out", "/data/stormcert/stormcluster.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
+# stormlb's token (#395, 85-stormlb.yaml): storm-lb/stormlb, the router's own
+# identity for HTTPRoutes and their backends ([router] token_file, stormlb#33).
+# `ignore`, like stormcluster's: a router with no token routes what it routed.
+[[process]]
+name = "stormcert-sa-stormlb"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "storm-lb/stormlb",
+  "--out", "/data/stormcert/stormlb.token",
 ]
 on_failure = "ignore"
 on_exit = "stop"
@@ -8015,6 +8114,10 @@ STRICT
             echo "@@SHIPS_WITH rustkube-apiserver stormblock@>=golden-stormblock-9e36b0662d66"
             # coredns probes (#377): /health stays 200 across a reload only from stormcoredns 395e2a4 (#6).
             echo "@@SHIPS_WITH rustkube-apiserver coredns@>=golden-coredns-fce7aecdebe1"
+            # The console route goes to https (#200, 85-routes.yaml): only a
+            # stormconsole whose config serves TLS answers it. The first image
+            # built after the registry turned [api] tls_cert_file on.
+            echo "@@SHIPS_WITH rustkube-apiserver stormconsole@>=golden-stormconsole-6a826c80c4c0"
             # **The pod network's manifests are chosen by the node, not by this
             # build** (#261). One apiserver golden serves every flavor, but a
             # flavor carries only its own network's images: the flowsdn flavor

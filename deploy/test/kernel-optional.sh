@@ -55,6 +55,10 @@ grep -q 'gpu: the engine holds it' "$W/out" || fail "present not said: $(cat "$W
 printf '[node]\nrole = "sno"\n\n[kernel]\noptional = [\n  "misc",\n  "gpu",\n]\n\n[network]\ntype = "gpu"\n' > "$W/m.toml"; run
 [ "$(wc -l < "$W/asked")" = 2 ] || fail "a list over lines, two images: $(cat "$W/asked")"
 printf '[kernel]\noptional = ["evil\\"]; rm"]\n' > "$W/m.toml"; run; [ ! -s "$W/asked" ] || fail "an unknown image was asked for: $(cat "$W/asked")"
+# A comment names nothing (#1495): an empty list with `# gpu` after it, and a
+# commented-out line inside a list.
+printf '[kernel]\noptional = [] # gpu\n' > "$W/m.toml"; run; [ ! -s "$W/asked" ] || fail "a comment was taken for a request: $(cat "$W/asked")"
+printf '[kernel]\noptional = [\n  # "gpu",\n  "misc",\n]\n' > "$W/m.toml"; run; grep -q "misc" "$W/asked" && ! grep -q "gpu" "$W/asked" || fail "a commented-out entry was asked for, or misc was not: $(cat "$W/asked")"
 printf '[kernel]\noptional = ["gpu"]\n' > "$W/m.toml"
 echo "202 pulling" > "$W/mode"; run; grep -q 'gpu: .*pulling' "$W/out" || fail "pulling not said: $(cat "$W/out")"
 echo "409 no-enrolled-certificate" > "$W/mode"; run; grep -q 'gpu: ' "$W/out" || fail "a refusal not said: $(cat "$W/out")"
@@ -70,4 +74,4 @@ printf '[kernel]\noptional = ["misc"]\n' > "$W/m.toml"
 sleep 2.5
 kill $T 2>/dev/null || true
 grep -q "\['misc'\]" "$W/asked" || fail "a changed manifest was not asked for: $(cat "$W/asked")"
-echo "PASS: kernel-optional ($BB): nothing to ask, sections, a list over lines, unknown names, pulling, refused, stops once held, follows the manifest"
+echo "PASS: kernel-optional ($BB): nothing to ask, sections, a list over lines, unknown names, comments (#1495), pulling, refused, stops once held, follows the manifest"

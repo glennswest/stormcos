@@ -30,7 +30,10 @@ log() { echo "kernel-optional: $*"; }
 # The images [kernel] optional names, one per line; gpu and misc only.
 wanted() {
     [ -r "$MANIFEST" ] || return 0
+    # A TOML comment is not a request (#1495, finding 95b91d6f2eb8): `#` to
+    # the end of the line goes first. Image names here never hold a `#`.
     $bb awk '
+        { sub(/#.*/, "") }
         /^[ \t]*\[/ { sec = $0; gsub(/[ \t]/, "", sec) }
         sec == "[kernel]" && /^[ \t]*optional[ \t]*=/ { on = 1 }
         on { print; if (index($0, "]")) on = 0 }

@@ -79,6 +79,9 @@ import json
 o=json.load(open('$W/body'))
 assert o['spec']['fec']=='rs', ('spec.fec pruned', o)
 assert o['status']['fec']['active']=='rs' and o['status']['link']=='up', ('status not kept', o['status'])
+# The Applied condition keeps its timestamp (#1515, finding cf33fae68b27): a
+# field the schema does not declare is pruned on write.
+assert o['status']['conditions'][0].get('lastTransitionTime')=='2026-11-14T00:00:00Z', ('lastTransitionTime pruned (#1515)', o['status']['conditions'])
 " || fail "the object did not come back as written: $(cat "$W/body")"
 c=$(code "$admin" PATCH "$G/n1-ens1f0np0" -H 'Content-Type: application/merge-patch+json' -d '{"spec":{"fec":"bogus"}}')
 [ "$c" = 422 ] || [ "$c" = 400 ] || fail "spec.fec=bogus was accepted (HTTP $c), the enum is not enforced"

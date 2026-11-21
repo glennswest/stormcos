@@ -169,6 +169,7 @@ for g in $ONLY; do
             [ "$got" = "$want" ] || fail "$g: /$d links to stormd differ from its applets: $(diff <(echo "$want") <(echo "$got") | grep '^[<>]' | tr '\n' ' ')"
         done
         [ ! -e "$OUT/$g/bin/ps" ] && [ ! -L "$OUT/$g/bin/ps" ] || fail "$g: /bin/ps exists (#66)"
+        [ -d "$OUT/$g/.stormd" ] || fail "$g: no /.stormd mount point for the release's stormd (#822, phase 1)"
         echo "   $g: $(wc -l <<< "$want") applet links in /bin and /usr/bin, no ps"
     fi
 done
@@ -310,6 +311,8 @@ case " $ONLY " in *" stormpump "*)
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/boot-ok.sh || fail "boot-ok under the golden's own busybox and PATH (#587)"
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/kernel-optional.sh || fail "kernel-optional under the golden's own busybox and PATH (#571)"
     golden_cat stormpump ./etc/stormpump/boot.d/66-kernel-optional | grep -q '^start   kernel-optional$' || fail "stormpump: no 66-kernel-optional unit (#571)"
+    # SCTP is carried but not loaded by alias (#1512): blacklisted as Fedora ships it.
+    golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx 'blacklist sctp' || fail "stormpump: sctp is not blacklisted from alias loading (#1512)"
     # install-config's pull secret reaches the registry, and nothing else of
     # /state/config does (#256): its own directory, read-only, and the env.
     allu=$(cat "$OUT"/stormpump/etc/stormpump/boot.d/*)
@@ -348,7 +351,7 @@ case " $ONLY " in *" stormpump "*)
     rm -rf "$RP"
     # Carried, not started and not mounted (#140, #390, #826, #820): in carried, not
     # in mounts, and nothing in boot.d. No mount point on the root either.
-    for n in nextnfs nfsop rocketsmbd smbop stormgit irondirectory dirop stormblock-csi stormblock-operator csi-provisioner csi-attacher csi-resizer csi-node-driver-registrar csi-snapshotter; do
+    for n in nextnfs nfsop rocketsmbd smbop stormgit irondirectory dirop stormblock-csi stormblock-operator csi-provisioner csi-attacher csi-resizer csi-node-driver-registrar csi-snapshotter network-operator; do
         golden_cat stormpump ./etc/stormblock/carried | grep -qx "$n:/p/$n" \
             || fail "stormpump: /etc/stormblock/carried lacks $n:/p/$n (#826)"
         ! golden_cat stormpump ./etc/stormblock/mounts | grep -qE "^[?]?$n:" \
@@ -359,7 +362,7 @@ case " $ONLY " in *" stormpump "*)
     done
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx "snapshot-controller:/p/snapshot-controller" \
         || fail "stormpump: /etc/stormblock/mounts lacks snapshot-controller:/p/snapshot-controller (#357)"
-    echo "   14 optional images carried, not mounted, no boot.d spec or start (#826, #820)"
+    echo "   15 optional images carried (network-operator, #1475), not mounted, no boot.d spec or start (#826, #820)"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
     # has) is exactly image.toml's [mounts] for that edition (#259 phase 2).
@@ -709,11 +712,24 @@ TIERS
     grep -qE '^  argv +/usr/bin/stormport .*--token-file /data/stormcert/stormport.token .*--listen 127.0.0.1:9112$' <<< "$spu" \
         || fail "stormport: argv lacks its token or the loopback listener (#960)"
     SPR="$OUT/stormpump/usr/lib/stormport"
+    # aarch64 (#1489): static musl, so no loader; run through qemu-user when
+    # this box is not aarch64.
+    SPRUN=("$SPR/lib64/ld-linux-x86-64.so.2" --library-path "$SPR/lib64" "$SPR/usr/bin/stormport")
+    if [ "${GOLDEN_ARCH:-x86_64}" = aarch64 ]; then
+        for b in "$OUT/stormpump/sbin/init" "$SPR/usr/bin/stormport" "$OUT/stormpump/usr/bin/busybox"; do
+            file -L "$b" | grep -q 'ARM aarch64.*statically linked' || fail "aarch64: $b is not a static aarch64 binary: $(file -L "$b") (#1489)"
+        done
+        echo "   aarch64: sbin/init, stormport and busybox are static aarch64 ELF (#1489)"
+        SPRUN=("$SPR/usr/bin/stormport")
+        [ "$(uname -m)" = aarch64 ] || SPRUN=(qemu-aarch64-static "$SPR/usr/bin/stormport")
+        [ -x "$SPR/usr/bin/stormport" ] || fail "stormport: no binary in its root (#960)"
+    else
     [ -x "$SPR/usr/bin/stormport" ] && [ -e "$SPR/lib64/ld-linux-x86-64.so.2" ] || fail "stormport: no binary or loader in its root (#960)"
+    fi
     for d in proc sys dev tmp run/stormpump data/stormcert; do [ -d "$SPR/$d" ] || fail "stormport: its root has no /$d to bind on (#960)"; done
     spw=$(mktemp -d "${TMPDIR:-/tmp}/sport.XXXXXX"); mkdir -p "$spw/ports.d"
     printf '%s\n' '{"ports":[{"name":"ens1f0np0","mac":"e8:eb:d3:94:a2:80","link":true,"speed":25000,"supported_speed":25000,"fec_want":"rs","fec_source":"table","fec_configured":"rs","fec_active":"rs","counters":{"rx_packets":5,"fec_corrected_blocks":7}}]}' > "$spw/ports.json"
-    "$SPR/lib64/ld-linux-x86-64.so.2" --library-path "$SPR/lib64" "$SPR/usr/bin/stormport" --node n1 --no-kube \
+    "${SPRUN[@]}" --node n1 --no-kube \
         --ports-json "$spw/ports.json" --ports-d "$spw/ports.d" --listen 127.0.0.1:19112 > "$spw/log" 2>&1 &
     sppid=$!
     for _ in $(seq 50); do curl -sf http://127.0.0.1:19112/healthz > "$spw/h" 2>/dev/null && grep -q ok "$spw/h" && break; sleep 0.2; done
@@ -976,6 +992,10 @@ PY
         || fail "modules: no scsi_debug in the core golden (#850)"
     modinfo -F parm "$OUT/modules/${sd# ./}" 2>/dev/null | grep -q '^dif:' || fail "modules: scsi_debug has no dif parameter (#850)"
     grep -q 'kernel/drivers/scsi/scsi_debug\.ko' "$OUT/modules/lib/modules/$kv/modules.dep" || fail "modules: scsi_debug is not in modules.dep (#850)"
+    # SCTP (#1512, flowsdn#457): carried in the core, from kernel-modules-extra.
+    grep -q 'kernel/net/sctp/sctp\.ko' "$OUT/modules/lib/modules/$kv/modules.dep" || fail "modules: sctp is not in modules.dep (#1512)"
+    ls "$OUT"/modules/lib/modules/"$kv"/kernel/net/sctp/sctp.ko* > /dev/null 2>&1 || fail "modules: no kernel/net/sctp/sctp.ko (#1512)"
+    echo "   modules: sctp in the core, from kernel-modules-extra (#1512)"
     echo "   modules: scsi_debug in the core, with dif (#850)"
     # NFSv4.1, which nextnfs serves: its session code is in nfsv4.ko (the 7.2
     # kernels have no CONFIG_NFS_V4_1 to check).
@@ -1457,6 +1477,11 @@ PY
     done
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '"storm-cluster/stormcluster"' \
         || fail "rustkube-apiserver: no sa-token mint for storm-cluster/stormcluster (#278; its project since #1240)"
+    # stormlb's own identity (#395): its token, from its project.
+    _sac=$(golden_cat rustkube-apiserver ./etc/stormd/config.toml)
+    grep -qF '"sa-token", "--serviceaccount", "storm-lb/stormlb",' <<< "$_sac" && grep -qF '"--out", "/data/stormcert/stormlb.token",' <<< "$_sac" \
+        || fail "rustkube-apiserver: no sa-token mint for storm-lb/stormlb into stormlb.token (#395)"
+    echo "   apiserver: mints storm-lb/stormlb's token (#395)"
     # What the schema does not declare is pruned as the object is written, so the
     # copy must declare what stormcluster reads from a Cluster (#833).
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/81-cluster-storm-io-crd.yaml" << 'PY' || fail "81-cluster-storm-io-crd.yaml: a stale copy, Cluster's spec.endpoint or spec.forge would be pruned (#833)"
@@ -1613,6 +1638,15 @@ assert [v["name"] for v in mp["spec"]["versions"] if v.get("served") and v.get("
 print("   migrations.kubevirt.io MigrationPolicy baked (#1038)")
 PY
     # The storage roles ride in the apiserver's manifests (#250).
+    # The console route is https (#200), to the stormconsole that serves TLS.
+    golden_cat rustkube-apiserver ./etc/kubernetes/manifests.d/85-routes.yaml | python3 -I -c '
+import sys, yaml
+r = [d for d in yaml.safe_load_all(sys.stdin) if d and d.get("kind") == "HTTPRoute" and d["metadata"]["name"] == "console"]
+assert r, "no console route"
+a = r[0]["metadata"].get("annotations", {})
+assert a.get("storm.io/backend") == "127.0.0.1:9094" and a.get("storm.io/backend-protocol") == "https", a' \
+        || fail "apiserver: the console route is not https to 127.0.0.1:9094 (#200)"
+    echo "   apiserver: console route https to 127.0.0.1:9094 (#200)"
     golden_cat rustkube-apiserver ./etc/kubernetes/manifests.d/47-storage-rbac.yaml | grep -q '^  name: storage-admin$' \
         || fail "rustkube-apiserver: no storage-admin ClusterRole in manifests.d (#250)"
     l=$(listing rustkube-apiserver)

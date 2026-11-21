@@ -92,15 +92,23 @@ def test_generates_and_validates(stormpump):
     check("11 slab.golden x2",
           'from = "pallet:system1/mything"' in it and 'from = "pallet:system1/mything-logs"' in it)
     check("12 data_slab.golden", 'from = "pallet:data1/mything-data"' in it)
-    check("13 cmdline mounts",
-          "mything:/p/mything,mything-data:/d/mything,mything-logs:/l/mything" in it)
+    # #1495 (finding c2e38020c9c3): the mounts are [mounts] list's, not the
+    # kernel command line's (#259), and the result is still valid TOML.
+    import tomllib
+    lst = tomllib.loads(it)["mounts"]["list"]
+    check("13 mounts list", all(m in lst for m in ("mything:/p/mything", "mything-data:/d/mything", "mything-logs:/l/mything")), lst[-5:])
+    check("13 not on the command line", "mything:/p/mything" not in str(tomllib.loads(it).get("cmdline", "")))
 
     # The traps, restated as assertions: -data must be in the data halves and
     # nowhere near the system ones.
     sys_pallet = it[it.index('name          = "system1"'):it.index('name          = "kube1"')]
     check("trap: -data is NOT in the system pallet", "mything-data" not in sys_pallet,
           "state in the system pallet is destroyed by the next install")
-    slab = it[it.index("\n[slab]\n"):]
+    # [slab] alone: up to the next top-level table ([data_slab], [mounts]…),
+    # which may name -data rightly (#1495: the mounts list does).
+    _s = it.index("\n[slab]\n")
+    _n = re.search(r"(?m)^\[(?!slab\])[a-z_]+\]$", it[_s + 1:])
+    slab = it[_s:_s + 1 + _n.start()] if _n else it[_s:]
     check("trap: -data is NOT in the system slab", "mything-data" not in slab,
           "[[data_slab.golden]], not [[slab.golden]]")
 
