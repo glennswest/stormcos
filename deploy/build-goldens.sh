@@ -6421,9 +6421,9 @@ if ! golden_unchanged rtbench "$GOLDEN_KEY"; then
     # /usr/bin when that is not where (a pod's command names /usr/bin/<b>).
     for pb in rt-tests:cyclictest stress-ng:stress-ng; do
         b=${pb#*:}
-        f=$(rpm --root "$MNT" -ql "${pb%%:*}" 2>/dev/null | grep -E "/$b\$" | head -1)
+        f=$(rpm --root "$MNT" -ql "${pb%%:*}" 2>/dev/null | grep -E "/$b\$" | head -1 || true)
         [ -n "$f" ] && [ -x "$MNT$f" ] || {
-            echo "   rtbench: no $b in ${pb%%:*}: $(rpm --root "$MNT" -q "${pb%%:*}" 2>&1); its files: $(rpm --root "$MNT" -ql "${pb%%:*}" 2>&1 | grep -E 'bin/' | head -5 | tr '\n' ' ')" >&2; exit 1; }
+            echo "   rtbench: no $b in ${pb%%:*}: $(rpm --root "$MNT" -q "${pb%%:*}" 2>&1 || true); its bin files: $(rpm --root "$MNT" -ql "${pb%%:*}" 2>&1 | grep -E 'bin/' | head -8 | tr '\n' ' ' || true); installed: $(rpm --root "$MNT" -qa 2>&1 | grep -iE 'rt-tests|stress|rt_tests' | tr '\n' ' ' || true)" >&2; exit 1; }
         [ "$f" = "/usr/bin/$b" ] || ln -sfn "$f" "$MNT/usr/bin/$b"
         echo "   rtbench: $b at $f"
     done
