@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-21 — #227: sectionsystems merge reverted (data slab full)
+
+- Registry placed sectionsystems; merged wip onto main (9b03cca) with SHIPS_WITH sectionsystems, but slab-fits failed: data goldens 20,497 MiB of 20G (-17). Reverted (422e118); merge kept at wip/227-sectionsystems = 9b03cca. Owner asked: A data slab 21G (recommended), B history_keep 200 + 32M, C no data volume. Lesson: run the image-spec/slab checks on the merge before pushing it to main.
+
 ### 2026-11-21 — #822 (P2): one stormd (A)
 
 - Contract docs/STORMD-SHARED.md; phase 1 here (stormdbase_stage mkdir /.stormd + stage check). Filed stormcentral#1628 (builder /.stormd, compose member, link), rustkube-node#465 (bind into pods). Phase 2 here after #1628's member: volume stormdbin /pallets/stormd + mount /.stormd ro in every stormd container unit. Phase 3: specials' /stormd → link + SHIPS_WITH stormd.
