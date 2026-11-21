@@ -121,7 +121,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #1489 (P1): aarch64 special goldens
 
-- Step 1, stormpump: GOLDEN_ARCH=aarch64 allows stormpump; static aarch64-musl stormpump/stormport; Fedora aarch64 busybox (rpmkeys -K); no lib64 loader; stage check per arch (file + qemu-aarch64-static). x86 regression PASS (sc-build-c9bed4afd0); ring via zigbuild (aa0f993); aarch64 blocked on stormpump#294 (SYS_kexec_file_load); held.
+- Step 1, stormpump: GOLDEN_ARCH=aarch64 allows stormpump; static aarch64-musl stormpump/stormport; Fedora aarch64 busybox (rpmkeys -K); no lib64 loader; stage check per arch (file + qemu-aarch64-static). x86 regression PASS (sc-build-c9bed4afd0); ring via zigbuild (aa0f993); aarch64 PASS after stormpump#294 + aed9b0d (busybox ls under pipefail) on sc-build-c7812c8f34; image needs stormcentral#1632 (stage --arch beyond the kernel set); held.
 - Next: fedora-base/fedora (dnf --forcearch, sc aarch64), control plane + fastetcd (musl aarch64), stormblock/registry, network flavour; qemu/passt/c-h left out of the first arm64 release.
 
 ### 2026-11-20 — #665 (P1) arm64 umbrella status
