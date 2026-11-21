@@ -80,7 +80,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-21 — #1477 (P2): real-time measurement assets
 
-- Done: 48-runtimeclasses.yaml + runtimeclasses.sh (VM PASS sc-build-f86be2031c; apiserver stage requested). Per-machine isolation: stormpump#295. Next: cyclictest and stress-ng goldens from signed Fedora RPMs (dnf download + rpm2cpio, closure from the RPMs, origins recorded).
+- Done: 48-runtimeclasses.yaml + runtimeclasses.sh (VM PASS sc-build-f86be2031c; apiserver stage requested). Per-machine isolation: stormpump#295.
+- rtbench (realtime-tests + stress-ng) on wip/1477-rtbench, VM PASS sc-build-d374cf1c22 (131M). Card: master `component add rtbench --kind special`; then merge + `component stage rtbench stormpump` at once. Next: cyclictest and stress-ng goldens from signed Fedora RPMs (dnf download + rpm2cpio, closure from the RPMs, origins recorded).
 
 ### 2026-11-20 — #1489 (P1): aarch64 special goldens
 
