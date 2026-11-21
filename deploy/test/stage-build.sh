@@ -1609,6 +1609,15 @@ assert [v["name"] for v in mp["spec"]["versions"] if v.get("served") and v.get("
 print("   migrations.kubevirt.io MigrationPolicy baked (#1038)")
 PY
     # The storage roles ride in the apiserver's manifests (#250).
+    # The console route is https (#200), to the stormconsole that serves TLS.
+    golden_cat rustkube-apiserver ./etc/kubernetes/manifests.d/85-routes.yaml | python3 -I -c '
+import sys, yaml
+r = [d for d in yaml.safe_load_all(sys.stdin) if d and d.get("kind") == "HTTPRoute" and d["metadata"]["name"] == "console"]
+assert r, "no console route"
+a = r[0]["metadata"].get("annotations", {})
+assert a.get("storm.io/backend") == "127.0.0.1:9094" and a.get("storm.io/backend-protocol") == "https", a' \
+        || fail "apiserver: the console route is not https to 127.0.0.1:9094 (#200)"
+    echo "   apiserver: console route https to 127.0.0.1:9094 (#200)"
     golden_cat rustkube-apiserver ./etc/kubernetes/manifests.d/47-storage-rbac.yaml | grep -q '^  name: storage-admin$' \
         || fail "rustkube-apiserver: no storage-admin ClusterRole in manifests.d (#250)"
     l=$(listing rustkube-apiserver)

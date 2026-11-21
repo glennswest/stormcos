@@ -8059,6 +8059,10 @@ STRICT
             echo "@@SHIPS_WITH rustkube-apiserver stormblock@>=golden-stormblock-9e36b0662d66"
             # coredns probes (#377): /health stays 200 across a reload only from stormcoredns 395e2a4 (#6).
             echo "@@SHIPS_WITH rustkube-apiserver coredns@>=golden-coredns-fce7aecdebe1"
+            # The console route goes to https (#200, 85-routes.yaml): only a
+            # stormconsole whose config serves TLS answers it. The first image
+            # built after the registry turned [api] tls_cert_file on.
+            echo "@@SHIPS_WITH rustkube-apiserver stormconsole@>=golden-stormconsole-6a826c80c4c0"
             # **The pod network's manifests are chosen by the node, not by this
             # build** (#261). One apiserver golden serves every flavor, but a
             # flavor carries only its own network's images: the flowsdn flavor
