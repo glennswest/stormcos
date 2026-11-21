@@ -1287,7 +1287,7 @@ case " $ONLY " in *" rtbench "*)
     grep -qiE 'Max:|cyclictest' <<< "$ct" || fail "rtbench: cyclictest does not run in its root: $ct (#1477)"
     sn=$(chroot "$R" /usr/bin/stress-ng --cpu 1 --timeout 2s --metrics-brief 2>&1) || fail "rtbench: stress-ng does not run in its root: $sn (#1477)"
     [ -s "$R/usr/lib/sysimage/rpm/rpmdb.sqlite" ] || ls "$R"/var/lib/rpm/* > /dev/null 2>&1 || fail "rtbench: no rpm database, so no record of its packages (#1477)"
-    echo "   rtbench: cyclictest and stress-ng run in their root ($(du -sh "$R" | cut -f1)); $(rpm --root "$R" -q rt-tests stress-ng | tr '\n' ' ')"
+    echo "   rtbench: cyclictest and stress-ng run in their root ($(du -sh "$R" | cut -f1)); $(rpm --root "$R" -q realtime-tests stress-ng | tr '\n' ' ')"
 esac
 case " $ONLY " in *" cni-bin "*)
     # cni-bin carries upstream's static CNI plugins as pinned (#495, #447): the

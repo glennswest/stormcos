@@ -6394,12 +6394,12 @@ else
 fi
 
 # rtbench (#1477, stormpump#252): the real-time measurement tools as a pod's
-# image, cyclictest (rt-tests) and stress-ng for the load. Fedora's signed
+# image, cyclictest (realtime-tests; Fedora's rt-tests is the Request Tracker suite) and stress-ng for the load. Fedora's signed
 # packages, installed into the golden from the two repositories fedora-base
 # uses; the rpm database stays in it as the record of what is there. No
 # manuals, no translations. Carried and mounted by no node (image.toml): the
 # kubelet roots a pod of `image: rtbench` at /pallets/rtbench.
-RTBENCH_PACKAGES="rt-tests stress-ng"
+RTBENCH_PACKAGES="realtime-tests stress-ng"
 if wanted rtbench; then
 echo "== rtbench — cyclictest and stress-ng for the real-time measurement =="
 GOLDEN_KEY="rtbench fedora $FEDORA_RELEASE packages $(printf '%s' "$RTBENCH_PACKAGES" | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
@@ -6419,7 +6419,7 @@ if ! golden_unchanged rtbench "$GOLDEN_KEY"; then
     fedora_release_only "$MNT" rtbench || exit 1
     # Where the packages put them, asked of rpm, not assumed; a link from
     # /usr/bin when that is not where (a pod's command names /usr/bin/<b>).
-    for pb in rt-tests:cyclictest stress-ng:stress-ng; do
+    for pb in realtime-tests:cyclictest stress-ng:stress-ng; do
         b=${pb#*:}
         f=$(rpm --root "$MNT" -ql "${pb%%:*}" 2>/dev/null | grep -E "/$b\$" | head -1 || true)
         [ -n "$f" ] && [ -x "$MNT$f" ] || {
@@ -6427,7 +6427,7 @@ if ! golden_unchanged rtbench "$GOLDEN_KEY"; then
         [ "$f" = "/usr/bin/$b" ] || ln -sfn "$f" "$MNT/usr/bin/$b"
         echo "   rtbench: $b at $f"
     done
-    RTV=$(rpm --root "$MNT" -q rt-tests stress-ng | tr '\n' ' ')
+    RTV=$(rpm --root "$MNT" -q realtime-tests stress-ng | tr '\n' ' ')
     echo "   rtbench: $RTV; $(rpm --root "$MNT" -qa | wc -l) packages, $(du -sm "$MNT" | cut -f1) MiB"
     seal "$MNT"
     golden_source rtbench "fedora $FEDORA_RELEASE ${RTV}via dnf"
