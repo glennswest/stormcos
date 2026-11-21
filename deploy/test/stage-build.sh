@@ -348,7 +348,7 @@ case " $ONLY " in *" stormpump "*)
     rm -rf "$RP"
     # Carried, not started and not mounted (#140, #390, #826, #820): in carried, not
     # in mounts, and nothing in boot.d. No mount point on the root either.
-    for n in nextnfs nfsop rocketsmbd smbop stormgit irondirectory dirop stormblock-csi stormblock-operator csi-provisioner csi-attacher csi-resizer csi-node-driver-registrar csi-snapshotter; do
+    for n in nextnfs nfsop rocketsmbd smbop stormgit irondirectory dirop stormblock-csi stormblock-operator csi-provisioner csi-attacher csi-resizer csi-node-driver-registrar csi-snapshotter network-operator; do
         golden_cat stormpump ./etc/stormblock/carried | grep -qx "$n:/p/$n" \
             || fail "stormpump: /etc/stormblock/carried lacks $n:/p/$n (#826)"
         ! golden_cat stormpump ./etc/stormblock/mounts | grep -qE "^[?]?$n:" \
@@ -359,7 +359,7 @@ case " $ONLY " in *" stormpump "*)
     done
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx "snapshot-controller:/p/snapshot-controller" \
         || fail "stormpump: /etc/stormblock/mounts lacks snapshot-controller:/p/snapshot-controller (#357)"
-    echo "   14 optional images carried, not mounted, no boot.d spec or start (#826, #820)"
+    echo "   15 optional images carried (network-operator, #1475), not mounted, no boot.d spec or start (#826, #820)"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
     # has) is exactly image.toml's [mounts] for that edition (#259 phase 2).

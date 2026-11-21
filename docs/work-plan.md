@@ -78,6 +78,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-21 — #1475: carry network-operator
+
+- image.toml member + slab + carried, stage check 15. Registry needs goldens=["network-operator"], placement=["network-operator@system1"] (master). VM: image-spec, slab-fits, ONLY=stormpump; stage stormpump; ship (proof: its golden in the node registry catalog, as #922).
+
 ### 2026-11-21 — #647 (P2): node-logs, still on the registry
 
 - Registry has no node-logs (card re-set with the exact steps; resumed early, stormcentral#1622). On return: re-apply the switch by reverting b5c7532/881f45a (the reverts) onto main, add the -logs members added since (ironprom #1019; sectionsystems if merged), rerun the stage checks, then SHIPS_WITH stormpump node-logs@>=<image>, stage stormpump, measure `N volume(s) mounted`.
