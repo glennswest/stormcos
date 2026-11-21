@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-21 — #1477 (P2): real-time measurement assets
 
-- Done: 48-runtimeclasses.yaml + runtimeclasses.sh. Per-machine isolation needs install-config in stormpump (filed). Next: cyclictest and stress-ng goldens from signed Fedora RPMs (dnf download + rpm2cpio, closure from the RPMs, origins recorded).
+- Done: 48-runtimeclasses.yaml + runtimeclasses.sh (VM PASS sc-build-f86be2031c; apiserver stage requested). Per-machine isolation: stormpump#295. Next: cyclictest and stress-ng goldens from signed Fedora RPMs (dnf download + rpm2cpio, closure from the RPMs, origins recorded).
 
 ### 2026-11-20 — #1489 (P1): aarch64 special goldens
 
