@@ -130,6 +130,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Done: #666, stormcentral#1118/#1153, stormblock#514. Filed #1489 (aarch64 special goldens; build-goldens refuses all but the kernel set). Open: stormbootx#172, stormnic-realtek#2, stormuefi#69, #671; owner's lspci on the board unreported. Held after #1489 + stormuefi#69.
 
+### 2026-11-21 — #49 (P2): sectionsystems verifies the node (umbrella)
+
+- stormcos's part = #227 (shipped today, main 9052896). Unit binds tier-0 at /data/stormcert and /etc/stormcert, so sectionsystems#13's default CA path exists. Shipped; proof: a default Event with reason VerificationPassed|VerificationIncomplete (Incomplete on network boot, sectionsystems#7).
+
 ### 2026-11-21 — #1543 (P1): stormraid v0.33.0 CRD (RaidBench of a set in service)
 
 - 94-stormraid-crds.yaml = stormraid deploy/crds.yaml at v0.33.0 (c374b35) + addon labels (diffed: identical otherwise; only RaidBench changed). stormraid-crds.sh: set bench b2 (set/mode/maxIoPercent/scratchDevice, no drives), status.set + results[].members round trip. VM PASS ; rustkube-apiserver stage 1bbad731f029; shipped (proof: raidbenches CRD declares scratchDevice).
