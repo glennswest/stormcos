@@ -80,7 +80,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-21 — #1475: carry network-operator
 
-- image.toml member + slab + carried, stage check 15. Registry needs goldens=["network-operator"], placement=["network-operator@system1"] (master). VM: image-spec, slab-fits, ONLY=stormpump; stage stormpump; ship (proof: its golden in the node registry catalog, as #922).
+- image.toml member + slab + carried, stage check 15. Registry needs goldens=["network-operator"], placement=["network-operator@system1"] (master). **VM PASS** sc-build-ad208f6229; stormpump stage requested; shipped. (wip/1477-rtbench: carried count 15 → 16.)
 
 ### 2026-11-21 — #647 (P2): node-logs, still on the registry
 
