@@ -293,6 +293,10 @@ members = [
   # rocketsmbd and smbop (its operator), the same way (#390): smbop's pods run
   # image `rocketsmbd` (/usr/sbin/rocketsmbd).
   { name = "rocketsmbd", role = "service", kind = "raw", file = "build/goldens/rocketsmbd.img" },
+  # rtbench (#1477): cyclictest and stress-ng, the real-time measurement's
+  # image (stormpump#252). Carried, mounted by no node; a pod of
+  # `image: rtbench` is rooted at /pallets/rtbench.
+  { name = "rtbench", role = "service", kind = "raw", file = "build/goldens/rtbench.img" },
   { name = "smbop", role = "service", kind = "raw", file = "build/goldens/smbop.img" },
   # stormgit, the cluster's git server for stormfn (#638, stormgit#5): carried,
   # not started, the same way. Its Deployment (`image: stormgit`,
@@ -917,6 +921,10 @@ tier = "hot"
   from = "pallet:system1/nextnfs"
 
   [[slab.golden]]
+  name = "rtbench"
+  from = "pallet:system1/rtbench"
+
+  [[slab.golden]]
   name = "nfsop"
   from = "pallet:system1/nfsop"
 
@@ -1082,6 +1090,7 @@ optional = ["control-data"]
 carried = [
   "nextnfs:/p/nextnfs",
   "nfsop:/p/nfsop",
+  "rtbench:/p/rtbench",
   "rocketsmbd:/p/rocketsmbd",
   "smbop:/p/smbop",
   "stormgit:/p/stormgit",

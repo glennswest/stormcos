@@ -6393,6 +6393,42 @@ else
     drop_stale_golden passt
 fi
 
+# rtbench (#1477, stormpump#252): the real-time measurement tools as a pod's
+# image, cyclictest (rt-tests) and stress-ng for the load. Fedora's signed
+# packages, installed into the golden from the two repositories fedora-base
+# uses; the rpm database stays in it as the record of what is there. No
+# manuals, no translations. Carried and mounted by no node (image.toml): the
+# kubelet roots a pod of `image: rtbench` at /pallets/rtbench.
+RTBENCH_PACKAGES="rt-tests stress-ng"
+if wanted rtbench; then
+echo "== rtbench — cyclictest and stress-ng for the real-time measurement =="
+GOLDEN_KEY="rtbench fedora $FEDORA_RELEASE packages $(printf '%s' "$RTBENCH_PACKAGES" | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
+if ! golden_unchanged rtbench "$GOLDEN_KEY"; then
+    MNT=$(mkfs_golden rtbench 256M ro)
+    RTD="${TMPDIR:-/tmp}/rtbench-dnf"; mkdir -p "$RTD/cache" "$RTD/persist"
+    fedora_repo_args || exit 1
+    # shellcheck disable=SC2086
+    dnf5 -y -q --installroot="$MNT" --releasever="$FEDORA_RELEASE" --use-host-config \
+         "${FEDORA_REPO_ARGS[@]}" \
+         --setopt=install_weak_deps=False --setopt=countme=0 --setopt=tsflags=nodocs \
+         --setopt=cachedir="$RTD/cache" --setopt=persistdir="$RTD/persist" \
+         install $RTBENCH_PACKAGES > "$RTD/dnf.log" 2>&1 || {
+        tail -20 "$RTD/dnf.log" >&2; echo "   rtbench: dnf could not install $RTBENCH_PACKAGES" >&2; exit 1; }
+    rm -rf "$MNT/var/cache/dnf" "$MNT/var/cache/libdnf5" "$MNT/var/log/dnf5.log"* "$MNT/var/lib/dnf" "$RTD"
+    rm -rf "$MNT"/usr/share/{doc,man,info} "$MNT"/usr/share/locale/* 2>/dev/null
+    fedora_release_only "$MNT" rtbench || exit 1
+    for b in cyclictest stress-ng; do
+        [ -x "$MNT/usr/bin/$b" ] || { echo "   rtbench: no /usr/bin/$b after the install" >&2; exit 1; }
+    done
+    RTV=$(rpm --root "$MNT" -q rt-tests stress-ng | tr '\n' ' ')
+    echo "   rtbench: $RTV; $(rpm --root "$MNT" -qa | wc -l) packages, $(du -sm "$MNT" | cut -f1) MiB"
+    seal "$MNT"
+    golden_source rtbench "fedora $FEDORA_RELEASE ${RTV}via dnf"
+stamp_golden rtbench "$GOLDEN_KEY" "fedora $FEDORA_RELEASE rtbench"
+report rtbench
+fi
+fi   # wanted rtbench
+
 # The hypervisor a virtual machine on this node is actually started with.
 #
 # **Not qemu**, and the reason is what a machine domain is. stormpump runs a

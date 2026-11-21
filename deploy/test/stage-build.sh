@@ -348,7 +348,7 @@ case " $ONLY " in *" stormpump "*)
     rm -rf "$RP"
     # Carried, not started and not mounted (#140, #390, #826, #820): in carried, not
     # in mounts, and nothing in boot.d. No mount point on the root either.
-    for n in nextnfs nfsop rocketsmbd smbop stormgit irondirectory dirop stormblock-csi stormblock-operator csi-provisioner csi-attacher csi-resizer csi-node-driver-registrar csi-snapshotter; do
+    for n in nextnfs nfsop rocketsmbd smbop stormgit irondirectory dirop stormblock-csi stormblock-operator csi-provisioner csi-attacher csi-resizer csi-node-driver-registrar csi-snapshotter rtbench; do
         golden_cat stormpump ./etc/stormblock/carried | grep -qx "$n:/p/$n" \
             || fail "stormpump: /etc/stormblock/carried lacks $n:/p/$n (#826)"
         ! golden_cat stormpump ./etc/stormblock/mounts | grep -qE "^[?]?$n:" \
@@ -359,7 +359,7 @@ case " $ONLY " in *" stormpump "*)
     done
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx "snapshot-controller:/p/snapshot-controller" \
         || fail "stormpump: /etc/stormblock/mounts lacks snapshot-controller:/p/snapshot-controller (#357)"
-    echo "   14 optional images carried, not mounted, no boot.d spec or start (#826, #820)"
+    echo "   15 optional images carried (rtbench, #1477), not mounted, no boot.d spec or start (#826, #820)"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
     # has) is exactly image.toml's [mounts] for that edition (#259 phase 2).
@@ -1277,6 +1277,17 @@ case " $ONLY " in *" irondirectory "*)
     else
         echo "   irondirectory: no ldapwhoami/kinit on this box; test/golden-e2e.sh not run"
     fi
+esac
+case " $ONLY " in *" rtbench "*)
+    # The real-time measurement tools (#1477) run in their own root: cyclictest
+    # measures (a short run, as a user; no SCHED_FIFO here), stress-ng loads.
+    R="$OUT/rtbench"
+    for b in cyclictest stress-ng; do [ -x "$R/usr/bin/$b" ] || fail "rtbench: no /usr/bin/$b (#1477)"; done
+    ct=$(chroot "$R" /usr/bin/cyclictest -q -l 200 -i 1000 -t 1 2>&1) || ct=$(chroot "$R" /usr/bin/cyclictest --help 2>&1 | head -1)
+    grep -qiE 'Max:|cyclictest' <<< "$ct" || fail "rtbench: cyclictest does not run in its root: $ct (#1477)"
+    sn=$(chroot "$R" /usr/bin/stress-ng --cpu 1 --timeout 2s --metrics-brief 2>&1) || fail "rtbench: stress-ng does not run in its root: $sn (#1477)"
+    [ -s "$R/usr/lib/sysimage/rpm/rpmdb.sqlite" ] || ls "$R"/var/lib/rpm/* > /dev/null 2>&1 || fail "rtbench: no rpm database, so no record of its packages (#1477)"
+    echo "   rtbench: cyclictest and stress-ng run in their root ($(du -sh "$R" | cut -f1)); $(rpm --root "$R" -q rt-tests stress-ng | tr '\n' ' ')"
 esac
 case " $ONLY " in *" cni-bin "*)
     # cni-bin carries upstream's static CNI plugins as pinned (#495, #447): the
