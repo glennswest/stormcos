@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-21
+- **feat:** `94-stormraid-crds.yaml` re-copied from stormraid v0.33.0 (c374b35, #1543, stormraid#81): a RaidBench can bench a set in service (`spec.set`, `mode`, `maxIoPercent`, `scratchDevice`, with `drives` no longer required), and its `status.set` and each result's `members[]` are kept. RaidSet unchanged. `deploy/test/stormraid-crds.sh` writes and reads back a set bench and its status on a real rustkube.
 - **feat:** #877 part 2, stormfw on the node (stormcos#558): the stormfw image member (system1, `/p/stormfw`), boot.d `58-stormfw`, a host task rooted in it that starts before the network backend, and `deploy/node/stormfw.sh` (node network from the uplink, pods 10.0.0.0/8, a loopback kubeconfig with `tokenFile: /data/stormcert/stormfw.token`, `stormfw run --mode audit`). The stormpump golden ships with `stormfw@>=golden-stormfw-33daf7d3340d` (stormfw d2a1318). Stage check runs the wrapper under the golden's busybox.
 
 ### 2026-11-20

@@ -128,6 +128,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Done: #666, stormcentral#1118/#1153, stormblock#514. Filed #1489 (aarch64 special goldens; build-goldens refuses all but the kernel set). Open: stormbootx#172, stormnic-realtek#2, stormuefi#69, #671; owner's lspci on the board unreported. Held after #1489 + stormuefi#69.
 
+### 2026-11-21 — #1543 (P1): stormraid v0.33.0 CRD (RaidBench of a set in service)
+
+- 94-stormraid-crds.yaml = stormraid deploy/crds.yaml at v0.33.0 (c374b35) + addon labels (diffed: identical otherwise; only RaidBench changed). stormraid-crds.sh: set bench b2 (set/mode/maxIoPercent/scratchDevice, no drives), status.set + results[].members round trip. Next: sc-build with SC_TOOLS, stage rustkube-apiserver, ship (proof: CRD has spec.set).
+
 ### 2026-11-20 — #877 (P1): stormfw on the node, part 2
 
 - On wip/877-stormfw (9aeac22): image member + slab + /p/stormfw mount, 58-stormfw host task, deploy/node/stormfw.sh (node CIDR from uplink, pods 10/8, kubeconfig w/ tokenFile, --mode audit), stage check under the golden's busybox. VM PASS sc-build-4392ff127e (image-spec, slab-fits, stormpump). Waiting on stormfw's first image (master's build); then merge, SHIPS_WITH stormfw@>=<image>, stage, ship (proof: hfp default READY).
