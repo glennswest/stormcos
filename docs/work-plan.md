@@ -130,7 +130,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-21 — #1543 (P1): stormraid v0.33.0 CRD (RaidBench of a set in service)
 
-- 94-stormraid-crds.yaml = stormraid deploy/crds.yaml at v0.33.0 (c374b35) + addon labels (diffed: identical otherwise; only RaidBench changed). stormraid-crds.sh: set bench b2 (set/mode/maxIoPercent/scratchDevice, no drives), status.set + results[].members round trip. Next: sc-build with SC_TOOLS, stage rustkube-apiserver, ship (proof: CRD has spec.set).
+- 94-stormraid-crds.yaml = stormraid deploy/crds.yaml at v0.33.0 (c374b35) + addon labels (diffed: identical otherwise; only RaidBench changed). stormraid-crds.sh: set bench b2 (set/mode/maxIoPercent/scratchDevice, no drives), status.set + results[].members round trip. VM PASS ; rustkube-apiserver stage 1bbad731f029; shipped (proof: raidbenches CRD declares scratchDevice).
 
 ### 2026-11-20 — #877 (P1): stormfw on the node, part 2
 
