@@ -311,6 +311,8 @@ case " $ONLY " in *" stormpump "*)
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/boot-ok.sh || fail "boot-ok under the golden's own busybox and PATH (#587)"
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/kernel-optional.sh || fail "kernel-optional under the golden's own busybox and PATH (#571)"
     golden_cat stormpump ./etc/stormpump/boot.d/66-kernel-optional | grep -q '^start   kernel-optional$' || fail "stormpump: no 66-kernel-optional unit (#571)"
+    # SCTP is carried but not loaded by alias (#1512): blacklisted as Fedora ships it.
+    golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx 'blacklist sctp' || fail "stormpump: sctp is not blacklisted from alias loading (#1512)"
     # install-config's pull secret reaches the registry, and nothing else of
     # /state/config does (#256): its own directory, read-only, and the env.
     allu=$(cat "$OUT"/stormpump/etc/stormpump/boot.d/*)
@@ -973,6 +975,10 @@ PY
         || fail "modules: no scsi_debug in the core golden (#850)"
     modinfo -F parm "$OUT/modules/${sd# ./}" 2>/dev/null | grep -q '^dif:' || fail "modules: scsi_debug has no dif parameter (#850)"
     grep -q 'kernel/drivers/scsi/scsi_debug\.ko' "$OUT/modules/lib/modules/$kv/modules.dep" || fail "modules: scsi_debug is not in modules.dep (#850)"
+    # SCTP (#1512, flowsdn#457): carried in the core, from kernel-modules-extra.
+    grep -q 'kernel/net/sctp/sctp\.ko' "$OUT/modules/lib/modules/$kv/modules.dep" || fail "modules: sctp is not in modules.dep (#1512)"
+    ls "$OUT"/modules/lib/modules/"$kv"/kernel/net/sctp/sctp.ko* > /dev/null 2>&1 || fail "modules: no kernel/net/sctp/sctp.ko (#1512)"
+    echo "   modules: sctp in the core, from kernel-modules-extra (#1512)"
     echo "   modules: scsi_debug in the core, with dif (#850)"
     # NFSv4.1, which nextnfs serves: its session code is in nfsv4.ko (the 7.2
     # kernels have no CONFIG_NFS_V4_1 to check).

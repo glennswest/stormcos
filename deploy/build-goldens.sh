@@ -1993,6 +1993,11 @@ softdep mlx4_core post: mlx4_en mlx4_ib ib_uverbs rdma_ucm
 # sound drops these two lines.
 blacklist snd_hda_intel
 blacklist snd_pcsp
+# SCTP (#1512) is carried for SCTP Services (flowsdn#457) but, as Fedora ships
+# it, never loaded by alias: a socket(…, IPPROTO_SCTP) from any pod would
+# otherwise load a protocol stack with its own CVE history. Loaded by name,
+# explicitly, where SCTP is wanted.
+blacklist sctp
 # End-to-end T10 PI (#1016): Broadcom's tri-mode HBAs (9500/9600, mpi3mr) offer
 # DIX, but the driver advertises DIF only unless asked (prot_mask def=0x07).
 # 0x77 adds DIX types 0-3 (the driver drops DIX type 0 itself on NVMe), so sd
@@ -5481,7 +5486,10 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # kernel-modules-internal (#850): Fedora's test-only modules, from the same
     # build and signed by the same key. Only scsi_debug is taken from it (below),
     # for stormraid's real-kernel tests (pi-scsi-debug, bringup-scsi-debug).
-    SEL="kernel-core-$NVR kernel-modules-core-$NVR kernel-modules-$NVR kernel-modules-internal-$NVR"
+    # kernel-modules-extra (#1512): only net/sctp/sctp.ko is taken from it
+    # (below), for SCTP Services (flowsdn#457). Fedora builds SCTP as a module
+    # and ships it there.
+    SEL="kernel-core-$NVR kernel-modules-core-$NVR kernel-modules-$NVR kernel-modules-internal-$NVR kernel-modules-extra-$NVR"
     # Signed by a key this host trusts, or not used. A kernel is the one
     # artefact every other byte of the image runs under.
     #
@@ -5533,6 +5541,7 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
            "$KCACHE"/kernel-modules-"$NVR".$KARCH.rpm "$DL"/ \
             || { echo "   ERROR: $KCACHE is incomplete for $NVR" >&2; exit 1; }
         cp "$KCACHE"/kernel-modules-internal-"$NVR".$KARCH.rpm "$DL"/ 2>/dev/null || true
+        cp "$KCACHE"/kernel-modules-extra-"$NVR".$KARCH.rpm "$DL"/ 2>/dev/null || true
         KSRC="$KCACHE"
     else
         # dnf's own words are kept: "cannot download" alone hid a log-file
@@ -5560,6 +5569,8 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
                         echo "   ERROR: $NVR is on none of: the mirrors, $_karch, $_koji/ ($_p)" >&2
                         rm -rf "$KSTAGE" "$DL"; exit 1; }
                 done
+                curl -fsSL --retry 3 -o "$DL/kernel-modules-extra-$NVR.$KARCH.rpm" "$_koji/kernel-modules-extra-$NVR.$KARCH.rpm" \
+                    || { rm -f "$DL/kernel-modules-extra-$NVR.$KARCH.rpm"; echo "   kernel-modules-extra-$NVR: not on Koji; no sctp (#1512)"; }
                 KSRC="Koji's signed copies ($_koji)"
             fi
         fi
@@ -5570,14 +5581,22 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # The three the kernel is, plus kernel-modules-internal (#850) when the source
     # has it: a kernel-rpms input made before #850 carries only the three, and a
     # stage from one says so rather than failing.
+    # The three the kernel is must be there; internal (#850) and extra (#1512)
+    # may be missing from an older source, and are said below.
+    for _p in kernel-core kernel-modules-core kernel-modules; do
+        [ -e "$DL/$_p-$NVR.$KARCH.rpm" ] || { echo "   ERROR: no $_p-$NVR in $(ls "$DL")" >&2; exit 1; }
+    done
     _kn=$(ls "$DL"/*.rpm | wc -l)
-    [ "$_kn" -eq 4 ] || { [ "$_kn" -eq 3 ] && [ ! -e "$DL/kernel-modules-internal-$NVR.$KARCH.rpm" ]; } \
-        || { echo "   ERROR: want the 3 kernel RPMs of $NVR and kernel-modules-internal, have: $(ls "$DL")" >&2; exit 1; }
+    [ "$_kn" -le 5 ] || { echo "   ERROR: unexpected kernel RPMs for $NVR: $(ls "$DL")" >&2; exit 1; }
     for r in "$DL"/*.rpm; do
         case "${r##*/}" in
             # Only scsi_debug from the test-only package (#850); nothing else in
             # it (kunit, the self-tests) ships.
             kernel-modules-internal-*) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet '*/kernel/drivers/scsi/scsi_debug.ko*' ) ;;
+            # Only sctp from the extra modules (#1512). Fedora's own
+            # sctp-blacklist.conf is not taken: the stormpump golden's
+            # modprobe.d says the same thing for this node.
+            kernel-modules-extra-*) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet '*/kernel/net/sctp/sctp.ko*' ) ;;
             *) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ) ;;
         esac
     done
@@ -5586,6 +5605,12 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
         echo "   scsi_debug: from kernel-modules-internal-$NVR (#850)"
     else
         echo "   scsi_debug: not carried: $KSRC has no kernel-modules-internal-$NVR (#850)"
+    fi
+    if ls "$KSTAGE"/lib/modules/*/kernel/net/sctp/sctp.ko* >/dev/null 2>&1 \
+       || ls "$KSTAGE"/usr/lib/modules/*/kernel/net/sctp/sctp.ko* >/dev/null 2>&1; then
+        echo "   sctp: from kernel-modules-extra-$NVR (#1512)"
+    else
+        echo "   sctp: not carried: $KSRC has no kernel-modules-extra-$NVR (#1512)"
     fi
     # The firmware, from the same release's signed packages (#465), never from
     # the build host: a build VM has no /usr/lib/firmware at all, and a host's
