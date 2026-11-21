@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-20
+- **docs:** refreshed from the code since 11-13: README and CLAUDE.md status (composed to 12.97, 12.74 newest published), SECURITY.md (console https route, stormlb identity, RuntimeClasses), SECRETS.md (`stormlb.token`), PROJECTS.md (`storm-lb`).
+
 ### 2026-11-19
 - **fix:** review findings (#1495).
   - c2e38020c9c3: `scripts/add-component.py` adds a component's mounts to `[mounts] list` instead of the retired kernel command line, and its unit template carries the health.d, tier-0 and engine-token mounts every service has. `scripts/test-add-component.py` passes 37/37 (it had failed since #613).

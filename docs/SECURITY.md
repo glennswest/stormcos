@@ -126,6 +126,16 @@ Changes since the 11.50 table below:
   tier-0, but the router serves it only once its config turns `[router.tls]`
   on (stormlb#21); until then `:80` is plain. Routes to an https backend
   (stormdrive) are verified against the node CA (`backend_ca_file`).
+  The console's ingress route carries `storm.io/backend-protocol: https`
+  (#200): the console serves TLS on `:9094` with the `stormconsole-serving`
+  pair, and the apiserver golden ships with `stormconsole@>=golden-stormconsole-6a826c80c4c0`.
+- **stormlb's identity** (#395): `storm-lb/stormlb`, ClusterRole
+  `stormcos:stormlb` (`85-stormlb.yaml`): list HTTPRoutes, ReferenceGrants,
+  Services, Endpoints and EndpointSlices, patch HTTPRoutes' status, nothing
+  else. Its token is `/data/stormcert/stormlb.token`.
+- **RuntimeClasses** `realtime-soft` and `realtime-hard` (#1477,
+  `48-runtimeclasses.yaml`, handler = name) are served by the apiserver golden;
+  the isolation they promise is stormpump#295, not this repo.
 - **9104, stormlb metrics** (stormlb#12, #367): `/metrics`, plain HTTP,
   read-only, no token, on the node's address and loopback.
 - **9103, stormlb's VIP API** (stormlb#16): loopback only
