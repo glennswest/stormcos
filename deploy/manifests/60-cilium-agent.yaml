@@ -51,6 +51,13 @@ spec:
         image: quay.io/cilium/cilium@sha256:9d308e3f7f05972b0b0604c40d2b0f08fa2f6a55084fef1e1aaadb469e430639
         imagePullPolicy: IfNotPresent
         command:
+        - bash
+        - -c
+        - "# #58: stream what the first clang run needs, sequentially, before it asks.\n# A subshell's\
+          \ background job, so the agent never waits on it.\n(\n  {\n    t0=$(date +%s%N)\n    n=$(find\
+          \ /usr/local/bin/clang /var/lib/cilium/bpf -type f -exec cat {} + | wc -c)\n    echo \"cilium-prefetch:\
+          \ read $n bytes in $(( ($(date +%s%N) - t0) / 1000000 )) ms\"\n  } </dev/null >&2 &\n)\nexec\
+          \ \"$0\" \"$@\"\n"
         - cilium-agent
         args:
         - --config-dir=/tmp/cilium/config-map
