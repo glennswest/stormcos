@@ -112,6 +112,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Part 2: 82-stormdrive-crds.yaml = stormdrive deploy/crds.yaml at a634602 (v0.58.0, untagged) + labels; diffed, only Drive changes (spreadSpectrum, link.ssc, firmwareAvailable). stormdrive-crds.sh extended. VM PASS sc-build-b49e014751; rustkube-apiserver stage a4577fbf8131.
 - Part 1 (/pallets/firmware pallet + stormdrive mount): no firmware goldens exist; ops #23 had auto-closed, reopened. Held after ops #23; then a firmware member + ro mount into stormdrive + stage check.
+- 2026-11-22: ops #23 auto-closed again (body names only stormdrive#29), still no firmware golden. Continued as ops #269 (names open stormdrive#80); held after ops #269; told master about the closer.
 
 ### 2026-11-21 — #1512: SCTP autoload
 
