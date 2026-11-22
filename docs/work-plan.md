@@ -98,8 +98,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-21 — #1545: firmware manifest + stormdrive CRDs (stormdrive#80)
 
-- Part 2: 82-stormdrive-crds.yaml = stormdrive deploy/crds.yaml at a634602 (v0.58.0, untagged) + labels; diffed, only Drive changes (spreadSpectrum, link.ssc, firmwareAvailable). stormdrive-crds.sh extended. Next: SC_TOOLS sc-build, stage rustkube-apiserver.
-- Part 1 (/pallets/firmware pallet + stormdrive mount): no firmware goldens exist; ops #23 had auto-closed, reopened. Hold part 1 after it.
+- Part 2: 82-stormdrive-crds.yaml = stormdrive deploy/crds.yaml at a634602 (v0.58.0, untagged) + labels; diffed, only Drive changes (spreadSpectrum, link.ssc, firmwareAvailable). stormdrive-crds.sh extended. VM PASS sc-build-b49e014751; rustkube-apiserver stage a4577fbf8131.
+- Part 1 (/pallets/firmware pallet + stormdrive mount): no firmware goldens exist; ops #23 had auto-closed, reopened. Held after ops #23; then a firmware member + ro mount into stormdrive + stage check.
 
 ### 2026-11-21 — #1512: SCTP autoload
 
