@@ -98,7 +98,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-21 — #1512: SCTP autoload
 
-- Master turned down the wait twice ("safe default, rec B, session work"). Applied B: `blacklist sctp` removed from stormpump's modprobe.d; stage check asserts no blacklist and the modules image's proto-132 alias. Next: sc-build ONLY="stormpump modules" KERNEL=7.3.4-300.fc45, stage both, ship.
+- Master turned down the wait twice ("safe default, rec B, session work"). Applied B: `blacklist sctp` removed from stormpump's modprobe.d; stage check asserts no blacklist and the modules image's proto-132 alias. VM PASS sc-build-42208df161 (ONLY="modules gpu misc stormpump"; first run left gpu out, #1544 closed). stormpump stage 0e9d63d4c8b9. Held after flowsdn#457 (the proof: an SCTP Service on a node).
 
 ### 2026-11-21 — #942 (P2): boot/install speed on SMR, in software
 
