@@ -308,7 +308,10 @@ case " $ONLY " in *" stormpump "*)
             || fail "stormpump: usr/libexec/stormcos/${sc%%:*} is not deploy/node/${sc#*:}"
     done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/static-pod-placer.sh || fail "static-pod under the golden's own busybox and PATH (#587)"
-    BB="$GBB" SCRIPT_PATH="$RP" deploy/test/boot-ok.sh || fail "boot-ok under the golden's own busybox and PATH (#587)"
+    # And over TLS with the golden's own stormpump --request (#1546): those cases must run here.
+    bo=$(BB="$GBB" SCRIPT_PATH="$RP" REQUEST_BIN="$OUT/stormpump/sbin/init" deploy/test/boot-ok.sh 2>&1) || { echo "$bo"; fail "boot-ok under the golden's own busybox and PATH (#587)"; }
+    echo "$bo"
+    grep -q 'over TLS: marked with the node CA' <<< "$bo" || fail "stormpump: boot-ok's TLS cases did not run: the golden's sbin/init has no --request (stormpump#318, #1546)"
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/kernel-optional.sh || fail "kernel-optional under the golden's own busybox and PATH (#571)"
     golden_cat stormpump ./etc/stormpump/boot.d/66-kernel-optional | grep -q '^start   kernel-optional$' || fail "stormpump: no 66-kernel-optional unit (#571)"
     # SCTP loads on first use (#1512, the master's B): nothing blacklists it.

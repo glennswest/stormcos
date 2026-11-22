@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-22
+- **fix(security):** boot-ok marks the pallet over TLS (#1546, #374): its three engine calls go through `/sbin/init --request` (stormpump#318), https to `127.0.0.1:9090` verified against `/data/stormcert/ca.crt` alone, with the node token. busybox's wget, which cannot verify a CA, is used only while the node has no CA yet, and that is said. `deploy/test/boot-ok.sh` gains four cases against a TLS stand-in (marked with the node CA, a listed 404 told apart, a refused token unmarked, another CA never marks); the stormpump stage runs them with the golden's own `sbin/init` and fails if it has no `--request`.
+
 ### 2026-11-21
 - **feat(manifests):** `82-stormdrive-crds.yaml` re-copied from stormdrive a634602, v0.58.0 (#1545, part 2): Drive's `spec.spreadSpectrum` (an enum) and `status.link.ssc` (stormdrive#164), and `status.firmwareAvailable`, what the release's firmware manifest offers a drive (stormdrive#80). `deploy/test/stormdrive-crds.sh` checks the enum and reads them back on a real rustkube. Part 1, the firmware pallet, waits on the images being recorded (operations #23, reopened).
 - **feat(security):** SCTP loads on first use (#1512, the master's B): the stormpump image no longer blacklists `sctp`, so an SCTP socket, a pod's included, loads the carried `sctp.ko` as on upstream Kubernetes, and flowsdn's SCTP Services (flowsdn#457) work. Stage checks: no blacklist in stormpump; `sctp.ko` and its `net-pf-*-proto-132` alias in the modules image. SECURITY.md says what it exposes and how to refuse it. SECURITY.md's stormfw paragraph says it is on the node (#877).

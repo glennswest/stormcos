@@ -96,6 +96,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - 85-stormlb.yaml (storm-lb/stormlb, role per stormlb#37/#42 table), mint stormcert-sa-stormlb, stormlb-rbac.sh, stage check. **VM PASS** sc-build-d7ac9830ef; stage requested; shipped. Next stormlb#33 (registry token_file), then #76.
 
+### 2026-11-22 — #1546: boot-ok over TLS
+
+- stormpump#318 shipped `stormpump --request` (26bb1b6). boot-ok: eng() helper → `/sbin/init --request` with the node CA; plain wget only with no CA (said). Test: 4 TLS cases vs a TLS stand-in, run by the stormpump stage with the golden's sbin/init. Next: sc-build ONLY=stormpump, stage, ship.
+
 ### 2026-11-22 — #374: engine :9090 TLS callers
 
 - stormcentral#1603 closed → master's six-caller registry move unblocked; re-sent, card on #374. Filed #1546 (boot-ok.sh plain wget; needs a CA-verifying client) for before `required`. No such client in PID 1's root (busybox wget no CA; stormd curl no --cacert/headers) → filed stormpump#318 (request verb); #1546 held after it. Rest of the list unchanged (#64, csi, stormpump#201, stormbootx ≥ v0.36.0).
