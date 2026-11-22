@@ -255,7 +255,11 @@ grep -q 'could not mark' <<< "$OUT" || fail "401: not said"
 # against the node CA. REQUEST_BIN is the stormpump golden's own sbin/init
 # (stage-build.sh); without one these cases are skipped and say so.
 n=16
-if [ -n "${REQUEST_BIN:-}" ] && "$REQUEST_BIN" --request 2>&1 | grep -q 'usage'; then
+# The probe's output is captured first: --request with no URL exits 2, and
+# under pipefail a pipe into grep would read that as "no such verb".
+probe=
+[ -n "${REQUEST_BIN:-}" ] && probe=$("$REQUEST_BIN" --request 2>&1 || true)
+if grep -q 'usage' <<< "$probe"; then
     T="$WORK/tls"; mkdir -p "$T"
     openssl req -x509 -newkey rsa:2048 -nodes -keyout "$T/ca.key" -out "$T/ca.crt" -days 2 -subj /CN=node-ca 2>/dev/null
     openssl req -newkey rsa:2048 -nodes -keyout "$T/s.key" -out "$T/s.csr" -subj /CN=127.0.0.1 2>/dev/null
