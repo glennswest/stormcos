@@ -96,6 +96,11 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - 85-stormlb.yaml (storm-lb/stormlb, role per stormlb#37/#42 table), mint stormcert-sa-stormlb, stormlb-rbac.sh, stage check. **VM PASS** sc-build-d7ac9830ef; stage requested; shipped. Next stormlb#33 (registry token_file), then #76.
 
+### 2026-11-21 — #1545: firmware manifest + stormdrive CRDs (stormdrive#80)
+
+- Part 2: 82-stormdrive-crds.yaml = stormdrive deploy/crds.yaml at a634602 (v0.58.0, untagged) + labels; diffed, only Drive changes (spreadSpectrum, link.ssc, firmwareAvailable). stormdrive-crds.sh extended. Next: SC_TOOLS sc-build, stage rustkube-apiserver.
+- Part 1 (/pallets/firmware pallet + stormdrive mount): no firmware goldens exist; ops #23 had auto-closed, reopened. Hold part 1 after it.
+
 ### 2026-11-21 — #1512: SCTP autoload
 
 - Master turned down the wait twice ("safe default, rec B, session work"). Applied B: `blacklist sctp` removed from stormpump's modprobe.d; stage check asserts no blacklist and the modules image's proto-132 alias. VM PASS sc-build-42208df161 (ONLY="modules gpu misc stormpump"; first run left gpu out, #1544 closed). stormpump stage 0e9d63d4c8b9. --after flowsdn#457 refused as circular (#457 waits on #1512); held --after-install stormcos>=4021289, master asked to re-hold #457 on the same install. Then hold after flowsdn#457 (the proof: its SCTP Service on a node).

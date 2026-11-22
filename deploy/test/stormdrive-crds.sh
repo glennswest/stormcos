@@ -99,6 +99,24 @@ c=$(code "$admin" POST "$G/driveoperations" -d "$op"); [ "$c" = 201 ] || fail "a
 bad=${op//details/bogus}; bad=${bad//\"d1\"/\"d2\"}
 c=$(code "$admin" POST "$G/driveoperations" -d "$bad"); [ "$c" = 422 ] || [ "$c" = 400 ] || fail "a step op outside the enum was accepted (HTTP $c), so the schema is not the one applied"
 echo "   Drive status.pages and status.link kept; op: details accepted; stormdrive may not create a DriveOperation (403)"
+# stormdrive v0.58.0's copy (#1545): Drive spec.spreadSpectrum is an enum
+# (stormdrive#164), status.link.ssc and status.firmwareAvailable, what the
+# release's firmware manifest offers the drive (stormdrive#80), come back.
+c=$(code "$admin" PATCH "$G/drives/n1-sda" -H 'Content-Type: application/merge-patch+json' -d '{"spec":{"spreadSpectrum":"off"}}')
+[ "$c" = 200 ] || fail "spec.spreadSpectrum off refused: HTTP $c: $(cat "$W/body") (#1545)"
+c=$(code "$admin" PATCH "$G/drives/n1-sda" -H 'Content-Type: application/merge-patch+json' -d '{"spec":{"spreadSpectrum":"sometimes"}}')
+[ "$c" = 422 ] || [ "$c" = 400 ] || fail "spec.spreadSpectrum outside its enum was accepted (HTTP $c): the v0.58.0 schema is not the one applied (#1545)"
+fw='{"status":{"link":{"level":"ok","ssc":{"drive":"off","negotiated":"off"}},"firmwareAvailable":{"version":"N005","file":"ST1200MM0098-N005.lod","sha256":"'$(printf '0%.0s' $(seq 64))'","source":"https://example.invalid/fw"}}}'
+c=$(code "$sd" PATCH "$G/drives/n1-sda/status" -H 'Content-Type: application/merge-patch+json' -d "$fw")
+[ "$c" = 200 ] || fail "stormdrive could not write firmwareAvailable/link.ssc: HTTP $c: $(cat "$W/body") (#1545)"
+c=$(code "$admin" GET "$G/drives/n1-sda"); [ "$c" = 200 ] || fail "reading the Drive back: HTTP $c"
+python3 -I -c "
+import json; o=json.load(open('$W/body')); s=o['status']
+assert o['spec'].get('spreadSpectrum')=='off', ('spec.spreadSpectrum pruned', o['spec'])
+assert (s['link'].get('ssc') or {}).get('negotiated')=='off', ('status.link.ssc pruned', s['link'])
+assert (s.get('firmwareAvailable') or {}).get('version')=='N005', ('status.firmwareAvailable pruned', s)
+" || fail "spreadSpectrum, link.ssc or firmwareAvailable did not come back: $(cat "$W/body") (#1545)"
+echo "   Drive spec.spreadSpectrum kept (enum enforced), status.link.ssc and status.firmwareAvailable kept (#1545)"
 # A SAS card as the node reports it, and a flash of it (#1242, stormdrive#166):
 # stormdrive writes the HostBusAdapter and its status, and reads a CardOperation
 # but may not make one; that is storage-admin's.
