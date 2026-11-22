@@ -98,7 +98,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-22 — #1546: boot-ok over TLS
 
-- stormpump#318 shipped `stormpump --request` (26bb1b6). boot-ok: eng() helper → `/sbin/init --request` with the node CA; plain wget only with no CA (said). Test: 4 TLS cases vs a TLS stand-in, run by the stormpump stage with the golden's sbin/init. Next: sc-build ONLY=stormpump, stage, ship.
+- stormpump#318 shipped `stormpump --request` (26bb1b6). boot-ok: eng() helper → `/sbin/init --request` with the node CA; plain wget only with no CA (said). Test: 4 TLS cases vs a TLS stand-in, run by the stormpump stage with the golden's sbin/init. VM PASS sc-build-7d0da6d85e (16 plain + 4 TLS cases; first run's probe hit pipefail, fixed b67a344). stormpump stage 65c110858934; shipped (proof: console 'the engine is asked at https://127.0.0.1:9090').
 
 ### 2026-11-22 — #374: engine :9090 TLS callers
 
