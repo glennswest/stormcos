@@ -108,6 +108,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - stormcos part done (5362d80, Role issues kube-system/vmimages). vmimages tokenFile done by master. Left: stormcluster registry `[service_tokens] accounts += vmimages` + build (stormcentral#1603 closed today, so the edit can round-trip). Master noted; card on #241.
 
+### 2026-11-22 — #626 (P0): Dell warm-claim CNI stall
+
+- Cause: cilium endpoint-create rate limiter (stormcos-cilium#38, api-rate-limit, unmade). #38 is held after #626, so --after is refused as circular (409); parked on a card for the master (re-propose #38 without the hold, P0). Then: hold after #38, copy its render, stage, prove on a Dell reboot.
+
 ### 2026-11-21 — #1545: firmware manifest + stormdrive CRDs (stormdrive#80)
 
 - Part 2: 82-stormdrive-crds.yaml = stormdrive deploy/crds.yaml at a634602 (v0.58.0, untagged) + labels; diffed, only Drive changes (spreadSpectrum, link.ssc, firmwareAvailable). stormdrive-crds.sh extended. VM PASS sc-build-b49e014751; rustkube-apiserver stage a4577fbf8131.
