@@ -98,7 +98,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-22 — #374: engine :9090 TLS callers
 
-- stormcentral#1603 closed → master's six-caller registry move unblocked; re-sent, card on #374. Filed #1546 (boot-ok.sh plain wget; needs a CA-verifying client) for before `required`. Rest of the list unchanged (#64, csi, stormpump#201, stormbootx ≥ v0.36.0).
+- stormcentral#1603 closed → master's six-caller registry move unblocked; re-sent, card on #374. Filed #1546 (boot-ok.sh plain wget; needs a CA-verifying client) for before `required`. No such client in PID 1's root (busybox wget no CA; stormd curl no --cacert/headers) → filed stormpump#318 (request verb); #1546 held after it. Rest of the list unchanged (#64, csi, stormpump#201, stormbootx ≥ v0.36.0).
 
 ### 2026-11-22 — #241: shared/worker engine token for vmimages
 
