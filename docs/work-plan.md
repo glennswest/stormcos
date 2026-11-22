@@ -96,6 +96,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - 85-stormlb.yaml (storm-lb/stormlb, role per stormlb#37/#42 table), mint stormcert-sa-stormlb, stormlb-rbac.sh, stage check. **VM PASS** sc-build-d7ac9830ef; stage requested; shipped. Next stormlb#33 (registry token_file), then #76.
 
+### 2026-11-22 — #374: engine :9090 TLS callers
+
+- stormcentral#1603 closed → master's six-caller registry move unblocked; re-sent, card on #374. Filed #1546 (boot-ok.sh plain wget; needs a CA-verifying client) for before `required`. Rest of the list unchanged (#64, csi, stormpump#201, stormbootx ≥ v0.36.0).
+
 ### 2026-11-22 — #241: shared/worker engine token for vmimages
 
 - stormcos part done (5362d80, Role issues kube-system/vmimages). vmimages tokenFile done by master. Left: stormcluster registry `[service_tokens] accounts += vmimages` + build (stormcentral#1603 closed today, so the edit can round-trip). Master noted; card on #241.
