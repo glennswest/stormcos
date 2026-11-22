@@ -96,6 +96,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - 85-stormlb.yaml (storm-lb/stormlb, role per stormlb#37/#42 table), mint stormcert-sa-stormlb, stormlb-rbac.sh, stage check. **VM PASS** sc-build-d7ac9830ef; stage requested; shipped. Next stormlb#33 (registry token_file), then #76.
 
+### 2026-11-21 — #1512: SCTP autoload
+
+- Master turned down the wait twice ("safe default, rec B, session work"). Applied B: `blacklist sctp` removed from stormpump's modprobe.d; stage check asserts no blacklist and the modules image's proto-132 alias. Next: sc-build ONLY="stormpump modules" KERNEL=7.3.4-300.fc45, stage both, ship.
+
 ### 2026-11-21 — #942 (P2): boot/install speed on SMR, in software
 
 - Owner: no drive swap. Measured an X9 keep-data install from its console capture: ~70 s system-half replace (59 s silent carry of ctr-ct clones), flow-over 68→29 MB/s, 79 mounts in 4.5 s. Filed stormblock#723 (sequential carry + progress). stormcos levers: #647 (node-logs), #810 (tiers, shipped). Held after stormblock#723; the before/after is the master's install.

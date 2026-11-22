@@ -1996,11 +1996,10 @@ softdep mlx4_core post: mlx4_en mlx4_ib ib_uverbs rdma_ucm
 # sound drops these two lines.
 blacklist snd_hda_intel
 blacklist snd_pcsp
-# SCTP (#1512) is carried for SCTP Services (flowsdn#457) but, as Fedora ships
-# it, never loaded by alias: a socket(…, IPPROTO_SCTP) from any pod would
-# otherwise load a protocol stack with its own CVE history. Loaded by name,
-# explicitly, where SCTP is wanted.
-blacklist sctp
+# SCTP (#1512, flowsdn#457) is not blacklisted, unlike Fedora's default: the
+# kernel loads it the first time a socket(…, IPPROTO_SCTP) is opened, as on
+# upstream Kubernetes, where SCTP Services are GA (the master's B on #1512). A
+# node nothing asks for SCTP never loads it. The price: any pod can load it.
 # End-to-end T10 PI (#1016): Broadcom's tri-mode HBAs (9500/9600, mpi3mr) offer
 # DIX, but the driver advertises DIF only unless asked (prot_mask def=0x07).
 # 0x77 adds DIX types 0-3 (the driver drops DIX type 0 itself on NVMe), so sd
@@ -5658,8 +5657,7 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
             # it (kunit, the self-tests) ships.
             kernel-modules-internal-*) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet '*/kernel/drivers/scsi/scsi_debug.ko*' ) ;;
             # Only sctp from the extra modules (#1512). Fedora's own
-            # sctp-blacklist.conf is not taken: the stormpump golden's
-            # modprobe.d says the same thing for this node.
+            # sctp-blacklist.conf is not taken: SCTP loads on first use here.
             kernel-modules-extra-*) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet '*/kernel/net/sctp/sctp.ko*' ) ;;
             *) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ) ;;
         esac

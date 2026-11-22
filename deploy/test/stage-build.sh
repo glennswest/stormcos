@@ -311,8 +311,9 @@ case " $ONLY " in *" stormpump "*)
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/boot-ok.sh || fail "boot-ok under the golden's own busybox and PATH (#587)"
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/kernel-optional.sh || fail "kernel-optional under the golden's own busybox and PATH (#571)"
     golden_cat stormpump ./etc/stormpump/boot.d/66-kernel-optional | grep -q '^start   kernel-optional$' || fail "stormpump: no 66-kernel-optional unit (#571)"
-    # SCTP is carried but not loaded by alias (#1512): blacklisted as Fedora ships it.
-    golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx 'blacklist sctp' || fail "stormpump: sctp is not blacklisted from alias loading (#1512)"
+    # SCTP loads on first use (#1512, the master's B): nothing blacklists it.
+    ! golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -Eq '^(blacklist sctp|install sctp )' || fail "stormpump: sctp is blacklisted, so an SCTP socket cannot load it (#1512)"
+    echo "   stormpump: sctp not blacklisted, so an SCTP socket loads it (#1512)"
     # install-config's pull secret reaches the registry, and nothing else of
     # /state/config does (#256): its own directory, read-only, and the env.
     allu=$(cat "$OUT"/stormpump/etc/stormpump/boot.d/*)
@@ -1010,7 +1011,9 @@ PY
     # SCTP (#1512, flowsdn#457): carried in the core, from kernel-modules-extra.
     grep -q 'kernel/net/sctp/sctp\.ko' "$OUT/modules/lib/modules/$kv/modules.dep" || fail "modules: sctp is not in modules.dep (#1512)"
     ls "$OUT"/modules/lib/modules/"$kv"/kernel/net/sctp/sctp.ko* > /dev/null 2>&1 || fail "modules: no kernel/net/sctp/sctp.ko (#1512)"
-    echo "   modules: sctp in the core, from kernel-modules-extra (#1512)"
+    # And the socket's alias maps to it, which is what loads it on first use.
+    grep -Eq '^alias net-pf-(2|10)-proto-132 sctp$' "$OUT/modules/lib/modules/$kv/modules.alias" || fail "modules: no net-pf-*-proto-132 alias for sctp (#1512)"
+    echo "   modules: sctp in the core, from kernel-modules-extra, with its socket alias (#1512)"
     echo "   modules: scsi_debug in the core, with dif (#850)"
     # NFSv4.1, which nextnfs serves: its session code is in nfsv4.ko (the 7.2
     # kernels have no CONFIG_NFS_V4_1 to check).
