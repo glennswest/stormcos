@@ -96,6 +96,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - 85-stormlb.yaml (storm-lb/stormlb, role per stormlb#37/#42 table), mint stormcert-sa-stormlb, stormlb-rbac.sh, stage check. **VM PASS** sc-build-d7ac9830ef; stage requested; shipped. Next stormlb#33 (registry token_file), then #76.
 
+### 2026-11-22 — #241: shared/worker engine token for vmimages
+
+- stormcos part done (5362d80, Role issues kube-system/vmimages). vmimages tokenFile done by master. Left: stormcluster registry `[service_tokens] accounts += vmimages` + build (stormcentral#1603 closed today, so the edit can round-trip). Master noted; card on #241.
+
 ### 2026-11-21 — #1545: firmware manifest + stormdrive CRDs (stormdrive#80)
 
 - Part 2: 82-stormdrive-crds.yaml = stormdrive deploy/crds.yaml at a634602 (v0.58.0, untagged) + labels; diffed, only Drive changes (spreadSpectrum, link.ssc, firmwareAvailable). stormdrive-crds.sh extended. VM PASS sc-build-b49e014751; rustkube-apiserver stage a4577fbf8131.
