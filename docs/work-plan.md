@@ -4,6 +4,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 11-23: #241 re-parked --until the master's stormcluster [service_tokens] edit + build (card removed by the owner-queue controller; stormcentral#1684).
+
 ### 2026-11-19 — #902 (P1): install-time storage layout
 
 - Contract done 11-10 (STORAGE-LAYOUT.md). Pieces all closed but stormconsole#328 (P2). Seen: pvetest3 4/4 legs, set p1 over 4, ok; forge1 3 drives (2+1), sdb = stormblock#626 (P0), join = #599. Missing: each-drive and degraded boots → filed stormcentral#1479 (P1; master asked to prioritize). Doc status section. Held `--after` stormcentral#1479.
