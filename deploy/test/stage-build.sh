@@ -969,6 +969,7 @@ case " $ONLY " in *" modules "*)
     echo "   modules: modules.dep found at: $(grep -oE '\./[^ ]*/modules\.dep$' <<< "$ml" | tr '\n' ' ')"
     [ -d "$OUT/modules/lib/modules/$kv/kernel" ] || fail "modules: no lib/modules/$kv/kernel (#246)"
     [ ! -e "$OUT/modules/lib/modules/$kv/System.map" ] || fail "modules: System.map is carried (#824)"
+    [ ! -e "$OUT/modules/lib/modules/$kv/vmlinuz" ] || fail "modules: vmlinuz is carried twice, beside the boot blob (#824)"
     for f in modules.dep modules.dep.bin modules.alias; do
         [ -s "$OUT/modules/lib/modules/$kv/$f" ] || fail "modules: no lib/modules/$kv/$f (#246): the initramfs cannot close its driver set"
     done
