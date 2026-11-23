@@ -108,6 +108,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - stormcos part done (5362d80, Role issues kube-system/vmimages). vmimages tokenFile done by master. Left: stormcluster registry `[service_tokens] accounts += vmimages` + build (stormcentral#1603 closed today, so the edit can round-trip). Master noted; card on #241.
 
+### 2026-11-23 — #824: vmlinuz out of the modules golden
+
+- Rest done 11-20 (fcbda0e). vmlinuz exclude + stage check on **wip/824-vmlinuz** (e328fd1), VM PASS sc-build-0ed381c3d3 (core 78M modules). NOT on main: running stormcentral 68169b9 lacks fe4af69 (#1572) and would ship no kernel. On the master's card; then merge, stage the kernel set, ship with the initramfs log line.
+
 ### 2026-11-23 — #497: forge CA admin on the engine
 
 - stormcert#124 + stormcentral#807 closed (cert issued, CN stormcentral). Engine side already in the stormblock image (28ac260/d4146ad, VM sc-build-e971bf03b4). No test machine up (all down/off). Shipped with proof `log:management TLS: tls_admin_crl is there now and taken up`; watch stormcentral's sbmetrics state on a forge1-enrolled node going ok.
