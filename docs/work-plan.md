@@ -112,6 +112,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - Doing: 99-stormcentral-forge.yaml (group stormcentral:forge → CSR create+get), deploy/test/stormcentral-forge-rbac.sh (SAR + real mTLS create/get/list), stage check. Waits: stormblock#731 (storage-admin binding?), stormcert#171/#129 (Policies in the golden), stormpump#320, rustkube#388; cluster-info anonymous when #1026/#81 close anon reads.
 - VM PASS sc-build-61f2b95381 (stormcentral-forge-rbac: SAR + mTLS 201/200/403; apiserver stage). apiserver stage e49a72aeac65. cluster-info constraint posted on #1026. Held after stormcert#171, #129 (asked master P2→P1), stormblock#731. Then: Policies in the golden's stormcert config, the SAR binding if #731 chooses it, end-to-end proof on an EPYC forge install.
+- 11-23 back: stormcert#129/#171, stormblock#731, stormpump#320 closed. Doing: [[policy]] x2 in stormcert-server.toml; storage-admin → stormcentral:forge; RBAC test (engine SAR cases); stage check (config + server seed line). SANs need stormcert#173 (filed: --node-names). rustkube#388 open.
 
 ### 2026-11-23 — #1551: one stormd, phase 2
 

@@ -6775,9 +6775,8 @@ interval = "5s"
 # The test runner's client pairs (stormcentral#464), approved by the runner.
 "kubernetes.io/kube-apiserver-client" = "root"
 # Kubelet pairs, for when a kubelet files CSRs: today its client and serving
-# pairs are minted into tier-0 (#76, #81), so none come. Approval needs a
-# Policy, and none is seeded yet (stormcert, filed from #286); a kubelet CSR
-# stays Pending for a person until then.
+# pairs are minted into tier-0 (#76, #81), so none come. No Policy approves
+# them, so a kubelet CSR stays Pending for a person.
 "kubernetes.io/kube-apiserver-client-kubelet" = "root"
 "kubernetes.io/kubelet-serving" = "root"
 
@@ -6802,6 +6801,28 @@ engine-url = "https://127.0.0.1:9090"
 engine-ca-file = "/data/stormcert/ca.crt"
 engine-token-file = "/data/stormcert/stormcert-forge.token"
 apiserver-ca-file = "/data/stormcert/ca.crt"
+
+# Zero-touch forge onboarding (#1553, stormcentral#1676, stormcert#171): stormcentral
+# gets `CN=stormcentral, O=stormcentral:forge` from this node's CA with nobody
+# approving. The first certificate is filed through the install's bootstrap
+# token (group system:bootstrappers:stormcentral, stormpump#320); renewals are
+# filed over mTLS with the one it holds (99-stormcentral-forge.yaml lets that
+# group create and get CSRs).
+# - Nothing else is signed: exactly that CN and O, no SANs, 720 h at most.
+# - Any other requester waits for a person.
+# Seeded at every start (stormcert#129): the file wins for these names, and a
+# bad entry stops the server rather than signing with a looser one.
+[[policy]]
+name = "stormcentral-forge-first"
+signer = "kubernetes.io/kube-apiserver-client"
+matches = { requesterGroups = ["system:bootstrappers:stormcentral"], usages = ["clientAuth"] }
+allow = { subjectPattern = "^stormcentral$", organizations = ["stormcentral:forge"], noSans = true, maxDuration = "720h" }
+
+[[policy]]
+name = "stormcentral-forge-renew"
+signer = "kubernetes.io/kube-apiserver-client"
+matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"] }
+allow = { subjectPattern = "^stormcentral$", organizations = ["stormcentral:forge"], noSans = true, maxDuration = "720h" }
 CONF
         cat > "$stage/etc/stormd/config.toml" << 'CONF'
 [general]

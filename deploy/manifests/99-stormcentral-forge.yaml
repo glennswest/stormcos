@@ -14,10 +14,18 @@
 # another CSR by name. A CSR holds a public key and, once signed, a certificate:
 # nothing secret.
 #
-# The engine admin tier for this group (stormblock#731) is not granted here: it
-# waits on how the engine decides it (SubjectAccessReview or its own config).
-# Until stormcert's Policy exists, no certificate holds this group, and the
-# binding grants nothing.
+# On the storage engine (stormblock#731, engine v24.47.0) stormcentral is an
+# admin through the second binding below. The engine reviews a node-CA client
+# certificate's destructive call with a SubjectAccessReview: user = CN, groups =
+# every O plus system:authenticated. So `storage-admin` bound to this group is
+# what makes stormcentral's certificate its engine credential (stormcentral#1676,
+# replacing the forge-CA plane, stormcentral#1670), as forge-CA admin was (#497).
+# storage-admin is every verb on storage.storm.io, and nothing outside it.
+#
+# Only stormcert's two seeded Policies sign this group (the apiserver golden's
+# stormcert-server.toml): exactly CN stormcentral, no SANs, 720 h. The first
+# is filed through the install's bootstrap token; any other requester waits
+# for a person.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -39,6 +47,21 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
   name: stormcentral:forge
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: stormcentral:forge
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcentral:forge-storage-admin
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: storage-admin
 subjects:
   - apiGroup: rbac.authorization.k8s.io
     kind: Group

@@ -8,6 +8,7 @@
 #   renewal path;
 # - it may not list, watch, delete or approve one;
 # - the same user without the group may do none of it.
+# - on the engine (stormblock#731) the group is storage-admin; without it, not.
 # Last, a real create: a certificate from the test CA with
 # O=stormcentral:forge files a CSR over mTLS and reads it back.
 set -euo pipefail
@@ -47,8 +48,10 @@ code() { local m="$1" p="$2"; shift 2
 python3 - "$W" << 'PY' || fail "cannot read the manifest"
 import json, sys, yaml
 W = sys.argv[1]
-objs = [o for o in yaml.safe_load_all(open("deploy/manifests/99-stormcentral-forge.yaml")) if o]
-assert [o["kind"] for o in objs] == ["ClusterRole", "ClusterRoleBinding"], objs
+objs = [o for o in yaml.safe_load_all(open("deploy/manifests/47-storage-rbac.yaml"))
+        if o and o["kind"] == "ClusterRole" and o["metadata"]["name"] == "storage-admin"]
+objs += [o for o in yaml.safe_load_all(open("deploy/manifests/99-stormcentral-forge.yaml")) if o]
+assert [o["kind"] for o in objs] == ["ClusterRole", "ClusterRole", "ClusterRoleBinding", "ClusterRoleBinding"], objs
 for i, o in enumerate(objs):
     json.dump(o, open(f"{W}/o{i}.json", "w"))
     print(i, o["kind"].lower() + "s", file=open(f"{W}/paths", "a"))
@@ -83,6 +86,26 @@ expect "$G" delete '' no
 expect "$G" update approval no
 expect "$N" create '' no
 expect "$N" get '' no
+
+# The engine's review of a destructive call (stormblock#731): user = CN, groups =
+# every O plus system:authenticated, on storage.storm.io.
+eng() { # groups verb resource -> yes|no
+    local sar c
+    sar='{"apiVersion":"authorization.k8s.io/v1","kind":"SubjectAccessReview","spec":{"user":"stormcentral","groups":'"$1"',"resourceAttributes":{"group":"storage.storm.io","resource":"'"$3"'","verb":"'"$2"'"}}}'
+    c=$(code POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "$sar")
+    [ "$c" = 201 ] || [ "$c" = 200 ] || fail "SubjectAccessReview: HTTP $c: $(cat "$W/body")"
+    python3 -I -c "import json; print('yes' if json.load(open('$W/body'))['status'].get('allowed') else 'no')"
+}
+expect_eng() { local got
+    for _ in $(seq 20); do got=$(eng "$1" "$2" "$3"); [ "$got" = "$4" ] && break; sleep 0.5; done
+    [ "$got" = "$4" ] || fail "stormcentral $1: $2 $3 on the engine: allowed=$got, want $4"
+    echo "   engine review, stormcentral $1: $2 $3: $got"
+}
+expect_eng "$G" delete volumes yes
+expect_eng "$G" seal images yes
+expect_eng "$G" destroy slabs yes
+expect_eng "$N" delete volumes no
+expect_eng '["system:authenticated"]' delete volumes no
 
 # A real renewal's two calls, over mTLS as the certificate stormcentral holds.
 openssl req -newkey rsa:2048 -nodes -keyout "$W/c.key" -out "$W/c.csr" -subj "/O=stormcentral:forge/CN=stormcentral" 2>/dev/null

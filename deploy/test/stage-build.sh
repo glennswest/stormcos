@@ -2119,11 +2119,29 @@ PY
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
 cr = next(d for d in docs if d["kind"] == "ClusterRole")
-crb = next(d for d in docs if d["kind"] == "ClusterRoleBinding")
-assert crb["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "stormcentral:forge"}], crb["subjects"]
-assert crb["roleRef"]["name"] == cr["metadata"]["name"] == "stormcentral:forge"
+crbs = {d["metadata"]["name"]: d for d in docs if d["kind"] == "ClusterRoleBinding"}
+assert sorted(crbs) == ["stormcentral:forge", "stormcentral:forge-storage-admin"], sorted(crbs)
+g = [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "stormcentral:forge"}]
+assert all(b["subjects"] == g for b in crbs.values()), crbs
+assert crbs["stormcentral:forge"]["roleRef"]["name"] == cr["metadata"]["name"] == "stormcentral:forge"
+assert crbs["stormcentral:forge-storage-admin"]["roleRef"]["name"] == "storage-admin"
 assert cr["rules"] == [{"apiGroups": ["certificates.k8s.io"], "resources": ["certificatesigningrequests"], "verbs": ["create", "get"]}], cr["rules"]
-print("   stormcentral:forge: group bound to CSR create+get only (#1553)")
+print("   stormcentral:forge: CSR create+get, and storage-admin for the engine (#1553)")
+PY
+    # stormcert signs that group only by its two seeded Policies (#1553, stormcert#171).
+    python3 - "$B/etc/stormcert-server.toml" << 'PY' || fail "rustkube-apiserver: stormcert-server.toml lacks the stormcentral-forge Policies, or they sign more than CN stormcentral, O stormcentral:forge, no SANs, 720h (#1553)"
+import sys, tomllib
+c = tomllib.load(open(sys.argv[1], "rb"))
+pol = {p["name"]: p for p in c.get("policy", [])}
+assert sorted(pol) == ["stormcentral-forge-first", "stormcentral-forge-renew"], sorted(pol)
+want_allow = {"subjectPattern": "^stormcentral$", "organizations": ["stormcentral:forge"], "noSans": True, "maxDuration": "720h"}
+for name, grp in (("stormcentral-forge-first", "system:bootstrappers:stormcentral"), ("stormcentral-forge-renew", "stormcentral:forge")):
+    p = pol[name]
+    assert p["signer"] == "kubernetes.io/kube-apiserver-client", p
+    assert p["matches"] == {"requesterGroups": [grp], "usages": ["clientAuth"]}, p
+    assert p["allow"] == want_allow, p
+assert c["csr-signer"]["signers"]["kubernetes.io/kube-apiserver-client"] == "root"
+print("   stormcert: stormcentral-forge-first/-renew seeded, CN stormcentral, O stormcentral:forge, no SANs, 720h (#1553)")
 PY
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: kube-system/sectionsystems cannot get nodes or create events in default (#227)"
 import sys, yaml
@@ -2359,6 +2377,12 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
             --tier0 "$T" --listen 127.0.0.1:19099 --tls-name 192.0.2.10 > "$WORK/stormcert-csr.log" 2>&1 & _scp=$!
         sleep 8
         kill -0 "$_scp" 2>/dev/null || fail "stormcert with the golden's stormcert-server.toml did not stay up (#286): $(tail -5 "$WORK/stormcert-csr.log")"
+        # Its [[policy]] entries seeded at start (#1553, stormcert#129): a bad one
+        # would have stopped the server above; this is the server naming them.
+        _seed=$(grep 'policies from \[\[policy\]\]' "$WORK/stormcert-csr.log" || true)
+        grep -q 'stormcentral-forge-first' <<< "$_seed" && grep -q 'stormcentral-forge-renew' <<< "$_seed" \
+            || fail "stormcert did not seed the stormcentral-forge Policies from the golden's config (#1553): ${_seed:-no seed line}"
+        echo "   stormcert: seeded at start: $(sed 's/.*policies from/policies from/' <<< "$_seed" | head -1)"
         # The apiserver waits 120 s for crl/root.crl (#481): the server has
         # written it, signed by the node CA, within these 8 s.
         [ -s "$T/crl/root.crl" ] || fail "stormcert did not write crl/root.crl within 8 s of start: the apiserver would wait for it (#481)"
