@@ -108,6 +108,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - stormcos part done (5362d80, Role issues kube-system/vmimages). vmimages tokenFile done by master. Left: stormcluster registry `[service_tokens] accounts += vmimages` + build (stormcentral#1603 closed today, so the edit can round-trip). Master noted; card on #241.
 
+### 2026-11-23 — #1553: zero-touch forge onboarding (stormcentral#1676)
+
+- Doing: 99-stormcentral-forge.yaml (group stormcentral:forge → CSR create+get), deploy/test/stormcentral-forge-rbac.sh (SAR + real mTLS create/get/list), stage check. Waits: stormblock#731 (storage-admin binding?), stormcert#171/#129 (Policies in the golden), stormpump#320, rustkube#388; cluster-info anonymous when #1026/#81 close anon reads.
+
 ### 2026-11-23 — #1551: one stormd, phase 2
 
 - image.toml: stormd member in system1 + slab clone + `stormd:/p/stormd` (optional, like control-data #968). boot.d: `volume stormdbin /pallets/stormd` in 15-stormcert; the 18 `argv /stormd` units get `mount stormdbin /.stormd ro optional`. Stage check (ONLY=stormpump). Then stage stormpump; ship.

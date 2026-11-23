@@ -1,0 +1,45 @@
+# stormcentral on a forge/build node, with no person approving (#1553,
+# stormcentral#1676). stormcentral holds `CN=stormcentral, O=stormcentral:forge`
+# from the node's own cluster CA. stormcert approves it by Policy (stormcert#171):
+# the first certificate through the install's bootstrap token, renewals over mTLS
+# with the certificate it already has. The apiserver takes the username from CN
+# and groups from O, so this binds the group: no token is minted or handed out.
+#
+# Renewing means filing its next CSR and reading it back once stormcert has
+# signed it: `create` and `get`, nothing more. The other verbs are refused:
+# - no `list`/`watch` (other CSRs);
+# - no `delete`;
+# - no `approval` (approving is stormcert's, by Policy).
+# Kubernetes RBAC cannot narrow `get` to one's own CSRs, so this group can read
+# another CSR by name. A CSR holds a public key and, once signed, a certificate:
+# nothing secret.
+#
+# The engine admin tier for this group (stormblock#731) is not granted here: it
+# waits on how the engine decides it (SubjectAccessReview or its own config).
+# Until stormcert's Policy exists, no certificate holds this group, and the
+# binding grants nothing.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcentral:forge
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["certificates.k8s.io"]
+    resources: ["certificatesigningrequests"]
+    verbs: ["create", "get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcentral:forge
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcentral:forge
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: stormcentral:forge

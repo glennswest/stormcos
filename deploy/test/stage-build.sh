@@ -2113,6 +2113,18 @@ want |= {("", "configmaps", v) for v in ("list", "get", "create", "delete")}
 assert got == want, (sorted(got - want), sorted(want - got))
 print(f"   stormcentral:checks: group bound, {len(got)} rights = stormcentral's list, no secrets or grants (#572)")
 PY
+    # Zero-touch forge onboarding (#1553): stormcentral:forge files and reads
+    # its own renewal CSR, and nothing else (no list, approval or delete).
+    python3 - "$B/etc/kubernetes/manifests.d/99-stormcentral-forge.yaml" << 'PY' || fail "99-stormcentral-forge.yaml: stormcentral:forge is not bound to exactly CSR create+get (#1553)"
+import sys, yaml
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
+cr = next(d for d in docs if d["kind"] == "ClusterRole")
+crb = next(d for d in docs if d["kind"] == "ClusterRoleBinding")
+assert crb["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "stormcentral:forge"}], crb["subjects"]
+assert crb["roleRef"]["name"] == cr["metadata"]["name"] == "stormcentral:forge"
+assert cr["rules"] == [{"apiGroups": ["certificates.k8s.io"], "resources": ["certificatesigningrequests"], "verbs": ["create", "get"]}], cr["rules"]
+print("   stormcentral:forge: group bound to CSR create+get only (#1553)")
+PY
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: kube-system/sectionsystems cannot get nodes or create events in default (#227)"
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]

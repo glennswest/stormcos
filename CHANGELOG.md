@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-23
+- **feat(security):** zero-touch forge onboarding, part 1 (#1553, stormcentral#1676). `99-stormcentral-forge.yaml` binds group `stormcentral:forge` to `create` and `get` on CSRs, the renewal path over mTLS, and nothing else. `deploy/test/stormcentral-forge-rbac.sh` checks that on a real rustkube, by SubjectAccessReview and a real mTLS create and read; stage check. The engine admin binding waits on stormblock#731.
 - **feat:** one stormd per release, phase 2 (#1551, #822). `stormd` is a system1 member (its input image, picked by compose, stormcentral#1628), with a slab clone, mounted optionally at `/p/stormd`. The 18 boot.d units that run `/stormd` bind it read-only and optionally at `/.stormd`. Nothing reads it until phase 3. Stage check; `docs/STORMD-SHARED.md` says where each phase stands.
 - **perf:** the modules golden no longer carries `lib/modules/<kver>/vmlinuz` (#824, 18 MiB). It is the boot blob byte for byte, and stormcentral makes that blob from the kernel-rpms golden (stormcentral#1572). Stage check: no vmlinuz in modules.
 - **docs:** #497 (forge-CA admin on the engine) shipped: stormcert#124 and stormcentral#807 are closed. The engine config was already in the stormblock image; the proof is the engine taking up forge's CRL on a node.

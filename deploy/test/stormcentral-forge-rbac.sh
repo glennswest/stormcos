@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# stormcentral:forge's CSR rights, against a real rustkube (#1553, stormcentral#1676).
+#
+#   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build deploy/test/stormcentral-forge-rbac.sh
+#
+# The shipped role and binding go into a real apiserver. Then the checks:
+# - stormcentral in group stormcentral:forge may create and get a CSR, the
+#   renewal path;
+# - it may not list, watch, delete or approve one;
+# - the same user without the group may do none of it.
+# Last, a real create: a certificate from the test CA with
+# O=stormcentral:forge files a CSR over mTLS and reads it back.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+: "${KUBE_APISERVER_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
+: "${FASTETCD_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
+W=$(mktemp -d "${TMPDIR:-/tmp}/scforge.XXXXXX")
+pids=()
+trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$W"' EXIT
+fail() { echo "FAIL: stormcentral-forge-rbac: $*" >&2; tail -20 "$W/apiserver.log" >&2 || true; exit 1; }
+
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$W/ca.key" -out "$W/ca.crt" -days 2 -subj /CN=ca 2>/dev/null
+openssl req -newkey rsa:2048 -nodes -keyout "$W/s.key" -out "$W/s.csr" -subj /CN=localhost 2>/dev/null
+printf 'subjectAltName=IP:127.0.0.1,DNS:localhost\n' > "$W/s.ext"
+openssl x509 -req -in "$W/s.csr" -CA "$W/ca.crt" -CAkey "$W/ca.key" -CAcreateserial -days 2 -extfile "$W/s.ext" -out "$W/s.crt" 2>/dev/null
+admin=$(head -c 24 /dev/urandom | base64 | tr -d '/+=')
+printf '%s,admin,admin,"system:masters"\n' "$admin" > "$W/tokens.csv"
+
+"$FASTETCD_BIN" --name t --data-dir "$W/etcd" --listen-client-urls http://127.0.0.1:32579 \
+    --advertise-client-urls http://127.0.0.1:32579 --listen-peer-urls http://127.0.0.1:32580 \
+    --listen-metrics-url 127.0.0.1:32581 > "$W/fastetcd.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 150); do (exec 3<>/dev/tcp/127.0.0.1/32579) 2>/dev/null && break; sleep 0.2; done
+"$KUBE_APISERVER_BIN" --bind-addr 127.0.0.1 --secure-port 36643 --tls-cert-file "$W/s.crt" --tls-private-key-file "$W/s.key" \
+    --client-ca-file "$W/ca.crt" --token-auth-file "$W/tokens.csv" --etcd-servers http://127.0.0.1:32579 \
+    --anonymous-auth false > "$W/apiserver.log" 2>&1 &
+pids+=($!)
+A=https://127.0.0.1:36643
+for _ in $(seq 360); do curl -sf --cacert "$W/ca.crt" -H "Authorization: Bearer $admin" "$A/readyz" > /dev/null && break; sleep 1; done
+curl -sf --cacert "$W/ca.crt" -H "Authorization: Bearer $admin" "$A/readyz" > /dev/null || fail "the apiserver never became ready"
+# The projects the node-service identities live in (#1240), as manifests.d makes them first.
+python3 -I deploy/test/projects-ns.py "$A" "$W/ca.crt" "$admin" || fail "cannot make the projects (#1240)"
+
+code() { local m="$1" p="$2"; shift 2
+    curl -s -o "$W/body" -w '%{http_code}' --cacert "$W/ca.crt" -H "Authorization: Bearer $admin" -H 'Content-Type: application/json' -X "$m" "$@" "$A$p"; }
+
+python3 - "$W" << 'PY' || fail "cannot read the manifest"
+import json, sys, yaml
+W = sys.argv[1]
+objs = [o for o in yaml.safe_load_all(open("deploy/manifests/99-stormcentral-forge.yaml")) if o]
+assert [o["kind"] for o in objs] == ["ClusterRole", "ClusterRoleBinding"], objs
+for i, o in enumerate(objs):
+    json.dump(o, open(f"{W}/o{i}.json", "w"))
+    print(i, o["kind"].lower() + "s", file=open(f"{W}/paths", "a"))
+PY
+while read -r i k; do
+    c=$(code POST "/apis/rbac.authorization.k8s.io/v1/$k" --data-binary "@$W/o$i.json")
+    [ "$c" = 201 ] || fail "applying $k: HTTP $c: $(cat "$W/body")"
+done < "$W/paths"
+
+# allowed? <groups json> <verb> [subresource]
+allowed() {
+    local sub='' sar c
+    [ -n "${3:-}" ] && sub=',"subresource":"'"$3"'"'
+    sar='{"apiVersion":"authorization.k8s.io/v1","kind":"SubjectAccessReview","spec":{"user":"stormcentral","groups":'"$1"',"resourceAttributes":{"group":"certificates.k8s.io","resource":"certificatesigningrequests","verb":"'"$2"'"'"$sub"'}}}'
+    c=$(code POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "$sar")
+    [ "$c" = 201 ] || [ "$c" = 200 ] || fail "SubjectAccessReview: HTTP $c: $(cat "$W/body")"
+    python3 -I -c "import json; print('yes' if json.load(open('$W/body'))['status'].get('allowed') else 'no')"
+}
+expect() { # groups verb subresource yes|no
+    local got
+    for _ in $(seq 20); do got=$(allowed "$1" "$2" "$3"); [ "$got" = "$4" ] && break; sleep 0.5; done
+    [ "$got" = "$4" ] || fail "stormcentral $1: $2 ${3:+$3 }on CSRs: allowed=$got, want $4"
+    echo "   stormcentral $1: $2${3:+ $3} on CSRs: $got"
+}
+G='["stormcentral:forge","system:authenticated"]'
+N='["stormcentral:checks","system:authenticated"]'
+expect "$G" create '' yes
+expect "$G" get '' yes
+expect "$G" list '' no
+expect "$G" watch '' no
+expect "$G" delete '' no
+expect "$G" update approval no
+expect "$N" create '' no
+expect "$N" get '' no
+
+# A real renewal's two calls, over mTLS as the certificate stormcentral holds.
+openssl req -newkey rsa:2048 -nodes -keyout "$W/c.key" -out "$W/c.csr" -subj "/O=stormcentral:forge/CN=stormcentral" 2>/dev/null
+openssl x509 -req -in "$W/c.csr" -CA "$W/ca.crt" -CAkey "$W/ca.key" -CAcreateserial -days 1 -out "$W/c.crt" 2>/dev/null
+openssl req -newkey rsa:2048 -nodes -keyout "$W/n.key" -out "$W/n.csr" -subj "/O=stormcentral:forge/CN=stormcentral" 2>/dev/null
+python3 -I - "$W" << 'PY'
+import base64, json, sys
+W = sys.argv[1]
+req = base64.b64encode(open(f"{W}/n.csr", "rb").read()).decode()
+json.dump({"apiVersion": "certificates.k8s.io/v1", "kind": "CertificateSigningRequest",
+           "metadata": {"name": "stormcentral-renew-test"},
+           "spec": {"request": req, "signerName": "kubernetes.io/kube-apiserver-client",
+                    "usages": ["client auth", "digital signature", "key encipherment"]}}, open(f"{W}/csr.json", "w"))
+PY
+as_sc() { curl -s -o "$W/body" -w '%{http_code}' --cacert "$W/ca.crt" --cert "$W/c.crt" --key "$W/c.key" \
+    -H 'Content-Type: application/json' "$@"; }
+c=$(as_sc -X POST --data-binary "@$W/csr.json" "$A/apis/certificates.k8s.io/v1/certificatesigningrequests")
+[ "$c" = 201 ] || fail "stormcentral's certificate could not file its CSR: HTTP $c: $(cat "$W/body")"
+c=$(as_sc "$A/apis/certificates.k8s.io/v1/certificatesigningrequests/stormcentral-renew-test")
+[ "$c" = 200 ] || fail "stormcentral's certificate could not read its CSR back: HTTP $c: $(cat "$W/body")"
+c=$(as_sc "$A/apis/certificates.k8s.io/v1/certificatesigningrequests")
+[ "$c" = 403 ] || fail "stormcentral's certificate listed every CSR: HTTP $c"
+echo "   mTLS as CN=stormcentral, O=stormcentral:forge: filed its CSR (201), read it back (200), list refused (403)"
+echo "stormcentral-forge-rbac: PASS"
