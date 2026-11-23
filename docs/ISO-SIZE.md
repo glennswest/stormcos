@@ -155,3 +155,5 @@ About 5.5 GiB of cache in `tmp/isosize`. These ISOs are measured and deleted, ne
 published.
 
 **#824 (2026-11-20):** the firmware, module groups, kheaders and System.map listed above are out of the modules golden. Firmware and modules go to misc; System.map stays only in kernel-rpms. vmlinuz's second copy stays until stormcentral#1572 makes the vmlinuz blob from kernel-rpms. The saving is still an estimate until a release carrying it is measured.
+
+**#824 (2026-11-23):** vmlinuz's second copy (18 MiB) is out of the modules golden too. stormcentral#1572 (fe4af69) makes the release's vmlinuz blob from the kernel-rpms golden of the same n-v-r, and refuses a release with none.

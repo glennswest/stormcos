@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-23
+- **perf:** the modules golden no longer carries `lib/modules/<kver>/vmlinuz` (#824, 18 MiB). It is the boot blob byte for byte, and stormcentral makes that blob from the kernel-rpms golden (stormcentral#1572). Stage check: no vmlinuz in modules.
 - **docs:** #497 (forge-CA admin on the engine) shipped: stormcert#124 and stormcentral#807 are closed. The engine config was already in the stormblock image; the proof is the engine taking up forge's CRL on a node.
 
 ### 2026-11-22

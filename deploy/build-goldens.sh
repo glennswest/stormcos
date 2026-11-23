@@ -6125,7 +6125,12 @@ mkdir -p "$MNT/lib/modules/$KVER" "$MNT/lib/firmware"
 # System.map is not carried (#824, 12 MiB): nothing on a node reads it
 # (/proc/kallsyms is the running kernel's), and the kernel-rpms golden keeps
 # kernel-core's RPM, which has it, for a vmcore read off the node.
-( cd "$MODCORE" && tar --exclude=./extra --exclude=./System.map -cf - . ) | ( cd "$MNT/lib/modules/$KVER" && tar -xf - )
+# Nor is vmlinuz (#824, 18 MiB): it is the boot blob byte for byte, and
+# stormcentral's initramfs stage takes the release's vmlinuz from the
+# kernel-rpms golden of the same n-v-r, checked against its SHA256SUMS, and
+# refuses a release with none (stormcentral#1572). This build keeps its own
+# copy in $BUILD/vmlinuz, from the fetched tree.
+( cd "$MODCORE" && tar --exclude=./extra --exclude=./System.map --exclude=./vmlinuz -cf - . ) | ( cd "$MNT/lib/modules/$KVER" && tar -xf - )
 mkdir -p "$MNT/lib/modules/$KVER/extra"
 ln -s "$OPT_GPU/modules" "$MNT/lib/modules/$KVER/extra/gpu"
 ln -s "$OPT_WIRELESS/modules" "$MNT/lib/modules/$KVER/extra/wireless"
