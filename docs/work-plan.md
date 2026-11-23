@@ -116,6 +116,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-23 — #824: vmlinuz out of the modules golden
 
 - Rest done 11-20 (fcbda0e). vmlinuz exclude + stage check on **wip/824-vmlinuz** (e328fd1), VM PASS sc-build-0ed381c3d3 (core 78M modules). NOT on main: running stormcentral 68169b9 lacks fe4af69 (#1572) and would ship no kernel. On the master's card; then merge, stage the kernel set, ship with the initramfs log line.
+- 11-23: stormcentral runs 1c1628b (has fe4af69). Merged 03adcf1, VM PASS sc-build-d52cecba90 (kernel set + stormpump), kernel-set stage 599b3d657eb7, shipped (proof: console `Linux version …`).
 
 ### 2026-11-23 — #497: forge CA admin on the engine
 
