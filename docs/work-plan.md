@@ -4,6 +4,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 11-23: #647 re-parked --until the master's `component add node-logs` + -logs drops + node-logs stage (not registered yet).
+
 - 11-23: #1477 re-parked --until the master's `component add rtbench --kind special` (not registered yet); then merge wip/1477-rtbench + stage rtbench stormpump. stormpump#295 open.
 
 - 11-23: #374 re-parked --until the master's six engine-TLS registry edits (export shows none done; #1546 shipped). Same controller issue, stormcentral#1684.
