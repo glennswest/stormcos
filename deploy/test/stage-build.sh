@@ -237,6 +237,19 @@ case " $ONLY " in *" stormpump "*)
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx '?control-data:/d/control' \
         || fail "stormpump: control-data is not an optional mount (#968)"
     [ -d "$OUT/stormpump/d/control" ] || fail "stormpump: no /d/control mount point on the ro root (#968)"
+    # The release's one stormd (#1551, #822 phase 2): an optional mount at
+    # /p/stormd, and every unit that runs /stormd binds it read-only and
+    # optionally at /.stormd, so a release without the member still starts.
+    _sm=$(golden_cat stormpump ./etc/stormblock/mounts)
+    grep -qx '?stormd:/p/stormd' <<< "$_sm" || fail "stormpump: stormd is not an optional mount at /p/stormd (#1551)"
+    [ -d "$OUT/stormpump/p/stormd" ] || fail "stormpump: no /p/stormd mount point on the ro root (#1551)"
+    _units=$(cat "$OUT"/stormpump/etc/stormpump/boot.d/*)
+    grep -qx 'volume  stormdbin /pallets/stormd' <<< "$_units" || fail "stormpump: no stormdbin volume at /pallets/stormd (#1551)"
+    _sd=$(awk '/^spec    /{s=$2; b[s]=0} /^  mount     stormdbin \/\.stormd ro optional$/{b[s]=1}
+        /^  argv +\/stormd( |$)/{n++; if (!b[s]) bad = bad " " s} END {print n+0 ":" bad}' <<< "$_units")
+    [ "${_sd%%:*}" -ge 18 ] || fail "stormpump: only ${_sd%%:*} units run /stormd, expected at least 18 (#1551)"
+    [ -z "${_sd#*:}" ] || fail "stormpump: units run /stormd without the shared stormd at /.stormd:${_sd#*:} (#1551)"
+    echo "   stormd: optional /p/stormd; ${_sd%%:*} stormd units bind it ro at /.stormd (#1551)"
     grep -q 'mount -t devpts -o newinstance' "$OUT/stormpump/usr/libexec/stormcos/sshd-unit" \
         || fail "sshd-unit: no devpts of its own over the host's /dev: logins get no terminal (#968)"
     echo "   control container: sshd lands with /dev, the module tree, pid, tier-0 ro, kept /root and /maint"

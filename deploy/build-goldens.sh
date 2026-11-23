@@ -2824,6 +2824,13 @@ volume  sphealth /run/stormpump/health.d
 # a subdirectory that an install never wrote would be a missing source and
 # stop the container that mounts it.
 volume  nodestate /state
+# The release's one stormd (#822 phase 2, #1551, docs/STORMD-SHARED.md): the
+# stormd member, mounted at /pallets/stormd. Every stormd-based container binds
+# it read-only at /.stormd, its image's empty mount point (phase 1). Nothing
+# reads it until phase 3 makes /stormd a link into it. The bind is optional: a
+# release whose base has no stormd member has no /pallets/stormd, and a missing
+# source would otherwise stop every service.
+volume  stormdbin /pallets/stormd
 UNIT
 
 cat > "$MNT/etc/stormpump/boot.d/20-fedora" << 'UNIT'
@@ -3147,6 +3154,7 @@ spec    stormcert
   logs      combined
   # The golden's stormcert-only config: config.toml less the apiserver, which
   # is a static pod (gen-stormcert-config.py).
+  mount     stormdbin /.stormd ro optional
   argv      /stormd --config /etc/stormd/stormcert.toml
 
 # The node agent: the kubelet and kube-proxy.
@@ -3285,6 +3293,7 @@ spec    rustkube-node
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   # @@NODE_EXTRA_ENV@@
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 
 UNIT
@@ -3394,6 +3403,7 @@ spec    stormdrive
   # failing. (The sbrun bind above shows it too, but read-only.)
   mount     sysdata /system-data optional
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3429,6 +3439,7 @@ spec    stormstorage
   mount     sbrun /run/stormblock ro
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 
 # cadvisor — what every container and VM is actually using.
@@ -3467,6 +3478,7 @@ spec    cadvisor
   mount     hostcg /sys/fs/cgroup ro
   mount     hostrun /hostrun ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3497,6 +3509,7 @@ spec    ironprom
   mount     stormcertdata /data/stormcert ro
   mount     sbrun /run/stormblock ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3562,6 +3575,7 @@ spec    stormconsole
   mount     sbrun /run/stormblock ro
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3593,6 +3607,7 @@ spec    stormlb
   # stormd's [api] pair and client CAs (#371).
   mount     sbrun /run/stormblock ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3635,6 +3650,7 @@ spec    vmimages
   mount     sbrun /run/stormblock ro
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3693,6 +3709,7 @@ spec    stormvm
   # into a boot shows the boot rather than an empty screen.
   mount     podlogs /var/log/pods
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3745,6 +3762,7 @@ spec    stormimds
   # VMs' default keys (#256), read-only; stormpump makes the target (#102).
   mount     imdsssh   /state/config/ssh ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3785,6 +3803,7 @@ spec    stormipmi
   mount     stipmirel /etc/stormcos/release ro rslave
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3816,6 +3835,7 @@ spec    stormrdp
   # when a cluster login uses them, not at start.
   mount     stormcertdata /data/stormcert ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3879,6 +3899,7 @@ spec    stormcluster
   # answers 501 and asks for no ticket.
   mount     stcreq /run/stormpump/requests
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3947,6 +3968,7 @@ spec    stormupdate
   # devices it creates.
   mount     studev /dev
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3979,6 +4001,7 @@ spec    stormoptions
   # rslave: follows an in-place release switch (#803).
   mount     soptrel /etc/stormcos/release ro rslave
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -4022,6 +4045,7 @@ spec    sectionsystems
   mount     stormcertdata /data/stormcert ro
   mount     stormcertdata /etc/stormcert ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -4050,6 +4074,7 @@ spec    minismbd
   mount     stormcertdata /data/stormcert ro
   mount     sbrun /run/stormblock ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi

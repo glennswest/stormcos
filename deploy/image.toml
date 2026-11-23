@@ -157,6 +157,11 @@ members = [
   # What the node is made of. Each is sealed here and never run from; the slab
   # below takes a CoW clone of each, and the clones are what boot.
   { name = "stormpump",  role = "root",     kind = "raw", file = "build/goldens/stormpump.img" },
+  # The release's one stormd (#822 phase 2, #1551, docs/STORMD-SHARED.md):
+  # stormd's input image (golden-stormd-<commit>, bin/stormd), picked by
+  # compose like any member. Mounted at /pallets/stormd; every stormd-based
+  # container binds it read-only at /.stormd.
+  { name = "stormd",     role = "system",   kind = "raw", file = "build/goldens/stormd.img" },
   { name = "stormblock", role = "storage",  kind = "raw", file = "build/goldens/stormblock.img" },
   { name = "registry", role = "registry", kind = "raw", file = "build/goldens/registry.img" },
   { name = "fedora",     role = "system",   kind = "raw", file = "build/goldens/fedora.img" },
@@ -687,6 +692,10 @@ tier = "hot"
   from = "pallet:system1/stormpump"
 
   [[slab.golden]]
+  name = "stormd"
+  from = "pallet:system1/stormd"
+
+  [[slab.golden]]
   name = "coredns"
   from = "pallet:system1/coredns"
 
@@ -1020,6 +1029,7 @@ tier = "hot"
 # entry there. Adding a volume here means restaging stormpump.
 [mounts]
 list = [
+  "stormd:/p/stormd",
   "stormblock:/p/stormblock",
   "registry:/p/registry",
   "fedora:/p/fedora",
@@ -1112,7 +1122,7 @@ list = [
 # In the list, and optional (`?vol` in /etc/stormblock/mounts): mounted when the
 # release carries the volume, left out when it does not. For a volume new to
 # the image, until every release has it (#968).
-optional = ["control-data"]
+optional = ["control-data", "stormd"]
 # Carried, not mounted at boot (#826, #647, #820, rustkube-node#294): written to
 # /etc/stormblock/carried, which /init never reads. The kubelet clones the sealed
 # <vol>.golden for a pod's image by this list, so a server nobody enabled costs no

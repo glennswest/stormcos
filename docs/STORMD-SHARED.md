@@ -40,3 +40,12 @@ the same 11.8 MiB binary was in 23 images, about 107 MiB compressed off a
 
 A node then runs the release's one stormd everywhere: an updated stormd
 restarts every stormd process, as a rebuild of every image does today.
+
+## Where it stands
+
+- **Phase 1:** stormcentral's service builder and `stormdbase_stage` lay `/.stormd`.
+- **Phase 2, stormcos (#1551):**
+  - `stormd` is a system1 member, picked by compose (stormcentral#1628), with a slab clone. It is mounted at `/p/stormd` (= `/pallets/stormd`). The mount is **optional**, so a z-stream whose base has no stormd member still boots.
+  - The 18 boot.d units that run `/stormd` declare `volume stormdbin /pallets/stormd` and `mount stormdbin /.stormd ro optional`. Those are stormcert, rustkube-node and the 16 services.
+  - The control plane's static pods are the kubelet's to bind (rustkube-node#465).
+- **Phase 3:** stormcentral#1628, after #1551 and rustkube-node#465. With the link in place, the bind stops being optional.
