@@ -3721,6 +3721,15 @@ cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 volume  stor      /pallets/stormimds
 volume  stordata  /data/stormimds
 volume  storlogs  /logs/stormimds
+# The node's default SSH keys for a VM whose record names none (#256,
+# stormimds#14): install-config's sshKey, which PID 1 writes as
+# /state/config/ssh/authorized_keys. PID 1 makes that directory every boot,
+# with or without a key (stormpump#165), so the bind never has a missing
+# source. Only ssh/: the rest of /state/config is the apiserver's
+# token-auth.csv and the registry's pull secret, which stormimds must not see.
+# It is bound at the same path, stormimds's default_authorized_keys, and a
+# missing file means no default key.
+volume  imdsssh   /state/config/ssh
 spec    stormimds
   domain    container
   root      stor
@@ -3733,6 +3742,8 @@ spec    stormimds
   mount     stormcertdata /data/stormcert ro
   # stormd's [api] pair and client CAs (#371).
   mount     sbrun /run/stormblock ro
+  # VMs' default keys (#256), read-only; stormpump makes the target (#102).
+  mount     imdsssh   /state/config/ssh ro
   logs      combined
   argv      /stormd
 UNIT

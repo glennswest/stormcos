@@ -618,6 +618,16 @@ TIERS
         awk -v u="$u" '$0=="spec    "u{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \
             | grep -qx '  mount     stormcertdata /data/stormcert ro' || fail "$u: no read-only tier-0 for its token (#296)"
     done
+    # VMs' default SSH keys (#256, stormimds#14): stormimds binds only
+    # /state/config/ssh, read-only, at its default_authorized_keys path, and
+    # never all of /state (the admin token) or the registry's pull secret.
+    s40=$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)
+    su=$(awk '$0=="spec    stormimds"{f=1} f&&/^  argv/{exit} f' <<< "$s40")
+    grep -qx 'volume  imdsssh   /state/config/ssh' <<< "$s40" \
+        && grep -qx '  mount     imdsssh   /state/config/ssh ro' <<< "$su" \
+        || fail "stormimds: install-config's authorized_keys is not bound read-only from /state/config/ssh (#256)"
+    ! grep -qE '^  mount     (nodestate|regauth) ' <<< "$su" || fail "stormimds: binds /state or the pull secret (#256)"
+    echo "   stormimds: /state/config/ssh bound read-only, nothing else of /state (#256)"
     # stormdrive writes sysfs: locate LEDs, rescans after a format or firmware
     # update (#166). The host's /sys is mounted writable in its unit.
     awk '/^spec    stormdrive/{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \

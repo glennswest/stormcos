@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-22
+- **feat:** the stormimds unit binds `/state/config/ssh` read-only at the same path, so a VM whose record names no keys gets install-config's `sshKey` as its default (stormimds#14, stormpump#165). Nothing else of `/state` reaches it; stage check (#256).
 - **fix(security):** boot-ok marks the pallet over TLS (#1546, #374): its three engine calls go through `/sbin/init --request` (stormpump#318), https to `127.0.0.1:9090` verified against `/data/stormcert/ca.crt` alone, with the node token. busybox's wget, which cannot verify a CA, is used only while the node has no CA yet, and that is said. `deploy/test/boot-ok.sh` gains four cases against a TLS stand-in (marked with the node CA, a listed 404 told apart, a refused token unmarked, another CA never marks); the stormpump stage runs them with the golden's own `sbin/init` and fails if it has no `--request`.
 
 ### 2026-11-21

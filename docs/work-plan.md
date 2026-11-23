@@ -108,6 +108,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - stormcos part done (5362d80, Role issues kube-system/vmimages). vmimages tokenFile done by master. Left: stormcluster registry `[service_tokens] accounts += vmimages` + build (stormcentral#1603 closed today, so the edit can round-trip). Master noted; card on #241.
 
+### 2026-11-22 — #256: install-config files into the units
+
+- Left from earlier: stormimds (VMs' default key) and the console sign-in. stormpump#165 done (/state/config/ssh every boot); stormpump makes bind targets (#102). Now: 40-services stormimds gets `volume imdsssh /state/config/ssh` + `mount imdsssh /state/config/ssh ro` (its default_authorized_keys path), stage check. Console half still waits on stormcentral#807 / #200 (auth on :9094).
+
 ### 2026-11-22 — #626 (P0): Dell warm-claim CNI stall
 
 - Cause: cilium endpoint-create rate limiter (stormcos-cilium#38, api-rate-limit, unmade). #38 is held after #626, so --after is refused as circular (409); parked on a card for the master (re-propose #38 without the hold, P0). Then: hold after #38, copy its render, stage, prove on a Dell reboot.
