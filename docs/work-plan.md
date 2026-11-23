@@ -137,6 +137,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-22 — #626 (P0): Dell warm-claim CNI stall
 
 - Cause: cilium endpoint-create rate limiter (stormcos-cilium#38, api-rate-limit, unmade). #38 is held after #626, so --after is refused as circular (409); parked on a card for the master (re-propose #38 without the hold, P0). Then: hold after #38, copy its render, stage, prove on a Dell reboot.
+- 11-23: card removed by the owner-queue controller (#1680) as 'session work'; propose/prioritize on stormcos-cilium 403, --after still 409. Re-parked with --until (the master's two commands); master noted again.
 
 ### 2026-11-21 — #1545: firmware manifest + stormdrive CRDs (stormdrive#80)
 
