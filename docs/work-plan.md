@@ -108,6 +108,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - stormcos part done (5362d80, Role issues kube-system/vmimages). vmimages tokenFile done by master. Left: stormcluster registry `[service_tokens] accounts += vmimages` + build (stormcentral#1603 closed today, so the edit can round-trip). Master noted; card on #241.
 
+### 2026-11-23 — #497: forge CA admin on the engine
+
+- stormcert#124 + stormcentral#807 closed (cert issued, CN stormcentral). Engine side already in the stormblock image (28ac260/d4146ad, VM sc-build-e971bf03b4). No test machine up (all down/off). Shipped with proof `log:management TLS: tls_admin_crl is there now and taken up`; watch stormcentral's sbmetrics state on a forge1-enrolled node going ok.
+
 ### 2026-11-22 — #256: install-config files into the units
 
 - Left from earlier: stormimds (VMs' default key) and the console sign-in. stormpump#165 done (/state/config/ssh every boot); stormpump makes bind targets (#102). Now: 40-services stormimds gets `volume imdsssh /state/config/ssh` + `mount imdsssh /state/config/ssh ro` (its default_authorized_keys path), stage check. Console half still waits on stormcentral#807 / #200 (auth on :9094).
