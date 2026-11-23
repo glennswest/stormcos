@@ -111,6 +111,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-22 — #256: install-config files into the units
 
 - Left from earlier: stormimds (VMs' default key) and the console sign-in. stormpump#165 done (/state/config/ssh every boot); stormpump makes bind targets (#102). Now: 40-services stormimds gets `volume imdsssh /state/config/ssh` + `mount imdsssh /state/config/ssh ro` (its default_authorized_keys path), stage check. Console half still waits on stormcentral#807 / #200 (auth on :9094).
+- VM PASS sc-build-2cf80ebd68 (ONLY=stormpump + image-spec); stormpump stage 8609a88a2b34. #807 closed and #200 has auth on, so the console needs only the registry line `[api] install_token_file = "/etc/stormconsole/install/admin.token"` (the unit already binds /state/config/console there). On the master's card; then ship with a node proof.
 
 ### 2026-11-22 — #626 (P0): Dell warm-claim CNI stall
 
