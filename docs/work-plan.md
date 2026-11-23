@@ -4,6 +4,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 11-23: #374 re-parked --until the master's six engine-TLS registry edits (export shows none done; #1546 shipped). Same controller issue, stormcentral#1684.
+
 - 11-23: #241 re-parked --until the master's stormcluster [service_tokens] edit + build (card removed by the owner-queue controller; stormcentral#1684).
 
 ### 2026-11-19 — #902 (P1): install-time storage layout
