@@ -111,6 +111,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-23 — #1553: zero-touch forge onboarding (stormcentral#1676)
 
 - Doing: 99-stormcentral-forge.yaml (group stormcentral:forge → CSR create+get), deploy/test/stormcentral-forge-rbac.sh (SAR + real mTLS create/get/list), stage check. Waits: stormblock#731 (storage-admin binding?), stormcert#171/#129 (Policies in the golden), stormpump#320, rustkube#388; cluster-info anonymous when #1026/#81 close anon reads.
+- VM PASS sc-build-61f2b95381 (stormcentral-forge-rbac: SAR + mTLS 201/200/403; apiserver stage). apiserver stage e49a72aeac65. cluster-info constraint posted on #1026. Held after stormcert#171, #129 (asked master P2→P1), stormblock#731. Then: Policies in the golden's stormcert config, the SAR binding if #731 chooses it, end-to-end proof on an EPYC forge install.
 
 ### 2026-11-23 — #1551: one stormd, phase 2
 
