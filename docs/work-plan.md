@@ -111,6 +111,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 ### 2026-11-23 — #1551: one stormd, phase 2
 
 - image.toml: stormd member in system1 + slab clone + `stormd:/p/stormd` (optional, like control-data #968). boot.d: `volume stormdbin /pallets/stormd` in 15-stormcert; the 18 `argv /stormd` units get `mount stormdbin /.stormd ro optional`. Stage check (ONLY=stormpump). Then stage stormpump; ship.
+- VM PASS sc-build-25e3b0b34a (18 units); stormpump stage 6a86174b4966; shipped, proof `console:mounted: /dev/ublkb… -> /p/stormd`. Phase 3 = stormcentral#1628 (make the bind non-optional then).
 
 ### 2026-11-23 — #824: vmlinuz out of the modules golden
 
