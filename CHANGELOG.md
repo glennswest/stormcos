@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-24
+- **docs:** CLUSTER.md's `Image` row says each node's "copy", not "golden", where users read (#1561, user-words).
 - **docs:** #82 status. install-config is applied live on every test install (keys accepted on first boot and after a reboot; tokens used). The storminstall-ISO path is verified link by link (stormbootx#79, stormblock#275) but not yet on one node. It waits on an install from storminstall media.
 - **docs:** #256 shipped: the master set stormconsole's `[api] install_token_file` to the token the console unit already binds. The proof is the console's start line `install_token_file read: the install token signs in as …` on a node.
 - **docs:** #215 (LoadBalancer pool) verified live and closed: the install check's `LoadBalancer pool` step gave a Service an address from the site pool in 0.5 s and fetched it from off the node in 2.0 s, on a pve VM at 12.97 and on a blade at 12.94.
