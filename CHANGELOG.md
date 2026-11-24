@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-24
+- **docs:** #256 shipped: the master set stormconsole's `[api] install_token_file` to the token the console unit already binds. The proof is the console's start line `install_token_file read: the install token signs in as …` on a node.
 - **docs:** #215 (LoadBalancer pool) verified live and closed: the install check's `LoadBalancer pool` step gave a Service an address from the site pool in 0.5 s and fetched it from off the node in 2.0 s, on a pve VM at 12.97 and on a blade at 12.94.
 
 ### 2026-11-23
