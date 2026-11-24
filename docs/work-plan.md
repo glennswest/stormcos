@@ -4,6 +4,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 11-24: #828 re-asked (wait-hardware forge1): the 12.97 install (forge1-1795371455) ended at 'local disk', so forge1 has booted only its network boot: 7.3.4 kernel, modules 1.7 s, boot-ok 'network boot, nothing to mark', v57 laid tries 3. No warm reset done yet. On return: each reset's boot in :9094/api/v1/history/boots + console SELECTED/boot-ok marked, then close.
+
 - 11-23: #1559 (secret sweep, 4 fixtures) fixed in c36c40c, made at run time, no allowlist; VM PASS sc-build-55608b1753. Closes on the next nightly sweep.
 
 - 11-23: #647 re-parked --until the master's `component add node-logs` + -logs drops + node-logs stage (not registered yet).
