@@ -3530,3 +3530,4 @@ fails verification.
 - 2026-11-24 #558: umbrella. stormcos's half is #877 (in release; the stormfw task has NODE_NAME, no --no-boot, restarted on exit). Moved after stormfw#1 and stormfw#14 (audit -> enforce).
 - 2026-11-24 #374: the six caller edits applied by the master; builds in the next wave. Before required: stormpump#201, sectionsystems/ironprom/csi on https (sent to the master), stick/media >= v0.36.0, plain counter flat. Held after stormpump#201.
 - 2026-11-24 #371: flip ready on wip/371-stormd-tls (VM pass sc-build-5c55e41c09); parked until the master names the [node_tls] console image. Also fixed CLUSTER.md user-words (29e8c02, #1561 closed).
+- 2026-11-24 #374: stormpump#201 closed (539f800); boot_listen already set here. Held --after-install stormpump>=539f800@any:pve to measure the plain counter, then required.
