@@ -3518,3 +3518,5 @@ fails verification.
   gap in place. The build now refuses to seal a qemu golden missing a module
   for any display stormvm can render.
 
+
+- 2026-11-24 #490: came back without a hardware result. forge1 runs 12.97 as the new forge (installed 11-22), but its kept syslog stops at that boot and no machine claims from it yet. Re-parked with wait-hardware on forge1; the owner's tests (self-enrol, second node, re-install, blacklist) are the master's.
