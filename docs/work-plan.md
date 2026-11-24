@@ -3526,3 +3526,4 @@ fails verification.
 - 2026-11-24 #626: released by #1703's sweep with no change; re-parked until the master re-proposes stormcos-cilium#38 at P0 (note sent).
 - 2026-11-24 #215: closed. The install check's LoadBalancer step answered off the node on pvetest1 12.97 and server8 12.94 (address in 0.5 s, reachable in 2.0 s).
 - 2026-11-24 #256: the master's registry edit (stormconsole install_token_file) is applied. Shipped; the proof is the console start line 'install_token_file read: the install token signs in as'.
+- 2026-11-24 #82: apply verified live on forge-delivered installs; ISO chain verified per link. Parked until the master installs a test machine from storminstall media (wait-owner --until).
