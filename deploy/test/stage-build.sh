@@ -510,7 +510,7 @@ PY
     nh=0
     for sp in stormcert rustkube-node \
               cadvisor ironprom minismbd sectionsystems stormcluster stormconsole stormdrive stormimds stormipmi stormlb \
-              stormoptions stormrdp stormstorage stormupdate stormvm vmimages; do
+              stormfn stormoptions stormrdp stormstorage stormupdate stormvm vmimages; do
         u=$(awk -v s="$sp" '$1 == "spec" && $2 == s {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
         [ -n "$u" ] || continue   # a service this profile does not carry
         grep -qx '  mount     sphealth /run/stormpump/health.d' <<< "$u" || fail "stormpump: $sp does not bind health.d read-write (#458)"
@@ -862,6 +862,21 @@ TIERS
         grep -q '^echo "@@SHIPS_WITH stormpump .*stormlb@>=golden-stormlb-2d03e5032e58' "$(cd "$(dirname "$0")/.." && pwd)/build-goldens.sh" \
             || fail "sectionsystems: stormpump does not ship with a stormlb off :9103 (#227, stormlb#30)"
         echo "   sectionsystems: started on every node; host net + pid, engine token, /dev, /sys ro, release, tier-0 ro; ships with stormlb >= 2d03e5032e58"
+    fi
+    # stormfn on the control plane (#636): host net, tier-0 ro, logs only (its
+    # state is the apiserver's), started on SNOs and masters after the apiserver.
+    if ! case " $absent " in *" stormfn "*) true ;; *) false ;; esac && [ "$PROFILE" = sno ]; then
+        grep -qE '^start +stormfn +roles=sno,master after=rustkube-apiserver$' <<< "$svc" || fail "stormfn: not started on SNOs and masters (#636)"
+        sf=$(awk '/^spec    stormfn$/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
+        for want in "  root      sfn" "  profile   host" "  share     uts" "  mount     sfnlogs /var/log/stormd" \
+                    "  mount     stormcertdata /data/stormcert ro" "  mount     sbrun /run/stormblock ro" \
+                    "  mount     sphealth /run/stormpump/health.d"; do
+            grep -qxF "$want" <<< "$sf" || fail "stormfn: unit lacks '$want' (#636)"
+        done
+        grep -qx 'volume  sfn      /pallets/stormfn' <<< "$svc" || fail "stormfn: no /pallets/stormfn volume (#636)"
+        grep -qx 'volume  sfnlogs  /logs/stormfn' <<< "$svc" || fail "stormfn: no /logs/stormfn volume (#636)"
+        if grep -q 'sfndata\|/data/stormfn' <<< "$svc"; then fail "stormfn: a -data volume, but its state is the apiserver's (#636)"; fi
+        echo "   stormfn: started on SNOs and masters after the apiserver; host net, tier-0 ro, logs only (#636)"
     fi
     # minismbd beside stormipmi on every SNO (#364), its state on its data.
     if ! case " $absent " in *" minismbd "*) true ;; *) false ;; esac && [ "$PROFILE" = sno ]; then

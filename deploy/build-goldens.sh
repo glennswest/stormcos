@@ -268,6 +268,7 @@ STORMUPDATE_SRC="${STORMUPDATE_SRC:-$SRC_DEFAULT/stormupdate}"
 STORMOPTIONS_SRC="${STORMOPTIONS_SRC:-$SRC_DEFAULT/stormcos-options}"
 MINISMBD_SRC="${MINISMBD_SRC:-$SRC_DEFAULT/minismbd}"
 SECTIONSYSTEMS_SRC="${SECTIONSYSTEMS_SRC:-$SRC_DEFAULT/sectionsystems}"
+STORMFN_SRC="${STORMFN_SRC:-$SRC_DEFAULT/stormfn}"
 IRONDIRECTORY_SRC="${IRONDIRECTORY_SRC:-$SRC_DEFAULT/irondirectory}"
 
 # Which pod network this image carries.
@@ -504,6 +505,7 @@ stormupdate|$STORMUPDATE_SRC|stormupdate|no
 stormoptions|$STORMOPTIONS_SRC|stormoptions|no
 minismbd|$MINISMBD_SRC|minismbd|no
 sectionsystems|$SECTIONSYSTEMS_SRC|sectionsystems|no
+stormfn|$STORMFN_SRC|stormfn|no
 "
 if [ "$EDITION" = flowsdn ]; then
     # Two binaries from one tree: the agent that runs on every node and the
@@ -1163,6 +1165,7 @@ STORMUPDATE_BUILT="$HAVE_stormupdate"
 STORMOPTIONS_BUILT="$HAVE_stormoptions"
 MINISMBD_BUILT="$HAVE_minismbd"
 SECTIONSYSTEMS_BUILT="$HAVE_sectionsystems"
+STORMFN_BUILT="$HAVE_stormfn"
 # Under ONLY these mean "the release carries it", not "this run built it".
 #
 # They decide the stormpump golden's boot.d start lines and each service's
@@ -1177,7 +1180,7 @@ SECTIONSYSTEMS_BUILT="$HAVE_sectionsystems"
 # kept every staged stormpump from starting them. Empty by default.
 if [ -n "$ONLY" ]; then
     ABSENT="${ABSENT-}"
-    for _svc in stormdrive stormstorage stormconsole cadvisor ironprom stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd sectionsystems; do
+    for _svc in stormdrive stormstorage stormconsole cadvisor ironprom stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd sectionsystems stormfn; do
         _v="$(echo "$_svc" | tr "[:lower:]" "[:upper:]")_BUILT"
         case " ${ABSENT:-} " in
             *" $_svc "*) eval "$_v=''" ;;
@@ -4050,6 +4053,35 @@ spec    sectionsystems
 UNIT
 fi
 
+if [ -n "${STORMFN_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# stormfn — functions on the cluster (#636, stormfn#22): the controller for
+# Function and Revision objects and the HTTP activator in front of them, one
+# listener on :9109 (`/healthz` answers 200 once its first watch is in sync).
+# Off-path: nothing happens until someone creates a Function. Its state is
+# the apiserver's, so it has no -data volume, only logs.
+volume  sfn      /pallets/stormfn
+volume  sfnlogs  /logs/stormfn
+spec    stormfn
+  domain    container
+  root      sfn
+  mount     sphealth /run/stormpump/health.d
+  # Host network: the apiserver on 127.0.0.1:6443, its listener on the node.
+  profile   host
+  share     uts
+  mount     sfnlogs /var/log/stormd
+  # Tier-0, read-only: the node CA and its own token (ca_file, token_file;
+  # 98-stormfn.yaml, minted by stormcert-sa-stormfn).
+  mount     stormcertdata /data/stormcert ro
+  # stormd's [api] pair and client CAs (#371).
+  mount     sbrun /run/stormblock ro
+  logs      combined
+  mount     stormdbin /.stormd ro optional
+  argv      /stormd
+UNIT
+fi
+
 if [ -n "${MINISMBD_BUILT:-}" ]; then
 cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 
@@ -4157,6 +4189,11 @@ UNIT
     # BMC virtual media beside stormipmi, on every SNO (#364).
     [ -n "${MINISMBD_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 start   minismbd                     roles=sno after=rustkube-apiserver
+UNIT
+    # Functions on the control plane (#636): the controller and activator,
+    # idle until a Function exists.
+    [ -n "${STORMFN_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   stormfn                      roles=sno,master after=rustkube-apiserver
 UNIT
     # add-component: new start lines go above this line.
     #
@@ -9520,6 +9557,22 @@ else
     drop_stale_golden sectionsystems-logs
 fi
 
+if [ -n "${STORMFN_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # Its config is stormcentral's registry entry (stormfn's deploy/stormfn.toml);
+    # the staged harness's stand-in. Its argv is `serve --config …`.
+    service_golden stormfn 64M "$STORMFN_SRC" 9109 \
+'# stormfn under stormd, in a golden.
+listen = "0.0.0.0:9109"
+functions_domain = "functions.local"
+apiserver = "https://127.0.0.1:6443"
+ca_file = "/data/stormcert/ca.crt"
+token_file = "/data/stormcert/stormfn.token"' /healthz '"serve", "--config", "/etc/stormfn/stormfn.toml"'
+else
+    echo "== stormfn — SKIPPED: no source at $STORMFN_SRC =="
+    drop_stale_golden stormfn
+    drop_stale_golden stormfn-logs
+fi
+
 if [ -n "${STORMOPTIONS_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
     # Its config is stormcentral's registry entry; the staged harness's stand-in.
     service_golden stormoptions 32M "$STORMOPTIONS_SRC" 9106 \
@@ -9851,6 +9904,11 @@ for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormv
     blank_golden "$who-data" 64M
     blank_golden "$who-logs" 64M
 done
+# stormfn keeps its state in the apiserver (#636): logs only, no -data.
+if [ -n "${STORMFN_BUILT:-}" ]; then
+    wanted_any stormfn-logs && echo "== stormfn logs =="
+    blank_golden stormfn-logs 64M
+fi
 # ironprom's series (#1019): 512M, what the data slab has room for (16G, 559
 # MiB left before it). 90 days of a node's series would be several GB, which
 # needs a bigger slab or a volume of its own (asked separately); its retention

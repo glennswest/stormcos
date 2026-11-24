@@ -287,6 +287,10 @@ members = [
   # sectionsystems: the node's integrity check, on every node (#227, #49).
   { name = "sectionsystems", role = "service", kind = "raw", file = "build/goldens/sectionsystems.img" },
   { name = "sectionsystems-logs", role = "logs", kind = "raw", file = "build/goldens/sectionsystems-logs.img" },
+  # stormfn: functions on the control plane (#636, stormfn#22). Its state is
+  # the apiserver's, so it has logs and no -data.
+  { name = "stormfn", role = "service", kind = "raw", file = "build/goldens/stormfn.img" },
+  { name = "stormfn-logs", role = "logs", kind = "raw", file = "build/goldens/stormfn-logs.img" },
   # stormpanel: the graphical node status panel on tty8 (#229, stormpanel#1).
   # A binaries golden (bin/stormpanel, static musl), run on the host as a
   # task from /pallets/stormpanel; no data or logs of its own.
@@ -945,6 +949,14 @@ tier = "hot"
   from = "pallet:system1/sectionsystems-logs"
 
   [[slab.golden]]
+  name = "stormfn"
+  from = "pallet:system1/stormfn"
+
+  [[slab.golden]]
+  name = "stormfn-logs"
+  from = "pallet:system1/stormfn-logs"
+
+  [[slab.golden]]
   name = "stormpanel"
   from = "pallet:system1/stormpanel"
 
@@ -1114,6 +1126,8 @@ list = [
   "sectionsystems:/p/sectionsystems",
   "sectionsystems-data:/d/sectionsystems",
   "sectionsystems-logs:/l/sectionsystems",
+  "stormfn:/p/stormfn",
+  "stormfn-logs:/l/stormfn",
   "stormpanel:/p/stormpanel",
   "snapshot-controller:/p/snapshot-controller",
   "stormraid:/p/stormraid",
