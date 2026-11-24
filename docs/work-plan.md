@@ -3533,3 +3533,4 @@ fails verification.
 - 2026-11-24 #374: stormpump#201 closed (539f800); boot_listen already set here. Held --after-install stormpump>=539f800@any:pve to measure the plain counter, then required.
 - 2026-11-24 #320: shipped (proof: vmimages 'serving certificate loaded from /data/stormcert/vmimages.crt' on the console). allowAnonymous removal is vmcloud-image-operator#16.
 - 2026-11-24 #241: master applied stormcluster [service_tokens] (+vmimages); its build follows the wave. Parked until a release carries it, then cluster-test + a cross-node placement (I run it).
+- 2026-11-24 #1477: rtbench registered by the master; merge checked on sc-build-cf12702dff, main d9c8337; stages rtbench f8c387ee5d05 + stormpump 9aca4f6492d3. Held after stormpump#295 (per-machine isolation); asked the master to queue #295.
