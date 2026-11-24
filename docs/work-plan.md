@@ -4,6 +4,18 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 11-24: #828 re-asked (wait-hardware forge1): the 12.97 install (forge1-1795371455) ended at 'local disk', so forge1 has booted only its network boot: 7.3.4 kernel, modules 1.7 s, boot-ok 'network boot, nothing to mark', v57 laid tries 3. No warm reset done yet. On return: each reset's boot in :9094/api/v1/history/boots + console SELECTED/boot-ok marked, then close.
+
+- 11-23: #1559 (secret sweep, 4 fixtures) fixed in c36c40c, made at run time, no allowlist; VM PASS sc-build-55608b1753. Closes on the next nightly sweep.
+
+- 11-23: #647 re-parked --until the master's `component add node-logs` + -logs drops + node-logs stage (not registered yet).
+
+- 11-23: #1477 re-parked --until the master's `component add rtbench --kind special` (not registered yet); then merge wip/1477-rtbench + stage rtbench stormpump. stormpump#295 open.
+
+- 11-23: #374 re-parked --until the master's six engine-TLS registry edits (export shows none done; #1546 shipped). Same controller issue, stormcentral#1684.
+
+- 11-23: #241 re-parked --until the master's stormcluster [service_tokens] edit + build (card removed by the owner-queue controller; stormcentral#1684).
+
 ### 2026-11-19 — #902 (P1): install-time storage layout
 
 - Contract done 11-10 (STORAGE-LAYOUT.md). Pieces all closed but stormconsole#328 (P2). Seen: pvetest3 4/4 legs, set p1 over 4, ok; forge1 3 drives (2+1), sdb = stormblock#626 (P0), join = #599. Missing: each-drive and degraded boots → filed stormcentral#1479 (P1; master asked to prioritize). Doc status section. Held `--after` stormcentral#1479.
@@ -78,6 +90,82 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - **Waiting on the owner:** the spelling (A storm-block/storm-drive, B storm-stormblock, C <c>-system; recommended A), posted on #1020, wait-owner.
 - Then here: a Namespace manifest per service project; `project` on each boot.d spec; each service's ServiceAccount, its token mint (`<ns>/<sa>`) and every binding subject moved to its project; per-component audit of kube-system in their code (file each); stormcentral checks/proofs that name kube-system pods (file on stormcentral). One release, as recommended.
 
+### 2026-11-21 — #1495: 3 minor findings
+
+- c2e38020c9c3 add-component mounts → [mounts] list + template mounts (test 37/37); 95b91d6f2eb8 kernel-optional strips comments (+2 cases); cf33fae68b27 → stormpump#308 (verbatim copy). **VM PASS** sc-build-f0065ebdf2; stormpump stage requested; held after stormpump#308 for the CRD.
+
+### 2026-11-21 — #227: sectionsystems merge reverted (data slab full)
+
+- Registry placed sectionsystems; merged wip onto main (9b03cca) with SHIPS_WITH sectionsystems, but slab-fits failed: data goldens 20,497 MiB of 20G (-17). Reverted (422e118); merge kept at wip/227-sectionsystems = 9b03cca. Owner asked: A data slab 21G (recommended), B history_keep 200 + 32M, C no data volume. Lesson: run the image-spec/slab checks on the merge before pushing it to main.
+- 2026-11-21: the master turned the wait down as session work, rec A. Reverted the revert (422e118) and grew [data_slab] 20G → 21G (image.toml, goldens.md, STORAGE.md). On wip/227-sectionsystems first: image-spec, slab-fits, cmdline-fits, stormpump stage; main only after they pass.
+- VM PASS sc-build-3fa3e3150d (slab 20497 MiB of 21G, 1007 left; spec; cmdline; stormpump stage). main 9052896; stormpump stage 0087ab070357; shipped (proof: a sectionsystems Event in default).
+
+### 2026-11-21 — #822 (P2): one stormd (A)
+
+- Contract docs/STORMD-SHARED.md; phase 1 here (stormdbase_stage mkdir /.stormd + stage check). Filed stormcentral#1628 (builder /.stormd, compose member, link), rustkube-node#465 (bind into pods). Phase 2 here after #1628's member: volume stormdbin /pallets/stormd + mount /.stormd ro in every stormd container unit. Phase 3: specials' /stormd → link + SHIPS_WITH stormd.
+
+### 2026-11-21 — #395: stormlb's identity
+
+- 85-stormlb.yaml (storm-lb/stormlb, role per stormlb#37/#42 table), mint stormcert-sa-stormlb, stormlb-rbac.sh, stage check. **VM PASS** sc-build-d7ac9830ef; stage requested; shipped. Next stormlb#33 (registry token_file), then #76.
+
+### 2026-11-22 — #1546: boot-ok over TLS
+
+- stormpump#318 shipped `stormpump --request` (26bb1b6). boot-ok: eng() helper → `/sbin/init --request` with the node CA; plain wget only with no CA (said). Test: 4 TLS cases vs a TLS stand-in, run by the stormpump stage with the golden's sbin/init. VM PASS sc-build-7d0da6d85e (16 plain + 4 TLS cases; first run's probe hit pipefail, fixed b67a344). stormpump stage 65c110858934; shipped (proof: console 'the engine is asked at https://127.0.0.1:9090').
+
+### 2026-11-22 — #374: engine :9090 TLS callers
+
+- stormcentral#1603 closed → master's six-caller registry move unblocked; re-sent, card on #374. Filed #1546 (boot-ok.sh plain wget; needs a CA-verifying client) for before `required`. No such client in PID 1's root (busybox wget no CA; stormd curl no --cacert/headers) → filed stormpump#318 (request verb); #1546 held after it. Rest of the list unchanged (#64, csi, stormpump#201, stormbootx ≥ v0.36.0).
+
+### 2026-11-22 — #241: shared/worker engine token for vmimages
+
+- stormcos part done (5362d80, Role issues kube-system/vmimages). vmimages tokenFile done by master. Left: stormcluster registry `[service_tokens] accounts += vmimages` + build (stormcentral#1603 closed today, so the edit can round-trip). Master noted; card on #241.
+
+### 2026-11-23 — #1553: zero-touch forge onboarding (stormcentral#1676)
+
+- Doing: 99-stormcentral-forge.yaml (group stormcentral:forge → CSR create+get), deploy/test/stormcentral-forge-rbac.sh (SAR + real mTLS create/get/list), stage check. Waits: stormblock#731 (storage-admin binding?), stormcert#171/#129 (Policies in the golden), stormpump#320, rustkube#388; cluster-info anonymous when #1026/#81 close anon reads.
+- VM PASS sc-build-61f2b95381 (stormcentral-forge-rbac: SAR + mTLS 201/200/403; apiserver stage). apiserver stage e49a72aeac65. cluster-info constraint posted on #1026. Held after stormcert#171, #129 (asked master P2→P1), stormblock#731. Then: Policies in the golden's stormcert config, the SAR binding if #731 chooses it, end-to-end proof on an EPYC forge install.
+- 11-23 back: stormcert#129/#171, stormblock#731, stormpump#320 closed. Doing: [[policy]] x2 in stormcert-server.toml; storage-admin → stormcentral:forge; RBAC test (engine SAR cases); stage check (config + server seed line). SANs need stormcert#173 (filed: --node-names). rustkube#388 open.
+- VM PASS sc-build-56c569c4d2 (RBAC incl. engine SAR; stormcert seeded both Policies at start). apiserver stage c4670ce78b2e. storage-rbac.sh stale → #1556 (own item). Held after stormcert#173 + rustkube#388 (asked master to P1 #173). Then: --node-names on stormcert-serving-stormblock, end-to-end proof.
+
+### 2026-11-23 — #1551: one stormd, phase 2
+
+- image.toml: stormd member in system1 + slab clone + `stormd:/p/stormd` (optional, like control-data #968). boot.d: `volume stormdbin /pallets/stormd` in 15-stormcert; the 18 `argv /stormd` units get `mount stormdbin /.stormd ro optional`. Stage check (ONLY=stormpump). Then stage stormpump; ship.
+- VM PASS sc-build-25e3b0b34a (18 units); stormpump stage 6a86174b4966; shipped, proof `console:mounted: /dev/ublkb… -> /p/stormd`. Phase 3 = stormcentral#1628 (make the bind non-optional then).
+
+### 2026-11-23 — #824: vmlinuz out of the modules golden
+
+- Rest done 11-20 (fcbda0e). vmlinuz exclude + stage check on **wip/824-vmlinuz** (e328fd1), VM PASS sc-build-0ed381c3d3 (core 78M modules). NOT on main: running stormcentral 68169b9 lacks fe4af69 (#1572) and would ship no kernel. On the master's card; then merge, stage the kernel set, ship with the initramfs log line.
+- 11-23: stormcentral runs 1c1628b (has fe4af69). Merged 03adcf1, VM PASS sc-build-d52cecba90 (kernel set + stormpump), kernel-set stage 599b3d657eb7, shipped (proof: console `Linux version …`).
+
+### 2026-11-23 — #497: forge CA admin on the engine
+
+- stormcert#124 + stormcentral#807 closed (cert issued, CN stormcentral). Engine side already in the stormblock image (28ac260/d4146ad, VM sc-build-e971bf03b4). No test machine up (all down/off). Shipped with proof `log:management TLS: tls_admin_crl is there now and taken up`; watch stormcentral's sbmetrics state on a forge1-enrolled node going ok.
+
+### 2026-11-22 — #256: install-config files into the units
+
+- Left from earlier: stormimds (VMs' default key) and the console sign-in. stormpump#165 done (/state/config/ssh every boot); stormpump makes bind targets (#102). Now: 40-services stormimds gets `volume imdsssh /state/config/ssh` + `mount imdsssh /state/config/ssh ro` (its default_authorized_keys path), stage check. Console half still waits on stormcentral#807 / #200 (auth on :9094).
+- VM PASS sc-build-2cf80ebd68 (ONLY=stormpump + image-spec); stormpump stage 8609a88a2b34. #807 closed and #200 has auth on, so the console needs only the registry line `[api] install_token_file = "/etc/stormconsole/install/admin.token"` (the unit already binds /state/config/console there). On the master's card; then ship with a node proof.
+- 11-23: card removed by the owner-queue controller as 'session work' (it's a registry edit, #829). Re-parked --until the master's edit; filed stormcentral#1684 (controller returns master-only steps to sessions).
+
+### 2026-11-22 — #626 (P0): Dell warm-claim CNI stall
+
+- Cause: cilium endpoint-create rate limiter (stormcos-cilium#38, api-rate-limit, unmade). #38 is held after #626, so --after is refused as circular (409); parked on a card for the master (re-propose #38 without the hold, P0). Then: hold after #38, copy its render, stage, prove on a Dell reboot.
+- 11-23: card removed by the owner-queue controller (#1680) as 'session work'; propose/prioritize on stormcos-cilium 403, --after still 409. Re-parked with --until (the master's two commands); master noted again.
+
+### 2026-11-21 — #1545: firmware manifest + stormdrive CRDs (stormdrive#80)
+
+- Part 2: 82-stormdrive-crds.yaml = stormdrive deploy/crds.yaml at a634602 (v0.58.0, untagged) + labels; diffed, only Drive changes (spreadSpectrum, link.ssc, firmwareAvailable). stormdrive-crds.sh extended. VM PASS sc-build-b49e014751; rustkube-apiserver stage a4577fbf8131.
+- Part 1 (/pallets/firmware pallet + stormdrive mount): no firmware goldens exist; ops #23 had auto-closed, reopened. Held after ops #23; then a firmware member + ro mount into stormdrive + stage check.
+- 2026-11-22: ops #23 auto-closed again (body names only stormdrive#29), still no firmware golden. Continued as ops #269 (names open stormdrive#80); held after ops #269; told master about the closer.
+
+### 2026-11-21 — #1512: SCTP autoload
+
+- Master turned down the wait twice ("safe default, rec B, session work"). Applied B: `blacklist sctp` removed from stormpump's modprobe.d; stage check asserts no blacklist and the modules image's proto-132 alias. VM PASS sc-build-42208df161 (ONLY="modules gpu misc stormpump"; first run left gpu out, #1544 closed). stormpump stage 0e9d63d4c8b9. --after flowsdn#457 refused as circular (#457 waits on #1512); held --after-install stormcos>=4021289, master asked to re-hold #457 on the same install. Then hold after flowsdn#457 (the proof: its SCTP Service on a node).
+
+### 2026-11-21 — #942 (P2): boot/install speed on SMR, in software
+
+- Owner: no drive swap. Measured an X9 keep-data install from its console capture: ~70 s system-half replace (59 s silent carry of ctr-ct clones), flow-over 68→29 MB/s, 79 mounts in 4.5 s. Filed stormblock#723 (sequential carry + progress). stormcos levers: #647 (node-logs), #810 (tiers, shipped). Held after stormblock#723; the before/after is the master's install.
+
 ### 2026-11-21 — #1475: carry network-operator
 
 - image.toml member + slab + carried, stage check 15. Registry needs goldens=["network-operator"], placement=["network-operator@system1"] (master). **VM PASS** sc-build-ad208f6229; stormpump stage requested; shipped. (wip/1477-rtbench: carried count 15 → 16.)
@@ -101,16 +189,37 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-20 — #1489 (P1): aarch64 special goldens
 
-- Step 1, stormpump: GOLDEN_ARCH=aarch64 allows stormpump; static aarch64-musl stormpump/stormport; Fedora aarch64 busybox (rpmkeys -K); no lib64 loader; stage check per arch (file + qemu-aarch64-static). x86 regression PASS (sc-build-c9bed4afd0); ring via zigbuild (aa0f993); aarch64 blocked on stormpump#294 (SYS_kexec_file_load); held.
+- Step 1, stormpump: GOLDEN_ARCH=aarch64 allows stormpump; static aarch64-musl stormpump/stormport; Fedora aarch64 busybox (rpmkeys -K); no lib64 loader; stage check per arch (file + qemu-aarch64-static). x86 regression PASS (sc-build-c9bed4afd0); ring via zigbuild (aa0f993); aarch64 PASS after stormpump#294 + aed9b0d (busybox ls under pipefail) on sc-build-c7812c8f34; image needs stormcentral#1632 (stage --arch beyond the kernel set); held.
 - Next: fedora-base/fedora (dnf --forcearch, sc aarch64), control plane + fastetcd (musl aarch64), stormblock/registry, network flavour; qemu/passt/c-h left out of the first arm64 release.
 
 ### 2026-11-20 — #665 (P1) arm64 umbrella status
 
 - Done: #666, stormcentral#1118/#1153, stormblock#514. Filed #1489 (aarch64 special goldens; build-goldens refuses all but the kernel set). Open: stormbootx#172, stormnic-realtek#2, stormuefi#69, #671; owner's lspci on the board unreported. Held after #1489 + stormuefi#69.
 
+### 2026-11-21 — #942: SMR boot/install speed in software (owner: no drive swap)
+
+- stormblock#723 in v24.45.11 (208c5bac): sequential carry + progress line; image requested. #942 held --after-install stormblock>=208c5bac@any:hardware. Then measure from the X9 console vs the 02:48Z baseline: system-half replace (~70 s), carry MB/s, flow-over MB/s (62-68 → 29).
+
+### 2026-11-21 — #1452: release 2 of #1240
+
+- stormcentral#1536 closed (19f0f19), but the running stormcentral (24e6961) refuses `--after-install stormcos>=…`; no image with 19f0f19. #1240 still open (release 1 not on a node). Parked on a card (component build stormcentral, master asked). Next: `propose --after-install stormcos>=8b32dd0`, then the work once it's met.
+
+### 2026-11-21 — #45 (P2): a node proves its release
+
+- Verifier = sectionsystems (#49 shipped, #227 unit on main). Endpoint exists: GET :9103/api/v1/status. `sc verify` missing → filed sc#187 (gap; master asked to propose). #45 held after sc#187 + #49. Then ship, proof get:http://{node}:9103/api/v1/status ~ "result":"(pass|incomplete)".
+
+### 2026-11-21 — #49 (P2): sectionsystems verifies the node (umbrella)
+
+- stormcos's part = #227 (shipped today, main 9052896). Unit binds tier-0 at /data/stormcert and /etc/stormcert, so sectionsystems#13's default CA path exists. Shipped; proof: a default Event with reason VerificationPassed|VerificationIncomplete (Incomplete on network boot, sectionsystems#7).
+
+### 2026-11-21 — #1543 (P1): stormraid v0.33.0 CRD (RaidBench of a set in service)
+
+- 94-stormraid-crds.yaml = stormraid deploy/crds.yaml at v0.33.0 (c374b35) + addon labels (diffed: identical otherwise; only RaidBench changed). stormraid-crds.sh: set bench b2 (set/mode/maxIoPercent/scratchDevice, no drives), status.set + results[].members round trip. VM PASS ; rustkube-apiserver stage 1bbad731f029; shipped (proof: raidbenches CRD declares scratchDevice).
+
 ### 2026-11-20 — #877 (P1): stormfw on the node, part 2
 
 - On wip/877-stormfw (9aeac22): image member + slab + /p/stormfw mount, 58-stormfw host task, deploy/node/stormfw.sh (node CIDR from uplink, pods 10/8, kubeconfig w/ tokenFile, --mode audit), stage check under the golden's busybox. VM PASS sc-build-4392ff127e (image-spec, slab-fits, stormpump). Waiting on stormfw's first image (master's build); then merge, SHIPS_WITH stormfw@>=<image>, stage, ship (proof: hfp default READY).
+- 2026-11-21: first image golden-stormfw-33daf7d3340d (stormfw d2a1318; layout usr/sbin/stormfw + opt/stormfw/bpf/stormfw-boot checked against its build-golden.sh). Merged main into the branch, added `@@SHIPS_WITH stormpump stormfw@>=golden-stormfw-33daf7d3340d`. Checks PASS on sc-build-d14c60ebf9 (image-spec, slab-fits, stormpump stage). On main 2f1575c; stormpump stage fe0dcbed6067; shipped, proof on pvetest2 hfp/default ready:true.
 
 ### 2026-11-20 — #1488 (P0): stormraid v0.32.0 CRD spec.role
 
@@ -3411,3 +3520,16 @@ fails verification.
   gap in place. The build now refuses to seal a qemu golden missing a module
   for any display stormvm can render.
 
+
+- 2026-11-24 #490: came back without a hardware result. forge1 runs 12.97 as the new forge (installed 11-22), but its kept syslog stops at that boot and no machine claims from it yet. Re-parked with wait-hardware on forge1; the owner's tests (self-enrol, second node, re-install, blacklist) are the master's.
+- 2026-11-24 #490: the wait-hardware was released again by stormcentral's stale-wait sweep (#1703), since forge1 passing 12.97 meets it. Re-parked with wait-owner --until the master runs the enrolment tests (a pvetest claims from forge1 and enrols).
+- 2026-11-24 #626: released by #1703's sweep with no change; re-parked until the master re-proposes stormcos-cilium#38 at P0 (note sent).
+- 2026-11-24 #215: closed. The install check's LoadBalancer step answered off the node on pvetest1 12.97 and server8 12.94 (address in 0.5 s, reachable in 2.0 s).
+- 2026-11-24 #256: the master's registry edit (stormconsole install_token_file) is applied. Shipped; the proof is the console start line 'install_token_file read: the install token signs in as'.
+- 2026-11-24 #82: apply verified live on forge-delivered installs; ISO chain verified per link. Parked until the master installs a test machine from storminstall media (wait-owner --until).
+- 2026-11-24 #558: umbrella. stormcos's half is #877 (in release; the stormfw task has NODE_NAME, no --no-boot, restarted on exit). Moved after stormfw#1 and stormfw#14 (audit -> enforce).
+- 2026-11-24 #374: the six caller edits applied by the master; builds in the next wave. Before required: stormpump#201, sectionsystems/ironprom/csi on https (sent to the master), stick/media >= v0.36.0, plain counter flat. Held after stormpump#201.
+- 2026-11-24 #371: flip ready on wip/371-stormd-tls (VM pass sc-build-5c55e41c09); parked until the master names the [node_tls] console image. Also fixed CLUSTER.md user-words (29e8c02, #1561 closed).
+- 2026-11-24 #374: stormpump#201 closed (539f800); boot_listen already set here. Held --after-install stormpump>=539f800@any:pve to measure the plain counter, then required.
+- 2026-11-24 #320: shipped (proof: vmimages 'serving certificate loaded from /data/stormcert/vmimages.crt' on the console). allowAnonymous removal is vmcloud-image-operator#16.
+- 2026-11-24 #241: master applied stormcluster [service_tokens] (+vmimages); its build follows the wave. Parked until a release carries it, then cluster-test + a cross-node placement (I run it).

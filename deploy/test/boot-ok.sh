@@ -15,7 +15,8 @@ BB=${BB:-$(command -v busybox || true)}
 [ -n "$BB" ] || { echo "SKIP: no busybox on this host"; exit 0; }
 SCRIPT_PATH=${SCRIPT_PATH:-$PATH}
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/boot-ok.XXXXXX")
-trap 'kill $ENGINE_PID 2>/dev/null || true; rm -rf "$WORK"' EXIT
+TLS_PID=
+trap 'kill $ENGINE_PID $TLS_PID 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
 GUID=2d3e02c2-3a11-402c-aebb-02f18ca1f6e1
 DISK=6a707593-689c-4216-bd20-be94b37739b6
@@ -64,7 +65,13 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.answer(200, {"id": self.path.split("/")[4], "successful": True, "tries_left": 0})
         self.answer(mode, {"error": f"pallet not found ({mode})"})
 s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
-open(os.path.join(work, "port"), "w").write(str(s.server_address[1]))
+portfile = "port"
+if len(sys.argv) > 3:
+    # The same engine over TLS (#1546): argv 2 and 3 are its pair.
+    import ssl
+    c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(sys.argv[2], sys.argv[3])
+    s.socket = c.wrap_socket(s.socket, server_side=True); portfile = "tlsport"
+open(os.path.join(work, portfile), "w").write(str(s.server_address[1]))
 s.serve_forever()
 PY
 python3 "$WORK/engine.py" "$WORK" & ENGINE_PID=$!
@@ -77,7 +84,8 @@ run() {
     : > "$WORK/requests"
     echo "$2" > "$WORK/cmdline"
     set +e
-    OUT=$(PATH="$SCRIPT_PATH" BOOT_OK_BUSYBOX="$BB" BOOT_OK_ONESHOT=1 BOOT_OK_CMDLINE="$WORK/cmdline" BOOT_OK_ENGINE="http://127.0.0.1:$PORT" \
+    OUT=$(PATH="$SCRIPT_PATH" BOOT_OK_BUSYBOX="$BB" BOOT_OK_ONESHOT=1 BOOT_OK_CMDLINE="$WORK/cmdline" BOOT_OK_ENGINE_PLAIN="http://127.0.0.1:$PORT" \
+        BOOT_OK_ENGINE="https://127.0.0.1:${TLSPORT:-1}" BOOT_OK_CA="${CA_FILE:-$WORK/no-ca}" BOOT_OK_REQUEST="${REQUEST_BIN:-$WORK/no-request}" \
         BOOT_OK_TOKEN="$WORK/token.client" BOOT_OK_RUNDIR="$WORK/run" BOOT_OK_SETTLE="${SETTLE:-2}" BOOT_OK_STEP=1 \
         BOOT_OK_HEALTHD="$WORK/healthd" BOOT_OK_MODULES="${MODULES_DIR:-$WORK/modules}" BOOT_OK_HANDOVER="$WORK/handover.json" \
         "$BB" sh deploy/node/boot-ok.sh 2>&1)
@@ -117,6 +125,7 @@ grep -q "^POST /api/v1/pallets/$GUID/successful Bearer sekrit-token$" "$WORK/req
 [ "$(posts)" = 1 ] || fail "200: want exactly one POST"
 [ -e "$WORK/run/boot-ok.$GUID" ] || fail "200: no marker"
 grep -q "marked pallet $GUID successful" <<< "$OUT" || fail "200: not said"
+grep -q "no node CA at .* the engine is asked in plain" <<< "$OUT" || fail "200 without a CA: the plain way is not said: $OUT"
 
 run "restart, same boot" "$CMD"
 [ "$RC" = 0 ] || fail "marker: want rc 0"
@@ -242,4 +251,55 @@ run "refused" "$CMD"
 grep -q 'could not mark' <<< "$OUT" || fail "401: not said"
 [ ! -e "$WORK/run/boot-ok.$GUID" ] || fail "401: left a marker, so it would never retry"
 
-echo "PASS: boot-ok (16 cases)"
+# Over TLS (#1546, stormpump#318): the stormpump binary's --request, verified
+# against the node CA. REQUEST_BIN is the stormpump golden's own sbin/init
+# (stage-build.sh); without one these cases are skipped and say so.
+n=16
+# The probe's output is captured first: --request with no URL exits 2, and
+# under pipefail a pipe into grep would read that as "no such verb".
+probe=
+[ -n "${REQUEST_BIN:-}" ] && probe=$("$REQUEST_BIN" --request 2>&1 || true)
+if grep -q 'usage' <<< "$probe"; then
+    T="$WORK/tls"; mkdir -p "$T"
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$T/ca.key" -out "$T/ca.crt" -days 2 -subj /CN=node-ca 2>/dev/null
+    openssl req -newkey rsa:2048 -nodes -keyout "$T/s.key" -out "$T/s.csr" -subj /CN=127.0.0.1 2>/dev/null
+    printf 'subjectAltName=IP:127.0.0.1\n' > "$T/s.ext"
+    openssl x509 -req -in "$T/s.csr" -CA "$T/ca.crt" -CAkey "$T/ca.key" -CAcreateserial -days 2 -extfile "$T/s.ext" -out "$T/s.crt" 2>/dev/null
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$T/other.key" -out "$T/other.crt" -days 2 -subj /CN=other-ca 2>/dev/null
+    python3 "$WORK/engine.py" "$WORK" "$T/s.crt" "$T/s.key" & TLS_PID=$!
+    for _ in $(seq 50); do [ -s "$WORK/tlsport" ] && break; sleep 0.1; done
+    TLSPORT=$(cat "$WORK/tlsport")
+    cp "$WORK/token" "$WORK/token.client"; echo 200 > "$WORK/mode"; : > "$WORK/health"; rm -rf "$WORK/run"
+    kill -STOP "$ENGINE_PID"   # the plain engine answers nothing now: only https can mark
+    CA_FILE="$T/ca.crt" run "https, node CA" "$CMD"
+    [ "$RC" = 0 ] || fail "https: want rc 0: $OUT"
+    grep -q "the engine is asked at https://127.0.0.1:$TLSPORT, verified against $T/ca.crt" <<< "$OUT" || fail "https: the way is not said: $OUT"
+    grep -q "^POST /api/v1/pallets/$GUID/successful Bearer sekrit-token$" "$WORK/requests" || fail "https: wrong POST or no token over TLS"
+    [ -e "$WORK/run/boot-ok.$GUID" ] || fail "https: no marker"
+    rm -rf "$WORK/run"
+    echo 404 > "$WORK/mode"; echo 1 > "$WORK/listed"
+    CA_FILE="$T/ca.crt" run "https, 404 on a listed pallet" "$CMD"
+    grep -q "ERROR: the engine lists pallet $GUID but answers 404" <<< "$OUT" || fail "https 404: the listed case is not told apart (exit 22): $OUT"
+    rm -rf "$WORK/run" "$WORK/listed"; echo 200 > "$WORK/mode"
+    echo wrong > "$WORK/token.client"
+    CA_FILE="$T/ca.crt" run "https, token refused" "$CMD"
+    [ "$RC" = 1 ] || fail "https 401: want rc 1"
+    [ ! -e "$WORK/run/boot-ok.$GUID" ] || fail "https 401: left a marker"
+    cp "$WORK/token" "$WORK/token.client"; : > "$WORK/requests"
+    # Another CA: the health check never passes, so nothing is ever marked.
+    set +e
+    OUT=$(timeout 8 env PATH="$SCRIPT_PATH" BOOT_OK_BUSYBOX="$BB" BOOT_OK_ONESHOT=1 BOOT_OK_CMDLINE="$WORK/cmdline" BOOT_OK_ENGINE_PLAIN="http://127.0.0.1:$PORT" \
+        BOOT_OK_ENGINE="https://127.0.0.1:$TLSPORT" BOOT_OK_CA="$T/other.crt" BOOT_OK_REQUEST="$REQUEST_BIN" BOOT_OK_TOKEN="$WORK/token.client" \
+        BOOT_OK_RUNDIR="$WORK/run" BOOT_OK_SETTLE=2 BOOT_OK_STEP=1 BOOT_OK_HEALTHD="$WORK/healthd" BOOT_OK_MODULES="$WORK/modules" \
+        BOOT_OK_HANDOVER="$WORK/handover.json" "$BB" sh deploy/node/boot-ok.sh 2>&1)
+    set -e
+    echo "   [https, another CA] stopped after 8 s: $(tail -1 <<< "$OUT")"
+    [ "$(posts)" = 0 ] || fail "another CA: a POST reached the engine"
+    [ ! -e "$WORK/run/boot-ok.$GUID" ] || fail "another CA: marked"
+    kill -CONT "$ENGINE_PID"
+    n=$((n + 4))
+    echo "   over TLS: marked with the node CA, a listed 404 told apart, a refused token unmarked, another CA never marks"
+else
+    echo "   SKIP the TLS cases: no REQUEST_BIN with --request (the stormpump stage runs them with its own sbin/init)"
+fi
+echo "PASS: boot-ok ($n cases)"

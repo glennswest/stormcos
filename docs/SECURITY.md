@@ -103,12 +103,15 @@ Changes since the 11.50 table below:
   group, minted by the apiserver golden, #294), at `https://127.0.0.1:9102`
   (stormconsole#89). stormcluster also announces on the stormcast multicast
   group, `239.255.42.1:5514/udp`, and its stormd is on `0.0.0.0:9202`.
-- **sectionsystems** (#227, not in a release yet: its unit waits on #259):
-  `0.0.0.0:9103`, read-only status (`/api/v1/status`) and `/healthz`; its
+- **sectionsystems** (#227, on every node once the registry places its
+  image): `0.0.0.0:9103`, read-only status (`/api/v1/status`) and `/healthz`; its
   stormd on `0.0.0.0:9203`. It reads goldens through read-only engine exports
   with the node's engine token, and posts an Event on its Node as
   `kube-system/sectionsystems` (get nodes, create events in `default`,
-  `96-sectionsystems.yaml`); it never acts on what it finds.
+  `96-sectionsystems.yaml`); it never acts on what it finds. Its unit: host
+  network and host PIDs (it reads each process's binary through the host's
+  `/proc`), the engine token, `/dev` (read-only exports), `/sys` read-only,
+  the release and tier-0 read-only.
 - **9099, vmimages** (#320): TLS from its node-CA serving pair (`vmimages`,
   the node's name and address and loopback). Every call but health is
   authenticated (a bearer by TokenReview, or a node-CA client certificate
@@ -126,10 +129,22 @@ Changes since the 11.50 table below:
   tier-0, but the router serves it only once its config turns `[router.tls]`
   on (stormlb#21); until then `:80` is plain. Routes to an https backend
   (stormdrive) are verified against the node CA (`backend_ca_file`).
+  The console's ingress route carries `storm.io/backend-protocol: https`
+  (#200): the console serves TLS on `:9094` with the `stormconsole-serving`
+  pair, and the apiserver golden ships with `stormconsole@>=golden-stormconsole-6a826c80c4c0`.
+- **stormlb's identity** (#395): `storm-lb/stormlb`, ClusterRole
+  `stormcos:stormlb` (`85-stormlb.yaml`): list HTTPRoutes, ReferenceGrants,
+  Services, Endpoints and EndpointSlices, patch HTTPRoutes' status, nothing
+  else. Its token is `/data/stormcert/stormlb.token`.
+- **RuntimeClasses** `realtime-soft` and `realtime-hard` (#1477,
+  `48-runtimeclasses.yaml`, handler = name) are served by the apiserver golden;
+  the isolation they promise is stormpump#295, not this repo.
 - **9104, stormlb metrics** (stormlb#12, #367): `/metrics`, plain HTTP,
   read-only, no token, on the node's address and loopback.
-- **9103, stormlb's VIP API** (stormlb#16): loopback only
-  (`127.0.0.1:9103`); stormcluster drives the cluster API VIP through it.
+- **9109, stormlb's VIP API** (stormlb#16): loopback only
+  (`127.0.0.1:9109` since stormlb e8dee08, golden-stormlb-2d03e5032e58; it was
+  9103, sectionsystems' port, stormlb#30); stormcluster drives the cluster API
+  VIP through it (its default URL = stormcluster#110).
 - **stormrdp** (sno, #69): RDP on `0.0.0.0:3389`, the RD gateway on
   `0.0.0.0:8443` (TLS), admin on loopback `9101`, and its stormd on
   `0.0.0.0:9201` (stormd#32), as every service's stormd.
@@ -150,7 +165,7 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 | port | what | TLS | anonymous gets | who calls it | gap |
 |---|---|---|---|---|---|
 | 22 | sshd (the `sshd` boot unit in the fedora root, #521) | ssh | nothing (key only) | people, stormcentral | — |
-| 6443 | apiserver | yes, node CA (`CN=<node>.cluster.local`) | `/metrics`, and on `sno` everything (anonymous is cluster-admin) | control plane, kubelet, services, sc; stormcentral's checks as `CN=stormcentral, O=stormcentral:checks` from forge's CA, bound to ClusterRole `stormcentral:checks` (99-stormcentral-checks.yaml) once `client-ca.crt` carries forge's CA: written by `stormcert-forge-trust`, which adds it only while it holds forge's current CRL, and no node fetches that CRL yet (#572) | #76, rustkube#90, #572 |
+| 6443 | apiserver | yes, node CA (`CN=<node>.cluster.local`) | `/metrics`, and on `sno` everything (anonymous is cluster-admin) | control plane, kubelet, services, sc; stormcentral's checks as `CN=stormcentral, O=stormcentral:checks` from forge's CA, bound to ClusterRole `stormcentral:checks` (99-stormcentral-checks.yaml) once `client-ca.crt` carries forge's CA: written by `stormcert-forge-trust`, which adds it only while it holds forge's current CRL, and no node fetches that CRL yet (#572); and, on forge/build nodes, as `CN=stormcentral, O=stormcentral:forge` from the node's own CA (stormcentral#1676), allowed to `create`/`get` CSRs for its renewal, and `storage-admin` on the engine (99-stormcentral-forge.yaml, stormblock#731). stormcert signs that group only by two seeded Policies: exactly CN stormcentral, no SANs, 720 h, the first via the install's bootstrap token (#1553) | #76, rustkube#90, #572 |
 | 2379 | fastetcd client | **mutual TLS** from #146 (node CA; not on 11.50) | nothing without a client pair from the node CA | the apiserver (`apiserver-etcd-client`), the console (`stormconsole-etcd`), stormcluster (`stormcluster-etcd`, its client: stormcluster#26) | — |
 | 2381 | fastetcd metrics (#242; not on 11.50) | **no** | `/metrics` only, read-only (WAL fsync, checkpoint, group-commit times); no client API | stormcentral's probes, the node's scraper | fastetcd serves metrics without TLS; same class as 10257/10259 |
 | 2380 | fastetcd peer | **mutual TLS** since #350 (`stormcert-agent peer`: serverAuth + clientAuth, node CA, or the adopted cluster certificate and anchors after a join) | raft, on the node's address | other members (stormcluster joins with `peer_scheme = "https"`) | — |
@@ -190,7 +205,11 @@ No golden carries an ssh host key; fedora-base removes whatever its packages mak
 
 ## The node host firewall (stormfw, #558, #877)
 
-The policy is a `HostFirewallPolicy`. stormfw renders it into the network backend's cluster-wide policy, and a boot-time eBPF program holds it until the backend enforces. The apiserver image ships the CRD, the default policy and stormfw's identity. The default policy is in **audit**: it guards engine 9090, registry 5100, cilium-health 4240 and envoy 9964 to nodes, metrics 9096/9104 to the cluster, and VM migration 49152–49215 to nodes, and it counts what enforce would drop without dropping anything. sshd 22 stays unguarded until a site names its admin network in the policy. During audit, Cilium nodes run no host firewall (owner, 2026-11-10, #877 (B)): Cilium's audit mode is cluster-wide and would stop every pod NetworkPolicy, so Cilium gets `enable-host-firewall` only in the release that moves the default policy to enforce. The evidence for enforce comes from flowsdn's per-policy counters (flowsdn#402) and stormfw's boot-window counters, on both flavours. stormfw itself and its boot unit are not on the node yet (stormfw#3).
+The policy is a `HostFirewallPolicy`. stormfw renders it into the network backend's cluster-wide policy, and a boot-time eBPF program holds it until the backend enforces. The apiserver image ships the CRD, the default policy and stormfw's identity. The default policy is in **audit**: it guards engine 9090, registry 5100, cilium-health 4240 and envoy 9964 to nodes, metrics 9096/9104 to the cluster, and VM migration 49152–49215 to nodes, and it counts what enforce would drop without dropping anything. sshd 22 stays unguarded until a site names its admin network in the policy. During audit, Cilium nodes run no host firewall (owner, 2026-11-10, #877 (B)): Cilium's audit mode is cluster-wide and would stop every pod NetworkPolicy, so Cilium gets `enable-host-firewall` only in the release that moves the default policy to enforce. The evidence for enforce comes from flowsdn's per-policy counters (flowsdn#402) and stormfw's boot-window counters, on both flavours. stormfw runs on every node as boot.d `58-stormfw`, a host task from its own image (`/p/stormfw`), started before the network backend (#877).
+
+## SCTP loads on first use (#1512)
+
+The modules image carries `sctp.ko` (from Fedora's signed `kernel-modules-extra`), and nothing blacklists it. That differs from Fedora's default and matches upstream Kubernetes, where SCTP Services are GA (flowsdn#457). The kernel loads SCTP the first time anything opens an SCTP socket, any pod included; a node that nothing asks never loads it. The exposure is a protocol stack with its own CVE history, loadable by any pod. To refuse it, put `blacklist sctp` back in the stormpump image's `etc/modprobe.d/stormcos.conf` (the master's B on #1512; A, loading it only where an SCTP Service exists, would need stormpump and flowsdn work).
 
 ## What an attacker on the node's network gets today
 

@@ -1,0 +1,68 @@
+# stormcentral on a forge/build node, with no person approving (#1553,
+# stormcentral#1676). stormcentral holds `CN=stormcentral, O=stormcentral:forge`
+# from the node's own cluster CA. stormcert approves it by Policy (stormcert#171):
+# the first certificate through the install's bootstrap token, renewals over mTLS
+# with the certificate it already has. The apiserver takes the username from CN
+# and groups from O, so this binds the group: no token is minted or handed out.
+#
+# Renewing means filing its next CSR and reading it back once stormcert has
+# signed it: `create` and `get`, nothing more. The other verbs are refused:
+# - no `list`/`watch` (other CSRs);
+# - no `delete`;
+# - no `approval` (approving is stormcert's, by Policy).
+# Kubernetes RBAC cannot narrow `get` to one's own CSRs, so this group can read
+# another CSR by name. A CSR holds a public key and, once signed, a certificate:
+# nothing secret.
+#
+# On the storage engine (stormblock#731, engine v24.47.0) stormcentral is an
+# admin through the second binding below. The engine reviews a node-CA client
+# certificate's destructive call with a SubjectAccessReview: user = CN, groups =
+# every O plus system:authenticated. So `storage-admin` bound to this group is
+# what makes stormcentral's certificate its engine credential (stormcentral#1676,
+# replacing the forge-CA plane, stormcentral#1670), as forge-CA admin was (#497).
+# storage-admin is every verb on storage.storm.io, and nothing outside it.
+#
+# Only stormcert's two seeded Policies sign this group (the apiserver golden's
+# stormcert-server.toml): exactly CN stormcentral, no SANs, 720 h. The first
+# is filed through the install's bootstrap token; any other requester waits
+# for a person.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcentral:forge
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["certificates.k8s.io"]
+    resources: ["certificatesigningrequests"]
+    verbs: ["create", "get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcentral:forge
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcentral:forge
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: stormcentral:forge
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcentral:forge-storage-admin
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: storage-admin
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: stormcentral:forge

@@ -7,9 +7,9 @@ registry, run as a **container** with its own writable layer, and started by
 CRI-O, no package manager on the host, and no installer: a drive that boots a
 release has nothing left to install.
 
-> **Status, 2026-11-06.** Releases are built, composed and published by
-> [stormcentral](https://github.com/glennswest/stormcentral) (composed to 12.62, which was tombstoned: #814;
-> 12.61 is the newest that installed). The control plane runs as kubelet static pods (#559).
+> **Status, 2026-11-20.** Releases are built, composed and published by
+> [stormcentral](https://github.com/glennswest/stormcentral) (composed to 12.97, both flavors, cilium and flowsdn;
+> 12.74 is the newest published; 12.62 was tombstoned: #814). The control plane runs as kubelet static pods (#559).
 > Test machines: the Dell R230 `C2NR0Q2`, the pve VMs `pvetest1`/`pvetest2`,
 > the blades (docs/TESTBED.md). Fresh installs are verified; **no release has been
 > installed over a running node as an in-place update yet** (stormupdate#19, #774;

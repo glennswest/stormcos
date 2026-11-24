@@ -181,8 +181,8 @@ Each build is kept in `build/ledger/<timestamp>-<commit>.tsv`, and
 
 The manifest also ships *inside the release* as a sealed volume
 (`/etc/stormcos/release/manifest.json`), so a node **can** verify itself
-against it. Nothing on a node does yet: that verifier is #49 (sectionsystems,
-waiting on where it lives), with `sc verify` as its front (#45).
+against it. That verifier is sectionsystems (#49), on every node once the
+registry places its image (#227), with `sc verify` as its front (#45).
 
 ### 4. Compose
 
@@ -202,8 +202,8 @@ Two limits compose enforces, each with a test that fails before a compose does:
   command-line bytes.
   `deploy/test/cmdline-fits.sh`.
 - **The data slab holds its goldens.** A slab reserves each golden's full size,
-  not what it occupies, so `[data_slab]` needs an explicit size (20G in
-  `image.toml`, #523) and the data goldens must add up to
+  not what it occupies, so `[data_slab]` needs an explicit size (21G in
+  `image.toml`, #227; 20G from #523) and the data goldens must add up to
   less (about 17.3 GiB today). `deploy/test/slab-fits.sh` adds them up from the
   sizes above (#122).
 

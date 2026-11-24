@@ -169,6 +169,7 @@ for g in $ONLY; do
             [ "$got" = "$want" ] || fail "$g: /$d links to stormd differ from its applets: $(diff <(echo "$want") <(echo "$got") | grep '^[<>]' | tr '\n' ' ')"
         done
         [ ! -e "$OUT/$g/bin/ps" ] && [ ! -L "$OUT/$g/bin/ps" ] || fail "$g: /bin/ps exists (#66)"
+        [ -d "$OUT/$g/.stormd" ] || fail "$g: no /.stormd mount point for the release's stormd (#822, phase 1)"
         echo "   $g: $(wc -l <<< "$want") applet links in /bin and /usr/bin, no ps"
     fi
 done
@@ -236,6 +237,19 @@ case " $ONLY " in *" stormpump "*)
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx '?control-data:/d/control' \
         || fail "stormpump: control-data is not an optional mount (#968)"
     [ -d "$OUT/stormpump/d/control" ] || fail "stormpump: no /d/control mount point on the ro root (#968)"
+    # The release's one stormd (#1551, #822 phase 2): an optional mount at
+    # /p/stormd, and every unit that runs /stormd binds it read-only and
+    # optionally at /.stormd, so a release without the member still starts.
+    _sm=$(golden_cat stormpump ./etc/stormblock/mounts)
+    grep -qx '?stormd:/p/stormd' <<< "$_sm" || fail "stormpump: stormd is not an optional mount at /p/stormd (#1551)"
+    [ -d "$OUT/stormpump/p/stormd" ] || fail "stormpump: no /p/stormd mount point on the ro root (#1551)"
+    _units=$(cat "$OUT"/stormpump/etc/stormpump/boot.d/*)
+    grep -qx 'volume  stormdbin /pallets/stormd' <<< "$_units" || fail "stormpump: no stormdbin volume at /pallets/stormd (#1551)"
+    _sd=$(awk '/^spec    /{s=$2; b[s]=0} /^  mount     stormdbin \/\.stormd ro optional$/{b[s]=1}
+        /^  argv +\/stormd( |$)/{n++; if (!b[s]) bad = bad " " s} END {print n+0 ":" bad}' <<< "$_units")
+    [ "${_sd%%:*}" -ge 18 ] || fail "stormpump: only ${_sd%%:*} units run /stormd, expected at least 18 (#1551)"
+    [ -z "${_sd#*:}" ] || fail "stormpump: units run /stormd without the shared stormd at /.stormd:${_sd#*:} (#1551)"
+    echo "   stormd: optional /p/stormd; ${_sd%%:*} stormd units bind it ro at /.stormd (#1551)"
     grep -q 'mount -t devpts -o newinstance' "$OUT/stormpump/usr/libexec/stormcos/sshd-unit" \
         || fail "sshd-unit: no devpts of its own over the host's /dev: logins get no terminal (#968)"
     echo "   control container: sshd lands with /dev, the module tree, pid, tier-0 ro, kept /root and /maint"
@@ -307,9 +321,15 @@ case " $ONLY " in *" stormpump "*)
             || fail "stormpump: usr/libexec/stormcos/${sc%%:*} is not deploy/node/${sc#*:}"
     done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/static-pod-placer.sh || fail "static-pod under the golden's own busybox and PATH (#587)"
-    BB="$GBB" SCRIPT_PATH="$RP" deploy/test/boot-ok.sh || fail "boot-ok under the golden's own busybox and PATH (#587)"
+    # And over TLS with the golden's own stormpump --request (#1546): those cases must run here.
+    bo=$(BB="$GBB" SCRIPT_PATH="$RP" REQUEST_BIN="$OUT/stormpump/sbin/init" deploy/test/boot-ok.sh 2>&1) || { echo "$bo"; fail "boot-ok under the golden's own busybox and PATH (#587)"; }
+    echo "$bo"
+    grep -q 'over TLS: marked with the node CA' <<< "$bo" || fail "stormpump: boot-ok's TLS cases did not run: the golden's sbin/init has no --request (stormpump#318, #1546)"
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/kernel-optional.sh || fail "kernel-optional under the golden's own busybox and PATH (#571)"
     golden_cat stormpump ./etc/stormpump/boot.d/66-kernel-optional | grep -q '^start   kernel-optional$' || fail "stormpump: no 66-kernel-optional unit (#571)"
+    # SCTP loads on first use (#1512, the master's B): nothing blacklists it.
+    ! golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -Eq '^(blacklist sctp|install sctp )' || fail "stormpump: sctp is blacklisted, so an SCTP socket cannot load it (#1512)"
+    echo "   stormpump: sctp not blacklisted, so an SCTP socket loads it (#1512)"
     # install-config's pull secret reaches the registry, and nothing else of
     # /state/config does (#256): its own directory, read-only, and the env.
     allu=$(cat "$OUT"/stormpump/etc/stormpump/boot.d/*)
@@ -489,7 +509,7 @@ PY
     grep -qx 'volume  sphealth /run/stormpump/health.d' <<< "$units" || fail "stormpump: no sphealth volume (#458)"
     nh=0
     for sp in stormcert rustkube-node \
-              cadvisor ironprom minismbd stormcluster stormconsole stormdrive stormimds stormipmi stormlb \
+              cadvisor ironprom minismbd sectionsystems stormcluster stormconsole stormdrive stormimds stormipmi stormlb \
               stormoptions stormrdp stormstorage stormupdate stormvm vmimages; do
         u=$(awk -v s="$sp" '$1 == "spec" && $2 == s {f=1; next} f && ($1 == "start" || $1 == "spec") {exit} f' <<< "$units")
         [ -n "$u" ] || continue   # a service this profile does not carry
@@ -611,6 +631,16 @@ TIERS
         awk -v u="$u" '$0=="spec    "u{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \
             | grep -qx '  mount     stormcertdata /data/stormcert ro' || fail "$u: no read-only tier-0 for its token (#296)"
     done
+    # VMs' default SSH keys (#256, stormimds#14): stormimds binds only
+    # /state/config/ssh, read-only, at its default_authorized_keys path, and
+    # never all of /state (the admin token) or the registry's pull secret.
+    s40=$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)
+    su=$(awk '$0=="spec    stormimds"{f=1} f&&/^  argv/{exit} f' <<< "$s40")
+    grep -qx 'volume  imdsssh   /state/config/ssh' <<< "$s40" \
+        && grep -qx '  mount     imdsssh   /state/config/ssh ro' <<< "$su" \
+        || fail "stormimds: install-config's authorized_keys is not bound read-only from /state/config/ssh (#256)"
+    ! grep -qE '^  mount     (nodestate|regauth) ' <<< "$su" || fail "stormimds: binds /state or the pull secret (#256)"
+    echo "   stormimds: /state/config/ssh bound read-only, nothing else of /state (#256)"
     # stormdrive writes sysfs: locate LEDs, rescans after a format or firmware
     # update (#166). The host's /sys is mounted writable in its unit.
     awk '/^spec    stormdrive/{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/40-services)" \
@@ -796,11 +826,43 @@ TIERS
     # #545's clean console: stormraid waits for its stormcert files (#548);
     # coldplug does not ask for the sound drivers the image leaves out (#551).
     grep -q 'stormraid.token \]; }; do' "$OUT/stormpump/usr/libexec/stormcos/stormraid" || fail "stormraid: does not wait for its CA and token (#548)"
+    # stormfw (#877): a host task from /p/stormfw, early; its wrapper, under
+    # this golden's own busybox, finds the node network on the uplink (not
+    # loopback, not a CNI device) and writes a kubeconfig to the loopback
+    # apiserver with the node CA and stormfw's token.
+    golden_cat stormpump ./etc/stormpump/boot.d/58-stormfw | grep -qx 'start   stormfw runs-from=/p/stormfw' \
+        || fail "stormfw: no 58-stormfw unit running from /p/stormfw (#877)"
+    SFT="$WORK/stormfw-unit"; mkdir -p "$SFT/t0" "$SFT/run"
+    printf '%s\n' '1: lo    inet 127.0.0.1/8 scope host lo' '4: cilium_host    inet 10.0.0.12/32 scope global cilium_host' \
+        '2: enp6s18    inet 192.168.31.172/20 brd 192.168.31.255 scope global dynamic enp6s18' > "$SFT/ip"
+    echo n1 > "$SFT/host"; echo ca > "$SFT/t0/ca.crt"; echo tok > "$SFT/t0/stormfw.token"
+    sfo=$(STORMFW_UNIT_BB="$OUT/stormpump/usr/bin/busybox" STORMFW_UNIT_IP_OUTPUT="$SFT/ip" STORMFW_UNIT_HOSTNAME="$SFT/host" \
+          STORMFW_UNIT_TIER0="$SFT/t0" STORMFW_UNIT_RUN="$SFT/run" STORMFW_UNIT_PRINT=1 \
+          "$OUT/stormpump/usr/bin/busybox" sh "$OUT/stormpump/usr/libexec/stormcos/stormfw" 2>&1) || fail "stormfw: the wrapper failed under the golden's busybox: $sfo (#877)"
+    grep -q 'node network 192.168.16.0/20, pods 10.0.0.0/8' <<< "$sfo" || fail "stormfw: wrong node network: $sfo (#877)"
+    grep -qx '    tokenFile: '"$SFT"'/t0/stormfw.token' "$SFT/run/kubeconfig" || fail "stormfw: kubeconfig has no tokenFile (#877)"
+    grep -qx '    server: https://127.0.0.1:6443' "$SFT/run/kubeconfig" || fail "stormfw: kubeconfig is not the loopback apiserver (#877)"
+    echo "   stormfw: 58-stormfw from /p/stormfw; wrapper under the golden's busybox: node network 192.168.16.0/20 from the uplink, kubeconfig to 127.0.0.1:6443 with stormfw.token (#877)"
     grep -qxF 'exec /usr/sbin/sshd -D -e "${HOSTKEYS[@]}"' "$OUT/stormpump/usr/libexec/stormcos/sshd-unit" || fail "sshd-unit: does not exec sshd in the foreground (#547)"
     for m in snd_hda_intel snd_pcsp; do
         golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx "blacklist $m" || fail "stormpump: $m not blacklisted (#551)"
     done
     echo "   ssh: sshd a boot service (restarted by PID 1, reads /state), console-login defers to it, ssh-keys reporter started"
+    # sectionsystems on every node (#227): the unit as its issue sketched it, and
+    # a stormlb whose VIP API is off its port 9103 (stormlb#30).
+    if ! case " $absent " in *" sectionsystems "*) true ;; *) false ;; esac; then
+        grep -qx 'start   sectionsystems' <<< "$svc" || fail "sectionsystems: not started on every node (#227)"
+        ss=$(awk '/^spec    sectionsystems/{f=1} f&&/^  argv/{exit} f' <<< "$svc")
+        for want in "  profile   host" "  share     uts pid" "  mount     sectsdata /var/lib/sectionsystems" \
+                    "  mount     sectslogs /var/log/stormd" "  mount     sbrun /run/stormblock ro" "  mount     hostdev2 /dev" \
+                    "  mount     hostsys /sys ro" "  mount     stormcosrel /etc/stormcos/release ro rslave" \
+                    "  mount     stormcertdata /data/stormcert ro" "  mount     stormcertdata /etc/stormcert ro"; do
+            grep -qxF "$want" <<< "$ss" || fail "sectionsystems: unit lacks '$want' (#227)"
+        done
+        grep -q '^echo "@@SHIPS_WITH stormpump .*stormlb@>=golden-stormlb-2d03e5032e58' "$(cd "$(dirname "$0")/.." && pwd)/build-goldens.sh" \
+            || fail "sectionsystems: stormpump does not ship with a stormlb off :9103 (#227, stormlb#30)"
+        echo "   sectionsystems: started on every node; host net + pid, engine token, /dev, /sys ro, release, tier-0 ro; ships with stormlb >= 2d03e5032e58"
+    fi
     # minismbd beside stormipmi on every SNO (#364), its state on its data.
     if ! case " $absent " in *" minismbd "*) true ;; *) false ;; esac && [ "$PROFILE" = sno ]; then
         grep -qE '^start +minismbd +roles=sno( after=rustkube-apiserver)?$' <<< "$svc" || fail "minismbd: not started on every SNO (#364)"
@@ -907,6 +969,7 @@ case " $ONLY " in *" modules "*)
     echo "   modules: modules.dep found at: $(grep -oE '\./[^ ]*/modules\.dep$' <<< "$ml" | tr '\n' ' ')"
     [ -d "$OUT/modules/lib/modules/$kv/kernel" ] || fail "modules: no lib/modules/$kv/kernel (#246)"
     [ ! -e "$OUT/modules/lib/modules/$kv/System.map" ] || fail "modules: System.map is carried (#824)"
+    [ ! -e "$OUT/modules/lib/modules/$kv/vmlinuz" ] || fail "modules: vmlinuz is carried twice, beside the boot blob (#824)"
     for f in modules.dep modules.dep.bin modules.alias; do
         [ -s "$OUT/modules/lib/modules/$kv/$f" ] || fail "modules: no lib/modules/$kv/$f (#246): the initramfs cannot close its driver set"
     done
@@ -972,6 +1035,12 @@ PY
         || fail "modules: no scsi_debug in the core golden (#850)"
     modinfo -F parm "$OUT/modules/${sd# ./}" 2>/dev/null | grep -q '^dif:' || fail "modules: scsi_debug has no dif parameter (#850)"
     grep -q 'kernel/drivers/scsi/scsi_debug\.ko' "$OUT/modules/lib/modules/$kv/modules.dep" || fail "modules: scsi_debug is not in modules.dep (#850)"
+    # SCTP (#1512, flowsdn#457): carried in the core, from kernel-modules-extra.
+    grep -q 'kernel/net/sctp/sctp\.ko' "$OUT/modules/lib/modules/$kv/modules.dep" || fail "modules: sctp is not in modules.dep (#1512)"
+    ls "$OUT"/modules/lib/modules/"$kv"/kernel/net/sctp/sctp.ko* > /dev/null 2>&1 || fail "modules: no kernel/net/sctp/sctp.ko (#1512)"
+    # And the socket's alias maps to it, which is what loads it on first use.
+    grep -Eq '^alias net-pf-(2|10)-proto-132 sctp$' "$OUT/modules/lib/modules/$kv/modules.alias" || fail "modules: no net-pf-*-proto-132 alias for sctp (#1512)"
+    echo "   modules: sctp in the core, from kernel-modules-extra, with its socket alias (#1512)"
     echo "   modules: scsi_debug in the core, with dif (#850)"
     # NFSv4.1, which nextnfs serves: its session code is in nfsv4.ko (the 7.2
     # kernels have no CONFIG_NFS_V4_1 to check).
@@ -1464,6 +1533,11 @@ PY
     done
     golden_cat rustkube-apiserver ./etc/stormd/config.toml | grep -q '"storm-cluster/stormcluster"' \
         || fail "rustkube-apiserver: no sa-token mint for storm-cluster/stormcluster (#278; its project since #1240)"
+    # stormlb's own identity (#395): its token, from its project.
+    _sac=$(golden_cat rustkube-apiserver ./etc/stormd/config.toml)
+    grep -qF '"sa-token", "--serviceaccount", "storm-lb/stormlb",' <<< "$_sac" && grep -qF '"--out", "/data/stormcert/stormlb.token",' <<< "$_sac" \
+        || fail "rustkube-apiserver: no sa-token mint for storm-lb/stormlb into stormlb.token (#395)"
+    echo "   apiserver: mints storm-lb/stormlb's token (#395)"
     # What the schema does not declare is pruned as the object is written, so the
     # copy must declare what stormcluster reads from a Cluster (#833).
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/81-cluster-storm-io-crd.yaml" << 'PY' || fail "81-cluster-storm-io-crd.yaml: a stale copy, Cluster's spec.endpoint or spec.forge would be pruned (#833)"
@@ -2050,6 +2124,36 @@ want |= {("", "configmaps", v) for v in ("list", "get", "create", "delete")}
 assert got == want, (sorted(got - want), sorted(want - got))
 print(f"   stormcentral:checks: group bound, {len(got)} rights = stormcentral's list, no secrets or grants (#572)")
 PY
+    # Zero-touch forge onboarding (#1553): stormcentral:forge files and reads
+    # its own renewal CSR, and nothing else (no list, approval or delete).
+    python3 - "$B/etc/kubernetes/manifests.d/99-stormcentral-forge.yaml" << 'PY' || fail "99-stormcentral-forge.yaml: stormcentral:forge is not bound to exactly CSR create+get (#1553)"
+import sys, yaml
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
+cr = next(d for d in docs if d["kind"] == "ClusterRole")
+crbs = {d["metadata"]["name"]: d for d in docs if d["kind"] == "ClusterRoleBinding"}
+assert sorted(crbs) == ["stormcentral:forge", "stormcentral:forge-storage-admin"], sorted(crbs)
+g = [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "stormcentral:forge"}]
+assert all(b["subjects"] == g for b in crbs.values()), crbs
+assert crbs["stormcentral:forge"]["roleRef"]["name"] == cr["metadata"]["name"] == "stormcentral:forge"
+assert crbs["stormcentral:forge-storage-admin"]["roleRef"]["name"] == "storage-admin"
+assert cr["rules"] == [{"apiGroups": ["certificates.k8s.io"], "resources": ["certificatesigningrequests"], "verbs": ["create", "get"]}], cr["rules"]
+print("   stormcentral:forge: CSR create+get, and storage-admin for the engine (#1553)")
+PY
+    # stormcert signs that group only by its two seeded Policies (#1553, stormcert#171).
+    python3 - "$B/etc/stormcert-server.toml" << 'PY' || fail "rustkube-apiserver: stormcert-server.toml lacks the stormcentral-forge Policies, or they sign more than CN stormcentral, O stormcentral:forge, no SANs, 720h (#1553)"
+import sys, tomllib
+c = tomllib.load(open(sys.argv[1], "rb"))
+pol = {p["name"]: p for p in c.get("policy", [])}
+assert sorted(pol) == ["stormcentral-forge-first", "stormcentral-forge-renew"], sorted(pol)
+want_allow = {"subjectPattern": "^stormcentral$", "organizations": ["stormcentral:forge"], "noSans": True, "maxDuration": "720h"}
+for name, grp in (("stormcentral-forge-first", "system:bootstrappers:stormcentral"), ("stormcentral-forge-renew", "stormcentral:forge")):
+    p = pol[name]
+    assert p["signer"] == "kubernetes.io/kube-apiserver-client", p
+    assert p["matches"] == {"requesterGroups": [grp], "usages": ["clientAuth"]}, p
+    assert p["allow"] == want_allow, p
+assert c["csr-signer"]["signers"]["kubernetes.io/kube-apiserver-client"] == "root"
+print("   stormcert: stormcentral-forge-first/-renew seeded, CN stormcentral, O stormcentral:forge, no SANs, 720h (#1553)")
+PY
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: kube-system/sectionsystems cannot get nodes or create events in default (#227)"
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
@@ -2284,6 +2388,12 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
             --tier0 "$T" --listen 127.0.0.1:19099 --tls-name 192.0.2.10 > "$WORK/stormcert-csr.log" 2>&1 & _scp=$!
         sleep 8
         kill -0 "$_scp" 2>/dev/null || fail "stormcert with the golden's stormcert-server.toml did not stay up (#286): $(tail -5 "$WORK/stormcert-csr.log")"
+        # Its [[policy]] entries seeded at start (#1553, stormcert#129): a bad one
+        # would have stopped the server above; this is the server naming them.
+        _seed=$(grep 'policies from \[\[policy\]\]' "$WORK/stormcert-csr.log" || true)
+        grep -q 'stormcentral-forge-first' <<< "$_seed" && grep -q 'stormcentral-forge-renew' <<< "$_seed" \
+            || fail "stormcert did not seed the stormcentral-forge Policies from the golden's config (#1553): ${_seed:-no seed line}"
+        echo "   stormcert: seeded at start: $(sed 's/.*policies from/policies from/' <<< "$_seed" | head -1)"
         # The apiserver waits 120 s for crl/root.crl (#481): the server has
         # written it, signed by the node CA, within these 8 s.
         [ -s "$T/crl/root.crl" ] || fail "stormcert did not write crl/root.crl within 8 s of start: the apiserver would wait for it (#481)"

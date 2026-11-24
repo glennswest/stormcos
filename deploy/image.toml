@@ -157,6 +157,11 @@ members = [
   # What the node is made of. Each is sealed here and never run from; the slab
   # below takes a CoW clone of each, and the clones are what boot.
   { name = "stormpump",  role = "root",     kind = "raw", file = "build/goldens/stormpump.img" },
+  # The release's one stormd (#822 phase 2, #1551, docs/STORMD-SHARED.md):
+  # stormd's input image (golden-stormd-<commit>, bin/stormd), picked by
+  # compose like any member. Mounted at /pallets/stormd; every stormd-based
+  # container binds it read-only at /.stormd.
+  { name = "stormd",     role = "system",   kind = "raw", file = "build/goldens/stormd.img" },
   { name = "stormblock", role = "storage",  kind = "raw", file = "build/goldens/stormblock.img" },
   { name = "registry", role = "registry", kind = "raw", file = "build/goldens/registry.img" },
   { name = "fedora",     role = "system",   kind = "raw", file = "build/goldens/fedora.img" },
@@ -279,6 +284,9 @@ members = [
   # minismbd: read-only SMB for BMC virtual media, on every SNO (#364, #269).
   { name = "minismbd", role = "service", kind = "raw", file = "build/goldens/minismbd.img" },
   { name = "minismbd-logs", role = "logs", kind = "raw", file = "build/goldens/minismbd-logs.img" },
+  # sectionsystems: the node's integrity check, on every node (#227, #49).
+  { name = "sectionsystems", role = "service", kind = "raw", file = "build/goldens/sectionsystems.img" },
+  { name = "sectionsystems-logs", role = "logs", kind = "raw", file = "build/goldens/sectionsystems-logs.img" },
   # stormpanel: the graphical node status panel on tty8 (#229, stormpanel#1).
   # A binaries golden (bin/stormpanel, static musl), run on the host as a
   # task from /pallets/stormpanel; no data or logs of its own.
@@ -335,6 +343,10 @@ members = [
   # binaries golden (bin/stormraid, static musl), run on the host as a task
   # from /pallets/stormraid: it needs the host's /dev, /sys and ublk.
   { name = "stormraid", role = "service", kind = "raw", file = "build/goldens/stormraid.img" },
+  # stormfw: the node host firewall (#877, stormcos#558). A tree golden
+  # (usr/sbin/stormfw static, opt/stormfw/bpf/stormfw-boot), run on the host
+  # as a task from /pallets/stormfw: tc on the uplinks needs the host's network.
+  { name = "stormfw", role = "service", kind = "raw", file = "build/goldens/stormfw.img" },
 ]
 
 # The control plane, in its own pallet.
@@ -478,6 +490,7 @@ members = [
   { name = "stormupdate-data", role = "data", kind = "raw", file = "build/goldens/stormupdate-data.img" },
   { name = "stormoptions-data", role = "data", kind = "raw", file = "build/goldens/stormoptions-data.img" },
   { name = "minismbd-data", role = "data", kind = "raw", file = "build/goldens/minismbd-data.img" },
+  { name = "sectionsystems-data", role = "data", kind = "raw", file = "build/goldens/sectionsystems-data.img" },
   # The kubelet's /var/lib/kubelet (pod volumes, its state), off the root (#231).
   { name = "kubelet-data", role = "data", kind = "raw", file = "build/goldens/kubelet-data.img" },
   # The control container's kept /root and /maint (#968): scripts and firmware.
@@ -504,8 +517,9 @@ members = [
 # the builder allocates this one first so that growth cannot shift the partition
 # holding the node's identity.
 #
-# 20G (#523, owner's A: fastetcd-data 2G and fastetcd-backup 6G, +4G; was 16G,
-# #122): the slab reserves a blank's **full** size in slots, not what it
+# 21G (#227, the master's A: room for sectionsystems-data and the next
+# services' -data; 20G was 17 MiB short). 20G was #523 (owner's A:
+# fastetcd-data 2G and fastetcd-backup 6G, +4G; was 16G, #122): the slab reserves a blank's **full** size in slots, not what it
 # occupies, so the size has to hold every data golden's virtual size. That is
 # about 13.3 GiB today (kubelet-data and registry-data 4 GiB each, fastetcd-backup
 # 2 GiB, fastetcd-data 1 GiB, the PVC classes to 1 GiB, 64 MiB for each
@@ -515,7 +529,7 @@ members = [
 # an installed node this slab grows to the rest of the disk, so this is only
 # the image's share.
 [data_slab]
-size = "20G"
+size = "21G"
 tier = "hot"
 
   # Tier-0, first, because it is the reason this partition exists.
@@ -652,6 +666,10 @@ tier = "hot"
   from = "pallet:data1/minismbd-data"
 
   [[data_slab.golden]]
+  name = "sectionsystems-data"
+  from = "pallet:data1/sectionsystems-data"
+
+  [[data_slab.golden]]
   name = "kubelet-data"
   from = "pallet:data1/kubelet-data"
 
@@ -676,6 +694,10 @@ tier = "hot"
   [[slab.golden]]
   name = "stormpump"
   from = "pallet:system1/stormpump"
+
+  [[slab.golden]]
+  name = "stormd"
+  from = "pallet:system1/stormd"
 
   [[slab.golden]]
   name = "coredns"
@@ -919,6 +941,14 @@ tier = "hot"
   from = "pallet:system1/minismbd-logs"
 
   [[slab.golden]]
+  name = "sectionsystems"
+  from = "pallet:system1/sectionsystems"
+
+  [[slab.golden]]
+  name = "sectionsystems-logs"
+  from = "pallet:system1/sectionsystems-logs"
+
+  [[slab.golden]]
   name = "stormpanel"
   from = "pallet:system1/stormpanel"
 
@@ -994,6 +1024,10 @@ tier = "hot"
   name = "stormraid"
   from = "pallet:system1/stormraid"
 
+  [[slab.golden]]
+  name = "stormfw"
+  from = "pallet:system1/stormfw"
+
 # The volumes the initramfs exports and mounts at boot (#259, stormblock#262):
 # no longer on the kernel command line, whose 2047 bytes they had filled
 # (11.68 booted with nothing mounted, #236). build-goldens.sh writes this list
@@ -1003,6 +1037,7 @@ tier = "hot"
 # entry there. Adding a volume here means restaging stormpump.
 [mounts]
 list = [
+  "stormd:/p/stormd",
   "stormblock:/p/stormblock",
   "registry:/p/registry",
   "fedora:/p/fedora",
@@ -1084,14 +1119,18 @@ list = [
   "minismbd:/p/minismbd",
   "minismbd-data:/d/minismbd",
   "minismbd-logs:/l/minismbd",
+  "sectionsystems:/p/sectionsystems",
+  "sectionsystems-data:/d/sectionsystems",
+  "sectionsystems-logs:/l/sectionsystems",
   "stormpanel:/p/stormpanel",
   "snapshot-controller:/p/snapshot-controller",
   "stormraid:/p/stormraid",
+  "stormfw:/p/stormfw",
 ]
 # In the list, and optional (`?vol` in /etc/stormblock/mounts): mounted when the
 # release carries the volume, left out when it does not. For a volume new to
 # the image, until every release has it (#968).
-optional = ["control-data"]
+optional = ["control-data", "stormd"]
 # Carried, not mounted at boot (#826, #647, #820, rustkube-node#294): written to
 # /etc/stormblock/carried, which /init never reads. The kubelet clones the sealed
 # <vol>.golden for a pod's image by this list, so a server nobody enabled costs no

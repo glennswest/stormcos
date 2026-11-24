@@ -267,6 +267,7 @@ STORMCLUSTER_SRC="${STORMCLUSTER_SRC:-$SRC_DEFAULT/stormcluster}"
 STORMUPDATE_SRC="${STORMUPDATE_SRC:-$SRC_DEFAULT/stormupdate}"
 STORMOPTIONS_SRC="${STORMOPTIONS_SRC:-$SRC_DEFAULT/stormcos-options}"
 MINISMBD_SRC="${MINISMBD_SRC:-$SRC_DEFAULT/minismbd}"
+SECTIONSYSTEMS_SRC="${SECTIONSYSTEMS_SRC:-$SRC_DEFAULT/sectionsystems}"
 IRONDIRECTORY_SRC="${IRONDIRECTORY_SRC:-$SRC_DEFAULT/irondirectory}"
 
 # Which pod network this image carries.
@@ -502,6 +503,7 @@ stormcluster|$STORMCLUSTER_SRC|stormcluster|no
 stormupdate|$STORMUPDATE_SRC|stormupdate|no
 stormoptions|$STORMOPTIONS_SRC|stormoptions|no
 minismbd|$MINISMBD_SRC|minismbd|no
+sectionsystems|$SECTIONSYSTEMS_SRC|sectionsystems|no
 "
 if [ "$EDITION" = flowsdn ]; then
     # Two binaries from one tree: the agent that runs on every node and the
@@ -1160,6 +1162,7 @@ STORMCLUSTER_BUILT="$HAVE_stormcluster"
 STORMUPDATE_BUILT="$HAVE_stormupdate"
 STORMOPTIONS_BUILT="$HAVE_stormoptions"
 MINISMBD_BUILT="$HAVE_minismbd"
+SECTIONSYSTEMS_BUILT="$HAVE_sectionsystems"
 # Under ONLY these mean "the release carries it", not "this run built it".
 #
 # They decide the stormpump golden's boot.d start lines and each service's
@@ -1174,7 +1177,7 @@ MINISMBD_BUILT="$HAVE_minismbd"
 # kept every staged stormpump from starting them. Empty by default.
 if [ -n "$ONLY" ]; then
     ABSENT="${ABSENT-}"
-    for _svc in stormdrive stormstorage stormconsole cadvisor ironprom stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd; do
+    for _svc in stormdrive stormstorage stormconsole cadvisor ironprom stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd sectionsystems; do
         _v="$(echo "$_svc" | tr "[:lower:]" "[:upper:]")_BUILT"
         case " ${ABSENT:-} " in
             *" $_svc "*) eval "$_v=''" ;;
@@ -1993,6 +1996,10 @@ softdep mlx4_core post: mlx4_en mlx4_ib ib_uverbs rdma_ucm
 # sound drops these two lines.
 blacklist snd_hda_intel
 blacklist snd_pcsp
+# SCTP (#1512, flowsdn#457) is not blacklisted, unlike Fedora's default: the
+# kernel loads it the first time a socket(…, IPPROTO_SCTP) is opened, as on
+# upstream Kubernetes, where SCTP Services are GA (the master's B on #1512). A
+# node nothing asks for SCTP never loads it. The price: any pod can load it.
 # End-to-end T10 PI (#1016): Broadcom's tri-mode HBAs (9500/9600, mpi3mr) offer
 # DIX, but the driver advertises DIF only unless asked (prot_mask def=0x07).
 # 0x77 adds DIX types 0-3 (the driver drops DIX type 0 itself on NVMe), so sd
@@ -2276,7 +2283,7 @@ if [ "$KARCH" = aarch64 ]; then
     rpmkeys --dbpath "$_bbd/keys" -K "$_bbd"/rpm/busybox-*.rpm | grep -v "digests signatures OK" | grep . \
         && { echo "   ERROR: Fedora's aarch64 busybox is not signed by $_key" >&2; exit 1; }
     ( cd "$_bbd/root" && rpm2cpio "$_bbd"/rpm/busybox-*.rpm | cpio -idm --quiet )
-    _bb=$(ls "$_bbd"/root/usr/sbin/busybox "$_bbd"/root/usr/bin/busybox "$_bbd"/root/sbin/busybox 2>/dev/null | head -1)
+    _bb=$(ls "$_bbd"/root/usr/sbin/busybox "$_bbd"/root/usr/bin/busybox "$_bbd"/root/sbin/busybox 2>/dev/null | head -1 || true)
     [ -x "$_bb" ] || { echo "   ERROR: no busybox in $(ls "$_bbd"/rpm)" >&2; exit 1; }
     cp "$_bb" "$MNT/usr/bin/busybox"; chmod 755 "$MNT/usr/bin/busybox"
     echo "   busybox: $(basename "$_bbd"/rpm/busybox-*.rpm .rpm) (aarch64, signed)"
@@ -2320,6 +2327,20 @@ UNIT
 # task from the stormraid golden (/pallets/stormraid). The script says what it
 # runs and why: deploy/node/stormraid.sh. Needs stormraid >= v0.20.1.
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/stormraid.sh" "$MNT/usr/libexec/stormcos/stormraid"
+# stormfw, the node host firewall (#877, stormcos#558): its boot window and
+# controller, a host task from the stormfw image member (/pallets/stormfw).
+# What it runs and why: deploy/node/stormfw.sh. Early (58), before the network
+# backend, so the boot window covers the time before the CNI enforces.
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/stormfw.sh" "$MNT/usr/libexec/stormcos/stormfw"
+cat > "$MNT/etc/stormpump/boot.d/58-stormfw" << 'UNIT'
+spec    stormfw
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/stormfw
+start   stormfw runs-from=/p/stormfw
+UNIT
+# The unit is rooted in /p/stormfw, so this golden ships only with a stormfw
+# image (the first: stormfw@d2a1318, usr/sbin/stormfw + opt/stormfw/bpf).
+echo "@@SHIPS_WITH stormpump stormfw@>=golden-stormfw-33daf7d3340d"
 # Which ssh keys the node lets in, published as a ConfigMap (#521); run in a
 # fedora container (boot.d 20-fedora `ssh-keys`): deploy/node/ssh-keys-report.sh.
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/ssh-keys-report.sh" "$MNT/usr/libexec/stormcos/ssh-keys-report"
@@ -2335,7 +2356,7 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/static-pod.sh" "$MNT/usr/lib
 # and a stormbootx-stick one (/p/stormbootx-stick, #589), and the
 # snapshot-controller image its mount list carries (#357).
 # rustkube-node: clones what /etc/stormblock/carried lists with nothing mounted (cfb9471, #826).
-echo "@@SHIPS_WITH stormpump rustkube-node@>=golden-rustkube-node-53fe7e4a535e snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196 stormblock@>=golden-stormblock-9e36b0662d66 registry@>=golden-registry-ad86ad944865 stormvm@>=golden-stormvm-0c64dda8e77b"
+echo "@@SHIPS_WITH stormpump rustkube-node@>=golden-rustkube-node-53fe7e4a535e snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196 stormblock@>=golden-stormblock-9e36b0662d66 registry@>=golden-registry-ad86ad944865 stormvm@>=golden-stormvm-0c64dda8e77b stormlb@>=golden-stormlb-2d03e5032e58 sectionsystems@>=golden-sectionsystems-0fdad5fc3dd1"
 # The node keeps its stormbootx boot stick current (#589, owner 2026-10-14):
 # a host task from the stormbootx-stick image member, once the network is up
 # and then daily. deploy/node/stormbootx-stick.sh says what it does and why;
@@ -2803,6 +2824,13 @@ volume  sphealth /run/stormpump/health.d
 # a subdirectory that an install never wrote would be a missing source and
 # stop the container that mounts it.
 volume  nodestate /state
+# The release's one stormd (#822 phase 2, #1551, docs/STORMD-SHARED.md): the
+# stormd member, mounted at /pallets/stormd. Every stormd-based container binds
+# it read-only at /.stormd, its image's empty mount point (phase 1). Nothing
+# reads it until phase 3 makes /stormd a link into it. The bind is optional: a
+# release whose base has no stormd member has no /pallets/stormd, and a missing
+# source would otherwise stop every service.
+volume  stormdbin /pallets/stormd
 UNIT
 
 cat > "$MNT/etc/stormpump/boot.d/20-fedora" << 'UNIT'
@@ -3126,6 +3154,7 @@ spec    stormcert
   logs      combined
   # The golden's stormcert-only config: config.toml less the apiserver, which
   # is a static pod (gen-stormcert-config.py).
+  mount     stormdbin /.stormd ro optional
   argv      /stormd --config /etc/stormd/stormcert.toml
 
 # The node agent: the kubelet and kube-proxy.
@@ -3264,6 +3293,7 @@ spec    rustkube-node
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   # @@NODE_EXTRA_ENV@@
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 
 UNIT
@@ -3373,6 +3403,7 @@ spec    stormdrive
   # failing. (The sbrun bind above shows it too, but read-only.)
   mount     sysdata /system-data optional
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3408,6 +3439,7 @@ spec    stormstorage
   mount     sbrun /run/stormblock ro
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 
 # cadvisor — what every container and VM is actually using.
@@ -3446,6 +3478,7 @@ spec    cadvisor
   mount     hostcg /sys/fs/cgroup ro
   mount     hostrun /hostrun ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3476,6 +3509,7 @@ spec    ironprom
   mount     stormcertdata /data/stormcert ro
   mount     sbrun /run/stormblock ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3541,6 +3575,7 @@ spec    stormconsole
   mount     sbrun /run/stormblock ro
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3572,6 +3607,7 @@ spec    stormlb
   # stormd's [api] pair and client CAs (#371).
   mount     sbrun /run/stormblock ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3614,6 +3650,7 @@ spec    vmimages
   mount     sbrun /run/stormblock ro
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3672,6 +3709,7 @@ spec    stormvm
   # into a boot shows the boot rather than an empty screen.
   mount     podlogs /var/log/pods
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3700,6 +3738,15 @@ cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 volume  stor      /pallets/stormimds
 volume  stordata  /data/stormimds
 volume  storlogs  /logs/stormimds
+# The node's default SSH keys for a VM whose record names none (#256,
+# stormimds#14): install-config's sshKey, which PID 1 writes as
+# /state/config/ssh/authorized_keys. PID 1 makes that directory every boot,
+# with or without a key (stormpump#165), so the bind never has a missing
+# source. Only ssh/: the rest of /state/config is the apiserver's
+# token-auth.csv and the registry's pull secret, which stormimds must not see.
+# It is bound at the same path, stormimds's default_authorized_keys, and a
+# missing file means no default key.
+volume  imdsssh   /state/config/ssh
 spec    stormimds
   domain    container
   root      stor
@@ -3712,7 +3759,10 @@ spec    stormimds
   mount     stormcertdata /data/stormcert ro
   # stormd's [api] pair and client CAs (#371).
   mount     sbrun /run/stormblock ro
+  # VMs' default keys (#256), read-only; stormpump makes the target (#102).
+  mount     imdsssh   /state/config/ssh ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3753,6 +3803,7 @@ spec    stormipmi
   mount     stipmirel /etc/stormcos/release ro rslave
   env       STORMBLOCK_TOKEN_FILE=/run/stormblock/engine/api_token
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3784,6 +3835,7 @@ spec    stormrdp
   # when a cluster login uses them, not at start.
   mount     stormcertdata /data/stormcert ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3847,6 +3899,7 @@ spec    stormcluster
   # answers 501 and asks for no ticket.
   mount     stcreq /run/stormpump/requests
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3915,6 +3968,7 @@ spec    stormupdate
   # devices it creates.
   mount     studev /dev
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3947,6 +4001,51 @@ spec    stormoptions
   # rslave: follows an in-place release switch (#803).
   mount     soptrel /etc/stormcos/release ro rslave
   logs      combined
+  mount     stormdbin /.stormd ro optional
+  argv      /stormd
+UNIT
+fi
+
+if [ -n "${SECTIONSYSTEMS_BUILT:-}" ]; then
+cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+
+# sectionsystems — the node's own integrity check (#227, #49, sectionsystems#1):
+# at boot and at random intervals it compares each running process's binary,
+# and each golden it came from, with the release manifest, and reports (an
+# Event on the Node, its history on its data volume). It never acts on what it
+# finds: no reboot, quarantine or restart. On every node, as stormcluster.
+volume  sects       /pallets/sectionsystems
+volume  sectsdata   /data/sectionsystems
+volume  sectslogs   /logs/sectionsystems
+spec    sectionsystems
+  domain    container
+  root      sects
+  mount     sphealth /run/stormpump/health.d
+  # Host network: the engine on 127.0.0.1:9090, the apiserver for its Event.
+  # Host PIDs: each process's binary through the host's /proc.
+  profile   host
+  share     uts pid
+  mount     sectsdata /var/lib/sectionsystems
+  mount     sectslogs /var/log/stormd
+  # The engine's token (/run/stormblock/engine/api_token, its default
+  # engine.token_file) and stormd's [api] pair (#371). Read-only, as for every
+  # engine caller (#104). Its only engine writes are a read-only export of a
+  # golden it hashes and that export's removal.
+  mount     sbrun /run/stormblock ro
+  # Each sealed golden through its read-only ublk export (/dev/ublkbN) ...
+  mount     hostdev2 /dev
+  # ... found from a process's file by /sys/dev/block/<maj>:<min>/uevent.
+  mount     hostsys /sys ro
+  # The release it checks against: manifest.json and version.
+  # rslave: follows an in-place release switch (#803).
+  mount     stormcosrel /etc/stormcos/release ro rslave
+  # Tier-0: the node CA and its own token for the Event (kube.ca_file,
+  # kube.token_file, 96-sectionsystems.yaml), and at /etc/stormcert the CA for
+  # an https engine (engine.ca_file, #374, sectionsystems#12).
+  mount     stormcertdata /data/stormcert ro
+  mount     stormcertdata /etc/stormcert ro
+  logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -3975,6 +4074,7 @@ spec    minismbd
   mount     stormcertdata /data/stormcert ro
   mount     sbrun /run/stormblock ro
   logs      combined
+  mount     stormdbin /.stormd ro optional
   argv      /stormd
 UNIT
 fi
@@ -4002,6 +4102,10 @@ UNIT
 # node can be the seed of a cluster.
 [ -n "${STORMCLUSTER_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
 start   stormcluster after=rustkube-apiserver
+UNIT
+# sectionsystems on every node (#227): every node checks itself.
+[ -n "${SECTIONSYSTEMS_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
+start   sectionsystems
 UNIT
 if [ "$PROFILE" = sno ]; then
     [ -n "${STORMSTORAGE_BUILT:-}" ] && cat >> "$MNT/etc/stormpump/boot.d/40-services" << 'UNIT'
@@ -5336,6 +5440,10 @@ stormdbase_stage() {
     # volume failed to mount still starts and logs to its own root — noisily
     # wrong beats not starting.
     mkdir -p "$stage/var/log/stormd"
+    # The mount point for the release's one stormd (#822, phase 1,
+    # docs/STORMD-SHARED.md). Empty until the units and the kubelet bind it; the
+    # image keeps its own /stormd until phase 3.
+    mkdir -p "$stage/.stormd"
     cp "$STORMD_STATIC" "$stage/stormd"
     chmod 755 "$stage/stormd"
     local cmd applets
@@ -5477,7 +5585,10 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # kernel-modules-internal (#850): Fedora's test-only modules, from the same
     # build and signed by the same key. Only scsi_debug is taken from it (below),
     # for stormraid's real-kernel tests (pi-scsi-debug, bringup-scsi-debug).
-    SEL="kernel-core-$NVR kernel-modules-core-$NVR kernel-modules-$NVR kernel-modules-internal-$NVR"
+    # kernel-modules-extra (#1512): only net/sctp/sctp.ko is taken from it
+    # (below), for SCTP Services (flowsdn#457). Fedora builds SCTP as a module
+    # and ships it there.
+    SEL="kernel-core-$NVR kernel-modules-core-$NVR kernel-modules-$NVR kernel-modules-internal-$NVR kernel-modules-extra-$NVR"
     # Signed by a key this host trusts, or not used. A kernel is the one
     # artefact every other byte of the image runs under.
     #
@@ -5529,6 +5640,7 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
            "$KCACHE"/kernel-modules-"$NVR".$KARCH.rpm "$DL"/ \
             || { echo "   ERROR: $KCACHE is incomplete for $NVR" >&2; exit 1; }
         cp "$KCACHE"/kernel-modules-internal-"$NVR".$KARCH.rpm "$DL"/ 2>/dev/null || true
+        cp "$KCACHE"/kernel-modules-extra-"$NVR".$KARCH.rpm "$DL"/ 2>/dev/null || true
         KSRC="$KCACHE"
     else
         # dnf's own words are kept: "cannot download" alone hid a log-file
@@ -5556,6 +5668,8 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
                         echo "   ERROR: $NVR is on none of: the mirrors, $_karch, $_koji/ ($_p)" >&2
                         rm -rf "$KSTAGE" "$DL"; exit 1; }
                 done
+                curl -fsSL --retry 3 -o "$DL/kernel-modules-extra-$NVR.$KARCH.rpm" "$_koji/kernel-modules-extra-$NVR.$KARCH.rpm" \
+                    || { rm -f "$DL/kernel-modules-extra-$NVR.$KARCH.rpm"; echo "   kernel-modules-extra-$NVR: not on Koji; no sctp (#1512)"; }
                 KSRC="Koji's signed copies ($_koji)"
             fi
         fi
@@ -5566,14 +5680,21 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
     # The three the kernel is, plus kernel-modules-internal (#850) when the source
     # has it: a kernel-rpms input made before #850 carries only the three, and a
     # stage from one says so rather than failing.
+    # The three the kernel is must be there; internal (#850) and extra (#1512)
+    # may be missing from an older source, and are said below.
+    for _p in kernel-core kernel-modules-core kernel-modules; do
+        [ -e "$DL/$_p-$NVR.$KARCH.rpm" ] || { echo "   ERROR: no $_p-$NVR in $(ls "$DL")" >&2; exit 1; }
+    done
     _kn=$(ls "$DL"/*.rpm | wc -l)
-    [ "$_kn" -eq 4 ] || { [ "$_kn" -eq 3 ] && [ ! -e "$DL/kernel-modules-internal-$NVR.$KARCH.rpm" ]; } \
-        || { echo "   ERROR: want the 3 kernel RPMs of $NVR and kernel-modules-internal, have: $(ls "$DL")" >&2; exit 1; }
+    [ "$_kn" -le 5 ] || { echo "   ERROR: unexpected kernel RPMs for $NVR: $(ls "$DL")" >&2; exit 1; }
     for r in "$DL"/*.rpm; do
         case "${r##*/}" in
             # Only scsi_debug from the test-only package (#850); nothing else in
             # it (kunit, the self-tests) ships.
             kernel-modules-internal-*) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet '*/kernel/drivers/scsi/scsi_debug.ko*' ) ;;
+            # Only sctp from the extra modules (#1512). Fedora's own
+            # sctp-blacklist.conf is not taken: SCTP loads on first use here.
+            kernel-modules-extra-*) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet '*/kernel/net/sctp/sctp.ko*' ) ;;
             *) ( cd "$KSTAGE" && rpm2cpio "$r" | cpio -idm --quiet ) ;;
         esac
     done
@@ -5582,6 +5703,12 @@ if [ "$KERNEL" != keep ] && [ "$KERNEL" != running ]; then
         echo "   scsi_debug: from kernel-modules-internal-$NVR (#850)"
     else
         echo "   scsi_debug: not carried: $KSRC has no kernel-modules-internal-$NVR (#850)"
+    fi
+    if ls "$KSTAGE"/lib/modules/*/kernel/net/sctp/sctp.ko* >/dev/null 2>&1 \
+       || ls "$KSTAGE"/usr/lib/modules/*/kernel/net/sctp/sctp.ko* >/dev/null 2>&1; then
+        echo "   sctp: from kernel-modules-extra-$NVR (#1512)"
+    else
+        echo "   sctp: not carried: $KSRC has no kernel-modules-extra-$NVR (#1512)"
     fi
     # The firmware, from the same release's signed packages (#465), never from
     # the build host: a build VM has no /usr/lib/firmware at all, and a host's
@@ -6023,7 +6150,12 @@ mkdir -p "$MNT/lib/modules/$KVER" "$MNT/lib/firmware"
 # System.map is not carried (#824, 12 MiB): nothing on a node reads it
 # (/proc/kallsyms is the running kernel's), and the kernel-rpms golden keeps
 # kernel-core's RPM, which has it, for a vmcore read off the node.
-( cd "$MODCORE" && tar --exclude=./extra --exclude=./System.map -cf - . ) | ( cd "$MNT/lib/modules/$KVER" && tar -xf - )
+# Nor is vmlinuz (#824, 18 MiB): it is the boot blob byte for byte, and
+# stormcentral's initramfs stage takes the release's vmlinuz from the
+# kernel-rpms golden of the same n-v-r, checked against its SHA256SUMS, and
+# refuses a release with none (stormcentral#1572). This build keeps its own
+# copy in $BUILD/vmlinuz, from the fetched tree.
+( cd "$MODCORE" && tar --exclude=./extra --exclude=./System.map --exclude=./vmlinuz -cf - . ) | ( cd "$MNT/lib/modules/$KVER" && tar -xf - )
 mkdir -p "$MNT/lib/modules/$KVER/extra"
 ln -s "$OPT_GPU/modules" "$MNT/lib/modules/$KVER/extra/gpu"
 ln -s "$OPT_WIRELESS/modules" "$MNT/lib/modules/$KVER/extra/wireless"
@@ -6686,9 +6818,8 @@ interval = "5s"
 # The test runner's client pairs (stormcentral#464), approved by the runner.
 "kubernetes.io/kube-apiserver-client" = "root"
 # Kubelet pairs, for when a kubelet files CSRs: today its client and serving
-# pairs are minted into tier-0 (#76, #81), so none come. Approval needs a
-# Policy, and none is seeded yet (stormcert, filed from #286); a kubelet CSR
-# stays Pending for a person until then.
+# pairs are minted into tier-0 (#76, #81), so none come. No Policy approves
+# them, so a kubelet CSR stays Pending for a person.
 "kubernetes.io/kube-apiserver-client-kubelet" = "root"
 "kubernetes.io/kubelet-serving" = "root"
 
@@ -6713,6 +6844,28 @@ engine-url = "https://127.0.0.1:9090"
 engine-ca-file = "/data/stormcert/ca.crt"
 engine-token-file = "/data/stormcert/stormcert-forge.token"
 apiserver-ca-file = "/data/stormcert/ca.crt"
+
+# Zero-touch forge onboarding (#1553, stormcentral#1676, stormcert#171): stormcentral
+# gets `CN=stormcentral, O=stormcentral:forge` from this node's CA with nobody
+# approving. The first certificate is filed through the install's bootstrap
+# token (group system:bootstrappers:stormcentral, stormpump#320); renewals are
+# filed over mTLS with the one it holds (99-stormcentral-forge.yaml lets that
+# group create and get CSRs).
+# - Nothing else is signed: exactly that CN and O, no SANs, 720 h at most.
+# - Any other requester waits for a person.
+# Seeded at every start (stormcert#129): the file wins for these names, and a
+# bad entry stops the server rather than signing with a looser one.
+[[policy]]
+name = "stormcentral-forge-first"
+signer = "kubernetes.io/kube-apiserver-client"
+matches = { requesterGroups = ["system:bootstrappers:stormcentral"], usages = ["clientAuth"] }
+allow = { subjectPattern = "^stormcentral$", organizations = ["stormcentral:forge"], noSans = true, maxDuration = "720h" }
+
+[[policy]]
+name = "stormcentral-forge-renew"
+signer = "kubernetes.io/kube-apiserver-client"
+matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"] }
+allow = { subjectPattern = "^stormcentral$", organizations = ["stormcentral:forge"], noSans = true, maxDuration = "720h" }
 CONF
         cat > "$stage/etc/stormd/config.toml" << 'CONF'
 [general]
@@ -6830,6 +6983,21 @@ args = [
   "--tier0", "/data/stormcert",
   "sa-token", "--serviceaccount", "storm-cluster/stormcluster",
   "--out", "/data/stormcert/stormcluster.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
+# stormlb's token (#395, 85-stormlb.yaml): storm-lb/stormlb, the router's own
+# identity for HTTPRoutes and their backends ([router] token_file, stormlb#33).
+# `ignore`, like stormcluster's: a router with no token routes what it routed.
+[[process]]
+name = "stormcert-sa-stormlb"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "storm-lb/stormlb",
+  "--out", "/data/stormcert/stormlb.token",
 ]
 on_failure = "ignore"
 on_exit = "stop"
@@ -9382,6 +9550,19 @@ else
     drop_stale_golden minismbd-logs
 fi
 
+if [ -n "${SECTIONSYSTEMS_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
+    # Its config is stormcentral's registry entry; the staged harness's stand-in.
+    service_golden sectionsystems 32M "$SECTIONSYSTEMS_SRC" 9103 \
+'# sectionsystems under stormd, in a golden.
+listen = "0.0.0.0:9103"
+data_dir = "/var/lib/sectionsystems"' /healthz
+else
+    echo "== sectionsystems — SKIPPED: no source at $SECTIONSYSTEMS_SRC =="
+    drop_stale_golden sectionsystems
+    drop_stale_golden sectionsystems-data
+    drop_stale_golden sectionsystems-logs
+fi
+
 if [ -n "${STORMOPTIONS_BUILT:-}" ] && [ -x "$STORMD_STATIC" ]; then
     # Its config is stormcentral's registry entry; the staged harness's stand-in.
     service_golden stormoptions 32M "$STORMOPTIONS_SRC" 9106 \
@@ -9706,7 +9887,7 @@ fi
 # One writer each. A single shared volume would be several containers writing
 # one ext4 filesystem at once, which corrupts it: the rule that governs every
 # other volume on this node.
-for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd; do
+for who in stormdrive stormstorage stormconsole cadvisor stormlb vmimages stormvm stormimds stormipmi stormrdp stormcluster stormupdate stormoptions minismbd sectionsystems; do
     var="$(echo "$who" | tr "[:lower:]" "[:upper:]")_BUILT"
     [ -n "${!var:-}" ] || continue
     wanted_any "$who-data" "$who-logs" && echo "== $who data and logs =="

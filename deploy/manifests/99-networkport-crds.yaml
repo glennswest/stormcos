@@ -1,5 +1,5 @@
 # NetworkPort (#960, #959, stormpump#236): network.storm.io/v1alpha1, one per
-# host port. Copied from stormpump's deploy/crds.yaml at 43b3e23, verbatim but for
+# host port. Copied from stormpump's deploy/crds.yaml at f704929 (lastTransitionTime, stormpump#308), verbatim but for
 # the addon label. Re-copy it when stormpump changes the file. Who may change a
 # port is whoever may write a NetworkPort's spec; the node's controller's own
 # role is 99-stormport.yaml.
@@ -22,9 +22,9 @@
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
+  name: networkports.network.storm.io
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
-  name: networkports.network.storm.io
 spec:
   group: network.storm.io
   scope: Cluster
@@ -136,3 +136,4 @@ spec:
                       status: { type: string }
                       reason: { type: string }
                       message: { type: string }
+                      lastTransitionTime: { type: string, format: date-time, description: "When status last changed (a reason or message changing under the same status is not a change)." }

@@ -22,8 +22,14 @@
 # the wait is as short as the proof. "The apiserver answers" is read from the
 # states stormd writes for PID 1 (/run/stormpump/health.d, #458): a
 # `namespace-default` read (the apiserver's own stormd before #559,
-# stormcert's report after it) or the kubelet's `pods`, healthy or slow. No
-# TLS here: busybox cannot verify the node CA, and stormd already asks.
+# stormcert's report after it) or the kubelet's `pods`, healthy or slow.
+#
+# The engine over TLS (#1546, #374): every call goes through
+# `/sbin/init --request` (stormpump#318), https verified against the node CA
+# alone, with the node token. busybox's wget cannot verify a CA. With no node
+# CA yet (a node before its first stormcert), the call is plain http, said once,
+# as PID 1's own engine line does (stormpump#200); the engine's `tls_mode`
+# optional takes it, and `required` waits for every caller to be on https.
 # A node whose apiserver never answers (a worker whose cluster is away) is
 # still marked after SETTLE seconds of unbroken engine health, as before. A
 # kernel that panics, a slab that does not come up, or an engine that
@@ -65,7 +71,10 @@
 bb=${BOOT_OK_BUSYBOX:-/usr/bin/busybox}
 [ -x "$bb" ] || bb=busybox
 CMDLINE="${BOOT_OK_CMDLINE:-/proc/cmdline}"
-ENGINE="${BOOT_OK_ENGINE:-http://127.0.0.1:9090}"
+ENGINE="${BOOT_OK_ENGINE:-https://127.0.0.1:9090}"
+ENGINE_PLAIN="${BOOT_OK_ENGINE_PLAIN:-http://127.0.0.1:9090}"
+CA="${BOOT_OK_CA:-/data/stormcert/ca.crt}"
+REQUEST="${BOOT_OK_REQUEST:-/sbin/init}"
 TOKEN="${BOOT_OK_TOKEN:-/run/stormblock/engine/api_token}"
 RUNDIR="${BOOT_OK_RUNDIR:-/run/stormcos}"
 SETTLE="${BOOT_OK_SETTLE:-300}"
@@ -75,6 +84,34 @@ MODULES="${BOOT_OK_MODULES:-/lib/modules}"
 HANDOVER="${BOOT_OK_HANDOVER:-/run/stormblock/handover.json}"
 
 log() { echo "boot-ok: $*"; }
+
+# One call to the engine: eng METHOD TIMEOUT PATH. Prints the body; exits 0 on
+# 2xx. stormpump's --request exits 22 on another status with `HTTP <code>` on
+# stderr, and 7 when nothing answered or the certificate was refused.
+tls=
+eng() {
+    if [ -n "$tls" ]; then
+        "$REQUEST" --request -X "$1" --ca "$CA" --token-file "$TOKEN" --timeout "$2" "$ENGINE$3"
+    else
+        a=
+        [ -r "$TOKEN" ] && a="Authorization: Bearer $($bb cat "$TOKEN")"
+        if [ "$1" = POST ]; then
+            $bb wget -q -T "$2" -O - ${a:+--header "$a"} --post-data '' "$ENGINE_PLAIN$3"
+        else
+            $bb wget -q -T "$2" -O - ${a:+--header "$a"} "$ENGINE_PLAIN$3"
+        fi
+    fi
+}
+# Which way, decided once: https once the node CA exists and the client is there.
+pick_way() {
+    if [ -s "$CA" ] && [ -x "$REQUEST" ]; then
+        tls=1
+        log "the engine is asked at $ENGINE, verified against $CA"
+    else
+        tls=
+        log "no node CA at $CA yet (or no $REQUEST): the engine is asked in plain at $ENGINE_PLAIN (stormcos#1546)"
+    fi
+}
 # The end of every path. BOOT_OK_ONESHOT=1 (the test) returns the status instead.
 finish() {
     [ -n "${BOOT_OK_ONESHOT:-}" ] && exit "$1"
@@ -134,10 +171,12 @@ api_answers() {
 }
 
 log "booted pallet $pallet (disk ${disk:-?}); waiting for the engine and the apiserver (or ${SETTLE}s of engine health)"
+pick_way
 up=0
 why=
 while :; do
-    if $bb wget -q -T 5 -O /dev/null "$ENGINE/api/v1/health" 2>/dev/null; then
+    [ -z "$tls" ] && [ -s "$CA" ] && [ -x "$REQUEST" ] && pick_way
+    if eng GET 5 /api/v1/health > /dev/null 2>&1; then
         if api_answers; then why="the engine is healthy and the apiserver answers"; break; fi
         up=$((up + STEP))
         [ "$up" -ge "$SETTLE" ] && { why="${SETTLE}s of engine health, no apiserver answer seen"; break; }
@@ -156,10 +195,7 @@ network_boot() {
 }
 
 # The token appears once the engine has started, which it has by now.
-auth=
-[ -r "$TOKEN" ] && auth="Authorization: Bearer $($bb cat "$TOKEN")"
-out=$($bb wget -q -T 30 -O - ${auth:+--header "$auth"} --post-data '' \
-    "$ENGINE/api/v1/pallets/$pallet/successful" 2>&1)
+out=$(eng POST 30 "/api/v1/pallets/$pallet/successful" 2>&1)
 rc=$?
 $bb mkdir -p "$RUNDIR"
 if [ "$rc" -eq 0 ]; then
@@ -172,7 +208,7 @@ case "$out" in
         # Listing reads the disks the slabs came from as well as the drives, so
         # a pallet it shows on a boot from local slabs is one the engine has and
         # would not mark. A network boot lists its clone the same way.
-        if ! network_boot && $bb wget -q -T 30 -O /dev/null ${auth:+--header "$auth"} "$ENGINE/api/v1/pallets/$pallet" 2>/dev/null; then
+        if ! network_boot && eng GET 30 "/api/v1/pallets/$pallet" > /dev/null 2>&1; then
             log "ERROR: the engine lists pallet $pallet but answers 404 to marking it, so it spends a try at every boot and the loader will fall back to an older one (stormblock#552, stormcos#828)"
             : > "$marker"
             finish 0

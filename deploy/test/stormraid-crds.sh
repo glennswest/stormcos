@@ -152,4 +152,38 @@ assert len(r)==1 and r[0]['bench']=='seq-write' and r[0]['mibS']==812.5, ('resul
 c=$(code "$raid" DELETE "$G/raidbenches/b1"); [ "$c" = 403 ] || fail "the controller deleted a RaidBench: HTTP $c, want 403"
 c=$(code "$sadmin" DELETE "$G/raidbenches/b1"); [ "$c" = 200 ] || fail "storage-admin cannot delete a RaidBench: HTTP $c: $(cat "$W/body")"
 echo "   RaidBench: storage-admin makes and deletes it; the controller reads it and writes its results, may not make or delete one; an unbound user may not make one"
+# stormraid v0.33.0's bench of a set in service (#1543, stormraid#81): a bench
+# naming spec.set, with no drives, keeps set/mode/maxIoPercent/scratchDevice;
+# the controller's status.set (the set as measured, each drive's link rate) and
+# each result's members[] (share, MiB/s, busy %) come back. Pruned, the bench
+# would be taken as a blank-drive bench with no drives and refused.
+sbench='{"apiVersion":"storage.storm.io/v1alpha1","kind":"RaidBench","metadata":{"name":"b2"},"spec":{"node":"n1","set":"r1","mode":"write","maxIoPercent":10,"scratchDevice":"/dev/ublkb9","destroyData":true,"seconds":30}}'
+c=$(code "$sadmin" POST "$G/raidbenches" -d "$sbench"); [ "$c" = 201 ] || fail "storage-admin cannot make a set bench (no drives): HTTP $c: $(cat "$W/body") (#1543)"
+code "$raid" GET "$G/raidbenches/b2" > /dev/null
+python3 -I - "$W/body" > "$W/b2st.json" << 'B2' || fail "the set bench did not come back as written: $(cat "$W/body") (#1543)"
+import json, sys
+o = json.load(open(sys.argv[1])); s = o["spec"]
+assert s.get("set") == "r1" and s.get("mode") == "write", ("set/mode pruned", s)
+assert s.get("maxIoPercent") == 10 and s.get("scratchDevice") == "/dev/ublkb9", ("maxIoPercent/scratchDevice pruned", s)
+assert not s.get("drives"), ("drives should be empty", s)
+m = lambda p, sh: {"path": p, "role": "data", "slot": 1, "sharePercent": sh, "readMiBS": 0.0, "writeMiBS": 210.5, "busyPercent": 41.0}
+o["status"] = {"phase": "Done",
+               "set": {"name": "r1", "parity": 2, "chunkKiB": 64, "pi": "type1", "journal": "none", "mode": "write", "maxIoPercent": 10, "target": "/dev/ublkb9",
+                       "drives": [{"path": "/dev/sdb", "role": "data", "slot": 1, "rotational": False, "wwn": "0x5000c500a1b2c3d4", "linkRate": "12.0 Gb/s"}]},
+               "results": [{"bench": "seq-write", "iops": 1.5, "mibS": 420.0, "ops": 100, "p50Us": 900, "p99Us": 4000, "secs": 3.0,
+                            "members": [m("/dev/sdb", 50.0), m("/dev/sdc", 50.0)]}]}
+print(json.dumps(o))
+B2
+c=$(code "$raid" PUT "$G/raidbenches/b2/status" --data-binary "@$W/b2st.json"); [ "$c" = 200 ] || fail "the controller writing a set bench's status: HTTP $c: $(cat "$W/body") (#1543)"
+code "$admin" GET "$G/raidbenches/b2" > /dev/null
+python3 -I -c "
+import json
+st=json.load(open('$W/body')).get('status',{})
+s=st.get('set') or {}
+assert s.get('name')=='r1' and s.get('chunkKiB')==64 and s.get('target')=='/dev/ublkb9', ('status.set pruned', s)
+assert (s.get('drives') or [{}])[0].get('linkRate')=='12.0 Gb/s', ('status.set.drives[].linkRate pruned', s)
+mem=((st.get('results') or [{}])[0].get('members')) or []
+assert len(mem)==2 and mem[0].get('sharePercent')==50.0 and mem[0].get('busyPercent')==41.0 and mem[0].get('writeMiBS')==210.5, ('results[].members pruned', mem)
+" || fail "status.set or results[].members did not come back: $(cat "$W/body") (#1543)"
+echo "   RaidBench of a set in service: spec.set/mode/maxIoPercent/scratchDevice kept with no drives; status.set (drives' linkRate) and results[].members kept (#1543)"
 echo "stormraid-crds: PASS"
