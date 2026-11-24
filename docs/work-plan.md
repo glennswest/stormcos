@@ -3522,3 +3522,4 @@ fails verification.
 - 2026-11-24 #490: came back without a hardware result. forge1 runs 12.97 as the new forge (installed 11-22), but its kept syslog stops at that boot and no machine claims from it yet. Re-parked with wait-hardware on forge1; the owner's tests (self-enrol, second node, re-install, blacklist) are the master's.
 - 2026-11-24 #490: the wait-hardware was released again by stormcentral's stale-wait sweep (#1703), since forge1 passing 12.97 meets it. Re-parked with wait-owner --until the master runs the enrolment tests (a pvetest claims from forge1 and enrols).
 - 2026-11-24 #626: released by #1703's sweep with no change; re-parked until the master re-proposes stormcos-cilium#38 at P0 (note sent).
+- 2026-11-24 #215: closed. The install check's LoadBalancer step answered off the node on pvetest1 12.97 and server8 12.94 (address in 0.5 s, reachable in 2.0 s).

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-24
+- **docs:** #215 (LoadBalancer pool) verified live and closed: the install check's `LoadBalancer pool` step gave a Service an address from the site pool in 0.5 s and fetched it from off the node in 2.0 s, on a pve VM at 12.97 and on a blade at 12.94.
+
 ### 2026-11-23
 - **test:** the nightly secret sweep's four findings (#1559, stormcentral#1679) were all fixtures, and are no longer committed as secret-shaped strings. `check-sc-login.sh` makes its fake JWTs at run time. `check-secrets.py`'s self-test assembles its JWT and computes the empty-input sha256. No allowlist was added.
 - **feat(security):** zero-touch forge onboarding, part 2 (#1553). The apiserver golden's `stormcert-server.toml` seeds stormcert's `stormcentral-forge-first` and `-renew` Policies (stormcert#171/#129). They sign exactly `CN=stormcentral, O=stormcentral:forge`, no SANs, 720 h, first through the install's bootstrap group, then over mTLS. `99-stormcentral-forge.yaml` also binds that group to `storage-admin`, which the engine reviews by SubjectAccessReview (stormblock#731). Tests: the real-apiserver RBAC test covers the engine reviews; the stage check runs the image's stormcert with its config and asserts both Policies were seeded. The serving SANs (FQDN, every address) wait on stormcert#173.
