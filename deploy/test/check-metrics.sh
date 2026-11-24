@@ -31,6 +31,9 @@ NODE="${NODE:?set NODE to the address of the node}"
 # level (401/403 with no token given) or one that does not answer off the node
 # is judged the same way when it names a job: the node's scraper holds the
 # tokens and the client pair, so `up == 1` there is the level served and read.
+# "stormd" levels (#371): each stormd serves its API over TLS and lets in only
+# a node-CA (or forge-CA) client, so a probe from off the node with no pair
+# gets 401 and the level is guarded.
 # "cilium" and "flowsdn" levels are checked only on a node of that flavour
 # (FLAVOUR=cilium|flowsdn, or found from cadvisor's NICs: cilium_host).
 ENDPOINTS="
@@ -54,17 +57,17 @@ network: hubble                | -                                        | cili
 network: flowsdn agent         | -                                        | flowsdn | cilium-agent       | flowsdn#420: the agent on 127.0.0.1:9962, the network job's target (#1045)
 network: stormlb               | http://$NODE:9104/metrics                | open    | stormlb            | stormlb#12, #367
 console (stormconsole)         | http://$NODE:9094/metrics                | open    | -                  | stormconsole#41
-stormd: stormdrive             | http://$NODE:9192/metrics                | open    | -                  | -
-stormd: stormstorage           | http://$NODE:9193/metrics                | open    | -                  | -
-stormd: stormconsole           | http://$NODE:9194/metrics                | open    | -                  | -
-stormd: stormvm                | http://$NODE:9195/metrics                | open    | -                  | -
-stormd: cadvisor               | http://$NODE:9196/metrics                | open    | -                  | -
-stormd: vmimages               | http://$NODE:9199/metrics                | open    | -                  | -
-stormd: stormlb                | http://$NODE:180/metrics                 | open    | -                  | -
-stormd: stormimds              | http://$NODE:8269/metrics                | open    | -                  | -
-stormd: stormipmi              | http://$NODE:9197/metrics                | open    | -                  | every SNO since #269
-stormd: stormrdp               | http://$NODE:9201/metrics                | open    | -                  | stormcentral#86
-stormd: stormcluster           | http://$NODE:9202/metrics                | open    | -                  | stormcentral#86
+stormd: stormdrive             | https://$NODE:9192/metrics               | stormd  | -                  | -
+stormd: stormstorage           | https://$NODE:9193/metrics               | stormd  | -                  | -
+stormd: stormconsole           | https://$NODE:9194/metrics               | stormd  | -                  | -
+stormd: stormvm                | https://$NODE:9195/metrics               | stormd  | -                  | -
+stormd: cadvisor               | https://$NODE:9196/metrics               | stormd  | -                  | -
+stormd: vmimages               | https://$NODE:9199/metrics               | stormd  | -                  | -
+stormd: stormlb                | https://$NODE:180/metrics                | stormd  | -                  | -
+stormd: stormimds              | https://$NODE:8269/metrics               | stormd  | -                  | -
+stormd: stormipmi              | https://$NODE:9197/metrics               | stormd  | -                  | every SNO since #269
+stormd: stormrdp               | https://$NODE:9201/metrics               | stormd  | -                  | stormcentral#86
+stormd: stormcluster           | https://$NODE:9202/metrics               | stormd  | -                  | stormcentral#86
 "
 
 # One Prometheus sample line: a name, optional labels, a value.

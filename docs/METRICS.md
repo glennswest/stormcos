@@ -55,7 +55,7 @@ pvetest2 (flowsdn): 1 missing, flowsdn#420.
 | network: L7 router | stormlb `:9104/metrics` (plain, read-only, node address and loopback; `[metrics] listen = "auto:9104"`) | served since stormlb#12 (golden from stormlb@20f49da); scraped and checked since #367 | — |
 | cluster DNS | CoreDNS `:9153` on the pod network | not reachable off the node | — |
 | console | stormconsole `:9094/metrics` | **200 with HTML** | stormconsole#41 |
-| every service's supervisor | stormd, port+100 (`:9192` …, stormlb `:180`, stormimds `:8269`) | ok | — |
+| every service's supervisor | stormd, port+100 (`:9192` …, stormlb `:180`, stormimds `:8269`), https with a node-CA client pair since #371 | guarded off the node without a pair; the console reads them | — |
 | stormd: stormrdp, stormcluster | `:9201`, `:9202` | in the releases since stormcentral#86; not measured here | — |
 | stormd: stormstorage, stormipmi | `:9193`, `:9197` | stormstorage ok (11.80, after stormpump#54); stormipmi on every SNO since #269 | — |
 

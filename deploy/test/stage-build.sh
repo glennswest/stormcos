@@ -2252,7 +2252,7 @@ PY
     deploy/test/vip-san.sh "$OUT/rustkube-apiserver" || fail "rustkube-apiserver: the API VIP in the certificate (#362)"
     # #371: with TLS on (STORMD_API_TLS=1), a first boot through the golden's own
     # stormd and mints; off, the golden's stormd names no pair.
-    if [ "${STORMD_API_TLS:-0}" = 1 ]; then
+    if [ "${STORMD_API_TLS:-1}" = 1 ]; then
         deploy/test/stormd-tls.sh "$OUT/rustkube-apiserver" "$OUT/rustkube-apiserver/etc/stormd/stormcert.toml" || fail "rustkube-apiserver: stormd TLS (#371)"
     else
         ! grep -q '^tls_cert_file' "$OUT/rustkube-apiserver/etc/stormd/stormcert.toml" || fail "rustkube-apiserver: stormd TLS is on with the switch off (#371)"
@@ -2452,7 +2452,7 @@ done
 # Either the flag is in args, or it is in env_default and the golden's stormd
 # knows env_default. Never neither.
 # #371: the kubelet's stormd names the same pair and CAs (stormd-tls.sh ran them).
-if [ "${STORMD_API_TLS:-0}" = 1 ] && [ -f "$OUT/rustkube-node/etc/stormd/config.toml" ]; then
+if [ "${STORMD_API_TLS:-1}" = 1 ] && [ -f "$OUT/rustkube-node/etc/stormd/config.toml" ]; then
     python3 -I - "$OUT/rustkube-node/etc/stormd/config.toml" << 'PY' || fail "rustkube-node: [api] TLS (#371)"
 import sys, tomllib
 a = tomllib.load(open(sys.argv[1], "rb"))["api"]

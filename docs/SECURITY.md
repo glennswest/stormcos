@@ -192,12 +192,15 @@ and for stormd `GET /api/v1/processes` and `/api/v1/logs`.
 stormimds (8169) answers only on the link-local address VMs use, by design.
 The ironprom scraper (#64, `:9091`) is not on the node yet.
 
-**stormd's own APIs over TLS (#371) are built and off.** `STORMD_API_TLS=1`
-at build time puts the node pair and the client CAs (node CA, forge CA) into
-stormcert's and the kubelet's `[api]`. It stays off because stormd exits at
-start on a missing pair and the pair is minted under stormcert's stormd
-(stormd#71), and because the console needs `[node_tls]` in the registry first
-(the master's step). `deploy/test/stormd-tls.sh` runs a first boot with it on.
+**stormd's own APIs are TLS with client certificates (#371).** Every stormd
+staged here (stormcert's, in the apiserver golden, and the kubelet's) serves
+its `[api]` (port+100) with the node pair (`/data/stormcert/stormd.{crt,key}`)
+and lets in only a client whose certificate chains to the node CA or forge's
+CA. Nothing answers in plain. Until the pair is minted, stormd runs its
+processes and refuses every handshake (stormd#71). The console reads them with
+its `[node_tls]` pair. `STORMD_API_TLS=0` at build time turns it off, and
+`deploy/test/stormd-tls.sh` runs a first boot with it on. The service goldens
+stormcentral builds follow its `build.stormd_api_tls` setting.
 
 ## SSH host keys: each node its own (#1485)
 

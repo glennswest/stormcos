@@ -5364,7 +5364,9 @@ cadvisor_tls_apiserver() { # <config.toml>
     sed -i 's|^  "--manifest-dir", "/etc/kubernetes/manifests.d"|  "--cadvisor-scheme", "https",\n  "--cadvisor-ca-file", "/data/stormcert/ca.crt",\n  "--cadvisor-token-file", "/data/stormcert/cadvisor-scraper.token",\n&|' "$1"
     echo "   cadvisor (#143): the apiserver reads cadvisor over https as kube-system/cadvisor-scraper"
 }
-STORMD_API_TLS="${STORMD_API_TLS:-0}"
+# On by default (#371): the console reads every stormd with its node-CA pair
+# ([node_tls]), so nothing is left reading them in plain.
+STORMD_API_TLS="${STORMD_API_TLS:-1}"
 stormd_api_tls() { # <config.toml>
     [ "$STORMD_API_TLS" = 1 ] || return 0
     sed -i '/^\[api\]/,/^bind = /{/^bind = /a\
