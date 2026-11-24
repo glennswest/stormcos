@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-24
+- **docs:** #320 shipped: the master applied the console's `[vmimages]` block (https, node CA, `stormconsole-client`). The proof is vmimages loading stormcos's `/data/stormcert/vmimages.crt` on a node.
 - **docs:** CLUSTER.md's `Image` row says each node's "copy", not "golden", where users read (#1561, user-words).
 - **docs:** #82 status. install-config is applied live on every test install (keys accepted on first boot and after a reboot; tokens used). The storminstall-ISO path is verified link by link (stormbootx#79, stormblock#275) but not yet on one node. It waits on an install from storminstall media.
 - **docs:** #256 shipped: the master set stormconsole's `[api] install_token_file` to the token the console unit already binds. The proof is the console's start line `install_token_file read: the install token signs in as …` on a node.
