@@ -30,7 +30,11 @@ login
 [ ! -e "$CFG" ] || fail "wrote a config from a malformed token"
 
 # A token: context `node`, owner-only.
-TOKEN=eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln-_A1   # allow-secret: a fake JWT fixture ({"sub":"x"}, signature "sig"), not a credential
+# A JWT-shaped fixture, made here rather than committed (stormcentral#1679, #1559):
+# header {"alg":"RS256"}, claims {"sub":"<x>"}, a signature that signs nothing.
+fake_jwt() { local b; b() { printf '%s' "$1" | base64 -w0 | tr '+/' '-_' | tr -d '='; }
+    printf '%s.%s.%s\n' "$(b '{"alg":"RS256"}')" "$(b "{\"sub\":\"$1\"}")" "$(b "sig-$1")"; }
+TOKEN=$(fake_jwt x)
 printf '%s\n' "$TOKEN" > "$T/cert/node-admin.token"
 login
 [ -f "$CFG" ] || fail "no config with a token present"
@@ -53,7 +57,7 @@ login
 
 # /root is kept data in the control container (#968): a config this wrote,
 # still marked, follows a new token; one whose marker was removed does not.
-TOKEN2=eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ5In0.c2ln-_A2   # allow-secret: a fake JWT fixture, not a credential
+TOKEN2=$(fake_jwt y)
 printf '%s\n' "$TOKEN2" > "$T/cert/node-admin.token"
 login
 grep -qxF "token = \"$TOKEN2\"" "$CFG" || fail "a marked config kept a stale token (#968)"

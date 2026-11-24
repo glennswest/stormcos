@@ -27,6 +27,7 @@ exempts it and says why.
 
 import argparse
 import base64
+import hashlib
 import math
 import os
 import random
@@ -216,7 +217,9 @@ SELF_TEST = [
     ("ssh pubkey", b"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL" + b"A" * 20 + b" qa@box", True),
     ("aws", b'aws_access_key_id = AKIAIOSFODNN7EXAMPLE', True),
     ("github", b"token: ghp_" + b"a" * 36, True),
-    ("jwt", b"Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk", True),
+    # Assembled, not committed whole, so the repo's own secret sweep has no
+    # JWT to find (stormcentral#1679, #1559); the scanner still sees one here.
+    ("jwt", b"Authorization: Bearer " + b".".join([b"eyJhbGciOiJIUzI1NiJ9", b"eyJzdWIiOiIxMjM0NTY3ODkwIn0", b"abcdefghijk"]), True),
     ("kubeconfig", b"    client-key-data: " + b"QUJDRA" * 10, True),
     # Real randomness, fixed so the test is deterministic. An earlier fixture
     # repeated three bytes twelve times: base64 of a repeating pattern has low
@@ -227,7 +230,7 @@ SELF_TEST = [
     ("env ref", b'token = "${GITHUB_TOKEN}"', False),
     ("empty", b'secret = ""', False),
     ("angle", b'api_key = "<your-key-here>"', False),
-    ("sha", b'secret = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"', False),
+    ("sha", b'secret = "' + hashlib.sha256(b"").hexdigest().encode() + b'"', False),
     ("argon2 hash", b'password_hash = "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHQ$aaaa"', False),
     ("prose", b"The token is issued by the IMDS endpoint and expires.", False),
     ("allowed", b'api_key = "' + FAKE_TOKEN + b'"  # allow-secret: fixture', False),
