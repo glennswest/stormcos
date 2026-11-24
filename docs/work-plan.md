@@ -3528,3 +3528,4 @@ fails verification.
 - 2026-11-24 #256: the master's registry edit (stormconsole install_token_file) is applied. Shipped; the proof is the console start line 'install_token_file read: the install token signs in as'.
 - 2026-11-24 #82: apply verified live on forge-delivered installs; ISO chain verified per link. Parked until the master installs a test machine from storminstall media (wait-owner --until).
 - 2026-11-24 #558: umbrella. stormcos's half is #877 (in release; the stormfw task has NODE_NAME, no --no-boot, restarted on exit). Moved after stormfw#1 and stormfw#14 (audit -> enforce).
+- 2026-11-24 #374: the six caller edits applied by the master; builds in the next wave. Before required: stormpump#201, sectionsystems/ironprom/csi on https (sent to the master), stick/media >= v0.36.0, plain counter flat. Held after stormpump#201.
