@@ -3534,3 +3534,4 @@ fails verification.
 - 2026-11-24 #320: shipped (proof: vmimages 'serving certificate loaded from /data/stormcert/vmimages.crt' on the console). allowAnonymous removal is vmcloud-image-operator#16.
 - 2026-11-24 #241: master applied stormcluster [service_tokens] (+vmimages); its build follows the wave. Parked until a release carries it, then cluster-test + a cross-node placement (I run it).
 - 2026-11-24 #1477: rtbench registered by the master; merge checked on sc-build-cf12702dff, main d9c8337; stages rtbench f8c387ee5d05 + stormpump 9aca4f6492d3. Held after stormpump#295 (per-machine isolation); asked the master to queue #295.
+- 2026-11-24 #1477: stormpump#295 done; INSTALL-CONFIG realtime row (3167f18); stormpump stage fdd0248a1b89; storminstall#50 filed. Parked until the master sets realtime: on a 4+ core test machine and installs it.
