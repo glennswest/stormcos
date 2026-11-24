@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-24
+- **docs:** INSTALL-CONFIG.md documents install-config's per-machine `realtime:` section (#1477, stormpump#295): the cpu lists, `confineIrqs` and `rtRuntime`, where they apply, and what wins over them. The console install-token row now says it is done (#256).
 - **feat(image):** rtbench in the image (#1477, stormpump#252): cyclictest and stress-ng, the real-time measurement's image. It's a system1 member and slab golden, carried and mounted by no node; a pod of `image: rtbench` is rooted at `/pallets/rtbench`. Built by `ONLY=rtbench` (registered `--kind special`). Stage check.
 - **docs:** #320 shipped: the master applied the console's `[vmimages]` block (https, node CA, `stormconsole-client`). The proof is vmimages loading stormcos's `/data/stormcert/vmimages.crt` on a node.
 - **docs:** CLUSTER.md's `Image` row says each node's "copy", not "golden", where users read (#1561, user-words).
