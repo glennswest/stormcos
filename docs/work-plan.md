@@ -3554,3 +3554,4 @@ fails verification.
 - 2026-11-25 #1490: owner = stormupdate (rolls releases). stormcos ships 99-machineconfig.yaml (CRDs + writer role); stormupdate#70 filed (pools per role, rendered config per release, never deletes). Test machineconfig.sh. On fix/1490-machineconfig until the VM run passes.
 - 2026-11-25 #1627: system:auth-delegator bound to both registry SAs (95-registry.yaml); registry-images-rbac.sh checks TokenReview + SAR. Branch fix/1627-registry-auth-delegator.
 - 2026-11-25 #1490: merged f9e1fca, apiserver stage 8768f2d3d5f0, held after stormupdate#70 (rustkube#395 filed). #1627: merged 57fc3e3, stage a5f3a696ffc6, shipped.
+- 2026-11-25 #1491: front = stormlb#48 (Routes) + ironprom#86 (bearer query API), filed; kubelet volume stats rustkube-node#456. Held after all three; stormcos then ships the Route + ironprom's auth-delegator binding.
