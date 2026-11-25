@@ -4,6 +4,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 11-25: #1634 (14.00-flowsdn, and 14.00 on pvetest3, failed `checks`: "sbregistry answers :5100/readyz"): not stormcos. stormcentral's #136 probe asked plain http while the 14.00 registry serves TLS on :5100 (stormcentral#1758, fixed 364cb78, closed). The newest stormcentral golden (cbb39237e6e5, from d564c650e) does not carry it; the gate re-runs 14.00 once a stormcentral golden with 364cb78 is installed (master's). Nothing to change here. Closes on a clean 14.00-flowsdn install.
+
 - 11-24: #828 re-asked (wait-hardware forge1): the 12.97 install (forge1-1795371455) ended at 'local disk', so forge1 has booted only its network boot: 7.3.4 kernel, modules 1.7 s, boot-ok 'network boot, nothing to mark', v57 laid tries 3. No warm reset done yet. On return: each reset's boot in :9094/api/v1/history/boots + console SELECTED/boot-ok marked, then close.
 
 - 11-23: #1559 (secret sweep, 4 fixtures) fixed in c36c40c, made at run time, no allowlist; VM PASS sc-build-55608b1753. Closes on the next nightly sweep.
