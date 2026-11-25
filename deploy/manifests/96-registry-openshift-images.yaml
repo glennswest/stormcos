@@ -11,7 +11,7 @@
 # Two things are written at run time, because a manifest can't know them:
 #   - the Service's endpoints: the registry is a host unit, not a pod, so a
 #     selector has nothing to select. Each node's registry keeps its own
-#     EndpointSlice (stormblock-registry#255), and internalTrafficPolicy Local
+#     EndpointSlice (SBREGISTRY_PUBLISH_SERVICE, stormblock-registry#255), and internalTrafficPolicy Local
 #     sends each node's apiserver to its own registry;
 #   - spec.caBundle: each node's CA (the cluster's on a joined member).
 #     The apiserver golden's apiservice-cabundle keeps it set (stormcert#178,
@@ -73,6 +73,34 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: stormcos:registry-endpointslices
+subjects:
+  - { kind: ServiceAccount, name: registry, namespace: kube-system }
+  - { kind: ServiceAccount, name: registry, namespace: storm-registry }
+---
+# Its address (stormblock-registry#255): the Node's InternalIP, by its own
+# name. Read only; without it the registry falls back to its default route's
+# interface and says so.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:registry-node-address
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:registry-node-address
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:registry-node-address
 subjects:
   - { kind: ServiceAccount, name: registry, namespace: kube-system }
   - { kind: ServiceAccount, name: registry, namespace: storm-registry }

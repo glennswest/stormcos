@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # The aggregated APIs' wiring (#1637, #1557), on a real rustkube:
-# 95-apiservice-cabundle.yaml and 99-stormupdate-api.yaml applied as shipped.
+# 95-apiservice-cabundle.yaml, 96-registry-openshift-images.yaml and
+# 99-stormupdate-api.yaml applied as shipped.
+#   - the Service storm-registry/registry (no selector, https 5100, Local) and
+#     the APIService v1.image.openshift.io naming it, EnsureExists; both
+#     registry ServiceAccounts may keep EndpointSlices in storm-registry and
+#     get a Node (its address), and nothing wider (#1557);
 #   - the Service storm-update/stormupdate (no selector, https 443 -> 9087,
 #     internalTrafficPolicy Local) and the APIService v1alpha1.update.storm.io
 #     naming it, stored as given and EnsureExists;
@@ -49,7 +54,7 @@ for _ in $(seq 360); do [ "$(code "$root" GET /readyz)" = 200 ] && break; sleep 
 [ "$(code "$root" GET /readyz)" = 200 ] || fail "the apiserver never became ready"
 python3 -I deploy/test/projects-ns.py "$A" "$W/ca.crt" "$root" || fail "cannot make the projects (#1240)"
 
-python3 -I - "$W" deploy/manifests/95-apiservice-cabundle.yaml deploy/manifests/99-stormupdate-api.yaml << 'SPLIT' || fail "cannot split the manifests"
+python3 -I - "$W" deploy/manifests/95-apiservice-cabundle.yaml deploy/manifests/96-registry-openshift-images.yaml deploy/manifests/99-stormupdate-api.yaml << 'SPLIT' || fail "cannot split the manifests"
 import json, sys, yaml
 w = sys.argv[1]
 def path(d):
@@ -84,6 +89,17 @@ c=$(code "$root" GET /apis/apiregistration.k8s.io/v1/apiservices/v1alpha1.update
     || fail "the APIService does not name storm-update/stormupdate:443: $(cat "$W/body")"
 python3 -I -c "import json,sys; d=json.load(open('$W/body')); assert d['metadata']['labels']['addonmanager.kubernetes.io/mode']=='EnsureExists', d['metadata']" \
     || fail "the APIService is not EnsureExists: a re-apply would wipe its caBundle"
+c=$(code "$root" GET /api/v1/namespaces/storm-registry/services/registry); ok2 "$c" || fail "no Service storm-registry/registry: HTTP $c"
+[ "$(field spec.ports.0.port)" = 5100 ] && [ "$(field spec.ports.0.name)" = https ] || fail "storm-registry/registry's port is not https 5100: $(cat "$W/body")"
+[ "$(field spec.selector)" = "{}" ] && [ "$(field spec.internalTrafficPolicy)" = Local ] || fail "storm-registry/registry: a selector, or not Local: $(cat "$W/body")"
+[ -n "$(field spec.clusterIP)" ] && [ "$(field spec.clusterIP)" != "{}" ] || fail "storm-registry/registry has no ClusterIP"
+c=$(code "$root" GET /apis/apiregistration.k8s.io/v1/apiservices/v1.image.openshift.io); ok2 "$c" || fail "no APIService v1.image.openshift.io: HTTP $c"
+[ "$(field spec.group)/$(field spec.version)" = image.openshift.io/v1 ] || fail "the APIService is not image.openshift.io/v1"
+[ "$(field spec.service.namespace)/$(field spec.service.name):$(field spec.service.port)" = storm-registry/registry:5100 ] \
+    || fail "v1.image.openshift.io does not name storm-registry/registry:5100: $(cat "$W/body")"
+python3 -I -c "import json; d=json.load(open('$W/body')); assert d['metadata']['labels']['addonmanager.kubernetes.io/mode']=='EnsureExists', d['metadata']" \
+    || fail "v1.image.openshift.io is not EnsureExists: a re-apply would wipe its caBundle"
+echo "   storm-registry/registry: no selector, https 5100, Local, a ClusterIP; v1.image.openshift.io names it (EnsureExists)"
 echo "   storm-update/stormupdate: no selector, https 443 -> 9087, Local, a ClusterIP; v1alpha1.update.storm.io names it (EnsureExists)"
 
 # The injector's own token, and what it may do.
@@ -109,6 +125,8 @@ ok2 "$c" || fail "the injector's caBundle merge patch was refused: HTTP $c: $(ca
 c=$(code "$root" GET /apis/apiregistration.k8s.io/v1/apiservices/v1alpha1.update.storm.io)
 [ "$(field spec.caBundle)" = "$cab" ] || fail "the caBundle was not stored"
 [ "$(field spec.service.name)" = stormupdate ] || fail "the merge patch changed more than caBundle: $(cat "$W/body")"
+c=$(CT=application/merge-patch+json code "$inj" PATCH /apis/apiregistration.k8s.io/v1/apiservices/v1.image.openshift.io -d "{\"spec\":{\"caBundle\":\"$cab\"}}")
+ok2 "$c" || fail "the injector's caBundle merge patch of v1.image.openshift.io was refused: HTTP $c: $(cat "$W/body")"
 c=$(code "$inj" GET /apis/apiregistration.k8s.io/v1/apiservices); [ "$c" = 403 ] || fail "the injector may list APIServices: HTTP $c"
 echo "   kube-system/stormcert-cabundle: get/patch v1alpha1.update.storm.io and v1.image.openshift.io only; its caBundle merge patch lands"
 
@@ -124,4 +142,17 @@ for sa in storm-update kube-system; do
     done
 done
 echo "   stormupdate: create subjectaccessreviews; get/create/update endpoints in storm-update only"
+# The registry's EndpointSlice and its address (#1557, stormblock-registry#255).
+for sa in storm-registry kube-system; do
+    ru=system:serviceaccount:$sa:registry
+    for v in get create update delete; do
+        [ "$(sar $ru $sa "\"namespace\":\"storm-registry\",\"group\":\"discovery.k8s.io\",\"resource\":\"endpointslices\",\"verb\":\"$v\"")" = true ] \
+            || fail "$sa/registry may not $v endpointslices in storm-registry"
+    done
+    [ "$(sar $ru $sa '"resource":"nodes","verb":"get","name":"stage-node"')" = true ] || fail "$sa/registry may not get its Node"
+    for no in '"namespace":"kube-system","group":"discovery.k8s.io","resource":"endpointslices","verb":"create"' '"resource":"nodes","verb":"patch"' '"resource":"nodes","verb":"list"'; do
+        [ "$(sar $ru $sa "$no")" != true ] || fail "$sa/registry may ($no) from these manifests: it should not"
+    done
+done
+echo "   registry: get/create/update/delete endpointslices in storm-registry, get nodes; nothing wider"
 echo "aggregated-apis: PASS"
