@@ -153,9 +153,11 @@ stormd config, all `0600` under `/data/stormcert`; none leaves the node):
 | `kube-controller-manager-serving`, `kube-scheduler-serving` | serving | `:10257`, `:10259` (#384) |
 | `vmimages`, `stormdrive`, `router` | serving | `:9099` (#320), `:9092` (#352), the router (`*.storm1.g8.lo`, #363) |
 | `ironprom-client` (CN `ironprom`) | client | the node scraper reading stormdrive (#352) |
+| `front-proxy-client` (CN `front-proxy-client`) | client | the apiserver's `--proxy-client-cert-file`, presented to aggregated API servers; the node registry believes `X-Remote-User` only from this CN (#1557) |
 
 The serving pairs other than the apiserver's name the node's name, address
-and loopback. stormcert's server on `:9098` signs with the same node CA
+and loopback (`registry` also names `registry.storm-registry.svc`, which the
+aggregator verifies, #1557). stormcert's server on `:9098` signs with the same node CA
 (`--tier0`, #289).
 
 **The install-config API token** (#256, #82): stormpump writes it at first
