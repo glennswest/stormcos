@@ -2816,6 +2816,13 @@ spec    registry
   env       SBREGISTRY_TLS_CERT=/etc/stormcert/registry.crt
   env       SBREGISTRY_TLS_KEY=/etc/stormcert/registry.key
   env       SBREGISTRY_TLS_CLIENT_CA=/etc/stormcert/ca.crt
+  # image.openshift.io through the apiserver's aggregator (#1557,
+  # stormblock-registry#235, registry >= 0.78.0): X-Remote-User/-Group are
+  # believed only from a client certificate that verifies against the CA above
+  # (the node CA signed the apiserver's front-proxy pair) and has this CN, and
+  # the user is then asked of the apiserver by SubjectAccessReview. Its image
+  # references name the registry's default public host, <node name>:5100.
+  env       SBREGISTRY_REQUESTHEADER_ALLOWED_NAMES=front-proxy-client
   # API health (#458, stormpump#127): a catalog read, through the registry's
   # state rather than /readyz. PID 1 probes it over https against the node CA
   # (#355), with the engine's token, which the registry takes as admin. Nothing
@@ -7598,7 +7605,11 @@ args = [
   "--tier0", "/data/stormcert",
   "serving",
   "--cn", "registry",
-  "--dns", "${NODE_NAME},localhost",
+  # And the name the apiserver's aggregator verifies it by (#1557): it dials
+  # the storm-registry/registry Service's ClusterIP for image.openshift.io and
+  # checks <name>.<namespace>.svc. The pair is kept only for exactly these
+  # names, so a node's existing pair is re-issued with it.
+  "--dns", "${NODE_NAME},localhost,registry.storm-registry.svc",
   "--ip", "${NODE_IP},127.0.0.1",
   "--out-dir", "/data/stormcert",
 ]
@@ -7858,6 +7869,25 @@ on_exit = "stop"
 # No depends_on: the agent creates tier-0 under its own lock if init has not
 # yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
 
+# The apiserver's front-proxy identity (#1557, rustkube#83): the client pair
+# it presents to aggregated API servers (the node registry's image.openshift.io,
+# stormblock-registry#235) when it says who asked in X-Remote-User/-Group.
+# From the node CA, as every client pair here: that adds no trust, since the
+# apiserver already takes any node-CA client certificate as its CN
+# (--client-ca-file). What makes it the front proxy is its CN, which both the
+# apiserver's --requestheader-allowed-names and the registry's
+# SBREGISTRY_REQUESTHEADER_ALLOWED_NAMES name. No group: it is no one's admin.
+[[process]]
+name = "stormcert-client-front-proxy"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "client", "--name", "front-proxy-client", "--cn", "front-proxy-client",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+
 # The certificate plane, running.
 #
 # Everything above this is a one-shot: `stormcert-agent` mints what the
@@ -8029,11 +8059,20 @@ args = [
   # waits up to 120 s at start for each file; the server writes root.crl at
   # its own start, minutes ahead of that (stage check).
   "--client-crl-file", "/data/stormcert/client.crl,/data/stormcert/crl/root.crl",
+  # API aggregation's front proxy (#1557, rustkube#83): the pair it presents
+  # to an aggregated API server, and what it publishes for them in
+  # kube-system/extension-apiserver-authentication: the CA that signed it and
+  # the one CN a backend may believe X-Remote-User from. rustkube reads the
+  # pair at start and follows it on disk, so the apiserver waits for it.
+  "--proxy-client-cert-file", "/data/stormcert/front-proxy-client.crt",
+  "--proxy-client-key-file", "/data/stormcert/front-proxy-client.key",
+  "--requestheader-client-ca-file", "/data/stormcert/ca.crt",
+  "--requestheader-allowed-names", "front-proxy-client",
   "--manifest-dir", "/etc/kubernetes/manifests.d"APISERVER_EXTRA
 ]
 on_failure = "restart"
 on_exit = "restart"
-depends_on = ["stormcert-init", "stormcert-sa"]
+depends_on = ["stormcert-init", "stormcert-sa", "stormcert-client-front-proxy"]
 
 # Waits for the datastore rather than crash-looping against it. The apiserver
 # exits when etcd is unreachable, and a restart loop in the first seconds of a
