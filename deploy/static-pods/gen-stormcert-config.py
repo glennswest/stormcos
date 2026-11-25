@@ -90,7 +90,9 @@ for p in cfg["process"]:
         assert d in names, f"{p['name']} depends on {d}, which is not in stormcert.toml"
 assert cfg["general"]["name"] == "stormcert", cfg["general"]
 tail = names[names.index("stormcert-renew") + 1:]
-assert all(n == "apiserver-listening" or n.startswith("cilium-secret-") for n in tail), \
-    f"only the Cilium writers and their gate may follow stormcert-renew (#119, #582): {tail}"
+# Writers to the apiserver that mint nothing may follow it: the Cilium Secret
+# writers, their gate, and the APIServices' caBundle injector (#1637).
+assert all(n in ("apiserver-listening", "apiservice-cabundle") or n.startswith("cilium-secret-") for n in tail), \
+    f"only the Cilium writers, the caBundle injector and their gate may follow stormcert-renew (#119, #582, #1637): {tail}"
 open(os.path.join(stage, "etc/stormd/stormcert.toml"), "w").write(new)
 print(f"   stormcert.toml: {len(names)} processes (no apiserver), 4 control-plane APIs reported")

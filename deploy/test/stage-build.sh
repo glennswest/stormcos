@@ -1812,7 +1812,7 @@ c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
 names = [x["name"] for x in c["process"]]
 i = names.index("stormcert-renew")
 after = names[i + 1:]
-assert all(n == "apiserver-listening" or n.startswith("cilium-secret-") for n in after), after
+assert all(n in ("apiserver-listening", "apiservice-cabundle") or n.startswith("cilium-secret-") for n in after), after  # #1637: mints nothing
 p = c["process"][i]
 assert p["args"] == ["--tier0", "/data/stormcert", "renew"], p["args"]
 assert p["on_failure"] == "restart" and p["on_exit"] == "restart", p
@@ -1833,7 +1833,7 @@ PY
         tail -20 "$WORK/renew.log" | sed 's/^/     renew: /'
         fail "renew --once re-issued pairs that were not due (#119)"
     fi
-    echo "   stormcert-renew: after every mint (only the Cilium writers follow), renew --once exit 0, $(wc -l <<< "$before") pairs kept"
+    echo "   stormcert-renew: after every mint (only the Cilium writers and the caBundle injector follow), renew --once exit 0, $(wc -l <<< "$before") pairs kept"
     # The apiserver's client trust (#572, stormcert#118): stormcert-forge-trust
     # runs before the apiserver, after init only, and the apiserver reads its
     # two files. Run for real on the minted tier-0: with no forge, client-ca.crt
