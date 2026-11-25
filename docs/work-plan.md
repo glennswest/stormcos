@@ -3539,3 +3539,4 @@ fails verification.
 ## 2026-11-25 — #996 (P0): the release blocker
 - Cause: [slab] size = rest = 48G disk − ESP − pallets (~26G) − [data_slab] 21G = 1022 MiB; the data slab's 16G→21G growth ate it (12.97: 6.4 GiB). cilium maps 719 × 1 MiB slots, its real content, not an oversized template. stormcentral's compose reads mapped bytes as 0, so it never grew the slab (filed stormcentral#1731).
 - Fix: [slab] size = "10G" with the slot budget in image.toml; slab-fits.sh checks it is explicit and the disk ≤ 64 GiB (~57 GiB). Then sc-build, stage, tell the master to run the wave.
+- VM PASS sc-build-e1c5e965c3 at 6fd76a3; stormpump stage ec2ea871b7d4; master asked to run the wave. Closes on 12.99 composing (system slab 10.0 GiB).
