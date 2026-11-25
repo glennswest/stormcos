@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-25
+- **feat:** OpenShift's node-configuration kinds on the cluster (#1490, sc#151). `99-machineconfig.yaml` ships the cluster-scoped `machineconfiguration.openshift.io/v1` MachineConfigPool (`mcp`) and MachineConfig (`mc`) CRDs with OpenShift's printer columns, and `stormcos:machineconfig-writer` for stormupdate's identities. stormupdate writes the pools and a rendered config per release (stormupdate#70). Test: `deploy/test/machineconfig.sh` on a real rustkube runs stormupdate's writes, `oc get` Tables, a refusal and the prune's choice.
 - **fix:** the engine can publish its NodeInstall object (#1624, stormblock#623). `82-stormblock-crds.yaml` is re-copied from stormblock's `deploy/crds.yaml` at bc116c4: the cluster-scoped `nodeinstalls.storage.storm.io` CRD, and `nodeinstalls` and `nodeinstalls/status` on `stormcos:stormblock-objects`, still bound to kube-system/ and storm-block/stormblock. Test: `stormblock-objects.sh` on a real rustkube publishes a NodeInstall as storm-block/stormblock.
 - **feat(security):** the node registry serves :5100 over TLS with auth on (#355, stormblock-registry#55):
   - the apiserver image mints its node-CA serving pair (`registry.crt`), and `10-registry` sets `SBREGISTRY_TLS_CERT`/`_KEY` and `SBREGISTRY_TLS_CLIENT_CA` (cluster peers' node certificates, stormcluster#127);
