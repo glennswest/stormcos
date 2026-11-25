@@ -3555,3 +3555,4 @@ fails verification.
 - 2026-11-25 #1627: system:auth-delegator bound to both registry SAs (95-registry.yaml); registry-images-rbac.sh checks TokenReview + SAR. Branch fix/1627-registry-auth-delegator.
 - 2026-11-25 #1490: merged f9e1fca, apiserver stage 8768f2d3d5f0, held after stormupdate#70 (rustkube#395 filed). #1627: merged 57fc3e3, stage a5f3a696ffc6, shipped.
 - 2026-11-25 #1491: front = stormlb#48 (Routes) + ironprom#86 (bearer query API), filed; kubelet volume stats rustkube-node#456 is shipped. Held after stormlb#48 and ironprom#86; stormcos then ships the Route + ironprom's auth-delegator binding.
+- 2026-11-25 #1491: branch test found rustkube doesn't serve routes/status (404). Filed rustkube#397; held after it plus ironprom's image and argv.
