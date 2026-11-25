@@ -7834,6 +7834,40 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# stormupdate's aggregated listener (#1637, stormupdate#80): update.storm.io
+# Releases through the apiserver. Its [aggregated] cert_file/key_file, read in
+# its container through the read-only tier-0 bind. The aggregator verifies it
+# as stormupdate.storm-update.svc (the Service in 99-stormupdate-api.yaml).
+# stormupdate re-reads the pair when it changes and serves nothing until it
+# exists.
+[[process]]
+name = "stormcert-serving-stormupdate"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "stormupdate",
+  "--dns", "${NODE_NAME},localhost,stormupdate.storm-update.svc",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+
+# The caBundle injector's token (#1637, #1557, stormcert#178): may get and
+# patch only the aggregated APIServices it keeps (95-apiservice-cabundle.yaml).
+[[process]]
+name = "stormcert-sa-stormcert-cabundle"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormcert-cabundle",
+  "--out", "/data/stormcert/stormcert-cabundle.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # fastetcd's peer pair (#350, stormcert#70): serverAuth + clientAuth with the
 # node's names, for raft between members. Before a join it is issued from the
 # node CA; on a joined node it is the adopted cluster certificate and ca.crt
@@ -8155,6 +8189,28 @@ on_failure = "restart"
 on_exit = "restart"
 restart_window_secs = 30
 ready_probe = { type = "tcp", port = 6443, interval_secs = 2 }
+
+# The aggregated APIServices' spec.caBundle (#1637, #1557, stormcert#178), as
+# OpenShift's service-ca operator keeps it: the node CA's whole bundle (old and
+# new during a rotation, the cluster's on a joined member), which a manifest
+# can't carry. Long-lived: every 30 s it reads ca.crt and the token afresh,
+# waits for an APIService that isn't there yet, and merge-patches only
+# spec.caBundle when it differs, so a re-apply that cleared it is put back.
+[[process]]
+name = "apiservice-cabundle"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "k8s-cabundle",
+  "--apiservice", "v1alpha1.update.storm.io",
+  "--apiservice", "v1.image.openshift.io",
+  "--ca", "/data/stormcert/ca.crt",
+  "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
+  "--token-file", "/data/stormcert/stormcert-cabundle.token",
+]
+on_failure = "restart"
+on_exit = "restart"
+depends_on = ["stormcert-sa-stormcert-cabundle", "apiserver-listening"]
 
 [[process]]
 name = "cilium-secret-hubble-server"
