@@ -381,6 +381,11 @@ case " $ONLY " in *" stormpump "*)
         grep -qxF "$want" <<< "$ru" || fail "registry: unit lacks '$want' (#355)"
     done
     ! grep -q 'http://127.0.0.1:5100' <<< "$allu" || fail "a boot.d unit still reaches :5100 in plain (#355)"
+    _bg="$(cd "$(dirname "$0")/.." && pwd)/build-goldens.sh"
+    grep -q '^echo "@@SHIPS_WITH stormpump .*registry@>=golden-registry-8ba6d9542049' "$_bg" \
+        || fail "stormpump does not ship with a registry that serves TLS before its pair exists (#355, stormblock-registry#253)"
+    grep -q '^    echo "@@SHIPS_WITH rustkube-node registry@>=golden-registry-8ba6d9542049"' "$_bg" \
+        || fail "rustkube-node does not ship with a TLS registry, and its kubelet dials https (#355)"
     echo "   registry (#355): :5100 over TLS with the stormcert pair, node-CA client certificates, https probe; auth file made once (05-registry-auth)"
     rm -rf "$RP"
     # Carried, not started and not mounted (#140, #390, #826, #820): in carried, not

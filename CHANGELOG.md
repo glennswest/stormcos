@@ -9,6 +9,7 @@
   - a new `05-registry-auth` task makes the auth file once, with nothing anonymous and install-config's accounts, which PID 1 never creates (stormpump#253);
   - the kubelet uses `--registry https://127.0.0.1:5100 --registry-ca`, and PID 1's catalog probe is https.
   Tests: `deploy/test/registry-auth.sh` under the golden's busybox, plus stage checks.
+  stormpump and rustkube-node ship with `registry@>=golden-registry-8ba6d9542049` (v0.91.1), which starts before its pair exists (stormblock-registry#253).
 - **fix:** the release blocker (#996). The system slab gets an explicit `[slab] size = "10G"` instead of `rest`. As `rest` it was what the 48 GiB release disk had left. When the data slab grew 16G -> 21G that fell from 6.4 GiB (12.97) to 1022 MiB, and every compose since 11-22 was refused at cilium (719 slots of 1 MiB, its real mapped extents; the pinned template is not oversized). The slot budget is recorded in image.toml. `slab-fits.sh` now fails on a `rest` system slab or a disk over the pve VMs' 64 GiB (about 57 GiB now). The zero mapped-bytes count that kept compose from growing the slab is stormcentral#1731.
 
 ### 2026-11-24
