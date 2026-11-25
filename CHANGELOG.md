@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-25
+- **test:** the apiserver stage checks every minted tier-0 `*.token` holds exactly the token's bytes, with no trailing newline (#1626). kube 0.99 clients (vmimages, stormfw) refuse a newline-ended token_file, which tombstoned 13.00. The fix is stormcert#177, and this check ships with the apiserver stage that carries it.
 - **fix:** the release blocker (#996). The system slab gets an explicit `[slab] size = "10G"` instead of `rest`. As `rest` it was what the 48 GiB release disk had left. When the data slab grew 16G -> 21G that fell from 6.4 GiB (12.97) to 1022 MiB, and every compose since 11-22 was refused at cilium (719 slots of 1 MiB, its real mapped extents; the pinned template is not oversized). The slot budget is recorded in image.toml. `slab-fits.sh` now fails on a `rest` system slab or a disk over the pve VMs' 64 GiB (about 57 GiB now). The zero mapped-bytes count that kept compose from growing the slab is stormcentral#1731.
 
 ### 2026-11-24

@@ -3543,3 +3543,4 @@ fails verification.
 - 2026-11-25 #137: stormblock-registry#156 and stormcentral#542 closed; parked until the master's forge1 registry steps and a node on forge1, then one catalog read closes it.
 - VM PASS sc-build-e6832121d2 at 0f8e49b (cadvisor-rbac, ironprom config 19 jobs, user-words, apiserver stage step 2 on). Parked on the master: apis token_file + probe, build cadvisor, name G.
 - 2026-11-25 #668: 13.00 carries the prune; parked on the master's server1 switch test (one-time delete of the two pre-Reconcile flowsdn DaemonSets first).
+- 2026-11-25 #1626 (P0): cause confirmed: stormcert-agent sa-token writes "{token}\n" (main.rs:1554). kube 0.99 doesn't trim, and the header refuses \n. Filed stormcert#177 (write bare and rewrite newline-ended files). Stage check on wip/1626-token-newline (negative control against today's stormcert); merge with the apiserver stage carrying #177.

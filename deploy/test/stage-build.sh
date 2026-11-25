@@ -2077,6 +2077,22 @@ PY
         echo "   cadvisor (#143 step 2, off): the apiserver reads it plain, no route"
     fi
     [ -s "$T/stormupdate.token" ] && [ "$(stat -c %a "$T/stormupdate.token")" = 600 ] || fail "no 0600 stormupdate.token (#208)"
+    # Every token file tier-0 holds is exactly the token's bytes (#1626,
+    # stormcert#177): kube 0.99 reads token_file without trimming, and a
+    # newline in the Authorization header is refused ("invalid bearer token:
+    # failed to parse header value"), which tombstoned 13.00.
+    nt=0
+    for _t in "$T"/*.token; do
+        [ -s "$_t" ] || continue
+        _last=$(tail -c 1 "$_t" | od -An -c | tr -d ' ')
+        case "$_last" in
+            '\n'|'\r'|'') fail "$(basename "$_t") ends with whitespace; a kube 0.99 client refuses it (#1626, stormcert#177)" ;;
+        esac
+        if LC_ALL=C grep -q '[[:space:]]' "$_t"; then fail "$(basename "$_t") holds whitespace (#1626)"; fi
+        nt=$((nt + 1))
+    done
+    [ "$nt" -gt 5 ] || fail "only $nt token files minted: the check saw too few (#1626)"
+    echo "   tokens (#1626): $nt token files, each exactly the token's bytes (no newline)"
     [ -s "$T/stormoptions.token" ] && [ "$(stat -c %a "$T/stormoptions.token")" = 600 ] || fail "no 0600 stormoptions.token (#346)"
     [ -s "$T/ssh-keys.token" ] && [ "$(stat -c %a "$T/ssh-keys.token")" = 600 ] || fail "no 0600 ssh-keys.token (#521)"
     python3 - "$B/etc/kubernetes/manifests.d/98-ssh-keys.yaml" << 'PY' || fail "98-ssh-keys.yaml: kube-system/ssh-keys is not limited to config maps in kube-system (#521)"
