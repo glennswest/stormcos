@@ -8315,6 +8315,11 @@ STRICT
             # stormconsole whose config serves TLS answers it. The first image
             # built after the registry turned [api] tls_cert_file on.
             echo "@@SHIPS_WITH rustkube-apiserver stormconsole@>=golden-stormconsole-6a826c80c4c0"
+            # openshift-monitoring/prometheus-k8s (#1491): stormlb serves the Route
+            # and writes its status (stormlb#48); ironprom answers behind it on its
+            # authenticated listener (ironprom#86).
+            echo "@@SHIPS_WITH rustkube-apiserver stormlb@>=golden-stormlb-93baa6926eb1"
+            echo "@@SHIPS_WITH rustkube-apiserver ironprom@>=golden-ironprom-ab1d111464a4"
             # **The pod network's manifests are chosen by the node, not by this
             # build** (#261). One apiserver golden serves every flavor, but a
             # flavor carries only its own network's images: the flowsdn flavor

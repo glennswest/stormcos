@@ -2087,6 +2087,9 @@ PY
     echo "   machineconfiguration.openshift.io (#1490): MachineConfigPool, MachineConfig and stormupdate's writer role shipped"
     grep -q 'storm.io/backend: "127.0.0.1:9108"' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-prometheus-k8s-route.yaml" 2>/dev/null \
         || fail "96-prometheus-k8s-route.yaml (openshift-monitoring/prometheus-k8s to ironprom's authenticated listener) is not in the apiserver's manifests (#1491)"
+    _bg="$(cd "$(dirname "$0")/.." && pwd)/build-goldens.sh"
+    grep -q 'SHIPS_WITH rustkube-apiserver stormlb@>=golden-stormlb-93baa6926eb1' "$_bg" && grep -q 'SHIPS_WITH rustkube-apiserver ironprom@>=golden-ironprom-ab1d111464a4' "$_bg" \
+        || fail "the apiserver does not ship with a stormlb that serves Routes and an ironprom with the authenticated listener (#1491)"
     echo "   openshift-monitoring/prometheus-k8s (#1491): the Route to ironprom's authenticated listener (127.0.0.1:9108), and its auth-delegator binding"
     echo "   cadvisor (#143 step 1): cadvisor.token, cadvisor-scraper.token, a :9096 serving pair from the node CA; 96-cadvisor.yaml shipped"
     # Step 2 (#143): with CADVISOR_TLS=1 the apiserver reads cadvisor over https
