@@ -1,0 +1,38 @@
+# The aggregated APIServices' caBundle injector (#1637, #1557, stormcert#178):
+# the apiserver golden's `apiservice-cabundle` process (stormcert-agent
+# k8s-cabundle) keeps each one's spec.caBundle set to the node CA, which a
+# manifest can't carry. Its identity may get and merge-patch those
+# APIServices by name and nothing else: an APIService write redirects a whole
+# API group, so no other one is reachable.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormcert-cabundle
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:stormcert-cabundle
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["apiregistration.k8s.io"]
+    resources: ["apiservices"]
+    resourceNames: ["v1alpha1.update.storm.io", "v1.image.openshift.io"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:stormcert-cabundle
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:stormcert-cabundle
+subjects:
+  - { kind: ServiceAccount, name: stormcert-cabundle, namespace: kube-system }

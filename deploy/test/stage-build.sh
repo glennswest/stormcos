@@ -1872,6 +1872,25 @@ for flag, want in [("--proxy-client-cert-file", "/data/stormcert/front-proxy-cli
 r = c["process"][names.index("stormcert-serving-registry")]["args"]
 assert "registry.storm-registry.svc" in r[r.index("--dns") + 1].split(","), r
 PY
+    # The aggregated APIServices' caBundle injector and stormupdate's pair
+    # (#1637, stormcert#178).
+    python3 - "$B" << 'PY' || fail "apiserver: apiservice-cabundle, its token or stormupdate's serving pair is wrong (#1637)"
+import sys, tomllib
+c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
+names = [x["name"] for x in c["process"]]
+p = c["process"][names.index("apiservice-cabundle")]
+assert p["args"] == ["--tier0", "/data/stormcert", "k8s-cabundle", "--apiservice", "v1alpha1.update.storm.io",
+                     "--apiservice", "v1.image.openshift.io", "--ca", "/data/stormcert/ca.crt",
+                     "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
+                     "--token-file", "/data/stormcert/stormcert-cabundle.token"], p
+assert p["on_exit"] == "restart" and set(p["depends_on"]) == {"stormcert-sa-stormcert-cabundle", "apiserver-listening"}, p
+t = c["process"][names.index("stormcert-sa-stormcert-cabundle")]["args"]
+assert t[t.index("--serviceaccount") + 1] == "kube-system/stormcert-cabundle" and t[-1] == "/data/stormcert/stormcert-cabundle.token", t
+u = c["process"][names.index("stormcert-serving-stormupdate")]["args"]
+assert "stormupdate.storm-update.svc" in u[u.index("--dns") + 1].split(","), u
+PY
+    "$B/usr/bin/stormcert-agent" k8s-cabundle --help > /dev/null 2>&1 \
+        || fail "the staged stormcert-agent has no k8s-cabundle (stormcert#178): apiservice-cabundle would restart for ever (#1637)"
     for f in --proxy-client-cert-file --requestheader-allowed-names; do
         "$B/usr/bin/kube-apiserver" --help 2>&1 | grep -q -- "$f" || fail "the staged kube-apiserver has no $f: it would not start (#1557)"
     done
@@ -2271,6 +2290,13 @@ PY
     fsubj=$(openssl x509 -in "$T/front-proxy-client.crt" -noout -subject -nameopt RFC2253)
     [ "$fsubj" = "subject=CN=front-proxy-client" ] || fail "front-proxy-client.crt: $fsubj, want CN front-proxy-client and no organisation (#1557)"
     echo "   front proxy (#1557): client pair CN=front-proxy-client from the node CA"
+    # stormupdate's aggregated listener (#1637): a node-CA server pair naming
+    # stormupdate.storm-update.svc, which the aggregator verifies.
+    openssl verify -CAfile "$T/ca.crt" "$T/stormupdate.crt" > /dev/null || fail "stormupdate.crt does not verify against the node CA (#1637)"
+    openssl x509 -in "$T/stormupdate.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "stormupdate.crt is not a server certificate (#1637)"
+    openssl x509 -in "$T/stormupdate.crt" -noout -ext subjectAltName | grep -q 'DNS:stormupdate.storm-update.svc' \
+        || fail "stormupdate.crt has no DNS:stormupdate.storm-update.svc (#1637)"
+    echo "   stormupdate (#1637): serving pair from the node CA naming stormupdate.storm-update.svc"
     # vmimages' serving pair (#320): from the node CA, a server certificate for
     # the node's name and address and loopback.
     openssl verify -CAfile "$T/ca.crt" "$T/vmimages.crt" > /dev/null || fail "vmimages.crt does not verify against the node CA (#320)"
