@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### 2026-11-25
+- **feat:** the node registry's `image.openshift.io/v1` through the cluster API (#1557, part 2; stormblock-registry#235, #255): `oc adm top images|imagestreams`, `oc adm prune images`.
+  - `96-registry-openshift-images.yaml` adds the Service `storm-registry/registry` (no selector, `https` 5100, `internalTrafficPolicy: Local`) and the APIService `v1.image.openshift.io`, which is EnsureExists. Its `caBundle` is kept by `apiservice-cabundle` (#1637).
+  - Both `registry` ServiceAccounts may keep EndpointSlices in `storm-registry` and `get` nodes (their address).
+  - `10-registry` sets `SBREGISTRY_PUBLISH_SERVICE=storm-registry/registry`, so each node's registry keeps `registry-<node>`.
+  - The apiserver golden ships with registry >= `golden-registry-374dc3b30b16` (v0.92.0).
+  - Test: `aggregated-apis.sh` covers both APIServices.
 - **feat:** stormupdate's `update.storm.io/v1alpha1` Releases through the cluster API (#1637, stormupdate#80, sc#184: `sc adm release info`).
   - `99-stormupdate-api.yaml` adds the Service `storm-update/stormupdate` (no selector; https 443 → 9087; `internalTrafficPolicy: Local`; stormupdate's Lease holder writes its Endpoints) and the APIService `v1alpha1.update.storm.io`. The APIService is EnsureExists, so a re-apply never clears its `caBundle`.
   - stormupdate gets SubjectAccessReview `create` and Endpoints in `storm-update` from a reconciled role. Its verbatim `deploy/rbac.yaml` copy in `99-stormupdate.yaml` is at 25d3753.

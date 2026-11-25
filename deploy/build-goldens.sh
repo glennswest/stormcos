@@ -2823,6 +2823,11 @@ spec    registry
   # the user is then asked of the apiserver by SubjectAccessReview. Its image
   # references name the registry's default public host, <node name>:5100.
   env       SBREGISTRY_REQUESTHEADER_ALLOWED_NAMES=front-proxy-client
+  # The Service the aggregator dials (#1557, 96-registry-openshift-images.yaml):
+  # the registry keeps its own EndpointSlice storm-registry/registry-<node>, its
+  # Node's InternalIP on 5100, ready while its pair is loaded (v0.92.0,
+  # stormblock-registry#255). An older registry ignores it.
+  env       SBREGISTRY_PUBLISH_SERVICE=storm-registry/registry
   # API health (#458, stormpump#127): a catalog read, through the registry's
   # state rather than /readyz. PID 1 probes it over https against the node CA
   # (#355), with the engine's token, which the registry takes as admin. Nothing
@@ -8410,6 +8415,12 @@ STRICT
             # stormconsole whose config serves TLS answers it. The first image
             # built after the registry turned [api] tls_cert_file on.
             echo "@@SHIPS_WITH rustkube-apiserver stormconsole@>=golden-stormconsole-6a826c80c4c0"
+            # The image.openshift.io APIService (#1557, 96-registry-openshift-images.yaml)
+            # reaches the registry through the EndpointSlice each node's registry keeps
+            # (SBREGISTRY_PUBLISH_SERVICE, v0.92.0, stormblock-registry#255). An older
+            # registry writes none, the APIService stays unavailable and every
+            # client's discovery says so.
+            echo "@@SHIPS_WITH rustkube-apiserver registry@>=golden-registry-374dc3b30b16"
             # **The pod network's manifests are chosen by the node, not by this
             # build** (#261). One apiserver golden serves every flavor, but a
             # flavor carries only its own network's images: the flowsdn flavor

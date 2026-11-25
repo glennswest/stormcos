@@ -378,6 +378,7 @@ case " $ONLY " in *" stormpump "*)
     for want in "  env       SBREGISTRY_TLS_CERT=/etc/stormcert/registry.crt" "  env       SBREGISTRY_TLS_KEY=/etc/stormcert/registry.key" \
                 "  env       SBREGISTRY_TLS_CLIENT_CA=/etc/stormcert/ca.crt" \
                 "  env       SBREGISTRY_REQUESTHEADER_ALLOWED_NAMES=front-proxy-client" \
+                "  env       SBREGISTRY_PUBLISH_SERVICE=storm-registry/registry" \
                 "  api       catalog https://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token ca=/data/stormcert/ca.crt"; do
         grep -qxF "$want" <<< "$ru" || fail "registry: unit lacks '$want' (#355)"
     done
