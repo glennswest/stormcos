@@ -9,9 +9,9 @@
 #      stormcos-options' catalog entry applies them, stormcos-options#32)
 #      arrive: it writes a kubernetes.io/tls Secret with the pair and exits 0.
 #
-#   WORK=/tmp/sw ONLY=rustkube-apiserver deploy/test/stage-build.sh &&
-#   STORMCERT_AGENT_BIN=/tmp/sw/out/rustkube-apiserver/usr/bin/stormcert-agent deploy/test/stormgit-tls.sh
-#   (with SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd)
+#   Run by stage-build.sh with the staged golden's stormcert-agent:
+#   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build 'ONLY=rustkube-apiserver deploy/test/stage-build.sh'
+#   or alone: STORMCERT_AGENT_BIN=<a stormcert-agent with stormcert#179> deploy/test/stormgit-tls.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${KUBE_APISERVER_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"

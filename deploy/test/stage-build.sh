@@ -1914,6 +1914,14 @@ assert t[t.index("--serviceaccount") + 1] == "kube-system/stormgit-certs", t
 PY
     "$B/usr/bin/stormcert-agent" k8s-secret --help 2>&1 | grep -q -- --wait-for-namespace \
         || fail "the staged stormcert-agent's k8s-secret has no --wait-for-namespace (stormcert#179): stormgit-secret would fail (#1542)"
+    # And the writer for real, with this golden's own stormcert-agent, on a real
+    # rustkube when SC_TOOLS gives one: no namespace, no Role, then the Secret.
+    if [ -n "${KUBE_APISERVER_BIN:-}" ] && [ -n "${FASTETCD_BIN:-}" ]; then
+        STORMCERT_AGENT_BIN="$B/usr/bin/stormcert-agent" "$(dirname "$0")/stormgit-tls.sh" \
+            || fail "stormgit-secret's writer did not wait for the option and then write stormgit-tls (#1542)"
+    else
+        echo "   stormgit-tls.sh skipped: no SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd"
+    fi
     "$B/usr/bin/stormcert-agent" k8s-cabundle --help > /dev/null 2>&1 \
         || fail "the staged stormcert-agent has no k8s-cabundle (stormcert#178): apiservice-cabundle would restart for ever (#1637)"
     for f in --proxy-client-cert-file --requestheader-allowed-names; do
