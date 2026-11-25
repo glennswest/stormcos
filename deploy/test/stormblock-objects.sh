@@ -140,6 +140,32 @@ c=$(code "$sb" POST "$G/replications" -d "$rep"); ok2 "$c" || fail "the engine c
 c=$(code "$sb" DELETE "$G/replications/r1"); ok2 "$c" || fail "the engine cannot delete a Replication: HTTP $c"
 echo "   kube-system/stormblock publishes and deletes a Replication"
 
+# NodeInstall (#1624, stormblock#623): the engine publishes its node's install
+# record, as kube_publish does, with the storm-block token (the one minted,
+# #1240): get (404, not 403, before the first), create, the status, a patch.
+for _ in $(seq 60); do [ "$(code "$root" GET "$G/nodeinstalls")" = 200 ] && break; sleep 1; done
+[ "$(code "$root" GET "$G/nodeinstalls")" = 200 ] || fail "storage.storm.io/v1 nodeinstalls is not served: $(cat "$W/body")"
+c=$(code "$root" POST /api/v1/namespaces/storm-block/serviceaccounts/stormblock/token -d "$tr"); ok2 "$c" || fail "no token for storm-block/stormblock: HTTP $c"
+sbp=$(field status.token)
+for _ in $(seq 30); do c=$(code "$sbp" GET "$G/nodeinstalls/node-a"); [ "$c" = 403 ] || break; sleep 1; done
+[ "$c" = 404 ] || fail "storm-block/stormblock's first GET of its NodeInstall: HTTP $c, not 404 (the 403 of #1624): $(cat "$W/body")"
+ni='{"apiVersion":"storage.storm.io/v1","kind":"NodeInstall","metadata":{"name":"node-a"},"spec":{"node":"node-a"}}'
+c=$(code "$sbp" POST "$G/nodeinstalls" -d "$ni"); ok2 "$c" || fail "the engine cannot create its NodeInstall: HTTP $c: $(cat "$W/body")"
+code "$sbp" GET "$G/nodeinstalls/node-a" > /dev/null
+python3 -I - "$W/body" > "$W/ni.json" << 'NI'
+import json, sys
+o = json.load(open(sys.argv[1]))
+o["status"] = {"state": "installed", "stage": {"stage": "done"}, "drivesTotal": 4, "drivesFormatting": 0}
+print(json.dumps(o))
+NI
+c=$(code "$sbp" PUT "$G/nodeinstalls/node-a/status" --data-binary "@$W/ni.json"); ok2 "$c" || fail "the engine cannot write its NodeInstall's status: HTTP $c: $(cat "$W/body")"
+c=$(code "$sbp" PATCH "$G/nodeinstalls/node-a/status" -H 'Content-Type: application/merge-patch+json' -d '{"status":{"drivesFormatting":1}}')
+ok2 "$c" || fail "the engine cannot patch its NodeInstall's status: HTTP $c: $(cat "$W/body")"
+code "$root" GET "$G/nodeinstalls/node-a" > /dev/null
+[ "$(field status.state)" = installed ] && [ "$(field status.drivesFormatting)" = 1 ] || fail "the NodeInstall's status did not read back: $(cat "$W/body")"
+c=$(code "$tok_bob" PATCH "$G/nodeinstalls/node-a/status" -H 'Content-Type: application/merge-patch+json' -d '{"status":{"state":"x"}}'); [ "$c" = 403 ] || fail "a storage-viewer may change a NodeInstall: HTTP $c"
+echo "   storm-block/stormblock gets (404 before the first), creates, writes and patches its NodeInstall's status; a storage-viewer may not (#1624)"
+
 # The printer columns, as `sc get volumes` asks for them.
 c=$(code "$root" GET "$G/volumes" -H 'Accept: application/json;as=Table;v=v1;g=meta.k8s.io'); [ "$c" = 200 ] || fail "no Table for volumes: HTTP $c"
 python3 -I - "$W/body" << 'TABLE' || fail "the Table's columns are not the CRD's printer columns: $(cat "$W/body")"
