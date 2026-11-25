@@ -1,0 +1,125 @@
+# OpenShift's node-configuration kinds, machineconfiguration.openshift.io/v1
+# (#1490, sc#151): MachineConfigPool and MachineConfig, cluster-scoped as in
+# OpenShift, so `oc get mcp`, `oc get mc` and `oc adm prune
+# renderedmachineconfigs` (openshift/oc pkg/cli/admin/prune/renderedmachineconfigs)
+# work against a stormcos cluster.
+#
+# What they mean here: a release's node configuration is what stormupdate rolls
+# from one release to the next. So stormupdate owns them:
+#   - a MachineConfigPool per node role (master, worker), made by stormupdate
+#     when it first runs, never by this file: the applier would put its
+#     spec.configuration back at every start;
+#   - a rendered MachineConfig per release a pool has run,
+#     rendered-<pool>-<hash>, carrying the controller annotation
+#     machineconfiguration.openshift.io/generated-by-controller-version, written
+#     as an update applies;
+#   - the pool's spec.configuration and status.configuration naming the current
+#     one.
+# An older rendered config is history, which `prune renderedmachineconfigs`
+# removes when no pool names it. stormupdate's side is stormupdate#70.
+#
+# The schemas keep unknown fields: what oc reads is metadata, the annotation,
+# spec.configuration.name and status.configuration.name, and spec.config
+# (Ignition-shaped where it maps), kernelArguments and extensions are kept as
+# written. The printer columns are OpenShift's.
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: machineconfigpools.machineconfiguration.openshift.io
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  group: machineconfiguration.openshift.io
+  scope: Cluster
+  names:
+    kind: MachineConfigPool
+    listKind: MachineConfigPoolList
+    plural: machineconfigpools
+    singular: machineconfigpool
+    shortNames: [mcp]
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - { name: Config, type: string, jsonPath: .status.configuration.name }
+        - { name: Updated, type: string, jsonPath: '.status.conditions[?(@.type=="Updated")].status' }
+        - { name: Updating, type: string, jsonPath: '.status.conditions[?(@.type=="Updating")].status' }
+        - { name: Degraded, type: string, jsonPath: '.status.conditions[?(@.type=="Degraded")].status' }
+        - { name: MachineCount, type: integer, jsonPath: .status.machineCount }
+        - { name: ReadyMachineCount, type: integer, jsonPath: .status.readyMachineCount }
+        - { name: UpdatedMachineCount, type: integer, jsonPath: .status.updatedMachineCount }
+        - { name: DegradedMachineCount, type: integer, jsonPath: .status.degradedMachineCount }
+        - { name: Age, type: date, jsonPath: .metadata.creationTimestamp }
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: machineconfigs.machineconfiguration.openshift.io
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  group: machineconfiguration.openshift.io
+  scope: Cluster
+  names:
+    kind: MachineConfig
+    listKind: MachineConfigList
+    plural: machineconfigs
+    singular: machineconfig
+    shortNames: [mc]
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - { name: GeneratedByController, type: string, jsonPath: '.metadata.annotations.machineconfiguration\.openshift\.io/generated-by-controller-version' }
+        - { name: IgnitionVersion, type: string, jsonPath: .spec.config.ignition.version }
+        - { name: Age, type: date, jsonPath: .metadata.creationTimestamp }
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+---
+# stormupdate writes them (99-stormupdate.yaml's identities). Deleting a
+# rendered config is the prune's, a cluster admin's; stormupdate deletes only
+# what it made.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:machineconfig-writer
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["machineconfiguration.openshift.io"]
+    resources: ["machineconfigpools", "machineconfigpools/status", "machineconfigs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:machineconfig-writer
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:machineconfig-writer
+subjects:
+  - { kind: ServiceAccount, name: stormupdate, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormupdate, namespace: storm-update }

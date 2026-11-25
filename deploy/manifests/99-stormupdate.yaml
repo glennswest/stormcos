@@ -1,7 +1,8 @@
 # stormupdate, the cluster updater (#208, stormupdate#1), on every node.
 #
 # Its CRD (ClusterUpdate) is stormupdate's deploy/crd.yaml at ae08c45640a1 (#803: the
-# in-place status fields) and its RBAC deploy/rbac.yaml at 8e4bd0ad7f4b, verbatim
+# in-place status fields) and its RBAC deploy/rbac.yaml at 25d3753 (#1637: the aggregated API's rights,
+# also in 99-stormupdate-api.yaml, reconciled, for upgraded clusters), verbatim
 # below the ServiceAccount (created once,
 # with no addon label). Its role reaches every kind with get/patch/create
 # because it applies a release's cluster objects (stormcentral#239); that is
@@ -425,6 +426,15 @@ rules:
   - apiGroups: ["*"]
     resources: ["*"]
     verbs: ["get", "patch", "create"]
+  # The aggregated update.storm.io API (#80): the caller the front proxy
+  # names is asked of the apiserver; the leader writes its Service's
+  # Endpoints (`[aggregated] endpoints`).
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["subjectaccessreviews"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["endpoints"]
+    verbs: ["get", "create", "update"]
   - nonResourceURLs: ["/readyz"]
     verbs: ["get"]
 ---

@@ -365,6 +365,30 @@ case " $ONLY " in *" stormpump "*)
         golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx "$m" || fail "stormpump: $m not loaded at boot (#828)"
     done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/stormbootx-stick.sh || fail "stormbootx-stick under the golden's own busybox and PATH (#589)"
+    # :5100 over TLS with auth on (#355): the auth file's task, as the golden
+    # carries it, under its own busybox; the registry's pair, client CA and
+    # https probe.
+    cmp -s "$OUT/stormpump/usr/libexec/stormcos/registry-auth" deploy/node/registry-auth.sh \
+        || fail "stormpump: usr/libexec/stormcos/registry-auth is not deploy/node/registry-auth.sh (#355)"
+    ra=$(golden_cat stormpump ./etc/stormpump/boot.d/05-registry-auth)
+    for want in "spec    registry-auth" "  domain    task" "  argv      /usr/bin/busybox sh /usr/libexec/stormcos/registry-auth" "start   registry-auth"; do
+        grep -qxF "$want" <<< "$ra" || fail "stormpump: 05-registry-auth lacks '$want' (#355)"
+    done
+    BB="$GBB" SCRIPT_PATH="$RP" deploy/test/registry-auth.sh || fail "registry-auth under the golden's own busybox and PATH (#355)"
+    for want in "  env       SBREGISTRY_TLS_CERT=/etc/stormcert/registry.crt" "  env       SBREGISTRY_TLS_KEY=/etc/stormcert/registry.key" \
+                "  env       SBREGISTRY_TLS_CLIENT_CA=/etc/stormcert/ca.crt" \
+                "  env       SBREGISTRY_REQUESTHEADER_ALLOWED_NAMES=front-proxy-client" \
+                "  env       SBREGISTRY_PUBLISH_SERVICE=storm-registry/registry" \
+                "  api       catalog https://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token ca=/data/stormcert/ca.crt"; do
+        grep -qxF "$want" <<< "$ru" || fail "registry: unit lacks '$want' (#355)"
+    done
+    ! grep -q 'http://127.0.0.1:5100' <<< "$allu" || fail "a boot.d unit still reaches :5100 in plain (#355)"
+    _bg="$(cd "$(dirname "$0")/.." && pwd)/build-goldens.sh"
+    grep -q '^echo "@@SHIPS_WITH stormpump .*registry@>=golden-registry-8ba6d9542049' "$_bg" \
+        || fail "stormpump does not ship with a registry that serves TLS before its pair exists (#355, stormblock-registry#253)"
+    grep -q '^    echo "@@SHIPS_WITH rustkube-node registry@>=golden-registry-8ba6d9542049"' "$_bg" \
+        || fail "rustkube-node does not ship with a TLS registry, and its kubelet dials https (#355)"
+    echo "   registry (#355): :5100 over TLS with the stormcert pair, node-CA client certificates, https probe; auth file made once (05-registry-auth)"
     rm -rf "$RP"
     # Carried, not started and not mounted (#140, #390, #826, #820): in carried, not
     # in mounts, and nothing in boot.d. No mount point on the root either.
@@ -621,7 +645,7 @@ TIERS
         grep -qxF "$l" <<< "$_reg" || fail "10-registry: no '${l#  }' (#1043)"
     done
     echo "   registry: the Image controller on the node's apiserver as kube-system/registry, node CA, host UTS (#1043)"
-    golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  api       catalog http://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token' \
+    golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  api       catalog https://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token ca=/data/stormcert/ca.crt' \
         || fail "10-registry: no API health probe on the registry's catalog (#458)"
     roles=$("$OUT/stormpump/sbin/init" --roles --boot "$OUT/stormpump/etc/stormpump/boot.d" \
         --node-manifest "$OUT/stormpump/nonexistent" --env-dir "$OUT/stormpump/nonexistent" 2>&1) \
@@ -1724,6 +1748,11 @@ assert any("client" in p["args"] for p in args), "no client one-shots"
 apiserver = next(p for p in c["process"] if p["name"] == "apiserver")["args"]
 assert "--client-ca-file" in apiserver, "apiserver does not ask for client certificates"
 for p in args:
+    # A writer that waits for an option's namespace on the apiserver (#1542)
+    # needs one: deploy/test/stormgit-tls.sh runs it on a real rustkube.
+    if "--wait-for-namespace" in p["args"]:
+        print(f"   {p['name']}: needs an apiserver, run by stormgit-tls.sh")
+        continue
     a = [x.replace("/data/stormcert", t).replace("${NODE_NAME}", "stage-node")
           .replace("${NODE_IP}", "192.0.2.10").replace(",${CLUSTER_VIP}", "") for x in p["args"]]
     r = subprocess.run([f"{b}/usr/bin/stormcert-agent", *a], capture_output=True, text=True)
@@ -1789,7 +1818,7 @@ c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
 names = [x["name"] for x in c["process"]]
 i = names.index("stormcert-renew")
 after = names[i + 1:]
-assert all(n == "apiserver-listening" or n.startswith("cilium-secret-") for n in after), after
+assert all(n in ("apiserver-listening", "apiservice-cabundle", "stormgit-secret") or n.startswith("cilium-secret-") for n in after), after  # #1637: mints nothing
 p = c["process"][i]
 assert p["args"] == ["--tier0", "/data/stormcert", "renew"], p["args"]
 assert p["on_failure"] == "restart" and p["on_exit"] == "restart", p
@@ -1810,7 +1839,7 @@ PY
         tail -20 "$WORK/renew.log" | sed 's/^/     renew: /'
         fail "renew --once re-issued pairs that were not due (#119)"
     fi
-    echo "   stormcert-renew: after every mint (only the Cilium writers follow), renew --once exit 0, $(wc -l <<< "$before") pairs kept"
+    echo "   stormcert-renew: after every mint (only the Cilium writers and the caBundle injector follow), renew --once exit 0, $(wc -l <<< "$before") pairs kept"
     # The apiserver's client trust (#572, stormcert#118): stormcert-forge-trust
     # runs before the apiserver, after init only, and the apiserver reads its
     # two files. Run for real on the minted tier-0: with no forge, client-ca.crt
@@ -1829,6 +1858,75 @@ a = c["process"][names.index("apiserver")]["args"]
 assert a[a.index("--client-ca-file") + 1] == "/data/stormcert/client-ca.crt", a
 assert a[a.index("--client-crl-file") + 1] == "/data/stormcert/client.crl,/data/stormcert/crl/root.crl", a
 PY
+    # The aggregator's front proxy (#1557): its pair from the node CA, the
+    # requestheader CA and the one allowed CN, and the apiserver waits for the
+    # pair (rustkube reads it at start).
+    python3 - "$B" << 'PY' || fail "apiserver: the front-proxy flags or their pair's one-shot are wrong (#1557)"
+import sys, tomllib
+c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
+names = [x["name"] for x in c["process"]]
+p = c["process"][names.index("stormcert-client-front-proxy")]
+assert p["args"] == ["--tier0", "/data/stormcert", "client", "--name", "front-proxy-client", "--cn", "front-proxy-client", "--out-dir", "/data/stormcert"], p
+ap = c["process"][names.index("apiserver")]
+assert "stormcert-client-front-proxy" in ap["depends_on"], ap["depends_on"]
+a = ap["args"]
+for flag, want in [("--proxy-client-cert-file", "/data/stormcert/front-proxy-client.crt"),
+                   ("--proxy-client-key-file", "/data/stormcert/front-proxy-client.key"),
+                   ("--requestheader-client-ca-file", "/data/stormcert/ca.crt"),
+                   ("--requestheader-allowed-names", "front-proxy-client")]:
+    assert a[a.index(flag) + 1] == want, (flag, a)
+r = c["process"][names.index("stormcert-serving-registry")]["args"]
+assert "registry.storm-registry.svc" in r[r.index("--dns") + 1].split(","), r
+PY
+    # The aggregated APIServices' caBundle injector and stormupdate's pair
+    # (#1637, stormcert#178).
+    python3 - "$B" << 'PY' || fail "apiserver: apiservice-cabundle, its token or stormupdate's serving pair is wrong (#1637)"
+import sys, tomllib
+c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
+names = [x["name"] for x in c["process"]]
+p = c["process"][names.index("apiservice-cabundle")]
+assert p["args"] == ["--tier0", "/data/stormcert", "k8s-cabundle", "--apiservice", "v1alpha1.update.storm.io",
+                     "--apiservice", "v1.image.openshift.io", "--ca", "/data/stormcert/ca.crt",
+                     "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
+                     "--token-file", "/data/stormcert/stormcert-cabundle.token"], p
+assert p["on_exit"] == "restart" and set(p["depends_on"]) == {"stormcert-sa-stormcert-cabundle", "apiserver-listening"}, p
+t = c["process"][names.index("stormcert-sa-stormcert-cabundle")]["args"]
+assert t[t.index("--serviceaccount") + 1] == "kube-system/stormcert-cabundle" and t[-1] == "/data/stormcert/stormcert-cabundle.token", t
+u = c["process"][names.index("stormcert-serving-stormupdate")]["args"]
+assert "stormupdate.storm-update.svc" in u[u.index("--dns") + 1].split(","), u
+PY
+    # stormgit/stormgit-tls's writer (#1542): waits for the option's namespace.
+    python3 - "$B" << 'PY' || fail "apiserver: stormgit-secret or its token is wrong (#1542)"
+import sys, tomllib
+c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
+names = [x["name"] for x in c["process"]]
+p = c["process"][names.index("stormgit-secret")]
+a = p["args"]
+assert a[2:4] == ["k8s-secret", "--wait-for-namespace"], a
+for flag, want in [("--name", "stormgit-tls"), ("--namespace", "stormgit"), ("--cert", "/data/stormcert/stormgit.crt"),
+                   ("--key", "/data/stormcert/stormgit.key"), ("--ca", "/data/stormcert/ca.crt"),
+                   ("--token-file", "/data/stormcert/stormgit-certs.token")]:
+    assert a[a.index(flag) + 1] == want, (flag, a)
+assert p["on_failure"] == "restart" and p["on_exit"] == "stop", p
+assert set(p["depends_on"]) == {"stormcert-serving-stormgit", "stormcert-sa-stormgit-certs", "apiserver-listening"}, p
+t = c["process"][names.index("stormcert-sa-stormgit-certs")]["args"]
+assert t[t.index("--serviceaccount") + 1] == "kube-system/stormgit-certs", t
+PY
+    "$B/usr/bin/stormcert-agent" k8s-secret --help 2>&1 | grep -q -- --wait-for-namespace \
+        || fail "the staged stormcert-agent's k8s-secret has no --wait-for-namespace (stormcert#179): stormgit-secret would fail (#1542)"
+    # And the writer for real, with this golden's own stormcert-agent, on a real
+    # rustkube when SC_TOOLS gives one: no namespace, no Role, then the Secret.
+    if [ -n "${KUBE_APISERVER_BIN:-}" ] && [ -n "${FASTETCD_BIN:-}" ]; then
+        STORMCERT_AGENT_BIN="$B/usr/bin/stormcert-agent" "$(dirname "$0")/stormgit-tls.sh" \
+            || fail "stormgit-secret's writer did not wait for the option and then write stormgit-tls (#1542)"
+    else
+        echo "   stormgit-tls.sh skipped: no SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd"
+    fi
+    "$B/usr/bin/stormcert-agent" k8s-cabundle --help > /dev/null 2>&1 \
+        || fail "the staged stormcert-agent has no k8s-cabundle (stormcert#178): apiservice-cabundle would restart for ever (#1637)"
+    for f in --proxy-client-cert-file --requestheader-allowed-names; do
+        "$B/usr/bin/kube-apiserver" --help 2>&1 | grep -q -- "$f" || fail "the staged kube-apiserver has no $f: it would not start (#1557)"
+    done
     # An apiserver that does not know the flag would never start (rustkube#260).
     "$B/usr/bin/kube-apiserver" --help 2>&1 | grep -q -- '--client-crl-file' \
         || fail "the staged kube-apiserver has no --client-crl-file (rustkube#260): it would not start (#572)"
@@ -1971,7 +2069,7 @@ docs = [x for x in yaml.safe_load_all(open(f"{d}/95-registry.yaml")) if x]
 sa = {"kind": "ServiceAccount", "name": "registry", "namespace": "kube-system"}
 sas = [sa, dict(sa, namespace="storm-registry")]  # both during the move (#1240)
 roles = {b["roleRef"]["name"] for b in docs if b["kind"] == "ClusterRoleBinding" and b["subjects"] == sas}
-assert roles == {"stormcos:registry-images", "system:registry", "stormcos:registry-engine"}, roles  # + #905
+assert roles == {"stormcos:registry-images", "system:registry", "stormcos:registry-engine", "system:auth-delegator"}, roles  # + #905, + #1627
 cr = next(x for x in docs if x["kind"] == "ClusterRole")
 got = {(r, v) for rule in cr["rules"] for r in rule["resources"] for v in rule["verbs"]}
 assert ("images/status", "update") in got and ("images", "create") in got and not any(v in ("delete", "*") for _, v in got), got
@@ -2059,6 +2157,10 @@ PY
         grep -q "$want" <<< "$_s" || fail "cadvisor.crt has no $want: $_s"
     done
     [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-cadvisor.yaml" ] || fail "96-cadvisor.yaml is not in the apiserver's manifests (#143)"
+    grep -q 'name: machineconfigpools.machineconfiguration.openshift.io' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/99-machineconfig.yaml" 2>/dev/null \
+        && grep -q 'name: stormcos:machineconfig-writer' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/99-machineconfig.yaml" \
+        || fail "99-machineconfig.yaml (MachineConfigPool/MachineConfig, stormupdate's writer role) is not in the apiserver's manifests (#1490)"
+    echo "   machineconfiguration.openshift.io (#1490): MachineConfigPool, MachineConfig and stormupdate's writer role shipped"
     echo "   cadvisor (#143 step 1): cadvisor.token, cadvisor-scraper.token, a :9096 serving pair from the node CA; 96-cadvisor.yaml shipped"
     # Step 2 (#143): with CADVISOR_TLS=1 the apiserver reads cadvisor over https
     # as cadvisor-scraper and the route is back; without it, neither (a reader
@@ -2077,6 +2179,22 @@ PY
         echo "   cadvisor (#143 step 2, off): the apiserver reads it plain, no route"
     fi
     [ -s "$T/stormupdate.token" ] && [ "$(stat -c %a "$T/stormupdate.token")" = 600 ] || fail "no 0600 stormupdate.token (#208)"
+    # Every token file tier-0 holds is exactly the token's bytes (#1626,
+    # stormcert#177): kube 0.99 reads token_file without trimming, and a
+    # newline in the Authorization header is refused ("invalid bearer token:
+    # failed to parse header value"), which tombstoned 13.00.
+    nt=0
+    for _t in "$T"/*.token; do
+        [ -s "$_t" ] || continue
+        _last=$(tail -c 1 "$_t" | od -An -c | tr -d ' ')
+        case "$_last" in
+            '\n'|'\r'|'') fail "$(basename "$_t") ends with whitespace; a kube 0.99 client refuses it (#1626, stormcert#177)" ;;
+        esac
+        if LC_ALL=C grep -q '[[:space:]]' "$_t"; then fail "$(basename "$_t") holds whitespace (#1626)"; fi
+        nt=$((nt + 1))
+    done
+    [ "$nt" -gt 5 ] || fail "only $nt token files minted: the check saw too few (#1626)"
+    echo "   tokens (#1626): $nt token files, each exactly the token's bytes (no newline)"
     [ -s "$T/stormoptions.token" ] && [ "$(stat -c %a "$T/stormoptions.token")" = 600 ] || fail "no 0600 stormoptions.token (#346)"
     [ -s "$T/ssh-keys.token" ] && [ "$(stat -c %a "$T/ssh-keys.token")" = 600 ] || fail "no 0600 ssh-keys.token (#521)"
     python3 - "$B/etc/kubernetes/manifests.d/98-ssh-keys.yaml" << 'PY' || fail "98-ssh-keys.yaml: kube-system/ssh-keys is not limited to config maps in kube-system (#521)"
@@ -2187,6 +2305,39 @@ PY
     openssl x509 -in "$T/stormblock.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "stormblock.crt is no server certificate (#374)"
     openssl x509 -in "$T/stormblock.crt" -noout -ext subjectAltName | grep -q 'IP Address:127.0.0.1' || fail "stormblock.crt does not name 127.0.0.1 (#374)"
     [ "$(stat -c %a "$T/stormblock.key")" = 600 ] || fail "stormblock.key is not 0600 (#374)"
+    # The node registry's serving pair (#355): from the node CA, a server
+    # certificate for the node's name and address and loopback.
+    openssl verify -CAfile "$T/ca.crt" "$T/registry.crt" > /dev/null || fail "registry.crt does not verify against the node CA (#355)"
+    openssl x509 -in "$T/registry.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "registry.crt is not a server certificate (#355)"
+    rsan=$(openssl x509 -in "$T/registry.crt" -noout -ext subjectAltName)
+    for want in DNS:stage-node DNS:localhost "IP Address:192.0.2.10" "IP Address:127.0.0.1"; do
+        grep -q "$want" <<< "$rsan" || fail "registry.crt has no $want (#355)"
+    done
+    [ "$(stat -c %a "$T/registry.key")" = 600 ] || fail "registry.key is not 0600 (#355)"
+    grep -q 'DNS:registry.storm-registry.svc' <<< "$rsan" || fail "registry.crt has no DNS:registry.storm-registry.svc, which the aggregator verifies (#1557)"
+    echo "   registry (#355, #1557): serving pair from the node CA for the node, its address, loopback and registry.storm-registry.svc"
+    # The apiserver's front-proxy pair (#1557): a node-CA client certificate,
+    # CN front-proxy-client and no organisation (no one's group, no admin).
+    openssl verify -CAfile "$T/ca.crt" "$T/front-proxy-client.crt" > /dev/null || fail "front-proxy-client.crt does not verify against the node CA (#1557)"
+    openssl x509 -in "$T/front-proxy-client.crt" -noout -purpose | grep -q '^SSL client : Yes' || fail "front-proxy-client.crt is not a client certificate (#1557)"
+    fsubj=$(openssl x509 -in "$T/front-proxy-client.crt" -noout -subject -nameopt RFC2253)
+    [ "$fsubj" = "subject=CN=front-proxy-client" ] || fail "front-proxy-client.crt: $fsubj, want CN front-proxy-client and no organisation (#1557)"
+    echo "   front proxy (#1557): client pair CN=front-proxy-client from the node CA"
+    # stormupdate's aggregated listener (#1637): a node-CA server pair naming
+    # stormupdate.storm-update.svc, which the aggregator verifies.
+    openssl verify -CAfile "$T/ca.crt" "$T/stormupdate.crt" > /dev/null || fail "stormupdate.crt does not verify against the node CA (#1637)"
+    openssl x509 -in "$T/stormupdate.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "stormupdate.crt is not a server certificate (#1637)"
+    openssl x509 -in "$T/stormupdate.crt" -noout -ext subjectAltName | grep -q 'DNS:stormupdate.storm-update.svc' \
+        || fail "stormupdate.crt has no DNS:stormupdate.storm-update.svc (#1637)"
+    echo "   stormupdate (#1637): serving pair from the node CA naming stormupdate.storm-update.svc"
+    # stormgit's HTTPS pair (#1542): server names for the Service only.
+    openssl verify -CAfile "$T/ca.crt" "$T/stormgit.crt" > /dev/null || fail "stormgit.crt does not verify against the node CA (#1542)"
+    openssl x509 -in "$T/stormgit.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "stormgit.crt is not a server certificate (#1542)"
+    gsan=$(openssl x509 -in "$T/stormgit.crt" -noout -ext subjectAltName)
+    for want in DNS:stormgit.stormgit.svc DNS:stormgit.stormgit.svc.cluster.local; do
+        grep -q "$want" <<< "$gsan" || fail "stormgit.crt has no $want (#1542)"
+    done
+    echo "   stormgit (#1542): serving pair from the node CA for stormgit.stormgit.svc[.cluster.local]"
     # vmimages' serving pair (#320): from the node CA, a server certificate for
     # the node's name and address and loopback.
     openssl verify -CAfile "$T/ca.crt" "$T/vmimages.crt" > /dev/null || fail "vmimages.crt does not verify against the node CA (#320)"
@@ -2663,6 +2814,10 @@ case " $ONLY " in *" rustkube-node "*)
     grep -q '"--stormblock", "https://127.0.0.1:9090",' <<< "$cfg" && grep -q '"--stormblock-ca", "/data/stormcert/ca.crt",' <<< "$cfg" \
         || fail "kubelet: the engine is not https against the node CA (#374)"
     "$OUT/rustkube-node/usr/bin/kubelet" --help 2>&1 | grep -q -- '--stormblock-ca' || fail "kubelet: this kubelet has no --stormblock-ca (rustkube-node#312)"
+    grep -q '"--registry", "https://127.0.0.1:5100",' <<< "$cfg" && grep -q '"--registry-ca", "/data/stormcert/ca.crt",' <<< "$cfg" \
+        || fail "kubelet: the node registry is not https with the node CA (#355)"
+    "$OUT/rustkube-node/usr/bin/kubelet" --help 2>&1 | grep -q -- '--registry-ca' || fail "kubelet: this kubelet has no --registry-ca (rustkube-node#167)"
+    echo "   kubelet: the node registry at https://127.0.0.1:5100, verified against the node CA (#355)"
     echo "   kubelet: the engine at https://127.0.0.1:9090, verified against the node CA"
     # Live migration's TLS (#682): the kubelet-serving pair, which a join
     # replaces with the cluster-issued node certificate, and ca.crt.

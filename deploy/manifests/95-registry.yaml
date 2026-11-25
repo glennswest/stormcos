@@ -126,3 +126,28 @@ subjects:
   - kind: ServiceAccount
     name: registry
     namespace: storm-registry
+---
+# A cluster user's token at the registry (#1627, stormblock-registry#188):
+# `podman login -u x -p $(sc whoami -t) <node>:5100`. The registry checks a
+# token it does not know with a TokenReview, then each request's right with a
+# SubjectAccessReview (imagestreams/layers in image.openshift.io, per
+# project). Both are made with this identity, so it needs rustkube's bootstrap
+# system:auth-delegator, which holds exactly those two creates. Without it the
+# apiserver answers 403 and the person gets 503 "the token cannot be checked".
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:registry-auth-delegator
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - kind: ServiceAccount
+    name: registry
+    namespace: kube-system
+  - kind: ServiceAccount
+    name: registry
+    namespace: storm-registry
