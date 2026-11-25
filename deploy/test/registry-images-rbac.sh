@@ -127,6 +127,23 @@ c=$(code "$reg" GET /api/v1/namespaces/kube-system/secrets); [ "$c" = 403 ] || f
 bind='{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"ClusterRoleBinding","metadata":{"name":"x"},"roleRef":{"apiGroup":"rbac.authorization.k8s.io","kind":"ClusterRole","name":"cluster-admin"},"subjects":[{"kind":"ServiceAccount","name":"registry","namespace":"kube-system"}]}'
 c=$(code "$reg" POST /apis/rbac.authorization.k8s.io/v1/clusterrolebindings -d "$bind"); [ "$c" = 403 ] || fail "the registry may bind cluster-admin: HTTP $c"
 echo "   it may not delete an Image, read kube-system's Secrets or bind a role"
+# A cluster user's token (#1627, stormblock-registry#188): the registry checks it
+# with a TokenReview, then the request's right with a SubjectAccessReview,
+# both with its own token (system:auth-delegator).
+code "$root" POST /api/v1/namespaces/default/serviceaccounts -d '{"apiVersion":"v1","kind":"ServiceAccount","metadata":{"name":"dev"}}' > /dev/null
+c=$(code "$root" POST /api/v1/namespaces/default/serviceaccounts/dev/token -d "$tr"); case "$c" in 200|201) ;; *) fail "no token for default/dev: HTTP $c" ;; esac
+dev=$(field status.token)
+for _ in $(seq 30); do
+    c=$(code "$reg" POST /apis/authentication.k8s.io/v1/tokenreviews -d "{\"apiVersion\":\"authentication.k8s.io/v1\",\"kind\":\"TokenReview\",\"spec\":{\"token\":\"$dev\"}}")
+    [ "$c" = 403 ] || break; sleep 1
+done
+case "$c" in 200|201) ;; *) fail "the registry cannot review a cluster user's token: HTTP $c: $(cat "$W/body")" ;; esac
+[ "$(field status.authenticated)" = True ] && [ "$(field status.user.username)" = system:serviceaccount:default:dev ] \
+    || fail "the TokenReview did not name default/dev: $(cat "$W/body")"
+sar='{"apiVersion":"authorization.k8s.io/v1","kind":"SubjectAccessReview","spec":{"user":"system:serviceaccount:default:dev","resourceAttributes":{"group":"image.openshift.io","resource":"imagestreams","subresource":"layers","verb":"get","namespace":"proj"}}}'
+c=$(code "$reg" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "$sar")
+case "$c" in 200|201) ;; *) fail "the registry cannot ask a SubjectAccessReview: HTTP $c: $(cat "$W/body")" ;; esac
+echo "   a cluster user's token: the registry's TokenReview names default/dev, and its SubjectAccessReview is answered (#1627)"
 
 # The engine's admin verbs (#905): the engine reviews a destructive call as
 # `destroy` on the resource its path names (`create` on goldens for a golden from

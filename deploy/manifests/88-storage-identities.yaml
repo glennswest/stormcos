@@ -12,7 +12,8 @@
 #   - stormcluster: forge on/off (stormcluster#27; its SA is 87-stormcluster.yaml).
 # The engine checks those bearers itself, with its own token (kube-system/
 # stormblock), which may only create tokenreviews and subjectaccessreviews:
-# rustkube has no built-in system:auth-delegator, so this is that role.
+# It predates rustkube's bootstrap system:auth-delegator (the same two creates),
+# which later bindings use (96-cadvisor.yaml, 95-registry.yaml).
 #
 # Every token is minted on the node by the apiserver golden
 # (`stormcert-agent sa-token`) into tier-0, /data/stormcert/<name>.token (0600).

@@ -3548,3 +3548,4 @@ fails verification.
 - 2026-11-25 #1624: merged a8f4805, apiserver stage fa861196d616, shipped (proof: the node's NodeInstall on the apiserver).
 - 2026-11-25 #355: wiring on wip/355-registry-tls (registry serving mint, TLS env + client CA, 05-registry-auth task + test, kubelet --registry https + --registry-ca, PID 1 probe https). Filed stormblock-registry#253: the registry must start without its pair. Merge after #253 + the master's client configs in the same release (vmimages endpoint, stormupdate, minismbd, stormcluster [registry] tls = true).
 - 2026-11-25 #355: merged 2677544 (checked on the merge, sc-build-ce9679d690); stages 906da008dbea / 087f02d40b45 / 3ab7ae5c36ad; shipped (proof https :5100/healthz). The master makes the four client configs in the same release.
+- 2026-11-25 #1627: system:auth-delegator bound to both registry SAs (95-registry.yaml); registry-images-rbac.sh checks TokenReview + SAR. Branch fix/1627-registry-auth-delegator.
