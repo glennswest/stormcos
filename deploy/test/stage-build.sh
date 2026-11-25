@@ -1748,6 +1748,11 @@ assert any("client" in p["args"] for p in args), "no client one-shots"
 apiserver = next(p for p in c["process"] if p["name"] == "apiserver")["args"]
 assert "--client-ca-file" in apiserver, "apiserver does not ask for client certificates"
 for p in args:
+    # A writer that waits for an option's namespace on the apiserver (#1542)
+    # needs one: deploy/test/stormgit-tls.sh runs it on a real rustkube.
+    if "--wait-for-namespace" in p["args"]:
+        print(f"   {p['name']}: needs an apiserver, run by stormgit-tls.sh")
+        continue
     a = [x.replace("/data/stormcert", t).replace("${NODE_NAME}", "stage-node")
           .replace("${NODE_IP}", "192.0.2.10").replace(",${CLUSTER_VIP}", "") for x in p["args"]]
     r = subprocess.run([f"{b}/usr/bin/stormcert-agent", *a], capture_output=True, text=True)
