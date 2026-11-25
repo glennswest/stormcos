@@ -42,19 +42,21 @@ for _ in $(seq 150); do (exec 3<>/dev/tcp/127.0.0.1/32479) 2>/dev/null && break;
 pids+=($!)
 A=https://127.0.0.1:36543
 code() { local t="$1" m="$2" p="$3"; shift 3
-    curl -s -o "$W/body" -w '%{http_code}' --cacert "$W/ca.crt" -H "Authorization: Bearer $t" -H 'Content-Type: application/yaml' -X "$m" "$@" "$A$p"; }
+    curl -s -o "$W/body" -w '%{http_code}' --cacert "$W/ca.crt" -H "Authorization: Bearer $t" -H 'Content-Type: application/json' -X "$m" "$@" "$A$p"; }
 field() { python3 -I -c "import json,sys; o=json.load(open('$W/body'))
 for k in sys.argv[1].split('.'): o=o.get(k,{}) if isinstance(o,dict) else {}
 print(o)" "$1"; }
 ok2() { [ "$1" = 200 ] || [ "$1" = 201 ]; }
+# A YAML document as the JSON body rustkube takes.
+j() { python3 -I -c 'import json,sys,yaml; json.dump(yaml.safe_load(open(sys.argv[1])), open(sys.argv[2],"w"))' "$1" "$1.json"; echo "@$1.json"; }
 for _ in $(seq 360); do [ "$(code "$root" GET /readyz)" = 200 ] && break; sleep 1; done
 [ "$(code "$root" GET /readyz)" = 200 ] || fail "the apiserver never became ready"
 
 # The writer's identity, as shipped, and its token.
-c=$(code "$root" POST /api/v1/namespaces/kube-system/serviceaccounts --data-binary @deploy/manifests/98-stormgit-certs.yaml)
+c=$(code "$root" POST /api/v1/namespaces/kube-system/serviceaccounts --data-binary "$(cp deploy/manifests/98-stormgit-certs.yaml "$W/sa.yaml"; j "$W/sa.yaml")")
 ok2 "$c" || [ "$c" = 409 ] || fail "applying 98-stormgit-certs.yaml: HTTP $c: $(cat "$W/body")"
 c=$(code "$root" POST /api/v1/namespaces/kube-system/serviceaccounts/stormgit-certs/token \
-    -H 'Content-Type: application/json' -d '{"apiVersion":"authentication.k8s.io/v1","kind":"TokenRequest","spec":{"expirationSeconds":3600}}')
+    -d '{"apiVersion":"authentication.k8s.io/v1","kind":"TokenRequest","spec":{"expirationSeconds":3600}}')
 ok2 "$c" || fail "no token for kube-system/stormgit-certs: HTTP $c"
 field status.token | tr -d '\n' > "$W/stormgit-certs.token"
 
@@ -76,7 +78,7 @@ echo "   option off (no namespace): the writer waits"
 
 # 2. The namespace, but not yet the option's Role.
 printf 'apiVersion: v1\nkind: Namespace\nmetadata:\n  name: stormgit\n' > "$W/ns.yaml"
-c=$(code "$root" POST /api/v1/namespaces --data-binary @"$W/ns.yaml"); ok2 "$c" || fail "cannot make the stormgit namespace: HTTP $c"
+c=$(code "$root" POST /api/v1/namespaces --data-binary "$(j "$W/ns.yaml")"); ok2 "$c" || fail "cannot make the stormgit namespace: HTTP $c"
 sleep 4
 kill -0 "$wp" 2>/dev/null || fail "the writer exited before the option's Role exists: $(cat "$W/writer.log")"
 c=$(code "$root" GET /api/v1/namespaces/stormgit/secrets/stormgit-tls); [ "$c" = 404 ] || fail "a Secret was written with no Role: HTTP $c"
@@ -98,8 +100,8 @@ metadata: { name: stormgit-certs, namespace: stormgit }
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: stormgit-certs }
 subjects: [ { kind: ServiceAccount, name: stormgit-certs, namespace: kube-system } ]
 YAML
-c=$(code "$root" POST /apis/rbac.authorization.k8s.io/v1/namespaces/stormgit/roles --data-binary @"$W/role.yaml"); ok2 "$c" || fail "Role: HTTP $c"
-c=$(code "$root" POST /apis/rbac.authorization.k8s.io/v1/namespaces/stormgit/rolebindings --data-binary @"$W/rb.yaml"); ok2 "$c" || fail "RoleBinding: HTTP $c"
+c=$(code "$root" POST /apis/rbac.authorization.k8s.io/v1/namespaces/stormgit/roles --data-binary "$(j "$W/role.yaml")"); ok2 "$c" || fail "Role: HTTP $c"
+c=$(code "$root" POST /apis/rbac.authorization.k8s.io/v1/namespaces/stormgit/rolebindings --data-binary "$(j "$W/rb.yaml")"); ok2 "$c" || fail "RoleBinding: HTTP $c"
 for _ in $(seq 60); do kill -0 "$wp" 2>/dev/null || break; sleep 1; done
 ! kill -0 "$wp" 2>/dev/null || fail "the writer never finished once the Role exists: $(cat "$W/writer.log")"
 wait "$wp" || fail "the writer exited non-zero: $(cat "$W/writer.log")"
