@@ -2085,6 +2085,9 @@ PY
         && grep -q 'name: stormcos:machineconfig-writer' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/99-machineconfig.yaml" \
         || fail "99-machineconfig.yaml (MachineConfigPool/MachineConfig, stormupdate's writer role) is not in the apiserver's manifests (#1490)"
     echo "   machineconfiguration.openshift.io (#1490): MachineConfigPool, MachineConfig and stormupdate's writer role shipped"
+    grep -q 'storm.io/backend: "127.0.0.1:9108"' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-prometheus-k8s-route.yaml" 2>/dev/null \
+        || fail "96-prometheus-k8s-route.yaml (openshift-monitoring/prometheus-k8s to ironprom's authenticated listener) is not in the apiserver's manifests (#1491)"
+    echo "   openshift-monitoring/prometheus-k8s (#1491): the Route to ironprom's authenticated listener (127.0.0.1:9108), and its auth-delegator binding"
     echo "   cadvisor (#143 step 1): cadvisor.token, cadvisor-scraper.token, a :9096 serving pair from the node CA; 96-cadvisor.yaml shipped"
     # Step 2 (#143): with CADVISOR_TLS=1 the apiserver reads cadvisor over https
     # as cadvisor-scraper and the route is back; without it, neither (a reader

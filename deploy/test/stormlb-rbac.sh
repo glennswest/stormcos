@@ -77,11 +77,14 @@ for want in "gateway.networking.k8s.io httproutes list" "gateway.networking.k8s.
     [ "$(sar "$g" "$2" "$3")" = true ] || fail "stormlb may not $3 $2: $(cat "$W/body")"
 done
 [ "$(sar gateway.networking.k8s.io httproutes patch ',"subresource":"status"')" = true ] || fail "stormlb may not patch httproutes/status: $(cat "$W/body")"
+[ "$(sar route.openshift.io routes list)" = true ] || fail "stormlb may not list OpenShift Routes (stormlb#48, #1491): $(cat "$W/body")"
+[ "$(sar route.openshift.io routes patch ',"subresource":"status"')" = true ] || fail "stormlb may not patch routes/status (stormlb#48, #1491): $(cat "$W/body")"
 for no in "gateway.networking.k8s.io httproutes patch" "gateway.networking.k8s.io httproutes delete" "gateway.networking.k8s.io httproutes watch" \
+          "route.openshift.io routes patch" "route.openshift.io routes delete" "route.openshift.io routes create" \
           "'' services create" "'' secrets list" "'' configmaps list" "'' pods list"; do
     set -- $no; g=$1; [ "$g" = "''" ] && g=""
     [ "$(sar "$g" "$2" "$3")" != true ] || fail "stormlb may $3 $2 (it should not)"
 done
 c=$(code "$lb" GET /api/v1/namespaces/kube-system/secrets); [ "$c" = 403 ] || fail "stormlb's token reads kube-system's Secrets: HTTP $c"
-echo "   storm-lb/stormlb: list httproutes/referencegrants/services/endpoints/endpointslices, patch httproutes/status; nothing else, no Secrets (#395)"
+echo "   storm-lb/stormlb: list httproutes/routes/referencegrants/services/endpoints/endpointslices, patch httproutes/status and routes/status; nothing else, no Secrets (#395, #1491)"
 echo "stormlb-rbac: PASS"

@@ -9,7 +9,7 @@
 # status.parents (controller storm.io/stormlb), list ReferenceGrants for a
 # route that names another namespace, and list Services, Endpoints and
 # EndpointSlices for the backends. Nothing else: no Secrets, no writes but
-# the routes' status.
+# the routes' status. OpenShift Routes the same way (stormlb#48, #1491).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -30,6 +30,14 @@ rules:
     verbs: ["list"]
   - apiGroups: ["gateway.networking.k8s.io"]
     resources: ["httproutes/status"]
+    verbs: ["patch"]
+  # OpenShift Routes, served from the same table (stormlb#48, #1491): list them,
+  # and write their status.ingress (merge-patch on routes/status).
+  - apiGroups: ["route.openshift.io"]
+    resources: ["routes"]
+    verbs: ["list"]
+  - apiGroups: ["route.openshift.io"]
+    resources: ["routes/status"]
     verbs: ["patch"]
   - apiGroups: [""]
     resources: ["services", "endpoints"]

@@ -1,0 +1,61 @@
+# OpenShift's Prometheus, as `oc adm top persistentvolumeclaims` finds it (#1491,
+# sc#151): the Route openshift-monitoring/prometheus-k8s. oc reads its
+# status.ingress[].host and GETs https://<host>/api/v1/query with the user's
+# bearer token (openshift/oc pkg/cli/admin/toppvc).
+#
+# On a stormcos node that Prometheus is ironprom, which already scrapes every
+# kubelet (deploy/metrics/ironprom-node.yml), the kubelet_volume_stats_*
+# series among them (rustkube-node#456). It answers here on its authenticated
+# listener (ironprom#86, `--web.auth.listen-address 127.0.0.1:9108`), which
+# checks each token with a TokenReview and a SubjectAccessReview (`get
+# namespaces`), as OpenShift's kube-rbac-proxy does. Its open listener on
+# 127.0.0.1:9091 stays loopback-only, for the console.
+#
+# stormlb serves the Route (stormlb#48): no spec.host, so it takes
+# OpenShift's default, prometheus-k8s-openshift-monitoring.<the router's
+# domain>, terminates TLS with the router's certificate (edge), and writes
+# status.ingress. `storm.io/backend` is loopback-plus-port: this node's own
+# ironprom, on whichever node the router runs.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshift-monitoring
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: prometheus-k8s
+  namespace: openshift-monitoring
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+    app.kubernetes.io/name: prometheus
+  annotations:
+    storm.io/backend: "127.0.0.1:9108"
+spec:
+  to:
+    kind: Service
+    name: prometheus-k8s
+    weight: 100
+  port:
+    targetPort: web
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+---
+# ironprom reviews the tokens with its own (ironprom.token, 95-ironprom.yaml):
+# rustkube's bootstrap system:auth-delegator holds exactly the two creates.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:ironprom-auth-delegator
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - { kind: ServiceAccount, name: ironprom, namespace: kube-system }
+  - { kind: ServiceAccount, name: ironprom, namespace: storm-ironprom }
