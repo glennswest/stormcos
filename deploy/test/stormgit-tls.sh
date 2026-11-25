@@ -16,7 +16,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${KUBE_APISERVER_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
 : "${FASTETCD_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
-: "${STORMCERT_AGENT_BIN:?needs the staged stormcert-agent (stormcert#179's --wait-for-namespace)}"
+: "${STORMCERT_AGENT_BIN:?needs the staged stormcert-agent (stormcert#179: --wait-for-namespace)}"
 W=$(mktemp -d "${TMPDIR:-/tmp}/sgtls.XXXXXX")
 pids=()
 trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$W"' EXIT
