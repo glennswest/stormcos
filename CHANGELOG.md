@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### 2026-11-25
+- **feat(security):** the node registry serves :5100 over TLS with auth on (#355, stormblock-registry#55):
+  - the apiserver image mints its node-CA serving pair (`registry.crt`), and `10-registry` sets `SBREGISTRY_TLS_CERT`/`_KEY` and `SBREGISTRY_TLS_CLIENT_CA` (cluster peers' node certificates, stormcluster#127);
+  - a new `05-registry-auth` task makes the auth file once, with nothing anonymous and install-config's accounts, which PID 1 never creates (stormpump#253);
+  - the kubelet uses `--registry https://127.0.0.1:5100 --registry-ca`, and PID 1's catalog probe is https.
+  Tests: `deploy/test/registry-auth.sh` under the golden's busybox, plus stage checks.
 - **fix:** the release blocker (#996). The system slab gets an explicit `[slab] size = "10G"` instead of `rest`. As `rest` it was what the 48 GiB release disk had left. When the data slab grew 16G -> 21G that fell from 6.4 GiB (12.97) to 1022 MiB, and every compose since 11-22 was refused at cilium (719 slots of 1 MiB, its real mapped extents; the pinned template is not oversized). The slot budget is recorded in image.toml. `slab-fits.sh` now fails on a `rest` system slab or a disk over the pve VMs' 64 GiB (about 57 GiB now). The zero mapped-bytes count that kept compose from growing the slab is stormcentral#1731.
 
 ### 2026-11-24
