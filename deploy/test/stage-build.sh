@@ -1813,7 +1813,7 @@ c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
 names = [x["name"] for x in c["process"]]
 i = names.index("stormcert-renew")
 after = names[i + 1:]
-assert all(n in ("apiserver-listening", "apiservice-cabundle") or n.startswith("cilium-secret-") for n in after), after  # #1637: mints nothing
+assert all(n in ("apiserver-listening", "apiservice-cabundle", "stormgit-secret") or n.startswith("cilium-secret-") for n in after), after  # #1637: mints nothing
 p = c["process"][i]
 assert p["args"] == ["--tier0", "/data/stormcert", "renew"], p["args"]
 assert p["on_failure"] == "restart" and p["on_exit"] == "restart", p
@@ -1890,6 +1890,25 @@ assert t[t.index("--serviceaccount") + 1] == "kube-system/stormcert-cabundle" an
 u = c["process"][names.index("stormcert-serving-stormupdate")]["args"]
 assert "stormupdate.storm-update.svc" in u[u.index("--dns") + 1].split(","), u
 PY
+    # stormgit/stormgit-tls's writer (#1542): waits for the option's namespace.
+    python3 - "$B" << 'PY' || fail "apiserver: stormgit-secret or its token is wrong (#1542)"
+import sys, tomllib
+c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
+names = [x["name"] for x in c["process"]]
+p = c["process"][names.index("stormgit-secret")]
+a = p["args"]
+assert a[2:4] == ["k8s-secret", "--wait-for-namespace"], a
+for flag, want in [("--name", "stormgit-tls"), ("--namespace", "stormgit"), ("--cert", "/data/stormcert/stormgit.crt"),
+                   ("--key", "/data/stormcert/stormgit.key"), ("--ca", "/data/stormcert/ca.crt"),
+                   ("--token-file", "/data/stormcert/stormgit-certs.token")]:
+    assert a[a.index(flag) + 1] == want, (flag, a)
+assert p["on_failure"] == "restart" and p["on_exit"] == "stop", p
+assert set(p["depends_on"]) == {"stormcert-serving-stormgit", "stormcert-sa-stormgit-certs", "apiserver-listening"}, p
+t = c["process"][names.index("stormcert-sa-stormgit-certs")]["args"]
+assert t[t.index("--serviceaccount") + 1] == "kube-system/stormgit-certs", t
+PY
+    "$B/usr/bin/stormcert-agent" k8s-secret --help 2>&1 | grep -q -- --wait-for-namespace \
+        || fail "the staged stormcert-agent's k8s-secret has no --wait-for-namespace (stormcert#179): stormgit-secret would fail (#1542)"
     "$B/usr/bin/stormcert-agent" k8s-cabundle --help > /dev/null 2>&1 \
         || fail "the staged stormcert-agent has no k8s-cabundle (stormcert#178): apiservice-cabundle would restart for ever (#1637)"
     for f in --proxy-client-cert-file --requestheader-allowed-names; do
@@ -2298,6 +2317,14 @@ PY
     openssl x509 -in "$T/stormupdate.crt" -noout -ext subjectAltName | grep -q 'DNS:stormupdate.storm-update.svc' \
         || fail "stormupdate.crt has no DNS:stormupdate.storm-update.svc (#1637)"
     echo "   stormupdate (#1637): serving pair from the node CA naming stormupdate.storm-update.svc"
+    # stormgit's HTTPS pair (#1542): server names for the Service only.
+    openssl verify -CAfile "$T/ca.crt" "$T/stormgit.crt" > /dev/null || fail "stormgit.crt does not verify against the node CA (#1542)"
+    openssl x509 -in "$T/stormgit.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "stormgit.crt is not a server certificate (#1542)"
+    gsan=$(openssl x509 -in "$T/stormgit.crt" -noout -ext subjectAltName)
+    for want in DNS:stormgit.stormgit.svc DNS:stormgit.stormgit.svc.cluster.local; do
+        grep -q "$want" <<< "$gsan" || fail "stormgit.crt has no $want (#1542)"
+    done
+    echo "   stormgit (#1542): serving pair from the node CA for stormgit.stormgit.svc[.cluster.local]"
     # vmimages' serving pair (#320): from the node CA, a server certificate for
     # the node's name and address and loopback.
     openssl verify -CAfile "$T/ca.crt" "$T/vmimages.crt" > /dev/null || fail "vmimages.crt does not verify against the node CA (#320)"

@@ -1,0 +1,13 @@
+# The node's writer of stormgit/stormgit-tls (#1542, stormgit#80): the
+# apiserver golden's stormgit-secret (stormcert-agent k8s-secret) runs as this
+# ServiceAccount. Its rights are in the stormgit namespace and come with the
+# option's own manifest (stormgit's deploy/stormgit.yaml, Role/RoleBinding
+# stormgit-certs: get/update stormgit-tls, create Secrets), so it may do
+# nothing where the option is off.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormgit-certs
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
