@@ -138,7 +138,7 @@ for _ in $(seq 30); do
     [ "$c" = 403 ] || break; sleep 1
 done
 case "$c" in 200|201) ;; *) fail "the registry cannot review a cluster user's token: HTTP $c: $(cat "$W/body")" ;; esac
-[ "$(field status.authenticated)" = True ] && [ "$(field status.user.username)" = system:serviceaccount:default:dev ] \
+[ "$(field status.authenticated)" = true ] && [ "$(field status.user.username)" = system:serviceaccount:default:dev ] \
     || fail "the TokenReview did not name default/dev: $(cat "$W/body")"
 sar='{"apiVersion":"authorization.k8s.io/v1","kind":"SubjectAccessReview","spec":{"user":"system:serviceaccount:default:dev","resourceAttributes":{"group":"image.openshift.io","resource":"imagestreams","subresource":"layers","verb":"get","namespace":"proj"}}}'
 c=$(code "$reg" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "$sar")
