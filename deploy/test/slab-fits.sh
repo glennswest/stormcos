@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The data slab holds every golden image.toml puts in it (#122).
+# The data slab holds every golden image.toml puts in it (#122), and the
+# system slab's explicit size and the disk fit the pve VMs' 64 GiB (#996).
 #
 #   sc-build deploy/test/slab-fits.sh
 #
@@ -42,6 +43,29 @@ for spec in ("deploy/image.toml",):
     ok = total <= cap and not unknown
     print(f"   [{'ok' if ok else 'FAIL'}] {spec}: data goldens {total} MiB of [data_slab] {d['size']} ({cap - total} MiB left)"
           + (f"; no size found for {unknown}" if unknown else ""))
+    fails += not ok
+# The system slab and the disk (#996). The system slab has an explicit size,
+# never `rest`: as `rest` it took what the data slab and the pallets left of
+# the disk and fell to 1 GiB when the data slab grew. compose grows the disk
+# to fit every part, and the disk must stay within the smallest test
+# machine's (the pve VMs' 64 GiB). The pallets were ~26 GiB at 12.99 (48 GiB
+# disk - 1022 MiB of system slab - 21 GiB of data slab, from its refusal);
+# PALLETS_MIB says the figure this check uses.
+import os
+spec = tomllib.load(open("deploy/image.toml", "rb"))
+sl, dl = spec.get("slab", {}), spec.get("data_slab", {})
+ssize = str(sl.get("size", "rest"))
+if ssize.lower() == "rest":
+    print("   [FAIL] [slab] size is `rest`: give the system slab an explicit size (#996)")
+    fails += 1
+else:
+    pallets = int(os.environ.get("PALLETS_MIB", 26 * 1024))
+    esp = mib(spec.get("esp", {}).get("size", "64M"))
+    disk = esp + pallets + mib(dl["size"]) + mib(ssize)
+    ceiling = 64 * 1024
+    ok = disk <= ceiling
+    print(f"   [{'ok' if ok else 'FAIL'}] disk: ESP {esp} + pallets ~{pallets} + [data_slab] {dl['size']} + [slab] {ssize}"
+          f" = {disk} MiB of the 64 GiB pve disk ({ceiling - disk} MiB left)")
     fails += not ok
 sys.exit(1 if fails else 0)
 PY

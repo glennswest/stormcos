@@ -3535,3 +3535,7 @@ fails verification.
 - 2026-11-24 #241: master applied stormcluster [service_tokens] (+vmimages); its build follows the wave. Parked until a release carries it, then cluster-test + a cross-node placement (I run it).
 - 2026-11-24 #1477: rtbench registered by the master; merge checked on sc-build-cf12702dff, main d9c8337; stages rtbench f8c387ee5d05 + stormpump 9aca4f6492d3. Held after stormpump#295 (per-machine isolation); asked the master to queue #295.
 - 2026-11-24 #1477: stormpump#295 done; INSTALL-CONFIG realtime row (3167f18); stormpump stage fdd0248a1b89; storminstall#50 filed. Parked until the master sets realtime: on a 4+ core test machine and installs it.
+
+## 2026-11-25 — #996 (P0): the release blocker
+- Cause: [slab] size = rest = 48G disk − ESP − pallets (~26G) − [data_slab] 21G = 1022 MiB; the data slab's 16G→21G growth ate it (12.97: 6.4 GiB). cilium maps 719 × 1 MiB slots, its real content, not an oversized template. stormcentral's compose reads mapped bytes as 0, so it never grew the slab (filed stormcentral#1731).
+- Fix: [slab] size = "10G" with the slot budget in image.toml; slab-fits.sh checks it is explicit and the disk ≤ 64 GiB (~57 GiB). Then sc-build, stage, tell the master to run the wave.

@@ -679,8 +679,27 @@ tier = "hot"
 
 # The half an install replaces: the goldens the node is made of, a clone of
 # each, and the volumes that are meant to go with the image — logs above all.
+# **An explicit size, not `rest` (#996).** stormcentral's compose gives the
+# system slab max(this size, its goldens' mapped bytes + 1/8 + 256 MiB) and
+# grows the disk to fit (#434; the disk defaults to 48 GiB and must stay
+# within the smallest test machine's, the pve VMs' 64 GiB). As `rest` it was
+# whatever the 48 GiB disk had left. When [data_slab] grew 16G -> 20G -> 21G
+# (#523, #227) that fell from 6.4 GiB (12.97) to 1022 MiB (12.99), and
+# compose refused cilium. compose also read the goldens' mapped bytes as 0
+# ("its images map 0.0 GiB", stormcentral#1731), so nothing grew it.
+#
+# The slot budget (1 MiB slots), measured from the refusals and 12.97:
+#   goldens composed before cilium (stormd, coredns, cni-*, pod-logs,
+#     stormblock, registry, fedora, busybox)             ~600 MiB
+#   cilium (pinned v1.20.2 root-raw, its mapped extents)   719 MiB
+#   the whole set fit 12.97's 6.4 GiB slab; added since: stormd,
+#     network-operator, rtbench (131M)                      < 0.5 GiB
+#   so today's set is about 7 GiB, and 10G leaves about 30 % free.
+# The disk: ESP + pallets (~26 GiB at 12.99) + [data_slab] 21G + this 10G
+# = about 57 GiB of the 64 GiB ceiling. deploy/test/slab-fits.sh checks the
+# sum at every push. Growing a slab past it means a bigger pve disk first.
 [slab]
-size = "rest"
+size = "10G"
 tier = "hot"
 
 # The goldens go in the slab, and each gets its first CoW clone at build time.

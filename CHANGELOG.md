@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-25
+- **fix:** the release blocker (#996). The system slab gets an explicit `[slab] size = "10G"` instead of `rest`. As `rest` it was what the 48 GiB release disk had left. When the data slab grew 16G -> 21G that fell from 6.4 GiB (12.97) to 1022 MiB, and every compose since 11-22 was refused at cilium (719 slots of 1 MiB, its real mapped extents; the pinned template is not oversized). The slot budget is recorded in image.toml. `slab-fits.sh` now fails on a `rest` system slab or a disk over the pve VMs' 64 GiB (about 57 GiB now). The zero mapped-bytes count that kept compose from growing the slab is stormcentral#1731.
+
 ### 2026-11-24
 - **docs:** INSTALL-CONFIG.md documents install-config's per-machine `realtime:` section (#1477, stormpump#295): the cpu lists, `confineIrqs` and `rtRuntime`, where they apply, and what wins over them. The console install-token row now says it is done (#256).
 - **feat(image):** rtbench in the image (#1477, stormpump#252): cyclictest and stress-ng, the real-time measurement's image. It's a system1 member and slab golden, carried and mounted by no node; a pod of `image: rtbench` is rooted at `/pallets/rtbench`. Built by `ONLY=rtbench` (registered `--kind special`). Stage check.
