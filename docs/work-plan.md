@@ -3543,4 +3543,7 @@ fails verification.
 - 2026-11-25 #137: stormblock-registry#156 and stormcentral#542 closed; parked until the master's forge1 registry steps and a node on forge1, then one catalog read closes it.
 - VM PASS sc-build-e6832121d2 at 0f8e49b (cadvisor-rbac, ironprom config 19 jobs, user-words, apiserver stage step 2 on). Parked on the master: apis token_file + probe, build cadvisor, name G.
 - 2026-11-25 #668: 13.00 carries the prune; parked on the master's server1 switch test (one-time delete of the two pre-Reconcile flowsdn DaemonSets first).
+- 2026-11-25 #355: VM PASS sc-build-8e79bee497 at 15f33ea (registry-auth test, TLS unit, minted pair, kubelet https). Held after stormblock-registry#253; the master's client configs ship in the same release.
+- 2026-11-25 #1624: re-copied 82-stormblock-crds.yaml from stormblock bc116c4 (NodeInstall CRD + nodeinstalls rights; storm-block subject kept); stormblock-objects.sh publishes a NodeInstall as storm-block/stormblock. On fix/1624-nodeinstalls until the VM run passes.
+- 2026-11-25 #1624: merged a8f4805, apiserver stage fa861196d616, shipped (proof: the node's NodeInstall on the apiserver).
 - 2026-11-25 #355: wiring on wip/355-registry-tls (registry serving mint, TLS env + client CA, 05-registry-auth task + test, kubelet --registry https + --registry-ca, PID 1 probe https). Filed stormblock-registry#253: the registry must start without its pair. Merge after #253 + the master's client configs in the same release (vmimages endpoint, stormupdate, minismbd, stormcluster [registry] tls = true).

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-25
+- **fix:** the engine can publish its NodeInstall object (#1624, stormblock#623). `82-stormblock-crds.yaml` is re-copied from stormblock's `deploy/crds.yaml` at bc116c4: the cluster-scoped `nodeinstalls.storage.storm.io` CRD, and `nodeinstalls` and `nodeinstalls/status` on `stormcos:stormblock-objects`, still bound to kube-system/ and storm-block/stormblock. Test: `stormblock-objects.sh` on a real rustkube publishes a NodeInstall as storm-block/stormblock.
 - **feat(security):** the node registry serves :5100 over TLS with auth on (#355, stormblock-registry#55):
   - the apiserver image mints its node-CA serving pair (`registry.crt`), and `10-registry` sets `SBREGISTRY_TLS_CERT`/`_KEY` and `SBREGISTRY_TLS_CLIENT_CA` (cluster peers' node certificates, stormcluster#127);
   - a new `05-registry-auth` task makes the auth file once, with nothing anonymous and install-config's accounts, which PID 1 never creates (stormpump#253);
