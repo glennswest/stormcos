@@ -3552,3 +3552,4 @@ fails verification.
 - 2026-11-25 #1626: positive on sc-build-713b6c0ecd (stormcert dfc576b, 26 tokens bare); main bc41021; apiserver stage 636b6171a254; shipped (proof: stormfw policy ready via apiserver).
 - 2026-11-25 #828: nothing new on forge1 (last install 12.97 on 11-22); parked wait-hardware forge1 (warm resets, not an install); master warned about #1703's sweep.
 - 2026-11-25 #1490: owner = stormupdate (rolls releases). stormcos ships 99-machineconfig.yaml (CRDs + writer role); stormupdate#70 filed (pools per role, rendered config per release, never deletes). Test machineconfig.sh. On fix/1490-machineconfig until the VM run passes.
+- 2026-11-25 #1627: system:auth-delegator bound to both registry SAs (95-registry.yaml); registry-images-rbac.sh checks TokenReview + SAR. Branch fix/1627-registry-auth-delegator.

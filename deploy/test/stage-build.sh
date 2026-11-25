@@ -1993,7 +1993,7 @@ docs = [x for x in yaml.safe_load_all(open(f"{d}/95-registry.yaml")) if x]
 sa = {"kind": "ServiceAccount", "name": "registry", "namespace": "kube-system"}
 sas = [sa, dict(sa, namespace="storm-registry")]  # both during the move (#1240)
 roles = {b["roleRef"]["name"] for b in docs if b["kind"] == "ClusterRoleBinding" and b["subjects"] == sas}
-assert roles == {"stormcos:registry-images", "system:registry", "stormcos:registry-engine"}, roles  # + #905
+assert roles == {"stormcos:registry-images", "system:registry", "stormcos:registry-engine", "system:auth-delegator"}, roles  # + #905, + #1627
 cr = next(x for x in docs if x["kind"] == "ClusterRole")
 got = {(r, v) for rule in cr["rules"] for r in rule["resources"] for v in rule["verbs"]}
 assert ("images/status", "update") in got and ("images", "create") in got and not any(v in ("delete", "*") for _, v in got), got
