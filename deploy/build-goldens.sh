@@ -8480,6 +8480,12 @@ STRICT
             # registry writes none, the APIService stays unavailable and every
             # client's discovery says so.
             echo "@@SHIPS_WITH rustkube-apiserver registry@>=golden-registry-374dc3b30b16"
+            # cadvisor over TLS with review auth (#143, cadvisor#27): this apiserver
+            # reads :9096 over https as cadvisor-scraper (CADVISOR_TLS=1). The image
+            # whose registry entry serves that and probes its APIs with the scraper's
+            # token (stats on /healthz/collecting, cadvisor#44). Without it
+            # `kubectl top` is empty and stormd shows both cadvisor APIs down.
+            echo "@@SHIPS_WITH rustkube-apiserver cadvisor@>=golden-cadvisor-1d1961dfbab3"
             # **The pod network's manifests are chosen by the node, not by this
             # build** (#261). One apiserver golden serves every flavor, but a
             # flavor carries only its own network's images: the flowsdn flavor
