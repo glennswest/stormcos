@@ -377,6 +377,7 @@ case " $ONLY " in *" stormpump "*)
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/registry-auth.sh || fail "registry-auth under the golden's own busybox and PATH (#355)"
     for want in "  env       SBREGISTRY_TLS_CERT=/etc/stormcert/registry.crt" "  env       SBREGISTRY_TLS_KEY=/etc/stormcert/registry.key" \
                 "  env       SBREGISTRY_TLS_CLIENT_CA=/etc/stormcert/ca.crt" \
+                "  env       SBREGISTRY_REQUESTHEADER_ALLOWED_NAMES=front-proxy-client" \
                 "  api       catalog https://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token ca=/data/stormcert/ca.crt"; do
         grep -qxF "$want" <<< "$ru" || fail "registry: unit lacks '$want' (#355)"
     done
@@ -1851,6 +1852,29 @@ a = c["process"][names.index("apiserver")]["args"]
 assert a[a.index("--client-ca-file") + 1] == "/data/stormcert/client-ca.crt", a
 assert a[a.index("--client-crl-file") + 1] == "/data/stormcert/client.crl,/data/stormcert/crl/root.crl", a
 PY
+    # The aggregator's front proxy (#1557): its pair from the node CA, the
+    # requestheader CA and the one allowed CN, and the apiserver waits for the
+    # pair (rustkube reads it at start).
+    python3 - "$B" << 'PY' || fail "apiserver: the front-proxy flags or their pair's one-shot are wrong (#1557)"
+import sys, tomllib
+c = tomllib.load(open(f"{sys.argv[1]}/etc/stormd/config.toml", "rb"))
+names = [x["name"] for x in c["process"]]
+p = c["process"][names.index("stormcert-client-front-proxy")]
+assert p["args"] == ["--tier0", "/data/stormcert", "client", "--name", "front-proxy-client", "--cn", "front-proxy-client", "--out-dir", "/data/stormcert"], p
+ap = c["process"][names.index("apiserver")]
+assert "stormcert-client-front-proxy" in ap["depends_on"], ap["depends_on"]
+a = ap["args"]
+for flag, want in [("--proxy-client-cert-file", "/data/stormcert/front-proxy-client.crt"),
+                   ("--proxy-client-key-file", "/data/stormcert/front-proxy-client.key"),
+                   ("--requestheader-client-ca-file", "/data/stormcert/ca.crt"),
+                   ("--requestheader-allowed-names", "front-proxy-client")]:
+    assert a[a.index(flag) + 1] == want, (flag, a)
+r = c["process"][names.index("stormcert-serving-registry")]["args"]
+assert "registry.storm-registry.svc" in r[r.index("--dns") + 1].split(","), r
+PY
+    for f in --proxy-client-cert-file --requestheader-allowed-names; do
+        "$B/usr/bin/kube-apiserver" --help 2>&1 | grep -q -- "$f" || fail "the staged kube-apiserver has no $f: it would not start (#1557)"
+    done
     # An apiserver that does not know the flag would never start (rustkube#260).
     "$B/usr/bin/kube-apiserver" --help 2>&1 | grep -q -- '--client-crl-file' \
         || fail "the staged kube-apiserver has no --client-crl-file (rustkube#260): it would not start (#572)"
@@ -2238,7 +2262,15 @@ PY
         grep -q "$want" <<< "$rsan" || fail "registry.crt has no $want (#355)"
     done
     [ "$(stat -c %a "$T/registry.key")" = 600 ] || fail "registry.key is not 0600 (#355)"
-    echo "   registry (#355): serving pair from the node CA for the node, its address and loopback"
+    grep -q 'DNS:registry.storm-registry.svc' <<< "$rsan" || fail "registry.crt has no DNS:registry.storm-registry.svc, which the aggregator verifies (#1557)"
+    echo "   registry (#355, #1557): serving pair from the node CA for the node, its address, loopback and registry.storm-registry.svc"
+    # The apiserver's front-proxy pair (#1557): a node-CA client certificate,
+    # CN front-proxy-client and no organisation (no one's group, no admin).
+    openssl verify -CAfile "$T/ca.crt" "$T/front-proxy-client.crt" > /dev/null || fail "front-proxy-client.crt does not verify against the node CA (#1557)"
+    openssl x509 -in "$T/front-proxy-client.crt" -noout -purpose | grep -q '^SSL client : Yes' || fail "front-proxy-client.crt is not a client certificate (#1557)"
+    fsubj=$(openssl x509 -in "$T/front-proxy-client.crt" -noout -subject -nameopt RFC2253)
+    [ "$fsubj" = "subject=CN=front-proxy-client" ] || fail "front-proxy-client.crt: $fsubj, want CN front-proxy-client and no organisation (#1557)"
+    echo "   front proxy (#1557): client pair CN=front-proxy-client from the node CA"
     # vmimages' serving pair (#320): from the node CA, a server certificate for
     # the node's name and address and loopback.
     openssl verify -CAfile "$T/ca.crt" "$T/vmimages.crt" > /dev/null || fail "vmimages.crt does not verify against the node CA (#320)"
