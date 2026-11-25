@@ -365,6 +365,28 @@ case " $ONLY " in *" stormpump "*)
         golden_cat stormpump ./etc/modules-load.d/stormcos.conf | grep -qx "$m" || fail "stormpump: $m not loaded at boot (#828)"
     done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/stormbootx-stick.sh || fail "stormbootx-stick under the golden's own busybox and PATH (#589)"
+    # :5100 over TLS with auth on (#355): the auth file's task, as the golden
+    # carries it, under its own busybox; the registry's pair, client CA and
+    # https probe.
+    cmp -s "$OUT/stormpump/usr/libexec/stormcos/registry-auth" deploy/node/registry-auth.sh \
+        || fail "stormpump: usr/libexec/stormcos/registry-auth is not deploy/node/registry-auth.sh (#355)"
+    ra=$(golden_cat stormpump ./etc/stormpump/boot.d/05-registry-auth)
+    for want in "spec    registry-auth" "  domain    task" "  argv      /usr/bin/busybox sh /usr/libexec/stormcos/registry-auth" "start   registry-auth"; do
+        grep -qxF "$want" <<< "$ra" || fail "stormpump: 05-registry-auth lacks '$want' (#355)"
+    done
+    BB="$GBB" SCRIPT_PATH="$RP" deploy/test/registry-auth.sh || fail "registry-auth under the golden's own busybox and PATH (#355)"
+    for want in "  env       SBREGISTRY_TLS_CERT=/etc/stormcert/registry.crt" "  env       SBREGISTRY_TLS_KEY=/etc/stormcert/registry.key" \
+                "  env       SBREGISTRY_TLS_CLIENT_CA=/etc/stormcert/ca.crt" \
+                "  api       catalog https://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token ca=/data/stormcert/ca.crt"; do
+        grep -qxF "$want" <<< "$ru" || fail "registry: unit lacks '$want' (#355)"
+    done
+    ! grep -q 'http://127.0.0.1:5100' <<< "$allu" || fail "a boot.d unit still reaches :5100 in plain (#355)"
+    _bg="$(cd "$(dirname "$0")/.." && pwd)/build-goldens.sh"
+    grep -q '^echo "@@SHIPS_WITH stormpump .*registry@>=golden-registry-8ba6d9542049' "$_bg" \
+        || fail "stormpump does not ship with a registry that serves TLS before its pair exists (#355, stormblock-registry#253)"
+    grep -q '^    echo "@@SHIPS_WITH rustkube-node registry@>=golden-registry-8ba6d9542049"' "$_bg" \
+        || fail "rustkube-node does not ship with a TLS registry, and its kubelet dials https (#355)"
+    echo "   registry (#355): :5100 over TLS with the stormcert pair, node-CA client certificates, https probe; auth file made once (05-registry-auth)"
     rm -rf "$RP"
     # Carried, not started and not mounted (#140, #390, #826, #820): in carried, not
     # in mounts, and nothing in boot.d. No mount point on the root either.
@@ -621,7 +643,7 @@ TIERS
         grep -qxF "$l" <<< "$_reg" || fail "10-registry: no '${l#  }' (#1043)"
     done
     echo "   registry: the Image controller on the node's apiserver as kube-system/registry, node CA, host UTS (#1043)"
-    golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  api       catalog http://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token' \
+    golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  api       catalog https://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token ca=/data/stormcert/ca.crt' \
         || fail "10-registry: no API health probe on the registry's catalog (#458)"
     roles=$("$OUT/stormpump/sbin/init" --roles --boot "$OUT/stormpump/etc/stormpump/boot.d" \
         --node-manifest "$OUT/stormpump/nonexistent" --env-dir "$OUT/stormpump/nonexistent" 2>&1) \
@@ -2203,6 +2225,16 @@ PY
     openssl x509 -in "$T/stormblock.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "stormblock.crt is no server certificate (#374)"
     openssl x509 -in "$T/stormblock.crt" -noout -ext subjectAltName | grep -q 'IP Address:127.0.0.1' || fail "stormblock.crt does not name 127.0.0.1 (#374)"
     [ "$(stat -c %a "$T/stormblock.key")" = 600 ] || fail "stormblock.key is not 0600 (#374)"
+    # The node registry's serving pair (#355): from the node CA, a server
+    # certificate for the node's name and address and loopback.
+    openssl verify -CAfile "$T/ca.crt" "$T/registry.crt" > /dev/null || fail "registry.crt does not verify against the node CA (#355)"
+    openssl x509 -in "$T/registry.crt" -noout -purpose | grep -q '^SSL server : Yes' || fail "registry.crt is not a server certificate (#355)"
+    rsan=$(openssl x509 -in "$T/registry.crt" -noout -ext subjectAltName)
+    for want in DNS:stage-node DNS:localhost "IP Address:192.0.2.10" "IP Address:127.0.0.1"; do
+        grep -q "$want" <<< "$rsan" || fail "registry.crt has no $want (#355)"
+    done
+    [ "$(stat -c %a "$T/registry.key")" = 600 ] || fail "registry.key is not 0600 (#355)"
+    echo "   registry (#355): serving pair from the node CA for the node, its address and loopback"
     # vmimages' serving pair (#320): from the node CA, a server certificate for
     # the node's name and address and loopback.
     openssl verify -CAfile "$T/ca.crt" "$T/vmimages.crt" > /dev/null || fail "vmimages.crt does not verify against the node CA (#320)"
@@ -2679,6 +2711,10 @@ case " $ONLY " in *" rustkube-node "*)
     grep -q '"--stormblock", "https://127.0.0.1:9090",' <<< "$cfg" && grep -q '"--stormblock-ca", "/data/stormcert/ca.crt",' <<< "$cfg" \
         || fail "kubelet: the engine is not https against the node CA (#374)"
     "$OUT/rustkube-node/usr/bin/kubelet" --help 2>&1 | grep -q -- '--stormblock-ca' || fail "kubelet: this kubelet has no --stormblock-ca (rustkube-node#312)"
+    grep -q '"--registry", "https://127.0.0.1:5100",' <<< "$cfg" && grep -q '"--registry-ca", "/data/stormcert/ca.crt",' <<< "$cfg" \
+        || fail "kubelet: the node registry is not https with the node CA (#355)"
+    "$OUT/rustkube-node/usr/bin/kubelet" --help 2>&1 | grep -q -- '--registry-ca' || fail "kubelet: this kubelet has no --registry-ca (rustkube-node#167)"
+    echo "   kubelet: the node registry at https://127.0.0.1:5100, verified against the node CA (#355)"
     echo "   kubelet: the engine at https://127.0.0.1:9090, verified against the node CA"
     # Live migration's TLS (#682): the kubelet-serving pair, which a join
     # replaces with the cluster-issued node certificate, and ca.crt.

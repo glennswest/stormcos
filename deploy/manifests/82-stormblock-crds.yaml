@@ -3,7 +3,7 @@
 # (stormcos:stormblock-objects, bound to kube-system/stormblock, the token it
 # already reviews bearers with, 88-storage-identities.yaml; on a worker the
 # cluster's token for the same ServiceAccount, engine-cluster.json, #838).
-# Copied verbatim from stormblock's deploy/crds.yaml at 9f0493a3 (spec.grow, the Used% column, #690), the file's
+# Copied from stormblock's deploy/crds.yaml at bc116c4 (v24.45.7: NodeInstall, #623; spec.grow and Used% from #690), the file's
 # latest change; it already carries the addon label. Re-copy it when stormblock
 # changes the file. Who else may change a Volume's spec (grow, seal) is
 # 47-storage-rbac.yaml's storage-admin.
@@ -32,6 +32,14 @@
 #   storm.io/node label names (no label: nowhere). Made, changed or deleted
 #   here, the node's engine follows; one made on the engine's own port is
 #   published here.
+# - NodeInstall: one per node, named after it (#623), written by that node's
+#   engine. Its status is the node's install record (GET
+#   /api/v1/install/progress, #616): state, stage, the layout's steps, each
+#   drive's state and format progress, the set and the system legs, and
+#   status.install: this boot's install words (mode, storage:) and the plan
+#   they make over the drives now. It is written only when the node has an
+#   install record or install words. Its spec names the
+#   node and nothing else yet: nothing is asked through it.
 #
 # The engine writes them with its own token (kube-system/stormblock, the one
 # it reviews bearers with): the ClusterRole and binding at the end.
@@ -139,6 +147,45 @@ spec:
               type: object
               x-kubernetes-preserve-unknown-fields: true
 ---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: nodeinstalls.storage.storm.io
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  group: storage.storm.io
+  scope: Cluster
+  names:
+    kind: NodeInstall
+    plural: nodeinstalls
+    singular: nodeinstall
+    shortNames: [ni]
+    categories: [storage]
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - { name: State, type: string, jsonPath: .status.state }
+        - { name: Stage, type: string, jsonPath: .status.stage.stage }
+        - { name: Drives, type: integer, jsonPath: .status.drivesTotal }
+        - { name: Formatting, type: integer, jsonPath: .status.drivesFormatting }
+        - { name: ETA, type: integer, jsonPath: .status.etaSeconds }
+        - { name: Started, type: integer, jsonPath: .status.started, priority: 1 }
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -147,7 +194,7 @@ metadata:
     addonmanager.kubernetes.io/mode: Reconcile
 rules:
   - apiGroups: ["storage.storm.io"]
-    resources: ["volumes", "volumes/status", "replications", "replications/status"]
+    resources: ["volumes", "volumes/status", "replications", "replications/status", "nodeinstalls", "nodeinstalls/status"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

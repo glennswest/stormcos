@@ -2356,7 +2356,9 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/static-pod.sh" "$MNT/usr/lib
 # and a stormbootx-stick one (/p/stormbootx-stick, #589), and the
 # snapshot-controller image its mount list carries (#357).
 # rustkube-node: clones what /etc/stormblock/carried lists with nothing mounted (cfb9471, #826).
-echo "@@SHIPS_WITH stormpump rustkube-node@>=golden-rustkube-node-53fe7e4a535e snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196 stormblock@>=golden-stormblock-9e36b0662d66 registry@>=golden-registry-ad86ad944865 stormvm@>=golden-stormvm-0c64dda8e77b stormlb@>=golden-stormlb-2d03e5032e58 sectionsystems@>=golden-sectionsystems-0fdad5fc3dd1"
+# registry >= 8ba6d9542049: 10-registry serves :5100 over TLS, and that registry
+# starts before its pair exists (#355, stormblock-registry#253, v0.91.1).
+echo "@@SHIPS_WITH stormpump rustkube-node@>=golden-rustkube-node-53fe7e4a535e snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196 stormblock@>=golden-stormblock-9e36b0662d66 registry@>=golden-registry-8ba6d9542049 stormvm@>=golden-stormvm-0c64dda8e77b stormlb@>=golden-stormlb-2d03e5032e58 sectionsystems@>=golden-sectionsystems-0fdad5fc3dd1"
 # The node keeps its stormbootx boot stick current (#589, owner 2026-10-14):
 # a host task from the stormbootx-stick image member, once the network is up
 # and then daily. deploy/node/stormbootx-stick.sh says what it does and why;
@@ -2695,6 +2697,17 @@ spec    stormblock
 start   stormblock first=/run/stormblock/handover-state.json
 UNIT
 
+# The node registry's auth file (#355): made once, before the registry, so
+# its auth is on from the first boot. What it writes and why:
+# deploy/node/registry-auth.sh.
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/registry-auth.sh" "$MNT/usr/libexec/stormcos/registry-auth"
+cat > "$MNT/etc/stormpump/boot.d/05-registry-auth" << 'UNIT'
+spec    registry-auth
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/registry-auth
+start   registry-auth
+UNIT
+
 cat > "$MNT/etc/stormpump/boot.d/10-registry" << 'UNIT'
 # The digest of everything on the node, and what mints clones from it. After
 # storage, because that is what it clones through.
@@ -2790,11 +2803,24 @@ spec    registry
   # never a missing template. It was two components with different opinions
   # about what the ladder is, and only one of them was saying so.
   env       SBREGISTRY_PVC_SIZES=1M,16M,64M,256M,1G
+  # :5100 over TLS with auth on (#355, stormblock-registry#55). The pair is
+  # stormcert's, in tier-0 (bound read-only at /etc/stormcert above), and is
+  # re-read when it changes; the registry starts before it is minted and
+  # serves it once it appears (stormblock-registry#253). Client certificates
+  # chain to the node CA, which is the cluster CA on a joined member: the
+  # cluster's other registries pull with their kubelet pair, which the
+  # registry's built-in rule lets pull (system:node:* in system:nodes,
+  # stormcluster#127). The auth file is 05-registry-auth's: nothing anonymous
+  # but health, the engine token as admin (the kubelet, PID 1), stormcentral's
+  # account from install-config (stormpump#253), cluster users by TokenReview.
+  env       SBREGISTRY_TLS_CERT=/etc/stormcert/registry.crt
+  env       SBREGISTRY_TLS_KEY=/etc/stormcert/registry.key
+  env       SBREGISTRY_TLS_CLIENT_CA=/etc/stormcert/ca.crt
   # API health (#458, stormpump#127): a catalog read, through the registry's
-  # state rather than /readyz. PID 1 probes it (http: :5100 is still plain,
-  # #355), with the engine's token, which the registry takes as admin once
-  # auth is on. Nothing is done about a stall but say it and keep it.
-  api       catalog http://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token
+  # state rather than /readyz. PID 1 probes it over https against the node CA
+  # (#355), with the engine's token, which the registry takes as admin. Nothing
+  # is done about a stall but say it and keep it.
+  api       catalog https://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token ca=/data/stormcert/ca.crt
   argv      /usr/bin/registry
 start   registry
 UNIT
@@ -7566,6 +7592,21 @@ args = [
 on_failure = "ignore"
 on_exit = "stop"
 [[process]]
+name = "stormcert-serving-registry"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "registry",
+  "--dns", "${NODE_NAME},localhost",
+  "--ip", "${NODE_IP},127.0.0.1",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+# The node registry's serving pair for :5100 (#355, stormblock-registry#55):
+# the node CA, the node's name and address and loopback, as vmimages' below.
+[[process]]
 name = "stormcert-serving-vmimages"
 command = "/usr/bin/stormcert-agent"
 args = [
@@ -8947,6 +8988,10 @@ elif [ -x "$STORMD_STATIC" ] && [ -d "$RUSTKUBE_NODE_SRC" ]; then
     echo "== rustkube-node — the kubelet and kube-proxy =="
     # The kubelet reaches the engine over https (#374).
     echo "@@SHIPS_WITH rustkube-node stormblock@>=golden-stormblock-9e36b0662d66"
+    # The kubelet dials the node registry over https (#355), so it ships with
+    # a registry that serves TLS, and starts before its pair exists
+    # (stormblock-registry#253, v0.91.1).
+    echo "@@SHIPS_WITH rustkube-node registry@>=golden-registry-8ba6d9542049"
     ( cd "$RUSTKUBE_NODE_SRC" && cargo build $(profile_flag "$RUSTKUBE_NODE_SRC") --quiet --locked --target x86_64-unknown-linux-musl )
     NB="$(target_dir "$RUSTKUBE_NODE_SRC")/x86_64-unknown-linux-musl/release"
     if [ -x "$NB/kubelet" ] && [ -x "$NB/kube-proxy" ]; then
@@ -9028,7 +9073,10 @@ args = [
   "--tls-cert-file", "/data/stormcert/kubelet-serving.crt",
   "--tls-private-key-file", "/data/stormcert/kubelet-serving.key",
   "--node-name", "${NODE_NAME}",
-  "--registry", "http://127.0.0.1:5100",
+  # The node registry over TLS against the node CA (#355, rustkube-node#167);
+  # it presents the engine token, which the registry takes as admin.
+  "--registry", "https://127.0.0.1:5100",
+  "--registry-ca", "/data/stormcert/ca.crt",
   # The engine over https, against the node CA (#374, rustkube-node#312); its
   # stormvm-block paths read the same file by default (stormvm#110).
   "--stormblock", "https://127.0.0.1:9090",
@@ -9385,7 +9433,7 @@ resyncSeconds = 30
 # reachable, which is not a dependency a running cluster should carry.
 #
 # Override per site if goldens really are meant to land centrally.
-endpoint = "http://127.0.0.1:5100"
+endpoint = "https://127.0.0.1:5100"
 
 # No ServiceAccount here — this is a stormd service, not a Pod — so the
 # apiserver is named, and verified against the same CA every other
