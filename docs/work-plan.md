@@ -3550,3 +3550,4 @@ fails verification.
 - 2026-11-25 #355: merged 2677544 (checked on the merge, sc-build-ce9679d690); stages 906da008dbea / 087f02d40b45 / 3ab7ae5c36ad; shipped (proof https :5100/healthz). The master makes the four client configs in the same release.
 - 2026-11-25 #1626 (P0): cause confirmed: stormcert-agent sa-token writes "{token}\n" (main.rs:1554). kube 0.99 doesn't trim, and the header refuses \n. Filed stormcert#177 (write bare and rewrite newline-ended files). Stage check on wip/1626-token-newline (negative control against today's stormcert); merge with the apiserver stage carrying #177.
 - 2026-11-25 #1626: positive on sc-build-713b6c0ecd (stormcert dfc576b, 26 tokens bare); main bc41021; apiserver stage 636b6171a254; shipped (proof: stormfw policy ready via apiserver).
+- 2026-11-25 #828: nothing new on forge1 (last install 12.97 on 11-22); parked wait-hardware forge1 (warm resets, not an install); master warned about #1703's sweep.
