@@ -2081,6 +2081,10 @@ PY
         grep -q "$want" <<< "$_s" || fail "cadvisor.crt has no $want: $_s"
     done
     [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-cadvisor.yaml" ] || fail "96-cadvisor.yaml is not in the apiserver's manifests (#143)"
+    grep -q 'name: machineconfigpools.machineconfiguration.openshift.io' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/99-machineconfig.yaml" 2>/dev/null \
+        && grep -q 'name: stormcos:machineconfig-writer' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/99-machineconfig.yaml" \
+        || fail "99-machineconfig.yaml (MachineConfigPool/MachineConfig, stormupdate's writer role) is not in the apiserver's manifests (#1490)"
+    echo "   machineconfiguration.openshift.io (#1490): MachineConfigPool, MachineConfig and stormupdate's writer role shipped"
     echo "   cadvisor (#143 step 1): cadvisor.token, cadvisor-scraper.token, a :9096 serving pair from the node CA; 96-cadvisor.yaml shipped"
     # Step 2 (#143): with CADVISOR_TLS=1 the apiserver reads cadvisor over https
     # as cadvisor-scraper and the route is back; without it, neither (a reader
