@@ -7859,6 +7859,39 @@ args = [
 on_failure = "ignore"
 on_exit = "stop"
 
+# stormgit's HTTPS (#1542, stormgit#80): stormfn reaches
+# https://stormgit.stormgit.svc trusting only the cluster CA, and stormgit
+# serves the pair from the Secret stormgit/stormgit-tls, which stormgit-secret
+# below writes. Server names only: a pod reaches it by the Service's name.
+[[process]]
+name = "stormcert-serving-stormgit"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "serving",
+  "--cn", "stormgit",
+  "--dns", "stormgit.stormgit.svc,stormgit.stormgit.svc.cluster.local",
+  "--out-dir", "/data/stormcert",
+]
+on_failure = "ignore"
+on_exit = "stop"
+
+# The stormgit-tls writer's token (#1542): kube-system/stormgit-certs, whose
+# rights in `stormgit` come with the option's own manifest (stormgit's
+# deploy/stormgit.yaml, Role stormgit-certs), so it has none where the option
+# is off.
+[[process]]
+name = "stormcert-sa-stormgit-certs"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "kube-system/stormgit-certs",
+  "--out", "/data/stormcert/stormgit-certs.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # The caBundle injector's token (#1637, #1557, stormcert#178): may get and
 # patch only the aggregated APIServices it keeps (95-apiservice-cabundle.yaml).
 [[process]]
@@ -8216,6 +8249,30 @@ args = [
 on_failure = "restart"
 on_exit = "restart"
 depends_on = ["stormcert-sa-stormcert-cabundle", "apiserver-listening"]
+
+# stormgit/stormgit-tls (#1542, stormgit#80), as the Cilium Secrets below.
+# stormgit is an option: its golden is on every node but its namespace and
+# this identity's Role exist only once it is enabled, at any time after boot.
+# So the writer waits for them (--wait-for-namespace, stormcert#179) and exits
+# once the Secret is written; renew refreshes it with the pair and skips it
+# where the namespace is absent. The kubelet writes a Secret volume at pod
+# start only (rustkube-node#471): a renewed pair reaches stormgit at its next
+# restart.
+[[process]]
+name = "stormgit-secret"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "k8s-secret", "--wait-for-namespace",
+  "--name", "stormgit-tls", "--namespace", "stormgit",
+  "--cert", "/data/stormcert/stormgit.crt", "--key", "/data/stormcert/stormgit.key",
+  "--ca", "/data/stormcert/ca.crt",
+  "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
+  "--token-file", "/data/stormcert/stormgit-certs.token",
+]
+on_failure = "restart"
+on_exit = "stop"
+depends_on = ["stormcert-serving-stormgit", "stormcert-sa-stormgit-certs", "apiserver-listening"]
 
 [[process]]
 name = "cilium-secret-hubble-server"

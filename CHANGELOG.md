@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-25
+- **feat:** the node writes `stormgit/stormgit-tls`, the cluster-CA serving pair for `stormgit.stormgit.svc` (#1542, stormgit#80). The apiserver golden mints `stormgit.crt` (SANs `stormgit.stormgit.svc[.cluster.local]`) and the token of `kube-system/stormgit-certs` (`98-stormgit-certs.yaml`). `stormgit-secret` (`k8s-secret --wait-for-namespace`, stormcert#179) writes the Secret once the option's namespace and Role exist (stormcos-options#32 ships the Role in the option's catalog entry); renew refreshes it. Stage checks cover the pair, the process and the flag.
 - **feat:** the node registry's `image.openshift.io/v1` through the cluster API (#1557, part 2; stormblock-registry#235, #255): `oc adm top images|imagestreams`, `oc adm prune images`.
   - `96-registry-openshift-images.yaml` adds the Service `storm-registry/registry` (no selector, `https` 5100, `internalTrafficPolicy: Local`) and the APIService `v1.image.openshift.io`, which is EnsureExists. Its `caBundle` is kept by `apiservice-cabundle` (#1637).
   - Both `registry` ServiceAccounts may keep EndpointSlices in `storm-registry` and `get` nodes (their address).
