@@ -1,0 +1,109 @@
+# stormupdate's update.storm.io/v1alpha1 through the cluster API (#1637,
+# stormupdate#80, sc#184): `sc adm release info`, `oc get --raw
+# /apis/update.storm.io/v1alpha1/releases/<v>`. Release objects are #65's
+# release manifests with an object header. Not the CRD's group
+# (stormupdate.storm.io): an APIService for that would proxy ClusterUpdate away.
+#
+# rustkube's aggregator (rustkube#83) dials the Service's ClusterIP and
+# verifies the backend as stormupdate.storm-update.svc (stormupdate's serving
+# pair, minted by the apiserver golden) against spec.caBundle, which the
+# apiserver golden's apiservice-cabundle keeps set to the node CA
+# (95-apiservice-cabundle.yaml). It presents its front-proxy pair (CN
+# front-proxy-client, #1557); stormupdate believes the caller it names only
+# from that CN ([aggregated] allowed_names) and asks the apiserver whether
+# that caller may get/list releases.update.storm.io.
+#
+# stormupdate runs under stormd on the host network, so the Service has no
+# selector: the Lease holder writes its Endpoints ([aggregated] endpoints),
+# every node's InternalIP on its listen port (9087) with the node name, and
+# internalTrafficPolicy Local sends each apiserver to its own node's.
+#
+# The APIService is EnsureExists: Reconcile overwrites the spec, caBundle
+# included, whenever the manifests are applied.
+apiVersion: v1
+kind: Service
+metadata:
+  name: stormupdate
+  namespace: storm-update
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  internalTrafficPolicy: Local
+  ports:
+    - name: https
+      port: 443
+      targetPort: 9087
+      protocol: TCP
+---
+apiVersion: apiregistration.k8s.io/v1
+kind: APIService
+metadata:
+  name: v1alpha1.update.storm.io
+  labels:
+    addonmanager.kubernetes.io/mode: EnsureExists
+spec:
+  group: update.storm.io
+  version: v1alpha1
+  service:
+    namespace: storm-update
+    name: stormupdate
+    port: 443
+  groupPriorityMinimum: 9900
+  versionPriority: 15
+---
+# The rights the aggregated listener needs (stormupdate deploy/rbac.yaml at
+# 25d3753), reconciled. The `stormupdate` ClusterRole in 99-stormupdate.yaml
+# is created once and never updated, so a cluster upgraded from before
+# #1637 gets these from here: SubjectAccessReviews for the caller the front
+# proxy names, and its Service's Endpoints, in storm-update only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:stormupdate-aggregated
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["subjectaccessreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:stormupdate-aggregated
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:stormupdate-aggregated
+subjects:
+  - { kind: ServiceAccount, name: stormupdate, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormupdate, namespace: storm-update }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:stormupdate-endpoints
+  namespace: storm-update
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["endpoints"]
+    verbs: ["get", "create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:stormupdate-endpoints
+  namespace: storm-update
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:stormupdate-endpoints
+subjects:
+  - { kind: ServiceAccount, name: stormupdate, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormupdate, namespace: storm-update }

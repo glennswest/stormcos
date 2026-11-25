@@ -153,6 +153,8 @@ stormd config, all `0600` under `/data/stormcert`; none leaves the node):
 | `kube-controller-manager-serving`, `kube-scheduler-serving` | serving | `:10257`, `:10259` (#384) |
 | `vmimages`, `stormdrive`, `router` | serving | `:9099` (#320), `:9092` (#352), the router (`*.storm1.g8.lo`, #363) |
 | `ironprom-client` (CN `ironprom`) | client | the node scraper reading stormdrive (#352) |
+| `stormupdate` | serving | stormupdate's aggregated listener `:9087`, named `stormupdate.storm-update.svc` (#1637) |
+| `stormcert-cabundle.token` | `kube-system/stormcert-cabundle`: get/patch the two aggregated APIServices by name (`95-apiservice-cabundle.yaml`) | `apiservice-cabundle` (`stormcert-agent k8s-cabundle`), which keeps their `caBundle` set to the node CA (#1637, #1557, stormcert#178) |
 | `front-proxy-client` (CN `front-proxy-client`) | client | the apiserver's `--proxy-client-cert-file`, presented to aggregated API servers; the node registry believes `X-Remote-User` only from this CN (#1557) |
 
 The serving pairs other than the apiserver's name the node's name, address
