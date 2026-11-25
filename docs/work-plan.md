@@ -3557,3 +3557,4 @@ fails verification.
 - 2026-11-25 #1491: front = stormlb#48 (Routes) + ironprom#86 (bearer query API), filed; kubelet volume stats rustkube-node#456 is shipped. Held after stormlb#48 and ironprom#86; stormcos then ships the Route + ironprom's auth-delegator binding.
 - 2026-11-25 #1491: branch test found rustkube doesn't serve routes/status (404). Filed rustkube#397; held after it plus ironprom's image and argv.
 - 2026-11-25 #1491: VM PASS sc-build-c8d8bf28ed (apiserver b5de73825375 with rustkube#397); pins on the branch (e398da5). Parked until the master's ironprom argv, then merge, stage, ship.
+- 2026-11-25 #1490: stormupdate#70 built (golden-stormupdate-b128fae38c4b). Shipped (proof: the master pool's status.configuration names a rendered config). The full upgrade+prune check runs on the first testhost update.
