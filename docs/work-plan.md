@@ -3542,3 +3542,4 @@ fails verification.
 - VM PASS sc-build-e1c5e965c3 at 6fd76a3; stormpump stage ec2ea871b7d4; master asked to run the wave. Closes on 12.99 composing (system slab 10.0 GiB).
 - 2026-11-25 #137: stormblock-registry#156 and stormcentral#542 closed; parked until the master's forge1 registry steps and a node on forge1, then one catalog read closes it.
 - VM PASS sc-build-e6832121d2 at 0f8e49b (cadvisor-rbac, ironprom config 19 jobs, user-words, apiserver stage step 2 on). Parked on the master: apis token_file + probe, build cadvisor, name G.
+- 2026-11-25 #668: 13.00 carries the prune; parked on the master's server1 switch test (one-time delete of the two pre-Reconcile flowsdn DaemonSets first).
