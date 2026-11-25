@@ -1,0 +1,111 @@
+# The node registry's image.openshift.io/v1 through the cluster API (#1557,
+# stormblock-registry#235): `oc adm top images|imagestreams`, `oc adm prune
+# images`. rustkube's aggregator (rustkube#83) proxies the group to the
+# APIService's Service at its ClusterIP and verifies the backend as
+# registry.storm-registry.svc (a name the registry's serving pair carries)
+# against spec.caBundle. It presents its front-proxy pair (CN
+# front-proxy-client), and the registry believes X-Remote-User from that CN
+# only (SBREGISTRY_REQUESTHEADER_ALLOWED_NAMES) and checks the user by
+# SubjectAccessReview.
+#
+# Two things are written at run time, because a manifest can't know them:
+#   - the Service's endpoints: the registry is a host unit, not a pod, so a
+#     selector has nothing to select. Each node's registry keeps its own
+#     EndpointSlice (stormblock-registry#255), and internalTrafficPolicy Local
+#     sends each node's apiserver to its own registry;
+#   - spec.caBundle: each node's CA (the cluster's on a joined member).
+#     stormcert keeps it set (stormcert#178), as OpenShift's service-ca
+#     operator does. So the APIService is EnsureExists: Reconcile would
+#     overwrite its spec, caBundle included, whenever the manifests are applied.
+apiVersion: v1
+kind: Service
+metadata:
+  name: registry
+  namespace: storm-registry
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  internalTrafficPolicy: Local
+  ports:
+    - name: https
+      port: 5100
+      targetPort: 5100
+      protocol: TCP
+---
+apiVersion: apiregistration.k8s.io/v1
+kind: APIService
+metadata:
+  name: v1.image.openshift.io
+  labels:
+    addonmanager.kubernetes.io/mode: EnsureExists
+spec:
+  group: image.openshift.io
+  version: v1
+  service:
+    namespace: storm-registry
+    name: registry
+    port: 5100
+  groupPriorityMinimum: 9900
+  versionPriority: 15
+---
+# Each node's registry writes its own EndpointSlice here (stormblock-registry#255).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:registry-endpointslices
+  namespace: storm-registry
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "create", "update", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:registry-endpointslices
+  namespace: storm-registry
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:registry-endpointslices
+subjects:
+  - { kind: ServiceAccount, name: registry, namespace: kube-system }
+  - { kind: ServiceAccount, name: registry, namespace: storm-registry }
+---
+# stormcert's caBundle injector (stormcert#178): this one APIService's spec, nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormcert-cabundle
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:stormcert-cabundle
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["apiregistration.k8s.io"]
+    resources: ["apiservices"]
+    resourceNames: ["v1.image.openshift.io"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:stormcert-cabundle
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:stormcert-cabundle
+subjects:
+  - { kind: ServiceAccount, name: stormcert-cabundle, namespace: kube-system }
