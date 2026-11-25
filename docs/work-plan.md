@@ -4,6 +4,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 11-25: #1557 (P1, image.openshift.io APIService): wait-owner. The aggregator dials the Service's ClusterIP and verifies against caBundle; the registry is a host unit (no selector) and the CA is per node, so the Endpoints and the caBundle must be written at runtime, and nothing does that. Asked: A stormcert caBundle + registry Endpoints (recommended), B registry writes both, C rustkube node-CA flag; front-proxy pair from the node CA (CN front-proxy-client). Nothing shipped: a half-wired APIService would spoil discovery.
+
 - 11-25: #1632 (P1): `stormcos:stormlb` gains routes list + routes/status patch (stormlb#48). VM PASS sc-build-4d7d38adaa; merged 7dda3c1; apiserver stage 936c749dcfa4; shipped (proof: clusterrole names routes/status). wip/1491 still carries the same rules: on merge, take main's 85-stormlb.yaml and stormlb-rbac.sh (rebased locally, force-push refused). #1629-#1631 closed (stale; same tests PASS sc-build-aeb27d911e).
 
 - 11-25: #1634 (14.00-flowsdn, and 14.00 on pvetest3, failed `checks`: "sbregistry answers :5100/readyz"): not stormcos. stormcentral's #136 probe asked plain http while the 14.00 registry serves TLS on :5100 (stormcentral#1758, fixed 364cb78, closed). The newest stormcentral golden (cbb39237e6e5, from d564c650e) does not carry it; the gate re-runs 14.00 once a stormcentral golden with 364cb78 is installed (master's). Nothing to change here. Closes on a clean 14.00-flowsdn install.
