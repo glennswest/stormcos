@@ -14,8 +14,9 @@
 #     EndpointSlice (stormblock-registry#255), and internalTrafficPolicy Local
 #     sends each node's apiserver to its own registry;
 #   - spec.caBundle: each node's CA (the cluster's on a joined member).
-#     stormcert keeps it set (stormcert#178), as OpenShift's service-ca
-#     operator does. So the APIService is EnsureExists: Reconcile would
+#     The apiserver golden's apiservice-cabundle keeps it set (stormcert#178,
+#     95-apiservice-cabundle.yaml, #1637), as OpenShift's service-ca operator
+#     does. So the APIService is EnsureExists: Reconcile would
 #     overwrite its spec, caBundle included, whenever the manifests are applied.
 apiVersion: v1
 kind: Service
@@ -75,37 +76,3 @@ roleRef:
 subjects:
   - { kind: ServiceAccount, name: registry, namespace: kube-system }
   - { kind: ServiceAccount, name: registry, namespace: storm-registry }
----
-# stormcert's caBundle injector (stormcert#178): this one APIService's spec, nothing else.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: stormcert-cabundle
-  namespace: kube-system
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: stormcos:stormcert-cabundle
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
-rules:
-  - apiGroups: ["apiregistration.k8s.io"]
-    resources: ["apiservices"]
-    resourceNames: ["v1.image.openshift.io"]
-    verbs: ["get", "patch"]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: stormcos:stormcert-cabundle
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: stormcos:stormcert-cabundle
-subjects:
-  - { kind: ServiceAccount, name: stormcert-cabundle, namespace: kube-system }
