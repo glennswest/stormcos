@@ -3541,3 +3541,4 @@ fails verification.
 - Fix: [slab] size = "10G" with the slot budget in image.toml; slab-fits.sh checks it is explicit and the disk ≤ 64 GiB (~57 GiB). Then sc-build, stage, tell the master to run the wave.
 - VM PASS sc-build-e1c5e965c3 at 6fd76a3; stormpump stage ec2ea871b7d4; master asked to run the wave. Closes on 12.99 composing (system slab 10.0 GiB).
 - 2026-11-25 #137: stormblock-registry#156 and stormcentral#542 closed; parked until the master's forge1 registry steps and a node on forge1, then one catalog read closes it.
+- 2026-11-25 #143: flip prepared on wip/143-cadvisor-tls (CADVISOR_TLS default 1, ironprom job https + ironprom.token, check-metrics https, docs). Needs the master: cadvisor's [[component.apis]] token_file + stats probe /healthz/collecting (consistency pass 11-20), then name image G (TLS argv). Then SHIPS_WITH rustkube-apiserver cadvisor@>=G, merge, stage.

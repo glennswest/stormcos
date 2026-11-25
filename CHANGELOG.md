@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-25
+- **feat(security):** cadvisor over TLS with review auth by default (#143, cadvisor#27). `CADVISOR_TLS` now defaults to 1, so the apiserver reads :9096 over https as `cadvisor-scraper` and `cadvisor.storm1.<zone>` is routed again over https. ironprom's cadvisor job uses https with `ironprom.token`, and check-metrics probes https. It ships together with the cadvisor image built from its TLS registry argv.
 - **fix:** the release blocker (#996). The system slab gets an explicit `[slab] size = "10G"` instead of `rest`. As `rest` it was what the 48 GiB release disk had left. When the data slab grew 16G -> 21G that fell from 6.4 GiB (12.97) to 1022 MiB, and every compose since 11-22 was refused at cilium (719 slots of 1 MiB, its real mapped extents; the pinned template is not oversized). The slot budget is recorded in image.toml. `slab-fits.sh` now fails on a `rest` system slab or a disk over the pve VMs' 64 GiB (about 57 GiB now). The zero mapped-bytes count that kept compose from growing the slab is stormcentral#1731.
 
 ### 2026-11-24

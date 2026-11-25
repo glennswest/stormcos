@@ -5355,7 +5355,9 @@ PY
 # review, --kube-* with cadvisor.token) and its readers, here: the apiserver's
 # metrics.k8s.io scrape (rustkube --cadvisor-*), and the router. An https reader
 # against a plain cadvisor, or the other way round, leaves `kubectl top` empty.
-CADVISOR_TLS="${CADVISOR_TLS:-0}"
+# On by default (#143): cadvisor serves :9096 over TLS with review auth
+# (cadvisor#27, its registry argv), so the apiserver reads it over https.
+CADVISOR_TLS="${CADVISOR_TLS:-1}"
 cadvisor_tls_apiserver() { # <config.toml>
     [ "$CADVISOR_TLS" = 1 ] || return 0
     local old='  "--manifest-dir", "/etc/kubernetes/manifests.d"'

@@ -37,7 +37,7 @@ ENDPOINTS="
 node scraper (ironprom)        | http://$NODE:9091/metrics                | open    | ironprom           | #1019
 drives (stormdrive)            | -                                        | -       | stormdrive         | loopback since #352: the node scraper reads it (stormdrive#19)
 volumes, slabs, IO (stormblock)| http://$NODE:9090/metrics                | engine  | stormblock         | stormblock#197
-workloads per container        | http://$NODE:9096/metrics                | cadvisor| cadvisor           | cadvisor#3
+workloads per container        | https://$NODE:9096/metrics               | cadvisor| cadvisor           | cadvisor#3
 node (kubelet)                 | https://$NODE:10250/metrics              | kubelet | kubelet            | rustkube-node#36
 containers (kubelet cadvisor)  | https://$NODE:10250/metrics/cadvisor     | kubelet | kubelet-cadvisor   | rustkube-node#21
 apiserver                      | https://$NODE:6443/metrics               | kube    | apiserver          | rustkube#90
