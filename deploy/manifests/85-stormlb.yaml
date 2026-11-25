@@ -8,8 +8,11 @@
 # poll_secs, so no get or watch): list HTTPRoutes and write their
 # status.parents (controller storm.io/stormlb), list ReferenceGrants for a
 # route that names another namespace, and list Services, Endpoints and
-# EndpointSlices for the backends. Nothing else: no Secrets, no writes but
-# the routes' status.
+# EndpointSlices for the backends; and the same for OpenShift Routes (#1632,
+# stormlb#48): list them and write their status.ingress (routerName stormlb,
+# Admitted), which is how `oc adm top persistentvolumeclaims` finds
+# openshift-monitoring/prometheus-k8s (#1491). Nothing else: no Secrets, no
+# writes but the routes' status.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -37,6 +40,12 @@ rules:
   - apiGroups: ["discovery.k8s.io"]
     resources: ["endpointslices"]
     verbs: ["list"]
+  - apiGroups: ["route.openshift.io"]
+    resources: ["routes"]
+    verbs: ["list"]
+  - apiGroups: ["route.openshift.io"]
+    resources: ["routes/status"]
+    verbs: ["patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

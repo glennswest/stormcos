@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # stormlb's identity (#395), on a real rustkube: 85-stormlb.yaml applied, a
 # token for storm-lb/stormlb, and exactly the router's rights: list HTTPRoutes,
-# ReferenceGrants, Services, Endpoints, EndpointSlices; patch HTTPRoutes'
-# status. Nothing more (no get, watch or writes elsewhere, no Secrets).
+# ReferenceGrants, Services, Endpoints, EndpointSlices and OpenShift Routes
+# (#1632); patch HTTPRoutes' and Routes' status. Nothing more (no get, watch or writes elsewhere, no Secrets).
 #
 #   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build deploy/test/stormlb-rbac.sh
 set -euo pipefail
@@ -72,16 +72,19 @@ sar() { code "$root" POST /apis/authorization.k8s.io/v1/subjectaccessreviews \
     field status.allowed; }
 for _ in $(seq 30); do [ "$(sar gateway.networking.k8s.io httproutes list)" = true ] && break; sleep 1; done
 for want in "gateway.networking.k8s.io httproutes list" "gateway.networking.k8s.io referencegrants list" \
-            "'' services list" "'' endpoints list" "discovery.k8s.io endpointslices list"; do
+            "'' services list" "'' endpoints list" "discovery.k8s.io endpointslices list" \
+            "route.openshift.io routes list"; do
     set -- $want; g=$1; [ "$g" = "''" ] && g=""
     [ "$(sar "$g" "$2" "$3")" = true ] || fail "stormlb may not $3 $2: $(cat "$W/body")"
 done
 [ "$(sar gateway.networking.k8s.io httproutes patch ',"subresource":"status"')" = true ] || fail "stormlb may not patch httproutes/status: $(cat "$W/body")"
+[ "$(sar route.openshift.io routes patch ',"subresource":"status"')" = true ] || fail "stormlb may not patch routes/status (#1632): $(cat "$W/body")"
 for no in "gateway.networking.k8s.io httproutes patch" "gateway.networking.k8s.io httproutes delete" "gateway.networking.k8s.io httproutes watch" \
+          "route.openshift.io routes patch" "route.openshift.io routes create" "route.openshift.io routes delete" \
           "'' services create" "'' secrets list" "'' configmaps list" "'' pods list"; do
     set -- $no; g=$1; [ "$g" = "''" ] && g=""
     [ "$(sar "$g" "$2" "$3")" != true ] || fail "stormlb may $3 $2 (it should not)"
 done
 c=$(code "$lb" GET /api/v1/namespaces/kube-system/secrets); [ "$c" = 403 ] || fail "stormlb's token reads kube-system's Secrets: HTTP $c"
-echo "   storm-lb/stormlb: list httproutes/referencegrants/services/endpoints/endpointslices, patch httproutes/status; nothing else, no Secrets (#395)"
+echo "   storm-lb/stormlb: list httproutes/referencegrants/services/endpoints/endpointslices/routes, patch httproutes/status and routes/status; nothing else, no Secrets (#395)"
 echo "stormlb-rbac: PASS"
