@@ -121,5 +121,4 @@ roleRef:
   kind: ClusterRole
   name: stormcos:machineconfig-writer
 subjects:
-  - { kind: ServiceAccount, name: stormupdate, namespace: kube-system }
   - { kind: ServiceAccount, name: stormupdate, namespace: storm-update }

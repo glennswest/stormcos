@@ -12,16 +12,8 @@
 # apiserver golden. The engine's release verbs (stage, activate, discard,
 # rollback) go as that identity, reviewed by the engine against
 # storage.storm.io releases (stormupdate#12, #296): stormcos:stormupdate-releases.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: stormupdate
-  namespace: kube-system
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
----
-# The same identity in its project (#1240, docs/PROJECTS.md): the token is
-# minted from this one; the kube-system one is kept for one release.
+# Its project (#1240, docs/PROJECTS.md): the token is minted from this one.
+# Release 2 (#1452): the kube-system twin is gone.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -449,9 +441,6 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: stormupdate
-    namespace: kube-system
-  - kind: ServiceAccount
-    name: stormupdate
     namespace: storm-update
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -476,5 +465,4 @@ roleRef:
   kind: ClusterRole
   name: stormcos:stormupdate-releases
 subjects:
-  - { kind: ServiceAccount, name: stormupdate, namespace: kube-system }
   - { kind: ServiceAccount, name: stormupdate, namespace: storm-update }

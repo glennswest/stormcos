@@ -68,7 +68,7 @@ grep -q settrust "$W/body" || fail "the apiserver dropped the verb: $(cat "$W/bo
 # allowed? <user> <verb>: the review the engine sends, on forge named trust.
 allowed() {
     local sar groups=''
-    [ "$1" = t-user ] || [ "$1" = t-admin ] || groups=',"groups":["system:serviceaccounts","system:serviceaccounts:kube-system"]'
+    [ "$1" = t-user ] || [ "$1" = t-admin ] || groups=',"groups":["system:serviceaccounts","system:serviceaccounts:storm-cert"]'
     sar='{"apiVersion":"authorization.k8s.io/v1","kind":"SubjectAccessReview","spec":{"user":"'"$1"'"'"$groups"',"resourceAttributes":{"group":"storage.storm.io","resource":"forge","name":"trust","verb":"'"$2"'"}}}'
     local c; c=$(code POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "$sar")
     [ "$c" = 201 ] || [ "$c" = 200 ] || fail "SubjectAccessReview: HTTP $c: $(cat "$W/body")"
@@ -80,7 +80,7 @@ expect() { # user verb yes|no; the role may need a moment to be seen
     [ "$got" = "$3" ] || fail "$1 $2 on forge: allowed=$got, want $3"
     echo "   $1: $2 on forge: $got"
 }
-F=system:serviceaccount:kube-system:stormcert-forge
+F=system:serviceaccount:storm-cert:stormcert-forge
 expect "$F" settrust yes
 expect "$F" get yes
 expect "$F" update no

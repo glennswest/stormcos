@@ -3,12 +3,13 @@
 # k8s-cabundle) keeps each one's spec.caBundle set to the node CA, which a
 # manifest can't carry. Its identity may get and merge-patch those
 # APIServices by name and nothing else: an APIService write redirects a whole
-# API group, so no other one is reachable.
+# API group, so no other one is reachable. In stormcert's project, storm-cert
+# (#1452, docs/PROJECTS.md), as stormcert-forge is.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: stormcert-cabundle
-  namespace: kube-system
+  namespace: storm-cert
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
@@ -35,4 +36,4 @@ roleRef:
   kind: ClusterRole
   name: stormcos:stormcert-cabundle
 subjects:
-  - { kind: ServiceAccount, name: stormcert-cabundle, namespace: kube-system }
+  - { kind: ServiceAccount, name: stormcert-cabundle, namespace: storm-cert }

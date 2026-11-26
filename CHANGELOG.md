@@ -8,6 +8,11 @@
   - New boot.d `45-flavour-cleanup` (deploy/node/flavour-cleanup.sh) runs once the apiserver answers, on masters. It is a task on the fedora root that uses plain REST via `curl`, with the node-admin token and CA. On a flowsdn node it deletes the paths of every Cilium-only document, except the CRDs; the build lists those paths with `flavour-cleanup-list.py`, so the node needs no YAML parser. On a cilium node it deletes flowsdn's agent, operator, config and RBAC by name. It does nothing with both or neither image, and is idempotent.
   - On an SNO, `stale-nodes` (the same script, `nodes`) also deletes the Node objects of the machine's earlier installs under other hostnames. server8 on 14.07-flowsdn had two Nodes with overlapping pod CIDRs, which flowsdn refused. It acts only once a Node of the machine's own name exists, so the live Node is never at risk.
   - Test: `deploy/test/flavour-cleanup.sh` on a real rustkube, plus stage checks: the list matches the manifests, and the unit is as shipped.
+- **feat:** projects, release 2 (#1452, #1240, docs/PROJECTS.md).
+  - 16 node-service ServiceAccounts lose their kube-system twins, along with every kube-system subject beside them.
+  - The five that stormcluster still hands to joining workers stay until its `[service_tokens]` settings name projects: stormblock, stormcluster, stormdrive, stormstorage and vmimages. The token and Lease grants those settings need are in the projects already, so the master's edits can come in any order.
+  - `stormcert-cabundle` is minted in `storm-cert`.
+  - The tests use the project identities. New: `deploy/test/kube-system-identities.py`, which fails on any other node-service identity left in kube-system.
 - **test:** `deploy/test/node-wedge-collect.sh` (#1237): what a wedged node looks like from inside, collected by a person over ssh before a reinstall wipes it. It is read-only and every read is bounded. It collects memory and pressure, the mount table (counts, the most repeated points, peer groups, the largest namespaces), the kernel log's OOM, hung-task, mount and ublk lines, D-state processes and their stacks, whether the engine is alive, the nfsop/nextnfs mounts under `/var/lib/kubelet`, and the apiserver's last lines.
 
 ### 2026-11-25

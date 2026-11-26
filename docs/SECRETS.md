@@ -156,7 +156,7 @@ stormd config, all `0600` under `/data/stormcert`; none leaves the node):
 | `stormupdate` | serving | stormupdate's aggregated listener `:9087`, named `stormupdate.storm-update.svc` (#1637) |
 | `stormgit` | serving, `stormgit.stormgit.svc[.cluster.local]` | stormgit's HTTPS, as the Secret `stormgit/stormgit-tls` that `stormgit-secret` writes once the option is enabled (#1542) |
 | `stormgit-certs.token` | `kube-system/stormgit-certs`: rights only from the stormgit option's Role (`get`/`update` `stormgit-tls`, `create` Secrets in `stormgit`) | `stormgit-secret` (`stormcert-agent k8s-secret --wait-for-namespace`, stormcert#179) |
-| `stormcert-cabundle.token` | `kube-system/stormcert-cabundle`: get/patch the two aggregated APIServices by name (`95-apiservice-cabundle.yaml`) | `apiservice-cabundle` (`stormcert-agent k8s-cabundle`), which keeps their `caBundle` set to the node CA (#1637, #1557, stormcert#178) |
+| `stormcert-cabundle.token` | `storm-cert/stormcert-cabundle`: get/patch the two aggregated APIServices by name (`95-apiservice-cabundle.yaml`) | `apiservice-cabundle` (`stormcert-agent k8s-cabundle`), which keeps their `caBundle` set to the node CA (#1637, #1557, stormcert#178) |
 | `front-proxy-client` (CN `front-proxy-client`) | client | the apiserver's `--proxy-client-cert-file`, presented to aggregated API servers; the node registry believes `X-Remote-User` only from this CN (#1557) |
 
 The serving pairs other than the apiserver's name the node's name, address

@@ -12,16 +12,8 @@
 # and binding them needs `bind`, both on clusterroles/roles (#935): an option's operator is granted what it needs, and stormoptions
 # is the installer that grants it. This is an installer's role, not a
 # workload's; it reaches no storage.storm.io.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: stormoptions
-  namespace: kube-system
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
----
-# The same identity in its project (#1240, docs/PROJECTS.md): the token is
-# minted from this one; the kube-system one is kept for one release.
+# Its project (#1240, docs/PROJECTS.md): the token is minted from this one.
+# Release 2 (#1452): the kube-system twin is gone.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -101,5 +93,4 @@ roleRef:
   kind: ClusterRole
   name: stormcos:stormoptions
 subjects:
-  - { kind: ServiceAccount, name: stormoptions, namespace: kube-system }
   - { kind: ServiceAccount, name: stormoptions, namespace: storm-options }

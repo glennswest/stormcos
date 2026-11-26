@@ -29,6 +29,9 @@ rustkube-node = "kube-system"
 fedora = "storm-control"
 sshd = "storm-control"
 ssh-keys = "storm-control"
+# The registry's own one-shot (05-registry-auth, #355): it makes the registry's
+# auth file before the registry starts, so it is shown with it.
+registry-auth = "storm-registry"
 # The node's own plumbing: one-shots and small daemons that belong to no
 # service of their own.
 boot-ok = "storm-node"
@@ -37,6 +40,10 @@ console-tty2 = "storm-node"
 console-tty3 = "storm-node"
 console-tty4 = "storm-node"
 kernel-optional = "storm-node"
+# A flavour change under kept data (#1652): the other network's objects and an
+# SNO's earlier Nodes, cleared at boot.
+flavour-cleanup = "storm-node"
+stale-nodes = "storm-node"
 stormbootx-stick = "storm-node"
 timesync = "storm-node"
 tlshd = "storm-node"

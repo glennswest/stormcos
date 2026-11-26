@@ -16,16 +16,8 @@
 #     registry.storm.io to that role as well; then the first binding is
 #     redundant but harmless.
 # #905 adds the engine's storage-admin to this same ServiceAccount.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: registry
-  namespace: kube-system
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
----
-# The same identity in its project (#1240, docs/PROJECTS.md): the token is
-# minted from this one; the kube-system one is kept for one release.
+# Its project (#1240, docs/PROJECTS.md): the token is minted from this one.
+# Release 2 (#1452): the kube-system twin is gone.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -61,9 +53,6 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: registry
-    namespace: kube-system
-  - kind: ServiceAccount
-    name: registry
     namespace: storm-registry
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -77,9 +66,6 @@ roleRef:
   kind: ClusterRole
   name: system:registry
 subjects:
-  - kind: ServiceAccount
-    name: registry
-    namespace: kube-system
   - kind: ServiceAccount
     name: registry
     namespace: storm-registry
@@ -134,9 +120,6 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: registry
-    namespace: kube-system
-  - kind: ServiceAccount
-    name: registry
     namespace: storm-registry
 ---
 # A cluster user's token at the registry (#1627, stormblock-registry#188):
@@ -157,9 +140,6 @@ roleRef:
   kind: ClusterRole
   name: system:auth-delegator
 subjects:
-  - kind: ServiceAccount
-    name: registry
-    namespace: kube-system
   - kind: ServiceAccount
     name: registry
     namespace: storm-registry

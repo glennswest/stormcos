@@ -3,7 +3,7 @@
 #
 #   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build deploy/test/stormoptions-rbac.sh
 #
-# stormoptions applies a catalog entry's objects itself, as kube-system/stormoptions:
+# stormoptions applies a catalog entry's objects itself, as storm-options/stormoptions:
 # Namespace, CRD, ServiceAccount, (Cluster)Role, (Cluster)RoleBinding, ConfigMap,
 # Secret, PersistentVolumeClaim, Service, Deployment (its README). Every kind it
 # may apply must be one the shipped role lets it get, create and patch, or the
@@ -33,7 +33,7 @@ openssl x509 -req -in "$W/s.csr" -CA "$W/ca.crt" -CAkey "$W/ca.key" -CAcreateser
 tok() { head -c 24 /dev/urandom | base64 | tr -d '/+='; }
 admin=$(tok) so=$(tok)
 { printf '%s,admin,admin,"system:masters"\n' "$admin"
-  printf '%s,system:serviceaccount:kube-system:stormoptions,stormoptions,"system:serviceaccounts"\n' "$so"; } > "$W/tokens.csv"
+  printf '%s,system:serviceaccount:storm-options:stormoptions,stormoptions,"system:serviceaccounts"\n' "$so"; } > "$W/tokens.csv"
 
 "$FASTETCD_BIN" --name t --data-dir "$W/etcd" --listen-client-urls http://127.0.0.1:32479 \
     --advertise-client-urls http://127.0.0.1:32479 --listen-peer-urls http://127.0.0.1:32480 \
@@ -69,7 +69,7 @@ while read -r i p; do
 done < "$W/paths"
 
 # Every kind stormoptions' README says it applies: get, create and patch.
-sar() { code "$admin" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:kube-system:stormoptions\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:kube-system\"],\"resourceAttributes\":{\"group\":\"$1\",\"resource\":\"$2\",\"namespace\":\"stormgit\",\"verb\":\"$3\"}}}" > /dev/null; field status.allowed; }
+sar() { code "$admin" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:storm-options:stormoptions\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:storm-options\"],\"resourceAttributes\":{\"group\":\"$1\",\"resource\":\"$2\",\"namespace\":\"stormgit\",\"verb\":\"$3\"}}}" > /dev/null; field status.allowed; }
 for gr in :namespaces apiextensions.k8s.io:customresourcedefinitions :serviceaccounts \
           rbac.authorization.k8s.io:clusterroles rbac.authorization.k8s.io:roles \
           rbac.authorization.k8s.io:clusterrolebindings rbac.authorization.k8s.io:rolebindings \

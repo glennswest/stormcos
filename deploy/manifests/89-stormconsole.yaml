@@ -10,16 +10,8 @@
 # the user's token. Making users and binding their roles is done as the signed-in
 # administrator, never on this identity. deploy/test/console-users-rbac.sh runs
 # that path on a real rustkube; a change to stormconsole's file is copied here.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: stormconsole
-  namespace: kube-system
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
----
-# The same identity in its project (#1240, docs/PROJECTS.md): the token is
-# minted from this one; the kube-system one is kept for one release.
+# Its project (#1240, docs/PROJECTS.md): the token is minted from this one.
+# Release 2 (#1452): the kube-system twin is gone.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -134,7 +126,6 @@ roleRef:
   kind: ClusterRole
   name: stormcos:stormconsole
 subjects:
-  - { kind: ServiceAccount, name: stormconsole, namespace: kube-system }
   - { kind: ServiceAccount, name: stormconsole, namespace: storm-console }
 ---
 # Users' SSH keys (stormconsole#42): only the console writes here.
@@ -162,7 +153,6 @@ roleRef:
   kind: Role
   name: stormconsole-keys
 subjects:
-  - { kind: ServiceAccount, name: stormconsole, namespace: kube-system }
   - { kind: ServiceAccount, name: stormconsole, namespace: storm-console }
 ---
 # The one-time move of those keys out of `default` (stormconsole#42). Drop this Role and its binding
@@ -191,7 +181,6 @@ roleRef:
   kind: Role
   name: stormconsole-keys-migration
 subjects:
-  - { kind: ServiceAccount, name: stormconsole, namespace: kube-system }
   - { kind: ServiceAccount, name: stormconsole, namespace: storm-console }
 ---
 # Signing in as a user kept in storm-users (#266, stormcos#802): read the account, mint its token.
@@ -224,5 +213,4 @@ roleRef:
   kind: Role
   name: stormconsole-users
 subjects:
-  - { kind: ServiceAccount, name: stormconsole, namespace: kube-system }
   - { kind: ServiceAccount, name: stormconsole, namespace: storm-console }

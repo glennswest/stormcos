@@ -6,7 +6,7 @@
 #
 # Applies the shipped 95-registry-image-crd.yaml and 95-registry.yaml (with the
 # engine's admin verbs, #905), mints
-# kube-system/registry's token as stormcert-sa-registry does on the node, and
+# storm-registry/registry's token as stormcert-sa-registry does on the node, and
 # does what the registry's Image controller does (stormblock-registry
 # src/imageobj.rs): creates an Image for a push in a project, lists and reads
 # it, and writes its node's entry through /status. The Image reads back whole,
@@ -77,8 +77,8 @@ for _ in $(seq 60); do [ "$(code "$root" GET /apis/registry.storm.io/v1/images)"
 
 # The registry's token, as stormcert-sa-registry mints it on the node.
 tr='{"apiVersion":"authentication.k8s.io/v1","kind":"TokenRequest","spec":{"expirationSeconds":3600}}'
-c=$(code "$root" POST /api/v1/namespaces/kube-system/serviceaccounts/registry/token -d "$tr")
-ok2 "$c" || fail "no token for kube-system/registry: HTTP $c"
+c=$(code "$root" POST /api/v1/namespaces/storm-registry/serviceaccounts/registry/token -d "$tr")
+ok2 "$c" || fail "no token for storm-registry/registry: HTTP $c"
 reg=$(field status.token)
 c=$(code "$root" POST /api/v1/namespaces -d '{"apiVersion":"v1","kind":"Namespace","metadata":{"name":"proj"}}')
 ok2 "$c" || fail "making the project: HTTP $c"
@@ -106,7 +106,7 @@ code "$root" GET /apis/registry.storm.io/v1/namespaces/proj/images/web-1-0 > /de
 [ "$(field status.nodes.0.state)" = Ready ] && [ "$(field status.nodes.0.allocatedBytes)" = 1048576 ] \
     || fail "status.nodes did not read back: $(cat "$W/body")"
 [ "$(field status.newField)" = kept ] || fail "status drops a field the CRD does not name (x-kubernetes-preserve-unknown-fields)"
-echo "   kube-system/registry: created an Image for a push, listed every project's, wrote its node's status entry; it reads back whole"
+echo "   storm-registry/registry: created an Image for a push, listed every project's, wrote its node's status entry; it reads back whole"
 
 # The printer columns, as `sc get images` asks for them.
 c=$(code "$root" GET /apis/registry.storm.io/v1/namespaces/proj/images -H 'Accept: application/json;as=Table;v=v1;g=meta.k8s.io')
@@ -161,7 +161,7 @@ echo "   the engine's admin verbs: destroy fstemplates/volumes/images/pallets/go
 
 # rustkube's system:registry, the second binding (#325); said, not required.
 if [ "$(code "$root" GET /apis/rbac.authorization.k8s.io/v1/clusterroles/system:registry)" = 200 ]; then
-    echo "   system:registry is served by this rustkube; kube-system/registry is bound to it"
+    echo "   system:registry is served by this rustkube; storm-registry/registry is bound to it"
 else
     echo "   system:registry is not served by this rustkube (rustkube#325); its binding waits for it"
 fi

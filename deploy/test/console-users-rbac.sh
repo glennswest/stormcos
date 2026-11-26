@@ -5,7 +5,7 @@
 #
 # Applies the shipped 47-storage-rbac.yaml, 89-storm-users.yaml and
 # 89-stormconsole.yaml, then does what the console does, as
-# kube-system/stormconsole (stormconsole#266): seeds `admin-password` in
+# storm-console/stormconsole (stormconsole#266): seeds `admin-password` in
 # storm-users, reads it back and replaces it, reads the `admin` account, mints
 # its token with a TokenRequest and reads the bindings. That token is admin,
 # which may do anything (cluster-admin): it makes a storage-admin user, as the
@@ -74,8 +74,8 @@ echo "   applied 47-storage-rbac, 89-storm-users, 89-stormconsole ($(wc -l < "$W
 
 # The console's token, as stormcert-sa-stormconsole mints it on the node.
 tr='{"apiVersion":"authentication.k8s.io/v1","kind":"TokenRequest","spec":{"expirationSeconds":3600}}'
-c=$(code "$root" POST /api/v1/namespaces/kube-system/serviceaccounts/stormconsole/token -d "$tr")
-ok2 "$c" || fail "no token for kube-system/stormconsole: HTTP $c"
+c=$(code "$root" POST /api/v1/namespaces/storm-console/serviceaccounts/stormconsole/token -d "$tr")
+ok2 "$c" || fail "no token for storm-console/stormconsole: HTTP $c"
 con=$(field status.token)
 U=/api/v1/namespaces/storm-users
 

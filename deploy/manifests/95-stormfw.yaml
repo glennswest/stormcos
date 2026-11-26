@@ -2,16 +2,8 @@
 # HostFirewallPolicies, renders each into the network backend's cluster-wide
 # policy and keeps the policy's status. Its token is minted per node into tier-0
 # (stormfw.token) and named by the kubeconfig in its image.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: stormfw
-  namespace: kube-system
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
----
-# The same identity in its project (#1240, docs/PROJECTS.md): the token is
-# minted from this one; the kube-system one is kept for one release.
+# Its project (#1240, docs/PROJECTS.md): the token is minted from this one.
+# Release 2 (#1452): the kube-system twin is gone.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -60,7 +52,6 @@ roleRef:
   kind: ClusterRole
   name: stormcos:stormfw
 subjects:
-  - { kind: ServiceAccount, name: stormfw, namespace: kube-system }
   - { kind: ServiceAccount, name: stormfw, namespace: storm-fw }
 ---
 # Cilium's own switches (enable-host-firewall, policy-audit-mode): read only, and
@@ -90,5 +81,4 @@ roleRef:
   kind: Role
   name: stormcos:stormfw-cilium-config
 subjects:
-  - { kind: ServiceAccount, name: stormfw, namespace: kube-system }
   - { kind: ServiceAccount, name: stormfw, namespace: storm-fw }

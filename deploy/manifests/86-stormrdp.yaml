@@ -6,16 +6,8 @@
 # The token is minted on the node by the apiserver golden
 # (`stormcert-agent sa-token --serviceaccount kube-system/stormrdp`) into
 # /data/stormcert/stormrdp.token, and stormrdp reads it from there.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: stormrdp
-  namespace: kube-system
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
----
-# The same identity in its project (#1240, docs/PROJECTS.md): the token is
-# minted from this one; the kube-system one is kept for one release.
+# Its project (#1240, docs/PROJECTS.md): the token is minted from this one.
+# Release 2 (#1452): the kube-system twin is gone.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -46,9 +38,6 @@ roleRef:
   kind: ClusterRole
   name: stormrdp-tokenreview
 subjects:
-  - kind: ServiceAccount
-    name: stormrdp
-    namespace: kube-system
   - kind: ServiceAccount
     name: stormrdp
     namespace: storm-rdp

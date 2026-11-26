@@ -74,7 +74,6 @@ roleRef:
   kind: Role
   name: stormcos:registry-endpointslices
 subjects:
-  - { kind: ServiceAccount, name: registry, namespace: kube-system }
   - { kind: ServiceAccount, name: registry, namespace: storm-registry }
 ---
 # Its address (stormblock-registry#255): the Node's InternalIP, by its own
@@ -102,5 +101,4 @@ roleRef:
   kind: ClusterRole
   name: stormcos:registry-node-address
 subjects:
-  - { kind: ServiceAccount, name: registry, namespace: kube-system }
   - { kind: ServiceAccount, name: registry, namespace: storm-registry }

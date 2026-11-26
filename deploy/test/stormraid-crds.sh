@@ -24,7 +24,7 @@ openssl x509 -req -in "$W/s.csr" -CA "$W/ca.crt" -CAkey "$W/ca.key" -CAcreateser
 tok() { head -c 24 /dev/urandom | base64 | tr -d '/+='; }
 admin=$(tok) raid=$(tok) sadmin=$(tok) nobody=$(tok)
 { printf '%s,admin,admin,"system:masters"\n' "$admin"
-  printf '%s,system:serviceaccount:kube-system:stormraid,stormraid,"system:serviceaccounts"\n' "$raid"
+  printf '%s,system:serviceaccount:storm-raid:stormraid,stormraid,"system:serviceaccounts"\n' "$raid"
   printf '%s,ops,ops\n' "$sadmin"
   printf '%s,nobody,nobody\n' "$nobody"; } > "$W/tokens.csv"
 

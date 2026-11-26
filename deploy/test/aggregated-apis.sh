@@ -9,7 +9,7 @@
 #   - the Service storm-update/stormupdate (no selector, https 443 -> 9087,
 #     internalTrafficPolicy Local) and the APIService v1alpha1.update.storm.io
 #     naming it, stored as given and EnsureExists;
-#   - the caBundle injector (kube-system/stormcert-cabundle) may get and
+#   - the caBundle injector (storm-cert/stormcert-cabundle) may get and
 #     merge-patch exactly the two aggregated APIServices, with its own token,
 #     and no other APIService, nor list or create one;
 #   - stormupdate's identity may create SubjectAccessReviews and get, create
@@ -104,19 +104,19 @@ echo "   storm-update/stormupdate: no selector, https 443 -> 9087, Local, a Clus
 
 # The injector's own token, and what it may do.
 tr='{"apiVersion":"authentication.k8s.io/v1","kind":"TokenRequest","spec":{"expirationSeconds":3600}}'
-c=$(code "$root" POST /api/v1/namespaces/kube-system/serviceaccounts/stormcert-cabundle/token -d "$tr"); ok2 "$c" || fail "no token for kube-system/stormcert-cabundle: HTTP $c"
+c=$(code "$root" POST /api/v1/namespaces/storm-cert/serviceaccounts/stormcert-cabundle/token -d "$tr"); ok2 "$c" || fail "no token for storm-cert/stormcert-cabundle: HTTP $c"
 inj=$(field status.token)
 sar() { code "$root" POST /apis/authorization.k8s.io/v1/subjectaccessreviews \
     -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"$1\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:$2\"],\"resourceAttributes\":{$3}}}" > /dev/null
     field status.allowed; }
-iu=system:serviceaccount:kube-system:stormcert-cabundle
-for _ in $(seq 30); do [ "$(sar $iu kube-system '"group":"apiregistration.k8s.io","resource":"apiservices","verb":"patch","name":"v1alpha1.update.storm.io"')" = true ] && break; sleep 1; done
+iu=system:serviceaccount:storm-cert:stormcert-cabundle
+for _ in $(seq 30); do [ "$(sar $iu storm-cert '"group":"apiregistration.k8s.io","resource":"apiservices","verb":"patch","name":"v1alpha1.update.storm.io"')" = true ] && break; sleep 1; done
 for n in v1alpha1.update.storm.io v1.image.openshift.io; do for v in get patch; do
-    [ "$(sar $iu kube-system "\"group\":\"apiregistration.k8s.io\",\"resource\":\"apiservices\",\"verb\":\"$v\",\"name\":\"$n\"")" = true ] \
+    [ "$(sar $iu storm-cert "\"group\":\"apiregistration.k8s.io\",\"resource\":\"apiservices\",\"verb\":\"$v\",\"name\":\"$n\"")" = true ] \
         || fail "the injector may not $v apiservice $n"
 done; done
 for no in '"verb":"patch","name":"v1beta1.metrics.k8s.io"' '"verb":"list"' '"verb":"create"' '"verb":"delete","name":"v1alpha1.update.storm.io"' '"verb":"update","name":"v1alpha1.update.storm.io"'; do
-    [ "$(sar $iu kube-system "\"group\":\"apiregistration.k8s.io\",\"resource\":\"apiservices\",$no")" != true ] || fail "the injector may ($no): it should not"
+    [ "$(sar $iu storm-cert "\"group\":\"apiregistration.k8s.io\",\"resource\":\"apiservices\",$no")" != true ] || fail "the injector may ($no): it should not"
 done
 # The injector's real write: a merge patch of spec.caBundle only, with its token.
 cab=$(base64 -w0 < "$W/ca.crt")
@@ -128,10 +128,10 @@ c=$(code "$root" GET /apis/apiregistration.k8s.io/v1/apiservices/v1alpha1.update
 c=$(CT=application/merge-patch+json code "$inj" PATCH /apis/apiregistration.k8s.io/v1/apiservices/v1.image.openshift.io -d "{\"spec\":{\"caBundle\":\"$cab\"}}")
 ok2 "$c" || fail "the injector's caBundle merge patch of v1.image.openshift.io was refused: HTTP $c: $(cat "$W/body")"
 c=$(code "$inj" GET /apis/apiregistration.k8s.io/v1/apiservices); [ "$c" = 403 ] || fail "the injector may list APIServices: HTTP $c"
-echo "   kube-system/stormcert-cabundle: get/patch v1alpha1.update.storm.io and v1.image.openshift.io only; its caBundle merge patch lands"
+echo "   storm-cert/stormcert-cabundle: get/patch v1alpha1.update.storm.io and v1.image.openshift.io only; its caBundle merge patch lands"
 
 # stormupdate's aggregated rights.
-for sa in storm-update kube-system; do
+for sa in storm-update; do   # its project alone since #1452
     su=system:serviceaccount:$sa:stormupdate
     [ "$(sar $su $sa '"group":"authorization.k8s.io","resource":"subjectaccessreviews","verb":"create"')" = true ] || fail "$sa/stormupdate may not create subjectaccessreviews"
     for v in get create update; do
@@ -143,7 +143,7 @@ for sa in storm-update kube-system; do
 done
 echo "   stormupdate: create subjectaccessreviews; get/create/update endpoints in storm-update only"
 # The registry's EndpointSlice and its address (#1557, stormblock-registry#255).
-for sa in storm-registry kube-system; do
+for sa in storm-registry; do   # its project alone since #1452
     ru=system:serviceaccount:$sa:registry
     for v in get create update delete; do
         [ "$(sar $ru $sa "\"namespace\":\"storm-registry\",\"group\":\"discovery.k8s.io\",\"resource\":\"endpointslices\",\"verb\":\"$v\"")" = true ] \
@@ -155,4 +155,10 @@ for sa in storm-registry kube-system; do
     done
 done
 echo "   registry: get/create/update/delete endpointslices in storm-registry, get nodes; nothing wider"
+# The kube-system names they had in release 1 hold none of it now (#1452).
+[ "$(sar system:serviceaccount:kube-system:stormupdate kube-system '"group":"authorization.k8s.io","resource":"subjectaccessreviews","verb":"create"')" != true ] \
+    || fail "kube-system/stormupdate may still create subjectaccessreviews: its twin is gone (#1452)"
+[ "$(sar system:serviceaccount:kube-system:registry kube-system '"namespace":"storm-registry","group":"discovery.k8s.io","resource":"endpointslices","verb":"create"')" != true ] \
+    || fail "kube-system/registry may still keep EndpointSlices: its twin is gone (#1452)"
+echo "   kube-system/stormupdate and kube-system/registry: nothing (release 2, #1452)"
 echo "aggregated-apis: PASS"
