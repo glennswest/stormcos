@@ -4,7 +4,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
-- 11-26: #1645 (14.05 gate: registry seal 401 '[management.kubernetes] is not set'): not stormcos config (00-stormblock sets STORMBLOCK_KUBE_*). stormblock#430: KubeAuth::from_config reads the CA once at start; ca.crt is minted later on first boot, so review is off for life. Seen on pvetest1/3 at 02:53Z (stormcentral logs). Held --after stormblock#430 (P0 asked; my token can't). Nothing to change here.
+- 11-26: #1645 (14.05 gate: registry seal 401 '[management.kubernetes] is not set'): not stormcos config (00-stormblock sets STORMBLOCK_KUBE_*). stormblock#430: KubeAuth::from_config reads the CA once at start; ca.crt is minted later on first boot, so review is off for life. Seen on pvetest1/3 at 02:53Z (stormcentral logs). Held --after stormblock#430 (P0 asked; my token can't). Nothing to change here. stormblock#430 fixed be08eb02; staged golden-stormblock-39399c969c6b (stormblock@79bf702); shipped (proof: engine log 'the apiserver's CA … is read').
 
 - 11-25: #1643 (P0, 14.04 gate: media/fedora:44 never lands): the engine reviews a non-golden volume DELETE as ordinary `delete` on volumes (stormblock ordinary_review_attributes); stormcos:registry-engine had only `destroy`. Added `delete` on volumes (no name scope: UUIDs). registry-images-rbac.sh checks it and refuses drives/slabs/arrays delete. VM PASS sc-build-552fbb4f30; merged b2fad28; apiserver stage 04fb5730c417; shipped.
 
