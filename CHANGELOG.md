@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### 2026-11-26
+- **feat:** the node firewall takes the site's management and admin networks (#1663, stormfw#14). On 14.08, every would-be drop on pvetest1/3 was stormcentral at 192.168.8.170 (engine 9090, registry 5100, metrics 9096/9104), so enforce would have cut it off.
+  - `deploy/node/stormfw.sh` passes `STORMFW_MGMT_CIDR` / `STORMFW_ADMIN_CIDR` from `env.d/stormfw` to `stormfw run`, valid IPv4 entries only, with a bare address taken as /32. Every other entry is said and left out, and an empty list is unset: stormfw refuses a value it cannot parse, which would leave the node with no firewall at all. The start line names both networks.
+  - The install-config fields are `firewall.mgmtCidrs` / `firewall.adminCidrs` (docs/INSTALL-CONFIG.md, docs/SECURITY.md). The apply is stormpump#332, the schema storminstall#52, and stormcentral#1853 makes test installs set stormcentral's network.
+  - Test: stage-build runs the wrapper under the golden's busybox with no networks, a mixed good/bad management list, and an admin network.
 - **fix:** #1652's boot units actually run (#1662, P0). 14.08 was tombstoned on both flavours: `stale-nodes` failed on every node with `/bin/bash: /mnt/flavour-cleanup: No such file or directory`.
   - Cause: both units were `domain task`, and stormpump binds `mount` lines only into a container (engine.rs: a task's spawn takes no mounts). The task chrooted into the fedora root, so its `/mnt` was that root's own empty directory. `flavour-cleanup` and `stale-nodes` are now containers on the fedora root, as `ssh-keys` is.
   - Once its work is done, or there is none, the script now sleeps instead of exiting, as boot-ok does. stormpump restarts anything that exits, an exit 0 included, so a clean exit would have been a restart loop. The test sets `FLC_ONESHOT=1` to get exit 0.

@@ -886,7 +886,25 @@ TIERS
     grep -q 'node network 192.168.16.0/20, pods 10.0.0.0/8' <<< "$sfo" || fail "stormfw: wrong node network: $sfo (#877)"
     grep -qx '    tokenFile: '"$SFT"'/t0/stormfw.token' "$SFT/run/kubeconfig" || fail "stormfw: kubeconfig has no tokenFile (#877)"
     grep -qx '    server: https://127.0.0.1:6443' "$SFT/run/kubeconfig" || fail "stormfw: kubeconfig is not the loopback apiserver (#877)"
+    grep -qx 'env STORMFW_MGMT_CIDR=<unset> STORMFW_ADMIN_CIDR=<unset>' <<< "$sfo" || fail "stormfw: with no management/admin network it passes one: $sfo (#1663)"
     echo "   stormfw: 58-stormfw from /p/stormfw; wrapper under the golden's busybox: node network 192.168.16.0/20 from the uplink, kubeconfig to 127.0.0.1:6443 with stormfw.token (#877)"
+    # The management and admin networks from env.d/stormfw (#1663, stormfw#14):
+    # valid IPv4 entries passed on (a bare address as /32), the rest said and
+    # left out, an empty list unset (stormfw refuses what it cannot parse).
+    sfo=$(STORMFW_UNIT_BB="$OUT/stormpump/usr/bin/busybox" STORMFW_UNIT_IP_OUTPUT="$SFT/ip" STORMFW_UNIT_HOSTNAME="$SFT/host" \
+          STORMFW_UNIT_TIER0="$SFT/t0" STORMFW_UNIT_RUN="$SFT/run" STORMFW_UNIT_PRINT=1 \
+          STORMFW_MGMT_CIDR='192.168.8.0/24, 192.168.8.170 ,10.1.2.3/33,300.1.1.1,fe80::/10,,1.2.3' STORMFW_ADMIN_CIDR=' , ' \
+          "$OUT/stormpump/usr/bin/busybox" sh "$OUT/stormpump/usr/libexec/stormcos/stormfw" 2>&1) || fail "stormfw: the wrapper failed with a management network: $sfo (#1663)"
+    grep -qx 'env STORMFW_MGMT_CIDR=192.168.8.0/24,192.168.8.170/32 STORMFW_ADMIN_CIDR=<unset>' <<< "$sfo" || fail "stormfw: management/admin networks not cleaned: $sfo (#1663)"
+    for bad in 10.1.2.3/33 300.1.1.1 fe80::/10 1.2.3; do
+        grep -qF "'$bad' is not an IPv4 address or CIDR; left out" <<< "$sfo" || fail "stormfw: '$bad' not said and left out: $sfo (#1663)"
+    done
+    grep -q 'management 192.168.8.0/24,192.168.8.170/32, admin none (sshd unguarded)' <<< "$sfo" || fail "stormfw: the start line does not name the networks: $sfo (#1663)"
+    sfo=$(STORMFW_UNIT_BB="$OUT/stormpump/usr/bin/busybox" STORMFW_UNIT_IP_OUTPUT="$SFT/ip" STORMFW_UNIT_HOSTNAME="$SFT/host" \
+          STORMFW_UNIT_TIER0="$SFT/t0" STORMFW_UNIT_RUN="$SFT/run" STORMFW_UNIT_PRINT=1 STORMFW_ADMIN_CIDR=192.168.30.0/24 \
+          "$OUT/stormpump/usr/bin/busybox" sh "$OUT/stormpump/usr/libexec/stormcos/stormfw" 2>&1) || fail "stormfw: the wrapper failed with an admin network: $sfo (#1663)"
+    grep -qx 'env STORMFW_MGMT_CIDR=<unset> STORMFW_ADMIN_CIDR=192.168.30.0/24' <<< "$sfo" || fail "stormfw: admin network not passed: $sfo (#1663)"
+    echo "   stormfw: management/admin networks from env.d passed as stormfw reads them (bare address /32, bad entries said and left out, empty unset) (#1663)"
     grep -qxF 'exec /usr/sbin/sshd -D -e "${HOSTKEYS[@]}"' "$OUT/stormpump/usr/libexec/stormcos/sshd-unit" || fail "sshd-unit: does not exec sshd in the foreground (#547)"
     for m in snd_hda_intel snd_pcsp; do
         golden_cat stormpump ./etc/modprobe.d/stormcos.conf | grep -qx "blacklist $m" || fail "stormpump: $m not blacklisted (#551)"
