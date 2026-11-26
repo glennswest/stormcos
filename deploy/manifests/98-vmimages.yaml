@@ -18,8 +18,9 @@ metadata:
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
-# The same identity in its project (#1240, docs/PROJECTS.md): the token is
-# minted from this one; the kube-system one is kept for one release.
+# Its project (#1240, docs/PROJECTS.md): the token is minted from this one.
+# The kube-system twin above stays until stormcluster's [service_tokens]
+# accounts name the project, which hands workers that identity (#1452).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -103,6 +104,40 @@ roleRef:
   name: stormcos:vmimages-lease
 subjects:
   - { kind: ServiceAccount, name: vmimages, namespace: kube-system }
+  - { kind: ServiceAccount, name: vmimages, namespace: storm-vmimages }
+---
+# Its Lease in its project (#1452): vmimages' `lease_namespace = "storm-vmimages"`
+# (the registry's config, the master's) takes it from here. Granted ahead of
+# that setting so either order works; the kube-system Role above goes with the
+# kube-system twin once the setting is in.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:vmimages-lease
+  namespace: storm-vmimages
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["vmimages"]
+    verbs: ["get", "update"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:vmimages-lease
+  namespace: storm-vmimages
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:vmimages-lease
+subjects:
   - { kind: ServiceAccount, name: vmimages, namespace: storm-vmimages }
 ---
 apiVersion: rbac.authorization.k8s.io/v1

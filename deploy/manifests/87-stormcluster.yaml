@@ -16,8 +16,9 @@ metadata:
   labels:
     addonmanager.kubernetes.io/mode: Reconcile
 ---
-# The same identity in its project (#1240, docs/PROJECTS.md): the token is
-# minted from this one; the kube-system one is kept for one release.
+# Its project (#1240, docs/PROJECTS.md): the token is minted from this one.
+# The kube-system twin above stays until stormcluster's [service_tokens]
+# accounts name the project, which hands workers that identity (#1452).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -121,7 +122,7 @@ rules:
     resources: ["serviceaccounts/token"]
     # vm-migration (#1047, #682, stormcluster#118): the kubelet's credential for
     # the cluster stormstorage's disk-migration verbs (create/update vmmigrations).
-    resourceNames: ["stormblock", "stormcluster", "stormdrive", "stormstorage", "vmimages", "vm-migration"]
+    resourceNames: ["stormcluster", "stormdrive", "stormstorage", "vmimages", "vm-migration"]
     verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -139,6 +140,138 @@ subjects:
   - kind: ServiceAccount
     name: stormcluster
     namespace: kube-system
+  - kind: ServiceAccount
+    name: stormcluster
+    namespace: storm-cluster
+---
+# The same hand-over from the account's project (#1452): stormcluster's
+# [service_tokens] accounts as `storm-cluster/stormcluster` (stormcluster#120). Granted
+# ahead of that setting, because the hand-over is all or nothing: one account
+# stormcluster may not mint leaves a joining worker with no tokens at all.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:stormcluster-tokens
+  namespace: storm-cluster
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["stormcluster"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:stormcluster-tokens
+  namespace: storm-cluster
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:stormcluster-tokens
+subjects:
+  - kind: ServiceAccount
+    name: stormcluster
+    namespace: storm-cluster
+---
+# The same hand-over from the account's project (#1452): stormcluster's
+# [service_tokens] accounts as `storm-drive/stormdrive` (stormcluster#120). Granted
+# ahead of that setting, because the hand-over is all or nothing: one account
+# stormcluster may not mint leaves a joining worker with no tokens at all.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:stormcluster-tokens
+  namespace: storm-drive
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["stormdrive"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:stormcluster-tokens
+  namespace: storm-drive
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:stormcluster-tokens
+subjects:
+  - kind: ServiceAccount
+    name: stormcluster
+    namespace: storm-cluster
+---
+# The same hand-over from the account's project (#1452): stormcluster's
+# [service_tokens] accounts as `storm-storage/stormstorage` (stormcluster#120). Granted
+# ahead of that setting, because the hand-over is all or nothing: one account
+# stormcluster may not mint leaves a joining worker with no tokens at all.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:stormcluster-tokens
+  namespace: storm-storage
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["stormstorage"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:stormcluster-tokens
+  namespace: storm-storage
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:stormcluster-tokens
+subjects:
+  - kind: ServiceAccount
+    name: stormcluster
+    namespace: storm-cluster
+---
+# The same hand-over from the account's project (#1452): stormcluster's
+# [service_tokens] accounts as `storm-vmimages/vmimages` (stormcluster#120). Granted
+# ahead of that setting, because the hand-over is all or nothing: one account
+# stormcluster may not mint leaves a joining worker with no tokens at all.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:stormcluster-tokens
+  namespace: storm-vmimages
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["vmimages"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:stormcluster-tokens
+  namespace: storm-vmimages
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:stormcluster-tokens
+subjects:
   - kind: ServiceAccount
     name: stormcluster
     namespace: storm-cluster

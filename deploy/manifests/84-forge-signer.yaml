@@ -75,16 +75,8 @@ subjects:
 # refuses it). Not `update`, which storage-user holds on all of storage.storm.io.
 # Turning forge off and DELETE of the trust stay `destroy`, which this role lacks.
 # Minted into tier-0 as stormcert-forge.token.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: stormcert-forge
-  namespace: kube-system
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
----
-# The same identity in its project (#1240, docs/PROJECTS.md): the token is
-# minted from this one; the kube-system one is kept for one release.
+# Its project (#1240, docs/PROJECTS.md): the token is minted from this one.
+# Release 2 (#1452): the kube-system twin is gone.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -115,5 +107,4 @@ roleRef:
   kind: ClusterRole
   name: stormcos:forge-trust
 subjects:
-  - { kind: ServiceAccount, name: stormcert-forge, namespace: kube-system }
   - { kind: ServiceAccount, name: stormcert-forge, namespace: storm-cert }

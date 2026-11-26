@@ -22,14 +22,6 @@ rules:
     resources: ["networkports/status"]
     verbs: ["get", "patch"]
 ---
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
-  name: stormport
-  namespace: kube-system
----
 # The same identity in its project (#1240, docs/PROJECTS.md): the token is
 # minted from this one; the kube-system one is kept for one release.
 apiVersion: v1
@@ -51,9 +43,6 @@ roleRef:
   kind: ClusterRole
   name: stormport-controller
 subjects:
-  - kind: ServiceAccount
-    name: stormport
-    namespace: kube-system
   - kind: ServiceAccount
     name: stormport
     namespace: storm-port

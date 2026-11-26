@@ -6,16 +6,8 @@
 # ServiceAccount's token, minted by the apiserver golden into
 # /data/stormcert/sectionsystems.token (0600); its config names it as
 # kube.token_file. Nothing else: it never acts on what it finds.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: sectionsystems
-  namespace: kube-system
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
----
-# The same identity in its project (#1240, docs/PROJECTS.md): the token is
-# minted from this one; the kube-system one is kept for one release.
+# Its project (#1240, docs/PROJECTS.md): the token is minted from this one.
+# Release 2 (#1452): the kube-system twin is gone.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -46,7 +38,6 @@ roleRef:
   kind: ClusterRole
   name: stormcos:sectionsystems
 subjects:
-  - { kind: ServiceAccount, name: sectionsystems, namespace: kube-system }
   - { kind: ServiceAccount, name: sectionsystems, namespace: storm-sectionsystems }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -73,5 +64,4 @@ roleRef:
   kind: Role
   name: stormcos:sectionsystems-events
 subjects:
-  - { kind: ServiceAccount, name: sectionsystems, namespace: kube-system }
   - { kind: ServiceAccount, name: sectionsystems, namespace: storm-sectionsystems }

@@ -6,17 +6,8 @@
 # mounts read-only; the kubelet accepts it by TokenReview. No role: the kubelet
 # does not authorise yet, so the token opens every kubelet route until
 # rustkube-node#180 adds authorisation and this file grants only /vmInstance.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: stormimds
-  namespace: kube-system
-  labels:
-    addonmanager.kubernetes.io/mode: Reconcile
-
----
-# The same identity in its project (#1240, docs/PROJECTS.md): the token is
-# minted from this one; the kube-system one is kept for one release.
+# Its project (#1240, docs/PROJECTS.md): the token is minted from this one.
+# Release 2 (#1452): the kube-system twin is gone.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
