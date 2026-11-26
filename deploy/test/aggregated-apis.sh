@@ -131,7 +131,7 @@ c=$(code "$inj" GET /apis/apiregistration.k8s.io/v1/apiservices); [ "$c" = 403 ]
 echo "   storm-cert/stormcert-cabundle: get/patch v1alpha1.update.storm.io and v1.image.openshift.io only; its caBundle merge patch lands"
 
 # stormupdate's aggregated rights.
-for sa in storm-update kube-system; do
+for sa in storm-update; do   # its project alone since #1452
     su=system:serviceaccount:$sa:stormupdate
     [ "$(sar $su $sa '"group":"authorization.k8s.io","resource":"subjectaccessreviews","verb":"create"')" = true ] || fail "$sa/stormupdate may not create subjectaccessreviews"
     for v in get create update; do
@@ -143,7 +143,7 @@ for sa in storm-update kube-system; do
 done
 echo "   stormupdate: create subjectaccessreviews; get/create/update endpoints in storm-update only"
 # The registry's EndpointSlice and its address (#1557, stormblock-registry#255).
-for sa in storm-registry kube-system; do
+for sa in storm-registry; do   # its project alone since #1452
     ru=system:serviceaccount:$sa:registry
     for v in get create update delete; do
         [ "$(sar $ru $sa "\"namespace\":\"storm-registry\",\"group\":\"discovery.k8s.io\",\"resource\":\"endpointslices\",\"verb\":\"$v\"")" = true ] \
@@ -155,4 +155,10 @@ for sa in storm-registry kube-system; do
     done
 done
 echo "   registry: get/create/update/delete endpointslices in storm-registry, get nodes; nothing wider"
+# The kube-system names they had in release 1 hold none of it now (#1452).
+[ "$(sar system:serviceaccount:kube-system:stormupdate kube-system '"group":"authorization.k8s.io","resource":"subjectaccessreviews","verb":"create"')" != true ] \
+    || fail "kube-system/stormupdate may still create subjectaccessreviews: its twin is gone (#1452)"
+[ "$(sar system:serviceaccount:kube-system:registry kube-system '"namespace":"storm-registry","group":"discovery.k8s.io","resource":"endpointslices","verb":"create"')" != true ] \
+    || fail "kube-system/registry may still keep EndpointSlices: its twin is gone (#1452)"
+echo "   kube-system/stormupdate and kube-system/registry: nothing (release 2, #1452)"
 echo "aggregated-apis: PASS"

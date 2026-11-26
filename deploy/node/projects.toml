@@ -29,6 +29,9 @@ rustkube-node = "kube-system"
 fedora = "storm-control"
 sshd = "storm-control"
 ssh-keys = "storm-control"
+# The registry's own one-shot (05-registry-auth, #355): it makes the registry's
+# auth file before the registry starts, so it is shown with it.
+registry-auth = "storm-registry"
 # The node's own plumbing: one-shots and small daemons that belong to no
 # service of their own.
 boot-ok = "storm-node"

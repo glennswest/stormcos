@@ -2065,8 +2065,7 @@ crd = next(x for x in yaml.safe_load_all(open(f"{d}/95-registry-image-crd.yaml")
 assert crd["metadata"]["name"] == "images.registry.storm.io" and crd["spec"]["scope"] == "Namespaced", crd["metadata"]
 assert crd["spec"]["versions"][0]["subresources"] == {"status": {}}
 docs = [x for x in yaml.safe_load_all(open(f"{d}/95-registry.yaml")) if x]
-sa = {"kind": "ServiceAccount", "name": "registry", "namespace": "kube-system"}
-sas = [sa, dict(sa, namespace="storm-registry")]  # both during the move (#1240)
+sas = [{"kind": "ServiceAccount", "name": "registry", "namespace": "storm-registry"}]  # its project alone (#1452)
 roles = {b["roleRef"]["name"] for b in docs if b["kind"] == "ClusterRoleBinding" and b["subjects"] == sas}
 assert roles == {"stormcos:registry-images", "system:registry", "stormcos:registry-engine", "system:auth-delegator"}, roles  # + #905, + #1627
 cr = next(x for x in docs if x["kind"] == "ClusterRole")
