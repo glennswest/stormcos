@@ -4,6 +4,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 11-26: #1645 (14.05 gate: registry seal 401 '[management.kubernetes] is not set'): not stormcos config (00-stormblock sets STORMBLOCK_KUBE_*). stormblock#430: KubeAuth::from_config reads the CA once at start; ca.crt is minted later on first boot, so review is off for life. Seen on pvetest1/3 at 02:53Z (stormcentral logs). Held --after stormblock#430 (P0 asked; my token can't). Nothing to change here.
+
 - 11-25: #1643 (P0, 14.04 gate: media/fedora:44 never lands): the engine reviews a non-golden volume DELETE as ordinary `delete` on volumes (stormblock ordinary_review_attributes); stormcos:registry-engine had only `destroy`. Added `delete` on volumes (no name scope: UUIDs). registry-images-rbac.sh checks it and refuses drives/slabs/arrays delete. VM PASS sc-build-552fbb4f30; merged b2fad28; apiserver stage 04fb5730c417; shipped.
 
 - 11-25: #143 step 2: master did the cadvisor registry row (scraper token on both APIs, stats /healthz/collecting); G = golden-cadvisor-eeeac97e921e (not 1d1961dfbab3: built with no APIs). wip/143 merged with main, SHIPS_WITH cadvisor>=eeeac97e921e; VM PASS sc-build-ffda7f165a (cadvisor-rbac, ironprom-node, aggregated-apis, stage). Merged ce3887b; apiserver stage f06c26825bd6; shipped (proof: metrics.k8s.io nodes usage). ironprom build after ce3887b is the ironprom session's/master's (403 here).
