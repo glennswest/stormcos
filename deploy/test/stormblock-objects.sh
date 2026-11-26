@@ -166,6 +166,20 @@ code "$root" GET "$G/nodeinstalls/node-a" > /dev/null
 c=$(code "$tok_bob" PATCH "$G/nodeinstalls/node-a/status" -H 'Content-Type: application/merge-patch+json' -d '{"status":{"state":"x"}}'); [ "$c" = 403 ] || fail "a storage-viewer may change a NodeInstall: HTTP $c"
 echo "   storm-block/stormblock gets (404 before the first), creates, writes and patches its NodeInstall's status; a storage-viewer may not (#1624)"
 
+# Golden (#1655, stormblock kube_goldens): the engine lists them and writes each
+# one's status. 14.07 answered its list 403, every pass.
+for _ in $(seq 60); do [ "$(code "$root" GET "$G/goldens")" = 200 ] && break; sleep 1; done
+[ "$(code "$root" GET "$G/goldens")" = 200 ] || fail "storage.storm.io/v1 goldens is not served: $(cat "$W/body")"
+for _ in $(seq 30); do c=$(code "$sbp" GET "$G/goldens"); [ "$c" = 403 ] || break; sleep 1; done
+[ "$c" = 200 ] || fail "storm-block/stormblock's list of Goldens: HTTP $c, not 200 (the 403 of #1655): $(cat "$W/body")"
+gd='{"apiVersion":"storage.storm.io/v1","kind":"Golden","metadata":{"name":"g-1655"},"spec":{"volume":"6f1c2a9e-0b7d-4c55-9a51-3e2f7d0c1b44","name":"fedora-44"}}'
+c=$(code "$root" POST "$G/goldens" -d "$gd"); ok2 "$c" || fail "cannot create a Golden: HTTP $c: $(cat "$W/body")"
+c=$(code "$sbp" PATCH "$G/goldens/g-1655/status" -H 'Content-Type: application/merge-patch+json' -d '{"status":{"phase":"Ready"}}')
+ok2 "$c" || fail "the engine cannot patch a Golden's status: HTTP $c: $(cat "$W/body")"
+c=$(code "$sbp" GET "$G/goldens/g-1655"); ok2 "$c" && [ "$(field status.phase)" = Ready ] || fail "the Golden's status did not read back: HTTP $c: $(cat "$W/body")"
+c=$(code "$tok_bob" PATCH "$G/goldens/g-1655/status" -H 'Content-Type: application/merge-patch+json' -d '{"status":{"phase":"x"}}'); [ "$c" = 403 ] || fail "a storage-viewer may change a Golden: HTTP $c"
+echo "   storm-block/stormblock lists Goldens (200, not #1655's 403) and patches their status; a storage-viewer may not"
+
 # The printer columns, as `sc get volumes` asks for them.
 c=$(code "$root" GET "$G/volumes" -H 'Accept: application/json;as=Table;v=v1;g=meta.k8s.io'); [ "$c" = 200 ] || fail "no Table for volumes: HTTP $c"
 python3 -I - "$W/body" << 'TABLE' || fail "the Table's columns are not the CRD's printer columns: $(cat "$W/body")"

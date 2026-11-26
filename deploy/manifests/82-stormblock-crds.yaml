@@ -3,7 +3,7 @@
 # (stormcos:stormblock-objects, bound to kube-system/stormblock, the token it
 # already reviews bearers with, 88-storage-identities.yaml; on a worker the
 # cluster's token for the same ServiceAccount, engine-cluster.json, #838).
-# Copied from stormblock's deploy/crds.yaml at bc116c4 (v24.45.7: NodeInstall, #623; spec.grow and Used% from #690), the file's
+# Copied from stormblock's deploy/crds.yaml at 42c6455 (Golden, #1655; NodeInstall, #623; spec.grow and Used% from #690), the file's
 # latest change; it already carries the addon label. Re-copy it when stormblock
 # changes the file. Who else may change a Volume's spec (grow, seal) is
 # 47-storage-rbac.yaml's storage-admin.
@@ -40,6 +40,17 @@
 #   they make over the drives now. It is written only when the node has an
 #   install record or install words. Its spec names the
 #   node and nothing else yet: nothing is asked through it.
+# - Golden (#743): a golden made from a volume, and files read out of it,
+#   asked through the apiserver (stormfn, stormfn#62): spec {volume (name
+#   or uuid), name, namespace?, provenance?, force?, files: [absolute
+#   paths]}. The engine of the node its storm.io/node label names (no
+#   label: none) makes it as POST /api/v1/goldens does, reads spec.files out
+#   of the golden (at most 16, 64 KiB a file, 256 KiB in all), and writes
+#   status {phase Making|Ready|Failed, observedSpec, golden {name,
+#   volumeId, sha256, sizeBytes, existing}, files [{path, size, sha256,
+#   contentsBase64} | {path, error}], error {code, message}}. Acted on once
+#   a spec: again when the spec changes. Deleting it deletes no golden. A
+#   caller needs create (and get) on goldens.
 #
 # The engine writes them with its own token (kube-system/stormblock, the one
 # it reviews bearers with): the ClusterRole and binding at the end.
@@ -186,6 +197,56 @@ spec:
               type: object
               x-kubernetes-preserve-unknown-fields: true
 ---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: goldens.storage.storm.io
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+spec:
+  group: storage.storm.io
+  scope: Cluster
+  names:
+    kind: Golden
+    plural: goldens
+    singular: golden
+    shortNames: [gold]
+    categories: [storage]
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - { name: Node, type: string, jsonPath: '.metadata.labels.storm\.io/node' }
+        - { name: Volume, type: string, jsonPath: .spec.volume }
+        - { name: Phase, type: string, jsonPath: .status.phase }
+        - { name: Golden, type: string, jsonPath: .status.golden.name }
+        - { name: Error, type: string, jsonPath: .status.error.message, priority: 1 }
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required: [volume, name]
+              properties:
+                volume: { type: string }
+                name: { type: string, maxLength: 48 }
+                namespace: { type: string }
+                provenance:
+                  type: object
+                  additionalProperties: { type: string }
+                force: { type: boolean }
+                files:
+                  type: array
+                  maxItems: 16
+                  items: { type: string, maxLength: 1024 }
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -194,7 +255,7 @@ metadata:
     addonmanager.kubernetes.io/mode: Reconcile
 rules:
   - apiGroups: ["storage.storm.io"]
-    resources: ["volumes", "volumes/status", "replications", "replications/status", "nodeinstalls", "nodeinstalls/status"]
+    resources: ["volumes", "volumes/status", "replications", "replications/status", "nodeinstalls", "nodeinstalls/status", "goldens", "goldens/status"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -209,4 +270,4 @@ roleRef:
   name: stormcos:stormblock-objects
 subjects:
   - { kind: ServiceAccount, name: stormblock, namespace: kube-system }
-  - { kind: ServiceAccount, name: stormblock, namespace: storm-block }
+  - { kind: ServiceAccount, name: stormblock, namespace: storm-block }   # its project (#1240); the kube-system twin is a hand-over twin until #1658
