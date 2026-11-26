@@ -4,7 +4,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
-- 11-26: #802 (P0) handed again: nothing to build; re-held --after stormcentral#1222 (open: the test install mints + prints the admin password). sc#27 open (not needed to close); stormcentral#807 closed. Then: sign in, admin format, storage-admin user, stormdrive admin_gate enforce (master's edit).
+- 11-26: #802 (P0) handed again: nothing to build. stormcentral#1222 (open; mints + prints the admin password) is held --after stormcos#802, so --after was refused as circular. Asked on stormcentral#1222 to drop that stale hold (contract is docs/ADMIN-LOGIN.md, done); #802 wait-owner --until stormcentral#1222 closes. sc#27 open (not needed to close); stormcentral#807 closed. Then: sign in, admin format, storage-admin user, stormdrive admin_gate enforce (master's edit).
 
 - 11-26: #842 (P0): nothing to build; 14.06 carries stormcluster 6e6f337 (>= ea9f18c) and the bind; stormcentral#1575 closed. Last paired run 8da0423770 (12.97). wait-owner --until the master runs the paired cluster-test on 14.06-flowsdn+ (step 'the image pulled from the seed').
 
