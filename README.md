@@ -88,7 +88,7 @@ ports and health paths of the service components are stormcentral's registry
 | minismbd | 445 SMB, 8445 API (loopback; stormd 8545) | read-only SMB for BMC virtual media, beside stormipmi on every SNO (#364) |
 | stormoptions | 9106 (stormd 9206) | the options operator on the control plane: the optional services' catalog and installer (#346, #128) |
 | stormupdate | 9088 (stormd 9188) | the cluster updater on every node: the agent for itself, the controller on its Lease holder (#208, stormupdate#1) |
-| stormlb metrics | 9104 | `/metrics`, plain and read-only, like cilium `:9962` and cadvisor `:9096` (stormlb#12, #367) |
+| stormlb metrics | 9111 | `/metrics`, plain and read-only, like cilium `:9962` (stormlb#12, #367); 9104 until stormlb#30, which moved it off stormblock-csi's port |
 | stormlb | 80 | the ingress router; its `*.storm1` certificate is minted (#363), served once stormlb's `[router.tls]` is on (stormlb#21) |
 | hubble-relay | 4245 | `EDITION=cilium`; gRPC, hostNetwork, plaintext (docs/SECURITY.md) |
 | stormcluster | 9102; stormcast 239.255.42.1:5514/udp | the day-2 cluster operator, on every profile (#47, #210); TLS only apart from `/healthz`: reads need a node-CA client certificate, writes the group `stormcluster:nodes` or its token (stormcluster#5) |

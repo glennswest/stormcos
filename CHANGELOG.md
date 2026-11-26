@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### 2026-11-26
+- **fix:** metrics at every level, re-measured on 14.09 (#64). check-metrics reported 4 missing on pvetest2 (14.09-flowsdn); 3 were stormcos's own.
+  - stormlb's metrics are on **:9111** since stormlb#30 (9104 is stormblock-csi's). The node scraper's `stormlb` job (`deploy/metrics/ironprom-node.yml`) and check-metrics still read 9104, so the job was `up 0` on every node. Both now read 9111.
+  - cadvisor answers 401 off the node, so check-metrics found no per-container series and no NIC MTU, while the node scraper had them: 59 containers, and 16 NICs incl. eth0 at 9000. When cadvisor is guarded, those two lines now read the scraper's copy.
+  - The flavour is now found from the agent's own series in the scraper (`flowsdn_build_info` / `cilium_controllers_failing`). It used to be cadvisor's `cilium_host` NIC, read directly; that read got 401, and 14.09's cilium nodes show no such NIC, so every node was taken for flowsdn.
+  - The console's `/metrics` is https, and takes a credential once authentication is on (stormconsole#41). It is now probed there and reported `guarded`; `CONSOLE_TOKEN` reads it.
+  - stormfw#20: the firewall's default `metrics` rule and `--mgmt-cidr` still name 9104.
 - **feat:** the node firewall takes the site's management and admin networks (#1663, stormfw#14). On 14.08, every would-be drop on pvetest1/3 was stormcentral at 192.168.8.170 (engine 9090, registry 5100, metrics 9096/9104), so enforce would have cut it off.
   - `deploy/node/stormfw.sh` passes `STORMFW_MGMT_CIDR` / `STORMFW_ADMIN_CIDR` from `env.d/stormfw` to `stormfw run`, valid IPv4 entries only, with a bare address taken as /32. Every other entry is said and left out, and an empty list is unset: stormfw refuses a value it cannot parse, which would leave the node with no firewall at all. The start line names both networks.
   - The install-config fields are `firewall.mgmtCidrs` / `firewall.adminCidrs` (docs/INSTALL-CONFIG.md, docs/SECURITY.md). The apply is stormpump#332, the schema storminstall#52, and stormcentral#1853 makes test installs set stormcentral's network.
