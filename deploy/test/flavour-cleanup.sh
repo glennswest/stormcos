@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# deploy/node/flavour-cleanup.sh on a real rustkube, with the real sc (#1652).
+# deploy/node/flavour-cleanup.sh on a real rustkube (#1652), with the list the
+# build makes (deploy/node/flavour-cleanup-list.py).
 #   1. Cilium's shipped objects in the datastore, a flowsdn node: every one goes
 #      but the CRDs; flowsdn's DaemonSet and an unrelated kube-system object stay.
 #   2. The same again: nothing left to delete, exit 0, no refusal.
 #   3. A cilium node over flowsdn's objects: flowsdn's go, Cilium's stay.
 #   4. Both images, or neither: nothing is touched.
 #
-#   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd,sc sc-build deploy/test/flavour-cleanup.sh
+#   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build deploy/test/flavour-cleanup.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-: "${KUBE_APISERVER_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd,sc}"
-: "${FASTETCD_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd,sc}"
-: "${SC_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd,sc}"
+: "${KUBE_APISERVER_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
+: "${FASTETCD_BIN:?needs SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd}"
 W=$(mktemp -d "${TMPDIR:-/tmp}/flc.XXXXXX")
 pids=()
 trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$W"' EXIT
@@ -76,12 +76,13 @@ PY
 }
 exists() { local c; c=$(code GET "$1"); [ "$c" = 200 ] && ! grep -q '"deletionTimestamp"' "$W/body"; }
 run() { # <cilium-image?> <flowsdn-image?>: a node's /pallets as the script sees them
-    rm -rf "$W/node"; mkdir -p "$W/node/api/etc/kubernetes/network/cilium" "$W/node/cil" "$W/node/fsd"
-    cp deploy/manifests/*-cilium-*.yaml deploy/manifests/75-hubble-relay.yaml "$W/node/api/etc/kubernetes/network/cilium/"
+    rm -rf "$W/node"; mkdir -p "$W/node/cil" "$W/node/fsd"
+    python3 deploy/node/flavour-cleanup-list.py deploy/manifests > "$W/node/list"
+    printf '%s' "$root" > "$W/node/token"
     [ "$1" = 1 ] && mkdir -p "$W/node/cil/usr"
     [ "$2" = 1 ] && { mkdir -p "$W/node/fsd/manifests"; echo 'kind: DaemonSet' > "$W/node/fsd/manifests/flowsdn.yaml"; }
-    FLC_APISERVER="$W/node/api" FLC_CILIUM="$W/node/cil" FLC_FLOWSDN="$W/node/fsd" FLC_SC="$SC_BIN" FLC_WAIT_SECS=30 \
-        HOME="$W/nohome" SC_SERVER="$A" SC_TOKEN="$root" SC_INSECURE=1 \
+    FLC_LIST="$W/node/list" FLC_CILIUM="$W/node/cil" FLC_FLOWSDN="$W/node/fsd" FLC_WAIT_SECS=30 \
+        FLC_API="$A" FLC_CA="$W/ca.crt" FLC_TOKEN_FILE="$W/node/token" \
         bash deploy/node/flavour-cleanup.sh > "$W/run.log" 2>&1 || fail "the script exited $?"
 }
 
@@ -145,7 +146,7 @@ echo "   flowsdn node: all $n of Cilium's documents gone but its 2 CRDs; flowsdn
 
 # 2. Again: idempotent.
 run 0 1
-grep -q 'flavour-cleanup: done$' "$W/run.log" || fail "the second run did not end done: $(cat "$W/run.log")"
+grep -q 'flavour-cleanup: done: 0 deleted$' "$W/run.log" || fail "the second run deleted something or was refused: $(cat "$W/run.log")"
 echo "   second run: nothing left to delete, done"
 
 # 3. A cilium node over flowsdn's kept objects.

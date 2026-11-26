@@ -378,11 +378,15 @@ case " $ONLY " in *" stormpump "*)
     # The other network's objects off a node whose flavour changed (#1652).
     cmp -s "$OUT/stormpump/usr/libexec/stormcos/flavour-cleanup" deploy/node/flavour-cleanup.sh \
         || fail "stormpump: usr/libexec/stormcos/flavour-cleanup is not deploy/node/flavour-cleanup.sh (#1652)"
+    cmp -s "$OUT/stormpump/usr/libexec/stormcos/flavour-cleanup.cilium" <(python3 deploy/node/flavour-cleanup-list.py deploy/manifests) \
+        || fail "stormpump: flavour-cleanup.cilium is not the Cilium manifests' paths (#1652)"
+    grep -q '^/apis/apps/v1/namespaces/kube-system/daemonsets/cilium$' "$OUT/stormpump/usr/libexec/stormcos/flavour-cleanup.cilium" \
+        || fail "stormpump: flavour-cleanup.cilium has no Cilium DaemonSet (#1652)"
     fc=$(golden_cat stormpump ./etc/stormpump/boot.d/45-flavour-cleanup)
-    for want in "volume  flcapi  /pallets/rustkube-apiserver" "volume  flccil  /pallets/cilium" "volume  flcfsd  /pallets/flowsdn" \
+    for want in "volume  flccil  /pallets/cilium" "volume  flcfsd  /pallets/flowsdn" \
                 "spec    flavour-cleanup" "  domain    task" "  root      fed" "  mount     sclibexec /mnt ro" \
-                "  mount     stormcertdata /data/stormcert ro" "  mount     flcapi /opt ro" "  mount     flccil /media ro optional" \
-                "  mount     flcfsd /srv ro optional" "  env       HOME=/nonexistent" "  argv      /bin/bash /mnt/flavour-cleanup" \
+                "  mount     stormcertdata /data/stormcert ro" "  mount     flccil /media ro optional" \
+                "  mount     flcfsd /srv ro optional" "  argv      /bin/bash /mnt/flavour-cleanup" \
                 "start   flavour-cleanup after=rustkube-apiserver roles=sno,master"; do
         grep -qxF "$want" <<< "$fc" || fail "stormpump: 45-flavour-cleanup lacks '$want' (#1652)"
     done

@@ -12,27 +12,29 @@
 # never Ready), and forge1 has the same kept data half.
 #
 # So on each boot of a master, once its apiserver answers, this deletes the
-# objects the other flavour's manifests define. They are named, never selected,
-# so nothing else is touched:
-#   - on a flowsdn node (flowsdn's image mounted, Cilium's not): every object in
-#     the apiserver golden's own Cilium manifests (etc/kubernetes/network/cilium,
-#     the files 2x-…7x link to), workloads first. Not the CRDs (*-crds.yaml),
-#     which the flavour prune keeps too (#668);
+# objects the other flavour ships. They are named, never selected, so nothing
+# else is touched:
+#   - on a flowsdn node (flowsdn's image mounted, Cilium's not): every path in
+#     flavour-cleanup.cilium, which the build makes from the Cilium manifests the
+#     apiserver links only in the cilium flavour (flavour-cleanup-list.py),
+#     workloads first and the CRDs left, as the flavour prune leaves them (#668);
 #   - on a cilium node: flowsdn's agent, operator, their config and RBAC, by
 #     the names flowsdn's deploy/stormcos/manifests-kubernetes ships (its image,
 #     and so its manifests, is not mounted on a cilium node).
-# A node with both or neither does nothing. Deleting is idempotent
-# (--ignore-not-found), so every boot after the first is quiet.
+# A node with both images or neither does nothing. A path already gone is
+# fine, so every boot after the first is quiet.
 #
-# Run by PID 1 as a task on the fedora root (boot.d 45-flavour-cleanup), which
-# has `sc`. sc's implicit node context (no config file) is the node's apiserver
-# with the node-admin token and CA from tier-0, which is bound read-only.
-# Every path is a variable, so deploy/test/flavour-cleanup.sh can run it.
+# Plain REST with curl, as ssh-keys-report: the node-admin token and the node
+# CA from tier-0 (bound read-only), so it needs no `sc` and no YAML parser.
+# Run by PID 1 as a task on the fedora root (boot.d 45-flavour-cleanup). Every
+# path is a variable, so deploy/test/flavour-cleanup.sh can run it.
 set -u
-APISERVER="${FLC_APISERVER:-/opt}"      # the rustkube-apiserver golden's root
+LIST="${FLC_LIST:-/mnt/flavour-cleanup.cilium}"
 CILIUM="${FLC_CILIUM:-/media}"          # the cilium golden, when this flavour mounts it
 FLOWSDN="${FLC_FLOWSDN:-/srv}"          # the flowsdn golden, likewise
-SC="${FLC_SC:-/usr/local/bin/sc}"
+API="${FLC_API:-https://127.0.0.1:6443}"
+CA="${FLC_CA:-/data/stormcert/ca.crt}"
+TOKEN_FILE="${FLC_TOKEN_FILE:-/data/stormcert/node-admin.token}"
 WAIT="${FLC_WAIT_SECS:-600}"
 say() { echo "flavour-cleanup: $*"; }
 
@@ -44,37 +46,45 @@ case "$cilium_here$flowsdn_here" in
     *)  say "cilium image $cilium_here, flowsdn image $flowsdn_here: not one flavour, nothing to clear"; exit 0 ;;
 esac
 
+# A method and a path; prints the HTTP code. The token is read at each call
+# and goes in a header from stdin, never on the command line.
+req() {
+    printf 'header = "Authorization: Bearer %s"\n' "$(tr -d ' \t\r\n' < "$TOKEN_FILE" 2>/dev/null)" |
+        curl -s -o /dev/null -w '%{http_code}' --max-time 15 --cacert "$CA" -K - \
+             -H 'Content-Type: application/json' -X "$1" ${3:+-d "$3"} "$API$2"
+}
 waited=0
-until "$SC" get --raw /readyz > /dev/null 2>&1; do
+until [ "$(req GET /readyz)" = 200 ]; do
     [ "$waited" -ge "$WAIT" ] && { say "the apiserver did not answer /readyz in ${WAIT}s; nothing cleared this boot"; exit 0; }
     sleep 5; waited=$((waited + 5))
 done
 
-failed=0
-del() { # what…, one sc delete; its own lines prefixed, a failure counted
-    local out
-    if out=$("$SC" delete --ignore-not-found --wait=false "$@" 2>&1); then
-        [ -n "$out" ] && printf '%s\n' "$out" | sed "s/^/flavour-cleanup:   /"
-    else
-        printf '%s\n' "$out" | sed "s/^/flavour-cleanup:   /"; failed=$((failed + 1))
-    fi
-    return 0
-}
-
 if [ "$other" = cilium ]; then
-    dir="$APISERVER/etc/kubernetes/network/cilium"
-    [ -d "$dir" ] || { say "no $dir in the apiserver image: nothing to clear"; exit 0; }
-    say "this node is flowsdn: clearing Cilium's objects ($dir)"
-    for f in $(ls "$dir"/*.yaml 2>/dev/null | sort -r); do
-        case "$f" in *-crds.yaml) continue ;; esac
-        del -f "$f"
-    done
+    [ -s "$LIST" ] || { say "no $LIST: nothing to clear"; exit 0; }
+    say "this node is flowsdn: clearing Cilium's objects ($(wc -l < "$LIST") paths)"
+    paths=$(cat "$LIST")
 else
     say "this node is cilium: clearing flowsdn's objects"
-    del -n kube-system deployment/flowsdn-operator daemonset/flowsdn configmap/flowsdn-config \
-        serviceaccount/flowsdn-operator serviceaccount/flowsdn
-    del clusterrolebinding/flowsdn-operator clusterrolebinding/flowsdn-crds clusterrolebinding/flowsdn \
-        clusterrole/flowsdn-operator clusterrole/flowsdn-crds clusterrole/flowsdn
+    paths="/apis/apps/v1/namespaces/kube-system/deployments/flowsdn-operator
+/apis/apps/v1/namespaces/kube-system/daemonsets/flowsdn
+/api/v1/namespaces/kube-system/configmaps/flowsdn-config
+/api/v1/namespaces/kube-system/serviceaccounts/flowsdn-operator
+/api/v1/namespaces/kube-system/serviceaccounts/flowsdn
+/apis/rbac.authorization.k8s.io/v1/clusterrolebindings/flowsdn-operator
+/apis/rbac.authorization.k8s.io/v1/clusterrolebindings/flowsdn-crds
+/apis/rbac.authorization.k8s.io/v1/clusterrolebindings/flowsdn
+/apis/rbac.authorization.k8s.io/v1/clusterroles/flowsdn-operator
+/apis/rbac.authorization.k8s.io/v1/clusterroles/flowsdn-crds
+/apis/rbac.authorization.k8s.io/v1/clusterroles/flowsdn"
 fi
-[ "$failed" = 0 ] && say "done" || say "done, $failed delete(s) refused (above); tried again next boot"
+deleted=0 failed=0
+for p in $paths; do
+    c=$(req DELETE "$p" '{"kind":"DeleteOptions","apiVersion":"v1","propagationPolicy":"Background"}')
+    case "$c" in
+        200|202) say "  deleted $p"; deleted=$((deleted + 1)) ;;
+        404) ;;
+        *) say "  $p: HTTP $c, refused"; failed=$((failed + 1)) ;;
+    esac
+done
+if [ "$failed" = 0 ]; then say "done: $deleted deleted"; else say "done: $deleted deleted, $failed refused (above); tried again next boot"; fi
 exit 0
