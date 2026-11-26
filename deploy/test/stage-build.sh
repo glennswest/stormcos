@@ -2167,7 +2167,7 @@ PY
     # on https against a plain cadvisor empties metrics.k8s.io).
     _cfg="$OUT/rustkube-apiserver/etc/stormd/config.toml"
     _route="$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/85-cadvisor-route.yaml"
-    if [ "${CADVISOR_TLS:-0}" = 1 ]; then
+    if [ "${CADVISOR_TLS:-1}" = 1 ]; then
         for _f in '"--cadvisor-scheme", "https",' '"--cadvisor-ca-file", "/data/stormcert/ca.crt",' '"--cadvisor-token-file", "/data/stormcert/cadvisor-scraper.token",'; do
             grep -qF "$_f" "$_cfg" || fail "CADVISOR_TLS=1: the apiserver has no $_f (#143)"
         done

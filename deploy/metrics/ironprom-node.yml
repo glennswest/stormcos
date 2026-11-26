@@ -46,6 +46,12 @@ scrape_configs:
   # Workloads per container and per VM, from the cgroups stormpump writes
   # (cadvisor#3 for per-container series).
   - job_name: cadvisor
+    # TLS with review auth since #143 (cadvisor#27): ironprom's own token,
+    # which 96-cadvisor.yaml grants get nodes/metrics.
+    scheme: https
+    bearer_token_file: /data/stormcert/ironprom.token
+    tls_config:
+      ca_file: /data/stormcert/ca.crt
     static_configs:
       - targets: ["127.0.0.1:9096"]
 
