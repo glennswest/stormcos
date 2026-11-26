@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### 2026-11-26
+- **fix:** #1652's boot units actually run (#1662, P0). 14.08 was tombstoned on both flavours: `stale-nodes` failed on every node with `/bin/bash: /mnt/flavour-cleanup: No such file or directory`.
+  - Cause: both units were `domain task`, and stormpump binds `mount` lines only into a container (engine.rs: a task's spawn takes no mounts). The task chrooted into the fedora root, so its `/mnt` was that root's own empty directory. `flavour-cleanup` and `stale-nodes` are now containers on the fedora root, as `ssh-keys` is.
+  - Once its work is done, or there is none, the script now sleeps instead of exiting, as boot-ok does. stormpump restarts anything that exits, an exit 0 included, so a clean exit would have been a restart loop. The test sets `FLC_ONESHOT=1` to get exit 0.
+  - Gate: `bootd-exec.py` (stage) fails a task spec with mount lines, and checks that a script an interpreter runs (`bash /mnt/x`, `busybox sh /mnt/x`) is present through its spec's mounts in the golden behind the mount's volume. It fails 14.08's units. `flavour-cleanup.sh` adds the case run as PID 1 runs it: no work to do, and it stays up.
 - **fix:** the engine may read and write its Golden objects (#1655). `82-stormblock-crds.yaml` is re-copied from stormblock's `deploy/crds.yaml` at 42c6455. That adds the cluster-scoped `goldens.storage.storm.io` CRD and `goldens`/`goldens/status` on `stormcos:stormblock-objects`, bound to `storm-block/stormblock` (and its kube-system hand-over twin). 14.07's kube publisher got 403 listing Goldens on every pass. Test: `stormblock-objects.sh` lists Goldens and patches one's status as `storm-block/stormblock`, and a storage-viewer may not.
 - **fix:** a flavour change under kept data clears the other pod network's objects (#1652, P0).
   - C2NR0Q2's kept data half held Cilium's DaemonSet, Deployments and config from an older cilium install. rustkube's applier never pruned them: they were not in its inventory, or no longer said Reconcile. So on 14.07-flowsdn the kubelet pulled Cilium's images and the node never got Ready. forge1 has the same kind of kept data half.
