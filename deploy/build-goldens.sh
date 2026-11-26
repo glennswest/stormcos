@@ -2708,6 +2708,48 @@ spec    registry-auth
 start   registry-auth
 UNIT
 
+# The other pod network's objects off a node whose flavour changed under kept
+# data (#1652): deploy/node/flavour-cleanup.sh, on the fedora root (curl, as
+# ssh-keys-report), once the apiserver answers, on masters (a worker applies no
+# manifests). The script and its list are this golden's, bound at /mnt as
+# 20-fedora's are; the flavour is which network image is mounted; the Cilium
+# objects are the paths of the manifests the apiserver links only in the
+# cilium flavour, listed here so the node needs no YAML parser. Idempotent, so
+# every boot runs it.
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/flavour-cleanup.sh" "$MNT/usr/libexec/stormcos/flavour-cleanup"
+python3 "$(cd "$(dirname "$0")" && pwd)/node/flavour-cleanup-list.py" "$(cd "$(dirname "$0")" && pwd)/manifests" \
+    > "$MNT/usr/libexec/stormcos/flavour-cleanup.cilium" || exit 1
+cat > "$MNT/etc/stormpump/boot.d/45-flavour-cleanup" << 'UNIT'
+# A flavour change under kept data (#1652): delete the other network's objects.
+# /media and /srv are directories every Fedora root has; the two network images
+# are optional, since a node mounts only its flavour's.
+volume  flccil  /pallets/cilium
+volume  flcfsd  /pallets/flowsdn
+spec    flavour-cleanup
+  domain    task
+  root      fed
+  profile   host
+  mount     sclibexec /mnt ro
+  mount     stormcertdata /data/stormcert ro
+  mount     flccil /media ro optional
+  mount     flcfsd /srv ro optional
+  argv      /bin/bash /mnt/flavour-cleanup
+start   flavour-cleanup after=rustkube-apiserver roles=sno,master
+# And, on an SNO alone, the Node objects of this machine's earlier installs
+# under other hostnames (#1652, server8: overlapping pod CIDRs). Its own
+# hostname (`share uts`) is the Node it keeps; on an SNO every other is such a
+# leftover. Not on a cluster's master, whose other Nodes are its members.
+spec    stale-nodes
+  domain    task
+  root      fed
+  profile   host
+  share     uts
+  mount     sclibexec /mnt ro
+  mount     stormcertdata /data/stormcert ro
+  argv      /bin/bash /mnt/flavour-cleanup nodes
+start   stale-nodes after=rustkube-apiserver roles=sno
+UNIT
+
 cat > "$MNT/etc/stormpump/boot.d/10-registry" << 'UNIT'
 # The digest of everything on the node, and what mints clones from it. After
 # storage, because that is what it clones through.
