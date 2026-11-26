@@ -114,8 +114,11 @@ rules:
   # when the fetch completes (#1643; without it media/fedora:44 never lands and
   # every VM probe times out). Volumes are named by UUID, so RBAC can't narrow
   # this to the registry's own; the engine's force/scrub on it is the registry's.
+  # And withdrawing an export of its own (#1644): a held golden's read exports,
+  # and an upload's own NVMe/TCP export once its blob is complete. Refused, every
+  # push to the node's registry ended 500 at its final PUT.
   - apiGroups: ["storage.storm.io"]
-    resources: ["volumes"]
+    resources: ["volumes", "exports"]
     verbs: ["delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

@@ -151,13 +151,13 @@ echo "   a cluster user's token: the registry's TokenReview names default/dev, a
 ssar() { code "$reg" POST /apis/authorization.k8s.io/v1/selfsubjectaccessreviews \
     -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SelfSubjectAccessReview\",\"spec\":{\"resourceAttributes\":{\"group\":\"storage.storm.io\",\"resource\":\"$1\",\"verb\":\"$2\"}}}" > /dev/null
     field status.allowed; }
-for rv in fstemplates:destroy volumes:destroy images:destroy pallets:destroy goldens:destroy goldens:create volumes:delete; do
+for rv in fstemplates:destroy volumes:destroy images:destroy pallets:destroy goldens:destroy goldens:create volumes:delete exports:delete; do
     [ "$(ssar "${rv%:*}" "${rv#*:}")" = true ] || fail "the registry may not ${rv#*:} ${rv%:*} on the engine (#905): $(cat "$W/body")"
 done
 for rv in drives:destroy slabs:destroy arrays:destroy forge:destroy synonyms:destroy drives:delete slabs:delete arrays:delete; do
     [ "$(ssar "${rv%:*}" "${rv#*:}")" != true ] || fail "the registry may ${rv#*:} ${rv%:*}: more than its own engine verbs (#905)"
 done
-echo "   the engine's admin verbs: destroy fstemplates/volumes/images/pallets/goldens, create goldens, delete volumes (#1643); not drives, slabs, arrays, forge, synonyms (#905)"
+echo "   the engine's admin verbs: destroy fstemplates/volumes/images/pallets/goldens, create goldens, delete volumes and exports (#1643, #1644); not drives, slabs, arrays, forge, synonyms (#905)"
 
 # rustkube's system:registry, the second binding (#325); said, not required.
 if [ "$(code "$root" GET /apis/rbac.authorization.k8s.io/v1/clusterroles/system:registry)" = 200 ]; then
