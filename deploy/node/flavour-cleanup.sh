@@ -46,11 +46,14 @@ case "$cilium_here$flowsdn_here" in
     *)  say "cilium image $cilium_here, flowsdn image $flowsdn_here: not one flavour, nothing to clear"; exit 0 ;;
 esac
 
-# A method and a path; prints the HTTP code. The token is read at each call
-# and goes in a header from stdin, never on the command line.
+# A method and a path; prints the HTTP code, and keeps the body in $BODY. The
+# token is read at each call and goes in a header from stdin, never on the
+# command line.
+BODY=$(mktemp)
+trap 'rm -f "$BODY"' EXIT
 req() {
     printf 'header = "Authorization: Bearer %s"\n' "$(tr -d ' \t\r\n' < "$TOKEN_FILE" 2>/dev/null)" |
-        curl -s -o /dev/null -w '%{http_code}' --max-time 15 --cacert "$CA" -K - \
+        curl -s -o "$BODY" -w '%{http_code}' --max-time 15 --cacert "$CA" -K - \
              -H 'Content-Type: application/json' -X "$1" ${3:+-d "$3"} "$API$2"
 }
 waited=0
@@ -79,6 +82,11 @@ else
 fi
 deleted=0 failed=0
 for p in $paths; do
+    # Gone, or already being deleted (a namespace Terminating while it empties):
+    # nothing to do, so a second boot is quiet.
+    c=$(req GET "$p")
+    [ "$c" = 404 ] && continue
+    [ "$c" = 200 ] && grep -q '"deletionTimestamp"' "$BODY" && continue
     c=$(req DELETE "$p" '{"kind":"DeleteOptions","apiVersion":"v1","propagationPolicy":"Background"}')
     case "$c" in
         200|202) say "  deleted $p"; deleted=$((deleted + 1)) ;;
