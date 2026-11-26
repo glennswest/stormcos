@@ -139,8 +139,10 @@ Changes since the 11.50 table below:
 - **RuntimeClasses** `realtime-soft` and `realtime-hard` (#1477,
   `48-runtimeclasses.yaml`, handler = name) are served by the apiserver golden;
   the isolation they promise is stormpump#295, not this repo.
-- **9104, stormlb metrics** (stormlb#12, #367): `/metrics`, plain HTTP,
-  read-only, no token, on the node's address and loopback.
+- **9111, stormlb metrics** (stormlb#12, #367; 9104 until stormlb#30, which
+  gave 9104 back to stormblock-csi): `/metrics`, plain HTTP, read-only, no
+  token, on the node's address and loopback. stormfw's default policy still
+  names 9104 for it (stormfw#20).
 - **9109, stormlb's VIP API** (stormlb#16): loopback only
   (`127.0.0.1:9109` since stormlb e8dee08, golden-stormlb-2d03e5032e58; it was
   9103, sectionsystems' port, stormlb#30); stormcluster drives the cluster API

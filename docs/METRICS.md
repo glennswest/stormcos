@@ -17,11 +17,14 @@ check does not hold (the engine, kubelet, controller-manager, scheduler), is
 **ok** when its job is `up` in the node's ironprom (`:9091`, `up{job=…}`):
 the scraper holds the tokens, so up there means served and read. With no such
 job, or `up` 0, it is **MISSING** with its owner. Given `KUBELET_TOKEN`,
-`ENGINE_TOKEN`, `STORAGE_TOKEN` (stormdrive) or `KUBE_TOKEN`, the check reads
-the endpoint itself instead.
+`ENGINE_TOKEN`, `STORAGE_TOKEN` (stormdrive), `KUBE_TOKEN` or `CONSOLE_TOKEN`, the check reads
+the endpoint itself instead. cadvisor's per-container and NIC lines are read
+from the scraper's copy when cadvisor answers 401 off the node (#64).
 
 The network levels follow the node's flavour (`FLAVOUR=cilium|flowsdn`, else
-found from cadvisor's NICs: a `cilium_host` means cilium). On a cilium node it
+found from the agent's own series in the scraper: `flowsdn_build_info` means
+flowsdn, `cilium_controllers_failing` cilium; #64 replaced cadvisor's
+`cilium_host` NIC, which 14.09's cilium nodes no longer show). On a cilium node it
 also reads two values from the scraper and wants both 0:
 `sum(cilium_controllers_failing)` and `sum(cilium_unreachable_nodes)`
 (stormcos-cilium#8: the medium suite can no longer read the agent's loopback
@@ -52,9 +55,9 @@ pvetest2 (flowsdn): 1 missing, flowsdn#420.
 | datastore | fastetcd `:2381` (plain HTTP, `/metrics` only) | loopback only on 11.50; every address since #242 | — |
 | VMs | stormvm | **missing** (nothing on `:9095`) on 11.50; stormvm#48 is done, but stormvm listens on loopback only (`--addr 127.0.0.1:9095`), so only the node's scraper reaches it | — |
 | network | cilium `:9962` (loopback since #482), operator `:9963` and hubble `:9965` (mutual TLS since #482) | the agent ok; operator and Hubble wait for their Secrets and the scraper's client pair | #327 |
-| network: L7 router | stormlb `:9104/metrics` (plain, read-only, node address and loopback; `[metrics] listen = "auto:9104"`) | served since stormlb#12 (golden from stormlb@20f49da); scraped and checked since #367 | — |
+| network: L7 router | stormlb `:9111/metrics` (plain, read-only, node address and loopback; `[metrics] listen = "auto:9111"` since stormlb#30, which moved it off stormblock-csi's 9104) | served since stormlb#12; scraped and checked since #367; the node scraper and check-metrics read 9111 since #64 (14.09's job still read 9104 and was down) | stormfw#20: the firewall's `metrics` rule still names 9104 |
 | cluster DNS | CoreDNS `:9153` on the pod network | not reachable off the node | — |
-| console | stormconsole `:9094/metrics` | **200 with HTML** | stormconsole#41 |
+| console | stormconsole `https://:9094/metrics` (http answers 308) | served since stormconsole#41; **guarded**: a credential when the console's authentication is on (the install apiToken, a session or a mapped client certificate). Not a job of the node scraper: check-metrics reports it `guarded`, which is not missing | — |
 | every service's supervisor | stormd, port+100 (`:9192` …, stormlb `:180`, stormimds `:8269`) | ok | — |
 | stormd: stormrdp, stormcluster | `:9201`, `:9202` | in the releases since stormcentral#86; not measured here | — |
 | stormd: stormstorage, stormipmi | `:9193`, `:9197` | stormstorage ok (11.80, after stormpump#54); stormipmi on every SNO since #269 | — |

@@ -52,8 +52,8 @@ network: cilium agent          | -                                        | cili
 network: cilium operator       | -                                        | cilium  | cilium-operator    | mTLS since #482, the scraper's client pair (#327)
 network: hubble                | -                                        | cilium  | hubble             | mTLS since #482, the scraper's client pair (#327)
 network: flowsdn agent         | -                                        | flowsdn | cilium-agent       | flowsdn#420: the agent on 127.0.0.1:9962, the network job's target (#1045)
-network: stormlb               | http://$NODE:9104/metrics                | open    | stormlb            | stormlb#12, #367
-console (stormconsole)         | http://$NODE:9094/metrics                | open    | -                  | stormconsole#41
+network: stormlb               | http://$NODE:9111/metrics                | open    | stormlb            | stormlb#12, #367 (9111 since stormlb#30)
+console (stormconsole)         | https://$NODE:9094/metrics               | console | -                  | stormconsole#41
 stormd: stormdrive             | http://$NODE:9192/metrics                | open    | -                  | -
 stormd: stormstorage           | http://$NODE:9193/metrics                | open    | -                  | -
 stormd: stormconsole           | http://$NODE:9194/metrics                | open    | -                  | -
@@ -72,12 +72,35 @@ SAMPLE='^[a-zA-Z_:][a-zA-Z0-9_:]*(\{.*\})? [-+0-9.eEaINnf]+( [0-9]+)?$'
 missing=0
 body=$(mktemp -p "${TMPDIR:-$PWD}")
 trap 'rm -f "$body"' EXIT
-# The node's flavour, for the cilium/flowsdn levels.
+# One PromQL query on the node's ironprom: each result as `<label>=<value>`
+# (label `device` by default), or the bare value of a single unlabelled one;
+# nothing when absent.
+node_query() {
+    curl -s -m 10 -G "http://$NODE:9091/api/v1/query" --data-urlencode "query=$1" 2>/dev/null |
+        python3 -I -c '
+import json, sys
+try:
+    r = json.load(sys.stdin)["data"]["result"]
+except Exception:
+    sys.exit(1)
+for x in r:
+    l = x["metric"].get(sys.argv[1])
+    v = x["value"][1]
+    print(v if l is None else l + "=" + v)' "${2:-device}"
+}
+# The node's flavour, for the cilium/flowsdn levels: from the network agent's
+# own series in the node scraper (the cilium-agent job is whichever agent the
+# node runs, #1045). It was cadvisor's cilium_host NIC, read directly: cadvisor
+# answers 401 off the node now, and 14.09's cilium nodes have no such NIC in
+# it, so every node was taken for flowsdn (#64).
 if [ -z "${FLAVOUR:-}" ]; then
-    if curl -s -m 8 "http://$NODE:9096/metrics" 2>/dev/null | grep -q '^machine_nic_mtu_bytes{.*device="cilium_host"'; then
+    if node_query 'count(flowsdn_build_info)' | grep -q .; then
+        FLAVOUR=flowsdn
+    elif node_query 'count(cilium_controllers_failing)' | grep -q .; then
         FLAVOUR=cilium
     else
-        FLAVOUR=flowsdn
+        echo "== $NODE: cannot tell the flavour from the node scraper (neither flowsdn_build_info nor cilium_controllers_failing); set FLAVOUR"
+        exit 1
     fi
 fi
 echo "== $NODE ($FLAVOUR)"
@@ -120,6 +143,10 @@ while IFS='|' read -r level url auth job owner; do
         # apiserver authorises for get /metrics (system:monitoring, e.g. the
         # node's ironprom.token), or the node's admin token.
         kube)    [ -n "${KUBE_TOKEN:-}" ]    && hdr=(-H "Authorization: Bearer $KUBE_TOKEN") ;;
+        # The console (stormconsole#41): /metrics takes a credential when its
+        # authentication is on (the install apiToken, a session or a mapped
+        # client certificate); https since stormconsole's TLS (http is a 308).
+        console) [ -n "${CONSOLE_TOKEN:-}" ] && hdr=(-H "Authorization: Bearer $CONSOLE_TOKEN") ;;
     esac
     code=$(curl -sk -m 8 "${hdr[@]}" -o "$body" -w '%{http_code}' "$url" 2>/dev/null)
     code=${code:-000}
@@ -146,25 +173,33 @@ while IFS='|' read -r level url auth job owner; do
         missing=$((missing + 1))
     fi
     # Per-container workload series: cadvisor answers, but a series for
-    # nothing but the root cgroup is not "every workload".
+    # nothing but the root cgroup is not "every workload". Guarded off the
+    # node (401), so then from the node scraper's copy of the same series.
     if [ "$auth" = cadvisor ]; then
-        ids=$(grep -E '^container_cpu_user_seconds_total\{' "$body" 2>/dev/null | grep -o 'id="[^"]*"' | grep -vc 'id="/"\|id=""' || true)
-        if [ "$code" = 200 ] && [ "${ids:-0}" -gt 2 ]; then
-            printf 'ok       %-32s %-42s %s containers\n' "$level" "$url" "$ids"
+        via="$url"
+        if [ "$code" = 200 ]; then
+            ids=$(grep -E '^container_cpu_user_seconds_total\{' "$body" 2>/dev/null | grep -o 'id="[^"]*"' | grep -vc 'id="/"\|id=""' || true)
+            nics=$(grep -E '^machine_nic_mtu_bytes\{' "$body" 2>/dev/null | sed -E 's/.*device="([^"]*)"[^}]*\} ([0-9.e+]+)( [0-9]+)?$/\1=\2/' | sort | tr '\n' ' ')
         else
-            printf 'MISSING  %-32s %-42s %s  [%s]\n' "$level" "$url" "no per-container series (${ids:-0} besides the root)" "$owner"
+            via="job $job"
+            ids=$(node_query "count(container_cpu_user_seconds_total{job=\"$job\",id!=\"/\",id!=\"\"})" | head -1)
+            nics=$(node_query "machine_nic_mtu_bytes{job=\"$job\"}" | sort -u | tr '\n' ' ')
+        fi
+        if [ "${ids:-0}" -gt 2 ] 2>/dev/null; then
+            printf 'ok       %-32s %-42s %s containers\n' "$level" "$via" "$ids"
+        else
+            printf 'MISSING  %-32s %-42s %s  [%s]\n' "$level" "$via" "no per-container series (${ids:-0} besides the root)" "$owner"
             missing=$((missing + 1))
         fi
         # Each NIC's MTU and speed (#637, cadvisor#29): one series per device.
-        nics=$(grep -E '^machine_nic_mtu_bytes\{' "$body" 2>/dev/null | sed -E 's/.*device="([^"]*)"[^}]*\} ([0-9.e+]+)( [0-9]+)?$/\1=\2/' | sort | tr '\n' ' ')
         if [ -z "$nics" ]; then
-            printf 'MISSING  %-32s %-42s %s  [%s]\n' "NIC MTU (cadvisor)" "$url" "no machine_nic_mtu_bytes" "cadvisor#29"
+            printf 'MISSING  %-32s %-42s %s  [%s]\n' "NIC MTU (cadvisor)" "$via" "no machine_nic_mtu_bytes" "cadvisor#29"
             missing=$((missing + 1))
         elif [ -n "${EXPECT_MTU:-}" ] && ! grep -qE "=${EXPECT_MTU}( |$)" <<< "$nics"; then
-            printf 'MISSING  %-32s %-42s %s  [%s]\n' "NIC MTU (cadvisor)" "$url" "no NIC at MTU $EXPECT_MTU: $nics" "#637: the lease's MTU (stormpump#184) or the reservation"
+            printf 'MISSING  %-32s %-42s %s  [%s]\n' "NIC MTU (cadvisor)" "$via" "no NIC at MTU $EXPECT_MTU: $nics" "#637: the lease's MTU (stormpump#184) or the reservation"
             missing=$((missing + 1))
         else
-            printf 'ok       %-32s %-42s %s\n' "NIC MTU (cadvisor)" "$url" "$nics"
+            printf 'ok       %-32s %-42s %s\n' "NIC MTU (cadvisor)" "$via" "$nics"
         fi
     fi
 done <<< "$ENDPOINTS"
