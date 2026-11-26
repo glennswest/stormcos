@@ -49,6 +49,12 @@ core = {"Namespace": "namespaces", "ServiceAccount": "serviceaccounts", "ConfigM
 apps = {"DaemonSet": "daemonsets", "Deployment": "deployments"}
 rbac = {"ClusterRole": "clusterroles", "ClusterRoleBinding": "clusterrolebindings", "Role": "roles", "RoleBinding": "rolebindings"}
 out = open(f"{w}/{lst}", "w"); n = 0
+plural = {}   # a custom kind's resource, from its CRD's spec.names (any file of the set, or deploy/manifests)
+import glob
+for f in files + glob.glob("deploy/manifests/*crd*.yaml"):
+    for d in yaml.safe_load_all(open(f)):
+        if d and d.get("kind") == "CustomResourceDefinition":
+            plural[d["spec"]["names"]["kind"]] = d["spec"]["names"]["plural"]
 for f in files:
     for d in yaml.safe_load_all(open(f)):
         if not d: continue
@@ -58,7 +64,7 @@ for f in files:
         elif k in rbac: base = "/apis/rbac.authorization.k8s.io/v1"; r = rbac[k]
         elif k == "CustomResourceDefinition": base = "/apis/apiextensions.k8s.io/v1"; r = "customresourcedefinitions"
         else:
-            g, v = d["apiVersion"].split("/"); base = f"/apis/{g}/{v}"; r = k.lower() + "s"
+            g, v = d["apiVersion"].split("/"); base = f"/apis/{g}/{v}"; r = plural[k]
         coll = f"{base}/namespaces/{ns}/{r}" if ns else f"{base}/{r}"
         json.dump(d, open(f"{w}/doc{lst}{n}.json", "w"))
         print(n, coll, f"{coll}/{m['name']}", k, file=out); n += 1
