@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-26
+- **fix:** the engine may read and write its Golden objects (#1655). `82-stormblock-crds.yaml` is re-copied from stormblock's `deploy/crds.yaml` at 42c6455. That adds the cluster-scoped `goldens.storage.storm.io` CRD and `goldens`/`goldens/status` on `stormcos:stormblock-objects`, bound to `storm-block/stormblock` (and its kube-system hand-over twin). 14.07's kube publisher got 403 listing Goldens on every pass. Test: `stormblock-objects.sh` lists Goldens and patches one's status as `storm-block/stormblock`, and a storage-viewer may not.
 - **fix:** a flavour change under kept data clears the other pod network's objects (#1652, P0).
   - C2NR0Q2's kept data half held Cilium's DaemonSet, Deployments and config from an older cilium install. rustkube's applier never pruned them: they were not in its inventory, or no longer said Reconcile. So on 14.07-flowsdn the kubelet pulled Cilium's images and the node never got Ready. forge1 has the same kind of kept data half.
   - New boot.d `45-flavour-cleanup` (deploy/node/flavour-cleanup.sh) runs once the apiserver answers, on masters. It is a task on the fedora root that uses plain REST via `curl`, with the node-admin token and CA. On a flowsdn node it deletes the paths of every Cilium-only document, except the CRDs; the build lists those paths with `flavour-cleanup-list.py`, so the node needs no YAML parser. On a cilium node it deletes flowsdn's agent, operator, config and RBAC by name. It does nothing with both or neither image, and is idempotent.
