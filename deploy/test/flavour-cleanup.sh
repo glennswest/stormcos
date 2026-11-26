@@ -6,6 +6,8 @@
 #   2. The same again: nothing left to delete, exit 0, no refusal.
 #   3. A cilium node over flowsdn's objects: flowsdn's go, Cilium's stay.
 #   4. Both images, or neither: nothing is touched.
+#   5. `nodes` (an SNO): an earlier install's Node goes, its own stays, and
+#      nothing goes while no Node of its own name exists.
 #
 #   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build deploy/test/flavour-cleanup.sh
 set -euo pipefail
@@ -172,4 +174,20 @@ for both in "1 1" "0 0"; do
 done
 exists /apis/apps/v1/namespaces/kube-system/daemonsets/cilium || fail "both/neither deleted Cilium's DaemonSet"
 echo "   both images or neither: nothing touched"
+# 5. An SNO's earlier installs' Nodes (server8: server8b beside storm-84ae30).
+mknode() { printf '{"apiVersion":"v1","kind":"Node","metadata":{"name":"%s"},"spec":{"podCIDR":"10.115.0.0/16"}}' "$1" > "$W/node-$1.json"
+    c=$(code POST /api/v1/nodes --data-binary "@$W/node-$1.json"); [ "$c" = 201 ] || [ "$c" = 409 ] || fail "Node $1: HTTP $c: $(cat "$W/body")"; }
+runnodes() { printf '%s' "$root" > "$W/node/token"
+    FLC_NODE="$1" FLC_WAIT_SECS=10 FLC_API="$A" FLC_CA="$W/ca.crt" FLC_TOKEN_FILE="$W/node/token" \
+        bash deploy/node/flavour-cleanup.sh nodes > "$W/run.log" 2>&1 || fail "nodes: the script exited $?"; }
+mknode server8b; mknode storm-84ae30
+runnodes storm-ghost                     # no Node of its own name: nothing may go
+exists /api/v1/nodes/server8b && exists /api/v1/nodes/storm-84ae30 || fail "Nodes went with no Node of this machine's name: $(cat "$W/run.log")"
+grep -q 'no Node storm-ghost' "$W/run.log" || fail "a name that matches no Node did not wait and leave: $(cat "$W/run.log")"
+runnodes storm-84ae30
+exists /api/v1/nodes/server8b && fail "the earlier install's Node server8b is still there: $(cat "$W/run.log")"
+exists /api/v1/nodes/storm-84ae30 || fail "it deleted this machine's own Node"
+runnodes storm-84ae30
+grep -q 'no earlier install' "$W/run.log" || fail "a second run found more to retire: $(cat "$W/run.log")"
+echo "   SNO: an earlier install's Node retired, its own kept; none touched while no Node of its name exists; a second run is quiet"
 echo "flavour-cleanup: PASS"

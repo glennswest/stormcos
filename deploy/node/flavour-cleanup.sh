@@ -24,6 +24,14 @@
 # A node with both images or neither does nothing. A path already gone is
 # fine, so every boot after the first is quiet.
 #
+# `flavour-cleanup nodes` (an SNO only, its own start line): the Node objects
+# of this machine's earlier installs. A kept data half also keeps the Node an
+# earlier install registered under another hostname. flowsdn then refuses the
+# overlapping pod CIDRs (server8 on 14.07-flowsdn: nodes server8b and
+# storm-84ae30, both 10.115.0.0/16). On an SNO every Node but this one is such a
+# leftover. It deletes them only once a Node of this machine's own name is
+# there, so a name that does not match can never take the live one.
+#
 # Plain REST with curl, as ssh-keys-report: the node-admin token and the node
 # CA from tier-0 (bound read-only), so it needs no `sc` and no YAML parser.
 # Run by PID 1 as a task on the fedora root (boot.d 45-flavour-cleanup). Every
@@ -36,15 +44,19 @@ API="${FLC_API:-https://127.0.0.1:6443}"
 CA="${FLC_CA:-/data/stormcert/ca.crt}"
 TOKEN_FILE="${FLC_TOKEN_FILE:-/data/stormcert/node-admin.token}"
 WAIT="${FLC_WAIT_SECS:-600}"
+NODE="${FLC_NODE:-$(cat /proc/sys/kernel/hostname)}"
 say() { echo "flavour-cleanup: $*"; }
 
+MODE="${1:-network}"
 cilium_here=0; [ -d "$CILIUM/usr" ] && cilium_here=1
 flowsdn_here=0; [ -e "$FLOWSDN/manifests/flowsdn.yaml" ] && flowsdn_here=1
-case "$cilium_here$flowsdn_here" in
-    01) other=cilium ;;
-    10) other=flowsdn ;;
-    *)  say "cilium image $cilium_here, flowsdn image $flowsdn_here: not one flavour, nothing to clear"; exit 0 ;;
-esac
+if [ "$MODE" = network ]; then
+    case "$cilium_here$flowsdn_here" in
+        01) other=cilium ;;
+        10) other=flowsdn ;;
+        *)  say "cilium image $cilium_here, flowsdn image $flowsdn_here: not one flavour, nothing to clear"; exit 0 ;;
+    esac
+fi
 
 # A method and a path; prints the HTTP code, and keeps the body in $BODY. The
 # token is read at each call and goes in a header from stdin, never on the
@@ -62,7 +74,19 @@ until [ "$(req GET /readyz)" = 200 ]; do
     sleep 5; waited=$((waited + 5))
 done
 
-if [ "$other" = cilium ]; then
+if [ "$MODE" = nodes ]; then
+    # This node's own Node first: until the kubelet has registered it, the
+    # names can't be compared, so wait for it as for the apiserver.
+    while [ "$(req GET "/api/v1/nodes/$NODE")" != 200 ]; do
+        [ "$waited" -ge "$WAIT" ] && { say "no Node $NODE in ${WAIT}s: earlier installs' Nodes left this boot"; exit 0; }
+        sleep 5; waited=$((waited + 5))
+    done
+    [ "$(req GET /api/v1/nodes)" = 200 ] || { say "cannot list the Nodes; left this boot"; exit 0; }
+    others=$(python3 -I -c 'import json,sys; print("\n".join(n["metadata"]["name"] for n in json.load(open(sys.argv[1])).get("items", []) if n["metadata"]["name"] != sys.argv[2]))' "$BODY" "$NODE")
+    [ -z "$others" ] && { say "SNO $NODE: no earlier install's Node"; exit 0; }
+    say "SNO $NODE: retiring earlier installs' Nodes: $(echo $others)"
+    paths=$(for n in $others; do echo "/api/v1/nodes/$n"; done)
+elif [ "$other" = cilium ]; then
     [ -s "$LIST" ] || { say "no $LIST: nothing to clear"; exit 0; }
     say "this node is flowsdn: clearing Cilium's objects ($(wc -l < "$LIST") paths)"
     paths=$(cat "$LIST")

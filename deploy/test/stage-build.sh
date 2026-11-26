@@ -387,7 +387,9 @@ case " $ONLY " in *" stormpump "*)
                 "spec    flavour-cleanup" "  domain    task" "  root      fed" "  mount     sclibexec /mnt ro" \
                 "  mount     stormcertdata /data/stormcert ro" "  mount     flccil /media ro optional" \
                 "  mount     flcfsd /srv ro optional" "  argv      /bin/bash /mnt/flavour-cleanup" \
-                "start   flavour-cleanup after=rustkube-apiserver roles=sno,master"; do
+                "start   flavour-cleanup after=rustkube-apiserver roles=sno,master" \
+                "spec    stale-nodes" "  share     uts" "  argv      /bin/bash /mnt/flavour-cleanup nodes" \
+                "start   stale-nodes after=rustkube-apiserver roles=sno"; do
         grep -qxF "$want" <<< "$fc" || fail "stormpump: 45-flavour-cleanup lacks '$want' (#1652)"
     done
     echo "   flavour-cleanup (#1652): task on the fedora root after the apiserver, masters only; script as shipped"

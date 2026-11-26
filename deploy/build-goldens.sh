@@ -2735,6 +2735,19 @@ spec    flavour-cleanup
   mount     flcfsd /srv ro optional
   argv      /bin/bash /mnt/flavour-cleanup
 start   flavour-cleanup after=rustkube-apiserver roles=sno,master
+# And, on an SNO alone, the Node objects of this machine's earlier installs
+# under other hostnames (#1652, server8: overlapping pod CIDRs). Its own
+# hostname (`share uts`) is the Node it keeps; on an SNO every other is such a
+# leftover. Not on a cluster's master, whose other Nodes are its members.
+spec    stale-nodes
+  domain    task
+  root      fed
+  profile   host
+  share     uts
+  mount     sclibexec /mnt ro
+  mount     stormcertdata /data/stormcert ro
+  argv      /bin/bash /mnt/flavour-cleanup nodes
+start   stale-nodes after=rustkube-apiserver roles=sno
 UNIT
 
 cat > "$MNT/etc/stormpump/boot.d/10-registry" << 'UNIT'

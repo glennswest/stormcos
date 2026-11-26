@@ -4,7 +4,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
-- 11-26: #1652 (P0, flowsdn over a kept cilium data half: C2NR0Q2, forge1): rustkube's prune can't reach objects its inventory never recorded. 45-flavour-cleanup (fedora root, curl + build-time path list, after apiserver, masters; the sc on the VM had no `delete`): flowsdn node deletes the apiserver golden's cilium docs (not CRDs); cilium node deletes flowsdn's by name. Test flavour-cleanup.sh (real rustkube + sc). Asks 2/3 (flowsdn logs under app=flowsdn; a pve gate flowsdn-over-cilium case) are flowsdn's/stormcentral's.
+- 11-26: #1652 (P0, flowsdn over a kept cilium data half: C2NR0Q2, forge1): rustkube's prune can't reach objects its inventory never recorded. 45-flavour-cleanup (fedora root, curl + build-time path list, after apiserver, masters; the sc on the VM had no `delete`): flowsdn node deletes the apiserver golden's cilium docs (not CRDs); cilium node deletes flowsdn's by name. Test flavour-cleanup.sh (real rustkube + sc). Asks 2/3 (flowsdn logs under app=flowsdn; a pve gate flowsdn-over-cilium case) are flowsdn's/stormcentral's. + server8 (master 11:00): a kept earlier install's Node under another hostname (overlapping pod CIDR) → `stale-nodes` (roles=sno) retires other Nodes once its own Node exists. Owner: QA re-runs use --wipe; this stays open for the real fix.
 
 - 11-26: #1644 (P0, every push 500s): stormcos:registry-engine + `delete` on exports. VM PASS sc-build-a292f46956; merged; apiserver stage; shipped. #1452 back in line on wip/1452-release2 (5197c24, re-run pending).
 
