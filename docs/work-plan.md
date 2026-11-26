@@ -4,6 +4,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 11-26: #1237 (P1): the evidence fixes are all in 14.06 (stormcluster 6e6f337 >= f1de3f6; stormpump 6afc02b >= b2b15c3, kernel log forwarded after hand-over; stormblock 79bf702 >= 2c773dad, oom_score_adj -1000 + the >50000-mounts warning). No nextnfs-operator run since 11-19. tmp/1237-collect.sh was lost: now deploy/test/node-wedge-collect.sh. Reproduction is the master's (another project's suite + ssh): wait-owner --until it runs. #1479 (engine from tmpfs) still open.
+
 - 11-26: #802 (P0) handed again: nothing to build. stormcentral#1222 (open; mints + prints the admin password) is held --after stormcos#802, so --after was refused as circular. Asked on stormcentral#1222 to drop that stale hold (contract is docs/ADMIN-LOGIN.md, done); #802 wait-owner --until stormcentral#1222 closes. sc#27 open (not needed to close); stormcentral#807 closed. Then: sign in, admin format, storage-admin user, stormdrive admin_gate enforce (master's edit).
 
 - 11-26: #842 (P0): nothing to build; 14.06 carries stormcluster 6e6f337 (>= ea9f18c) and the bind; stormcentral#1575 closed. Last paired run 8da0423770 (12.97). wait-owner --until the master runs the paired cluster-test on 14.06-flowsdn+ (step 'the image pulled from the seed').

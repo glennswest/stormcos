@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-26
+- **test:** `deploy/test/node-wedge-collect.sh` (#1237): what a wedged node looks like from inside, collected by a person over ssh before a reinstall wipes it. It is read-only and every read is bounded. It collects memory and pressure, the mount table (counts, the most repeated points, peer groups, the largest namespaces), the kernel log's OOM, hung-task, mount and ublk lines, D-state processes and their stacks, whether the engine is alive, the nfsop/nextnfs mounts under `/var/lib/kubelet`, and the apiserver's last lines.
+
 ### 2026-11-25
 - **feat:** the node writes `stormgit/stormgit-tls`, the cluster-CA serving pair for `stormgit.stormgit.svc` (#1542, stormgit#80). The apiserver golden mints `stormgit.crt` (SANs `stormgit.stormgit.svc[.cluster.local]`) and the token of `kube-system/stormgit-certs` (`98-stormgit-certs.yaml`). `stormgit-secret` (`k8s-secret --wait-for-namespace`, stormcert#179) writes the Secret once the option's namespace and Role exist (stormcos-options#32 ships the Role in the option's catalog entry); renew refreshes it. Stage checks cover the pair, the process and the flag.
 - **feat:** the node registry's `image.openshift.io/v1` through the cluster API (#1557, part 2; stormblock-registry#235, #255): `oc adm top images|imagestreams`, `oc adm prune images`.
