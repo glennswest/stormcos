@@ -71,7 +71,7 @@ for f in files:
 PY
     while read -r i coll item kind; do
         c=$(code POST "$coll" --data-binary "@$W/doc$list$i.json"); [ "$c" = 201 ] || [ "$c" = 200 ] || [ "$c" = 409 ] || fail "POST $coll: HTTP $c: $(cat "$W/body")"
-        [ "$kind" = CustomResourceDefinition ] && sleep 2
+        if [ "$kind" = CustomResourceDefinition ]; then sleep 2; fi
     done < "$W/$list"
 }
 exists() { local c; c=$(code GET "$1"); [ "$c" = 200 ] && ! grep -q '"deletionTimestamp"' "$W/body"; }
