@@ -11,6 +11,13 @@ for each spec finds its root's golden (`root <vol>` -> `volume <vol>
 argv[0] resolves inside that golden, following its symlinks the way the
 kernel would inside the root. A golden this run did not stage is skipped and
 named. fedora is a clone of fedora-base, so fedora-base stands in for it.
+
+And (#1662) the mounts: stormpump binds a spec's `mount` lines only into a
+container, so a task (the default domain) with one is refused, since its path
+would be an empty directory in its root. A script an interpreter runs
+(`/bin/bash /mnt/x`, `busybox sh /mnt/x`) must be there too: under a mount, in
+the golden that the mount's volume is; otherwise in the root's. 14.08 shipped
+`/bin/bash /mnt/flavour-cleanup` as a task: an empty /mnt on every node.
 """
 import glob, os, sys
 
@@ -44,17 +51,70 @@ for line in units.splitlines():
     if w[0] == "volume" and len(w) >= 3:
         vols[w[1]] = w[2]
     elif w[0] == "spec":
-        spec = {"name": w[1], "root": None, "argv": None}
+        spec = {"name": w[1], "root": None, "argv": None, "args": [], "domain": "task", "mounts": []}
         specs.append(spec)
     elif w[0] in ("start",):
         spec = None
     elif spec is not None and w[0] == "root":
         spec["root"] = w[1]
     elif spec is not None and w[0] == "argv":
-        spec["argv"] = w[1]
+        spec["argv"], spec["args"] = w[1], w[2:]
+    elif spec is not None and w[0] == "domain":
+        spec["domain"] = w[1]
+    elif spec is not None and w[0] == "mount" and len(w) >= 3:
+        spec["mounts"].append((w[1], w[2], "optional" in w[3:]))
 
 fails, checked, skipped = 0, 0, set()
+
+def golden_of(path):
+    """The staged golden a path on the PID 1 root is in, and the path inside it."""
+    a = path.split("/")
+    if path.startswith("/pallets/") and len(a) > 3:
+        return a[2], "/" + "/".join(a[3:])
+    return "stormpump", path
+
+def staged(g):
+    if not os.path.isdir(f"{out}/{g}") and g == "fedora" and os.path.isdir(f"{out}/fedora-base"):
+        g = "fedora-base"
+    return g if os.path.isdir(f"{out}/{g}") else None
+
 for s in specs:
+    if s["domain"] == "task" and s["mounts"]:
+        fails += 1
+        print(f"   [FAIL] {s['name']}: a task with mount lines ({', '.join(m[1] for m in s['mounts'])}): "
+              f"stormpump binds none of them into a task; make it a container (#1662)")
+    # The script an interpreter runs, through the spec's mounts (#1662).
+    prog = os.path.basename(s["argv"] or "")
+    script = None
+    if prog in ("bash", "sh") and s["args"] and s["args"][0].startswith("/"):
+        script = s["args"][0]
+    elif prog == "busybox" and s["args"][:1] == ["sh"] and len(s["args"]) > 1 and s["args"][1].startswith("/"):
+        script = s["args"][1]
+    if script:
+        hit = max((m for m in s["mounts"] if script == m[1] or script.startswith(m[1].rstrip("/") + "/")),
+                  key=lambda m: len(m[1]), default=None)
+        if hit:
+            src = vols.get(hit[0])
+            g, inside = golden_of(src.rstrip("/") + script[len(hit[1].rstrip("/")):]) if src else (None, None)
+            if src is None:
+                fails += 1
+                print(f"   [FAIL] {s['name']}: mount {hit[0]} names no volume (#1662)")
+            elif staged(g):
+                checked += 1
+                r = resolve(f"{out}/{staged(g)}", inside)
+                if r is None or not os.path.isfile(r):
+                    fails += 1
+                    print(f"   [FAIL] {s['name']}: {script} (volume {hit[0]} = {src}) is not in golden {g} (#1662)")
+            elif not hit[2]:
+                skipped.add(g)
+        elif s["root"] is not None:
+            p = vols.get(s["root"], "")
+            g = staged(p.rsplit("/", 1)[-1]) if p.startswith("/pallets/") else None
+            if g:
+                checked += 1
+                if resolve(f"{out}/{g}", script) is None:
+                    fails += 1
+                    print(f"   [FAIL] {s['name']}: {script} is in no mount and not in its root's golden {g} (#1662)")
     if not s["argv"]:
         continue
     if s["root"] is None:

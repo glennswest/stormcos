@@ -2716,6 +2716,11 @@ UNIT
 # objects are the paths of the manifests the apiserver links only in the
 # cilium flavour, listed here so the node needs no YAML parser. Idempotent, so
 # every boot runs it.
+# Containers, not tasks (#1662): stormpump binds `mount` lines only into a
+# container; a task chroots into the root with none of them, so 14.08's
+# `/bin/bash /mnt/flavour-cleanup` found an empty /mnt and failed on every
+# node. And the script sleeps once done, as boot-ok does: stormpump restarts
+# anything that exits, an exit 0 included.
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/flavour-cleanup.sh" "$MNT/usr/libexec/stormcos/flavour-cleanup"
 python3 "$(cd "$(dirname "$0")" && pwd)/node/flavour-cleanup-list.py" "$(cd "$(dirname "$0")" && pwd)/manifests" \
     > "$MNT/usr/libexec/stormcos/flavour-cleanup.cilium" || exit 1
@@ -2726,7 +2731,7 @@ cat > "$MNT/etc/stormpump/boot.d/45-flavour-cleanup" << 'UNIT'
 volume  flccil  /pallets/cilium
 volume  flcfsd  /pallets/flowsdn
 spec    flavour-cleanup
-  domain    task
+  domain    container
   root      fed
   profile   host
   mount     sclibexec /mnt ro
@@ -2740,7 +2745,7 @@ start   flavour-cleanup after=rustkube-apiserver roles=sno,master
 # hostname (`share uts`) is the Node it keeps; on an SNO every other is such a
 # leftover. Not on a cluster's master, whose other Nodes are its members.
 spec    stale-nodes
-  domain    task
+  domain    container
   root      fed
   profile   host
   share     uts

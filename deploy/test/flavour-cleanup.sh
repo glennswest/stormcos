@@ -83,7 +83,7 @@ run() { # <cilium-image?> <flowsdn-image?>: a node's /pallets as the script sees
     printf '%s' "$root" > "$W/node/token"
     [ "$1" = 1 ] && mkdir -p "$W/node/cil/usr"
     [ "$2" = 1 ] && { mkdir -p "$W/node/fsd/manifests"; echo 'kind: DaemonSet' > "$W/node/fsd/manifests/flowsdn.yaml"; }
-    FLC_LIST="$W/node/list" FLC_CILIUM="$W/node/cil" FLC_FLOWSDN="$W/node/fsd" FLC_WAIT_SECS=30 \
+    FLC_ONESHOT=1 FLC_LIST="$W/node/list" FLC_CILIUM="$W/node/cil" FLC_FLOWSDN="$W/node/fsd" FLC_WAIT_SECS=30 \
         FLC_API="$A" FLC_CA="$W/ca.crt" FLC_TOKEN_FILE="$W/node/token" \
         bash deploy/node/flavour-cleanup.sh > "$W/run.log" 2>&1 || fail "the script exited $?"
 }
@@ -174,11 +174,19 @@ for both in "1 1" "0 0"; do
 done
 exists /apis/apps/v1/namespaces/kube-system/daemonsets/cilium || fail "both/neither deleted Cilium's DaemonSet"
 echo "   both images or neither: nothing touched"
+# 4b. As PID 1 runs it (#1662): no FLC_ONESHOT, so once done it stays up and
+# never exits (stormpump restarts anything that exits, an exit 0 included).
+rm -rf "$W/node"; mkdir -p "$W/node/cil" "$W/node/fsd"; printf '%s' "$root" > "$W/node/token"
+rc=0; FLC_CILIUM="$W/node/cil" FLC_FLOWSDN="$W/node/fsd" FLC_WAIT_SECS=30 FLC_API="$A" FLC_CA="$W/ca.crt" \
+    FLC_TOKEN_FILE="$W/node/token" timeout 5 bash deploy/node/flavour-cleanup.sh > "$W/run.log" 2>&1 || rc=$?
+[ "$rc" = 124 ] || fail "as a boot unit, nothing to do: it exited $rc instead of staying up (#1662): $(cat "$W/run.log")"
+grep -q 'nothing to clear' "$W/run.log" || fail "as a boot unit: $(cat "$W/run.log")"
+echo "   as a boot unit: done, and it stays up rather than exiting into a restart (#1662)"
 # 5. An SNO's earlier installs' Nodes (server8: server8b beside storm-84ae30).
 mknode() { printf '{"apiVersion":"v1","kind":"Node","metadata":{"name":"%s"},"spec":{"podCIDR":"10.115.0.0/16"}}' "$1" > "$W/node-$1.json"
     c=$(code POST /api/v1/nodes --data-binary "@$W/node-$1.json"); [ "$c" = 201 ] || [ "$c" = 409 ] || fail "Node $1: HTTP $c: $(cat "$W/body")"; }
 runnodes() { printf '%s' "$root" > "$W/node/token"
-    FLC_NODE="$1" FLC_WAIT_SECS=10 FLC_API="$A" FLC_CA="$W/ca.crt" FLC_TOKEN_FILE="$W/node/token" \
+    FLC_ONESHOT=1 FLC_NODE="$1" FLC_WAIT_SECS=10 FLC_API="$A" FLC_CA="$W/ca.crt" FLC_TOKEN_FILE="$W/node/token" \
         bash deploy/node/flavour-cleanup.sh nodes > "$W/run.log" 2>&1 || fail "nodes: the script exited $?"; }
 mknode server8b; mknode storm-84ae30
 runnodes storm-ghost                     # no Node of its own name: nothing may go

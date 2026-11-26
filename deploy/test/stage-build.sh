@@ -384,7 +384,7 @@ case " $ONLY " in *" stormpump "*)
         || fail "stormpump: flavour-cleanup.cilium has no Cilium DaemonSet (#1652)"
     fc=$(golden_cat stormpump ./etc/stormpump/boot.d/45-flavour-cleanup)
     for want in "volume  flccil  /pallets/cilium" "volume  flcfsd  /pallets/flowsdn" \
-                "spec    flavour-cleanup" "  domain    task" "  root      fed" "  mount     sclibexec /mnt ro" \
+                "spec    flavour-cleanup" "  domain    container" "  root      fed" "  mount     sclibexec /mnt ro" \
                 "  mount     stormcertdata /data/stormcert ro" "  mount     flccil /media ro optional" \
                 "  mount     flcfsd /srv ro optional" "  argv      /bin/bash /mnt/flavour-cleanup" \
                 "start   flavour-cleanup after=rustkube-apiserver roles=sno,master" \
@@ -392,7 +392,9 @@ case " $ONLY " in *" stormpump "*)
                 "start   stale-nodes after=rustkube-apiserver roles=sno"; do
         grep -qxF "$want" <<< "$fc" || fail "stormpump: 45-flavour-cleanup lacks '$want' (#1652)"
     done
-    echo "   flavour-cleanup (#1652): task on the fedora root after the apiserver, masters only; script as shipped"
+    # A task gets none of its mount lines (#1662: 14.08's /mnt was empty).
+    grep -qxF "  domain    task" <<< "$fc" && fail "stormpump: 45-flavour-cleanup has a task; its /mnt would be empty (#1662)"
+    echo "   flavour-cleanup (#1652, #1662): containers on the fedora root after the apiserver, masters only; script as shipped"
     for want in "  env       SBREGISTRY_TLS_CERT=/etc/stormcert/registry.crt" "  env       SBREGISTRY_TLS_KEY=/etc/stormcert/registry.key" \
                 "  env       SBREGISTRY_TLS_CLIENT_CA=/etc/stormcert/ca.crt" \
                 "  env       SBREGISTRY_REQUESTHEADER_ALLOWED_NAMES=front-proxy-client" \

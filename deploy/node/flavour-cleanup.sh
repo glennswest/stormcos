@@ -34,8 +34,15 @@
 #
 # Plain REST with curl, as ssh-keys-report: the node-admin token and the node
 # CA from tier-0 (bound read-only), so it needs no `sc` and no YAML parser.
-# Run by PID 1 as a task on the fedora root (boot.d 45-flavour-cleanup). Every
-# path is a variable, so deploy/test/flavour-cleanup.sh can run it.
+# Run by PID 1 as a container on the fedora root (boot.d 45-flavour-cleanup;
+# a task gets none of its mounts, #1662). Every path is a variable, so
+# deploy/test/flavour-cleanup.sh can run it.
+#
+# Its work done, or nothing to do, it sleeps rather than exits (#1662), as
+# boot-ok does: stormpump restarts anything that exits, an exit 0 included, so
+# an exit would be a restart loop and a pod that is never Ready. FLC_ONESHOT=1
+# (the test) exits 0 instead. Every outcome is a success; what it could not do
+# it says, and the next boot tries again.
 set -u
 LIST="${FLC_LIST:-/mnt/flavour-cleanup.cilium}"
 CILIUM="${FLC_CILIUM:-/media}"          # the cilium golden, when this flavour mounts it
@@ -46,6 +53,11 @@ TOKEN_FILE="${FLC_TOKEN_FILE:-/data/stormcert/node-admin.token}"
 WAIT="${FLC_WAIT_SECS:-600}"
 NODE="${FLC_NODE:-$(cat /proc/sys/kernel/hostname)}"
 say() { echo "flavour-cleanup: $*"; }
+finish() {
+    rm -f "${BODY:-}"
+    [ "${FLC_ONESHOT:-}" = 1 ] && exit 0
+    exec sleep infinity
+}
 
 MODE="${1:-network}"
 cilium_here=0; [ -d "$CILIUM/usr" ] && cilium_here=1
@@ -54,7 +66,7 @@ if [ "$MODE" = network ]; then
     case "$cilium_here$flowsdn_here" in
         01) other=cilium ;;
         10) other=flowsdn ;;
-        *)  say "cilium image $cilium_here, flowsdn image $flowsdn_here: not one flavour, nothing to clear"; exit 0 ;;
+        *)  say "cilium image $cilium_here, flowsdn image $flowsdn_here: not one flavour, nothing to clear"; finish ;;
     esac
 fi
 
@@ -70,7 +82,7 @@ req() {
 }
 waited=0
 until [ "$(req GET /readyz)" = 200 ]; do
-    [ "$waited" -ge "$WAIT" ] && { say "the apiserver did not answer /readyz in ${WAIT}s; nothing cleared this boot"; exit 0; }
+    [ "$waited" -ge "$WAIT" ] && { say "the apiserver did not answer /readyz in ${WAIT}s; nothing cleared this boot"; finish; }
     sleep 5; waited=$((waited + 5))
 done
 
@@ -78,16 +90,16 @@ if [ "$MODE" = nodes ]; then
     # This node's own Node first: until the kubelet has registered it, the
     # names can't be compared, so wait for it as for the apiserver.
     while [ "$(req GET "/api/v1/nodes/$NODE")" != 200 ]; do
-        [ "$waited" -ge "$WAIT" ] && { say "no Node $NODE in ${WAIT}s: earlier installs' Nodes left this boot"; exit 0; }
+        [ "$waited" -ge "$WAIT" ] && { say "no Node $NODE in ${WAIT}s: earlier installs' Nodes left this boot"; finish; }
         sleep 5; waited=$((waited + 5))
     done
-    [ "$(req GET /api/v1/nodes)" = 200 ] || { say "cannot list the Nodes; left this boot"; exit 0; }
+    [ "$(req GET /api/v1/nodes)" = 200 ] || { say "cannot list the Nodes; left this boot"; finish; }
     others=$(python3 -I -c 'import json,sys; print("\n".join(n["metadata"]["name"] for n in json.load(open(sys.argv[1])).get("items", []) if n["metadata"]["name"] != sys.argv[2]))' "$BODY" "$NODE")
-    [ -z "$others" ] && { say "SNO $NODE: no earlier install's Node"; exit 0; }
+    [ -z "$others" ] && { say "SNO $NODE: no earlier install's Node"; finish; }
     say "SNO $NODE: retiring earlier installs' Nodes: $(echo $others)"
     paths=$(for n in $others; do echo "/api/v1/nodes/$n"; done)
 elif [ "$other" = cilium ]; then
-    [ -s "$LIST" ] || { say "no $LIST: nothing to clear"; exit 0; }
+    [ -s "$LIST" ] || { say "no $LIST: nothing to clear"; finish; }
     say "this node is flowsdn: clearing Cilium's objects ($(wc -l < "$LIST") paths)"
     paths=$(cat "$LIST")
 else
@@ -119,4 +131,4 @@ for p in $paths; do
     esac
 done
 if [ "$failed" = 0 ]; then say "done: $deleted deleted"; else say "done: $deleted deleted, $failed refused (above); tried again next boot"; fi
-exit 0
+finish
