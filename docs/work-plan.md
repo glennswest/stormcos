@@ -4,6 +4,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 11-26: #1452 (P1, projects release 2): release 1 is on the test machines (14.06 at cbd1155 ≥ 8b32dd0). wip/1452-release2: 16 twins dropped; 5 hand-over twins kept (stormcluster's accounts + engine_account are bare kube-system names); grants ahead in the projects (stormcluster-tokens ×5, vmimages-lease); stormcert-cabundle → storm-cert; stormgit-certs foreign (stormgit#92); kube-system-identities.py (fails on main). Then: the master's [service_tokens]/lease_namespace edits, release 3 drops the five.
+
 - 11-26: #1237 (P1): the evidence fixes are all in 14.06 (stormcluster 6e6f337 >= f1de3f6; stormpump 6afc02b >= b2b15c3, kernel log forwarded after hand-over; stormblock 79bf702 >= 2c773dad, oom_score_adj -1000 + the >50000-mounts warning). No nextnfs-operator run since 11-19. tmp/1237-collect.sh was lost: now deploy/test/node-wedge-collect.sh. Reproduction is the master's (another project's suite + ssh): wait-owner --until it runs. #1479 (engine from tmpfs) still open.
 
 - 11-26: #802 (P0) handed again: nothing to build. stormcentral#1222 (open; mints + prints the admin password) is held --after stormcos#802, so --after was refused as circular. Asked on stormcentral#1222 to drop that stale hold (contract is docs/ADMIN-LOGIN.md, done); #802 wait-owner --until stormcentral#1222 closes. sc#27 open (not needed to close); stormcentral#807 closed. Then: sign in, admin format, storage-admin user, stormdrive admin_gate enforce (master's edit).

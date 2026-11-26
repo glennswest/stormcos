@@ -20,7 +20,7 @@ metadata:
 ---
 # Its project (#1240, docs/PROJECTS.md): the token is minted from this one.
 # The kube-system twin above stays until stormcluster's [service_tokens]
-# accounts name the project, which hands workers that identity (#1452).
+# accounts and engine_account name the project, which hands workers that identity (#1452).
 apiVersion: v1
 kind: ServiceAccount
 metadata:

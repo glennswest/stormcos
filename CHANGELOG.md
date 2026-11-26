@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### 2026-11-26
+- **feat:** projects, release 2 (#1452, #1240, docs/PROJECTS.md).
+  - 16 node-service ServiceAccounts lose their kube-system twins, along with every kube-system subject beside them.
+  - The five that stormcluster still hands to joining workers stay until its `[service_tokens]` settings name projects: stormblock, stormcluster, stormdrive, stormstorage and vmimages. The token and Lease grants those settings need are in the projects already, so the master's edits can come in any order.
+  - `stormcert-cabundle` is minted in `storm-cert`.
+  - The tests use the project identities. New: `deploy/test/kube-system-identities.py`, which fails on any other node-service identity left in kube-system.
 - **test:** `deploy/test/node-wedge-collect.sh` (#1237): what a wedged node looks like from inside, collected by a person over ssh before a reinstall wipes it. It is read-only and every read is bounded. It collects memory and pressure, the mount table (counts, the most repeated points, peer groups, the largest namespaces), the kernel log's OOM, hung-task, mount and ublk lines, D-state processes and their stacks, whether the engine is alive, the nfsop/nextnfs mounts under `/var/lib/kubelet`, and the apiserver's last lines.
 
 ### 2026-11-25

@@ -6,7 +6,7 @@
 #
 # Applies the shipped 88-storage-identities.yaml, 47-storage-rbac.yaml and
 # 82-stormblock-crds.yaml, then does what the engine's publisher does
-# (stormblock src/mgmt/kube_publish.rs) as kube-system/stormblock: creates a
+# (stormblock src/mgmt/kube_publish.rs) as storm-block/stormblock: creates a
 # Volume named by its uuid with its node and name labels, writes its status,
 # lists every node's, and makes a Replication. A storage-admin's spec change
 # (a grow) is kept beside the engine's status; a viewer may not make one; the
@@ -77,7 +77,7 @@ for _ in $(seq 60); do [ "$(code "$root" GET "$G/volumes")" = 200 ] && [ "$(code
 
 # Tokens: the engine's, a storage-admin's and a storage-viewer's.
 tr='{"apiVersion":"authentication.k8s.io/v1","kind":"TokenRequest","spec":{"expirationSeconds":3600}}'
-c=$(code "$root" POST /api/v1/namespaces/kube-system/serviceaccounts/stormblock/token -d "$tr"); ok2 "$c" || fail "no token for kube-system/stormblock: HTTP $c"
+c=$(code "$root" POST /api/v1/namespaces/storm-block/serviceaccounts/stormblock/token -d "$tr"); ok2 "$c" || fail "no token for storm-block/stormblock: HTTP $c"
 sb=$(field status.token)
 for who in alice:storage-admin bob:storage-viewer; do
     n=${who%%:*} r=${who#*:}
@@ -104,7 +104,7 @@ STATUS
 c=$(code "$sb" PUT "$G/volumes/$U/status" --data-binary "@$W/status.json"); ok2 "$c" || fail "the engine cannot write a Volume's status: HTTP $c: $(cat "$W/body")"
 c=$(code "$sb" GET "$G/volumes?labelSelector=storm.io/node%3Dnode-a"); [ "$c" = 200 ] || fail "the engine cannot list its node's Volumes: HTTP $c"
 grep -q '"storm.io/name":"registry-data"' "$W/body" || fail "the list has no storm.io/name registry-data (the shipped proof's regex): $(cat "$W/body")"
-echo "   kube-system/stormblock publishes a Volume (uuid name, node and name labels), writes its status, lists by node"
+echo "   storm-block/stormblock publishes a Volume (uuid name, node and name labels), writes its status, lists by node"
 
 # A person's grow: a storage-admin patches spec.sizeBytes; the status stays.
 c=$(code "$tok_alice" PATCH "$G/volumes/$U" -H 'Content-Type: application/merge-patch+json' -d '{"spec":{"sizeBytes":137438953472}}')
@@ -138,7 +138,7 @@ echo "   spec.grow kept; the engine's VolumeFilling condition and status.filesys
 rep='{"apiVersion":"storage.storm.io/v1","kind":"Replication","metadata":{"name":"r1","labels":{"storm.io/node":"node-a"}},"spec":{"from":"https://peer:9090","volume":"registry-data"}}'
 c=$(code "$sb" POST "$G/replications" -d "$rep"); ok2 "$c" || fail "the engine cannot publish a Replication: HTTP $c: $(cat "$W/body")"
 c=$(code "$sb" DELETE "$G/replications/r1"); ok2 "$c" || fail "the engine cannot delete a Replication: HTTP $c"
-echo "   kube-system/stormblock publishes and deletes a Replication"
+echo "   storm-block/stormblock publishes and deletes a Replication"
 
 # NodeInstall (#1624, stormblock#623): the engine publishes its node's install
 # record, as kube_publish does, with the storm-block token (the one minted,

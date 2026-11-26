@@ -92,7 +92,7 @@ assert 'vm-migration' in names and g['mode']=='audit', names
 echo "   default policy: applied through the shipped CRD and read back whole (audit, $(python3 -I -c "import json;print(len(json.load(open('$W/body'))['spec']['ingress']))") rules)"
 
 tr='{"apiVersion":"authentication.k8s.io/v1","kind":"TokenRequest","spec":{"expirationSeconds":3600}}'
-c=$(code "$admin" POST /api/v1/namespaces/kube-system/serviceaccounts/stormfw/token -d "$tr"); [ "$c" = 200 ] || [ "$c" = 201 ] || fail "no token for stormfw: HTTP $c"
+c=$(code "$admin" POST /api/v1/namespaces/storm-fw/serviceaccounts/stormfw/token -d "$tr"); [ "$c" = 200 ] || [ "$c" = 201 ] || fail "no token for stormfw: HTTP $c"
 fw=$(field status.token)
 
 # What its controller does, with its token.
@@ -113,7 +113,7 @@ echo "   stormfw's token: lists policies, reads the backend CRD, creates/replace
 c=$(code "$fw" PUT "$G/default" --data-binary "@$W/default.json"); [ "$c" = 403 ] || fail "stormfw may rewrite a policy's spec: HTTP $c, want 403"
 c=$(code "$fw" GET /api/v1/namespaces/kube-system/secrets); [ "$c" = 403 ] || fail "stormfw reads secrets: HTTP $c, want 403"
 c=$(code "$fw" GET /api/v1/namespaces/kube-system/configmaps/coredns); [ "$c" = 403 ] || fail "stormfw reads a ConfigMap other than cilium-config: HTTP $c, want 403"
-sar() { code "$admin" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:kube-system:stormfw\",\"groups\":[\"system:serviceaccounts\"],\"resourceAttributes\":{$1}}}" > /dev/null; field status.allowed; }
+sar() { code "$admin" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:storm-fw:stormfw\",\"groups\":[\"system:serviceaccounts\"],\"resourceAttributes\":{$1}}}" > /dev/null; field status.allowed; }
 [ "$(sar '"resource":"configmaps","namespace":"kube-system","name":"cilium-config","verb":"get"')" = true ] || fail "stormfw may not read cilium-config"
 [ "$(sar '"group":"flowsdn.io","resource":"flowsdnclusterwidenetworkpolicies","verb":"create"')" = true ] || fail "stormfw may not create the flowsdn policy"
 [ "$(sar '"resource":"nodes","verb":"get","name":"n1"')" = true ] || fail "stormfw may not get nodes"

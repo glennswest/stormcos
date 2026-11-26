@@ -4,7 +4,7 @@
 #
 #   SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd sc-build deploy/test/stormport-rbac.sh
 #
-# stormport, as kube-system/stormport, does what its controller does: lists a
+# stormport, as storm-port/stormport, does what its controller does: lists a
 # node's objects by label, creates one per port, and patches status. It may not
 # delete one, replace one, or touch another kind. A person's spec.fec survives
 # the schema; a FEC outside its enum is refused; `np` is the short name.
@@ -24,7 +24,7 @@ openssl x509 -req -in "$W/s.csr" -CA "$W/ca.crt" -CAkey "$W/ca.key" -CAcreateser
 tok() { head -c 24 /dev/urandom | base64 | tr -d '/+='; }
 admin=$(tok) sp=$(tok) nobody=$(tok)
 { printf '%s,admin,admin,"system:masters"\n' "$admin"
-  printf '%s,system:serviceaccount:kube-system:stormport,stormport,"system:serviceaccounts"\n' "$sp"
+  printf '%s,system:serviceaccount:storm-port:stormport,stormport,"system:serviceaccounts"\n' "$sp"
   printf '%s,nobody,nobody\n' "$nobody"; } > "$W/tokens.csv"
 
 "$FASTETCD_BIN" --name t --data-dir "$W/etcd" --listen-client-urls http://127.0.0.1:32479 \

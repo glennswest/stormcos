@@ -95,7 +95,16 @@ stormblock and stormstorage name `kube-system` only for the control plane's own 
 
 The old kube-system ServiceAccounts stay. A component still asking for a kube-system identity (stormcluster's worker tokens, a Lease in kube-system) keeps working, and a node that has the new tokens holds the same rights. Namespaced Roles stay where their objects are: stormfw's on Cilium's `cilium-config` stays in kube-system, with the subject `storm-fw/stormfw` (stormfw#6), and storage-users' in storm-users.
 
-**Release 2, once release 1 is on every node:**
-- the old ServiceAccounts and their subjects go;
-- the master points each component's settings at its project: stormcluster's `service_tokens.accounts` as `<project>/<name>` (stormcluster#120), stormupdate's Lease namespace (stormupdate#49), vmimages' `lease_namespace`.
+**Release 2 (#1452), with release 1 on the test machines (14.06):**
+- 16 kube-system twins and every kube-system subject beside them go: cadvisor, cadvisor-scraper, ironprom, registry, sectionsystems, ssh-keys, stormcert-forge, stormconsole, stormfn, stormfw, stormimds, stormoptions, stormport, stormraid, stormrdp and stormupdate. A node that jumps here from before release 1 is fine: `sa-token` keeps a token only while it names the same ServiceAccount, so each is minted again for its project.
+- **Five stay for now: the hand-over twins** stormblock, stormcluster, stormdrive, stormstorage and vmimages. stormcluster still issues them to joining workers from kube-system, because its `[service_tokens] accounts` (`["stormcluster", "stormdrive", "stormstorage", "vmimages"]`) and `engine_account` (default `stormblock`) are bare names, which mean kube-system (stormcluster#120). Dropping them first would leave a joining worker with no tokens, because the hand-over is all or nothing.
+- **Granted ahead, so the master's settings can come in any order:** `stormcos:stormcluster-tokens` in storm-block, storm-cluster, storm-drive, storm-storage and storm-vmimages (each its own account), and vmimages' Lease Role in storm-vmimages beside kube-system's. stormupdate's Lease rights are cluster-wide already.
+- `stormcert-cabundle` (#1637) is minted in storm-cert, stormcert's project, as `stormcert-forge` is. `stormgit-certs` (#1542) stays in kube-system until stormgit's own manifest binds `storm-cert/stormgit-certs` (stormgit#92).
+- `deploy/test/kube-system-identities.py` fails on any other node-service identity in kube-system: a ServiceAccount, a mint or a binding subject.
+
+**The master's settings, then release 3:**
+- stormcluster's `[service_tokens]`: `accounts = ["storm-cluster/stormcluster", "storm-drive/stormdrive", "storm-storage/stormstorage", "storm-vmimages/vmimages"]` and `engine_account = "storm-block/stormblock"`;
+- vmimages' `lease_namespace = "storm-vmimages"`; stormupdate's Lease and hook namespace `storm-update` (stormupdate#49).
+
+Once those are in a release, the five hand-over twins and kube-system's vmimages Lease Role and token grants go, and the check's HANDOVER list empties.
 

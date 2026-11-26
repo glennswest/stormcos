@@ -644,7 +644,7 @@ TIERS
              '  env       SBREGISTRY_APISERVER_CA_FILE=/etc/stormcert/ca.crt' '  share     uts'; do
         grep -qxF "$l" <<< "$_reg" || fail "10-registry: no '${l#  }' (#1043)"
     done
-    echo "   registry: the Image controller on the node's apiserver as kube-system/registry, node CA, host UTS (#1043)"
+    echo "   registry: the Image controller on the node's apiserver as storm-registry/registry, node CA, host UTS (#1043)"
     golden_cat stormpump ./etc/stormpump/boot.d/10-registry | grep -qx '  api       catalog https://127.0.0.1:5100/v2/_catalog?n=1 200 10 token=/run/stormblock/engine/api_token ca=/data/stormcert/ca.crt' \
         || fail "10-registry: no API health probe on the registry's catalog (#458)"
     roles=$("$OUT/stormpump/sbin/init" --roles --boot "$OUT/stormpump/etc/stormpump/boot.d" \
@@ -1891,7 +1891,7 @@ assert p["args"] == ["--tier0", "/data/stormcert", "k8s-cabundle", "--apiservice
                      "--token-file", "/data/stormcert/stormcert-cabundle.token"], p
 assert p["on_exit"] == "restart" and set(p["depends_on"]) == {"stormcert-sa-stormcert-cabundle", "apiserver-listening"}, p
 t = c["process"][names.index("stormcert-sa-stormcert-cabundle")]["args"]
-assert t[t.index("--serviceaccount") + 1] == "kube-system/stormcert-cabundle" and t[-1] == "/data/stormcert/stormcert-cabundle.token", t
+assert t[t.index("--serviceaccount") + 1] == "storm-cert/stormcert-cabundle" and t[-1] == "/data/stormcert/stormcert-cabundle.token", t
 u = c["process"][names.index("stormcert-serving-stormupdate")]["args"]
 assert "stormupdate.storm-update.svc" in u[u.index("--dns") + 1].split(","), u
 PY
@@ -1949,14 +1949,14 @@ PY
     ! grep -q "$(sed -n 2p "$WORK/forge-seed/ca.crt")" "$T/client-ca.crt" \
         || fail "forge's CA is in client-ca.crt with no forge CRL held: must fail closed (#572)"
     echo "   stormcert-forge-trust: before the apiserver; client-ca.crt = node CA, client.crl signed by it; a seeded forge CA kept, not trusted without its CRL"
-    # The RDP gateway's token (#69): minted for kube-system/stormrdp, 0600.
+    # The RDP gateway's token (#69): minted for storm-rdp/stormrdp, 0600.
     [ -s "$T/stormrdp.token" ] || fail "no stormrdp.token (#69)"
     [ "$(stat -c %a "$T/stormrdp.token")" = 600 ] || fail "stormrdp.token is not 0600"
-    # stormfn's token (#636): kube-system/stormfn, 0600, and its RBAC shipped.
+    # stormfn's token (#636): storm-fn/stormfn, 0600, and its RBAC shipped.
     [ -s "$T/stormfn.token" ] && [ "$(stat -c %a "$T/stormfn.token")" = 600 ] || fail "no 0600 stormfn.token (#636)"
     grep -q 'name: stormfn' "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/98-stormfn.yaml" 2>/dev/null \
         || fail "no 98-stormfn.yaml in the apiserver's manifests.d (#636)"
-    echo "   stormfn: kube-system/stormfn token minted (0600), RBAC shipped (#636)"
+    echo "   stormfn: storm-fn/stormfn token minted (0600), RBAC shipped (#636)"
     # The node's forge client (#486): the image's agent, no forge: not an error,
     # and it says so where the node's panel reads it.
     python3 - "$B" << 'PY' || fail "apiserver: no stormcert-forge-enroll as a long-running process with the kept state dir (#486)"
@@ -2035,9 +2035,8 @@ PY
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
 assert not [d for d in docs if d["kind"] == "Namespace"], "storm-users is 89-storm-users.yaml's"
-sa = {"kind": "ServiceAccount", "name": "stormconsole", "namespace": "kube-system"}
-# Both during the move to its project (#1240): kube-system's, then storm-console's.
-sas = [sa, dict(sa, namespace="storm-console")]
+# Its project alone since release 2 (#1452; #1240 had kube-system's too).
+sas = [{"kind": "ServiceAccount", "name": "stormconsole", "namespace": "storm-console"}]
 for d in docs:
     if d["kind"].endswith("Binding"):
         assert d["subjects"] == sas, d
@@ -2059,7 +2058,7 @@ PY
     echo "   vm-migration: token minted (0600)"
     # The registry's identity and its Image CRD (#1043, stormblock-registry#187).
     [ -s "$T/registry.token" ] && [ "$(stat -c %a "$T/registry.token")" = 600 ] || fail "no 0600 registry.token (#1043)"
-    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" << 'PY' || fail "registry: the Image CRD or kube-system/registry's rights are not as shipped (#1043)"
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" << 'PY' || fail "registry: the Image CRD or storm-registry/registry's rights are not as shipped (#1043)"
 import sys, yaml
 d = sys.argv[1]
 crd = next(x for x in yaml.safe_load_all(open(f"{d}/95-registry-image-crd.yaml")) if x)
@@ -2074,7 +2073,7 @@ cr = next(x for x in docs if x["kind"] == "ClusterRole")
 got = {(r, v) for rule in cr["rules"] for r in rule["resources"] for v in rule["verbs"]}
 assert ("images/status", "update") in got and ("images", "create") in got and not any(v in ("delete", "*") for _, v in got), got
 PY
-    echo "   registry: token minted (0600); images.registry.storm.io CRD; kube-system/registry may write Images and their status, not delete them"
+    echo "   registry: token minted (0600); images.registry.storm.io CRD; storm-registry/registry may write Images and their status, not delete them"
     # The RaidSet controller (#293): its token, CRDs and role.
     [ -s "$T/stormraid.token" ] && [ "$(stat -c %a "$T/stormraid.token")" = 600 ] || fail "no 0600 stormraid.token (#293)"
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d" << 'PY' || fail "stormraid CRDs or controller role missing (#293)"
@@ -2122,12 +2121,12 @@ PY
     # The control plane's metrics (#384): ironprom's token and binding, and the
     # node-CA serving pairs for :10257 and :10259.
     [ -s "$T/ironprom.token" ] && [ "$(stat -c %a "$T/ironprom.token")" = 600 ] || fail "no 0600 ironprom.token (#384)"
-    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/95-ironprom.yaml" << 'PY' || fail "95-ironprom.yaml: kube-system/ironprom is not bound to system:monitoring (#384)"
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/95-ironprom.yaml" << 'PY' || fail "95-ironprom.yaml: storm-ironprom/ironprom is not bound to system:monitoring (#384)"
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
 b = next(d for d in docs if d["kind"] == "ClusterRoleBinding")
 assert b["roleRef"]["name"] == "system:monitoring", b
-assert b["subjects"] == [{"kind": "ServiceAccount", "name": "ironprom", "namespace": ns} for ns in ("kube-system", "storm-ironprom")], b  # both, #1240
+assert b["subjects"] == [{"kind": "ServiceAccount", "name": "ironprom", "namespace": "storm-ironprom"}], b  # its project alone (#1452)
 PY
     for c in kube-controller-manager kube-scheduler; do
         f="$T/$c-serving.crt"
@@ -2197,16 +2196,16 @@ PY
     echo "   tokens (#1626): $nt token files, each exactly the token's bytes (no newline)"
     [ -s "$T/stormoptions.token" ] && [ "$(stat -c %a "$T/stormoptions.token")" = 600 ] || fail "no 0600 stormoptions.token (#346)"
     [ -s "$T/ssh-keys.token" ] && [ "$(stat -c %a "$T/ssh-keys.token")" = 600 ] || fail "no 0600 ssh-keys.token (#521)"
-    python3 - "$B/etc/kubernetes/manifests.d/98-ssh-keys.yaml" << 'PY' || fail "98-ssh-keys.yaml: kube-system/ssh-keys is not limited to config maps in kube-system (#521)"
+    python3 - "$B/etc/kubernetes/manifests.d/98-ssh-keys.yaml" << 'PY' || fail "98-ssh-keys.yaml: storm-control/ssh-keys is not limited to config maps in kube-system (#521)"
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
 kinds = sorted(d["kind"] for d in docs)
-assert kinds == ["Role", "RoleBinding", "ServiceAccount", "ServiceAccount"], kinds   # no ClusterRole; its SA in kube-system and storm-control (#1240)
+assert kinds == ["Role", "RoleBinding", "ServiceAccount"], kinds   # no ClusterRole; its SA in storm-control alone (#1452)
 role = next(d for d in docs if d["kind"] == "Role")
 assert role["metadata"]["namespace"] == "kube-system"
 assert role["rules"] == [{"apiGroups": [""], "resources": ["configmaps"], "verbs": ["get", "create", "update"]}], role["rules"]
 rb = next(d for d in docs if d["kind"] == "RoleBinding")
-assert rb["subjects"] == [{"kind": "ServiceAccount", "name": "ssh-keys", "namespace": ns} for ns in ("kube-system", "storm-control")], rb["subjects"]  # both, #1240
+assert rb["subjects"] == [{"kind": "ServiceAccount", "name": "ssh-keys", "namespace": "storm-control"}], rb["subjects"]  # its project alone (#1452)
 print("   ssh-keys: token minted; config maps in kube-system only")
 PY
     for f in 99-stormupdate.yaml; do [ -f "$B/etc/kubernetes/manifests.d/$f" ] || fail "rustkube-apiserver: no $f (#208)"; done
@@ -2272,7 +2271,7 @@ for name, grp in (("stormcentral-forge-first", "system:bootstrappers:stormcentra
 assert c["csr-signer"]["signers"]["kubernetes.io/kube-apiserver-client"] == "root"
 print("   stormcert: stormcentral-forge-first/-renew seeded, CN stormcentral, O stormcentral:forge, no SANs, 720h (#1553)")
 PY
-    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: kube-system/sectionsystems cannot get nodes or create events in default (#227)"
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: storm-sectionsystems/sectionsystems cannot get nodes or create events in default (#227)"
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
 sa = {"kind": "ServiceAccount", "name": "sectionsystems", "namespace": "kube-system"}

@@ -7901,7 +7901,7 @@ name = "stormcert-sa-stormcert-cabundle"
 command = "/usr/bin/stormcert-agent"
 args = [
   "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormcert-cabundle",
+  "sa-token", "--serviceaccount", "storm-cert/stormcert-cabundle",
   "--out", "/data/stormcert/stormcert-cabundle.token",
 ]
 on_failure = "ignore"

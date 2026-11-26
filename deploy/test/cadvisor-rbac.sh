@@ -65,8 +65,10 @@ done < "$W/paths"
 
 # Tokens as the node's mints give them (a TokenRequest; rustkube answers 200 or 201).
 tr='{"apiVersion":"authentication.k8s.io/v1","kind":"TokenRequest","spec":{"expirationSeconds":3600}}'
+# Each in its project since #1452 (release 2: no kube-system twin); the unbound one in kube-system.
+sans() { case "$1" in cadvisor|cadvisor-scraper) echo storm-cadvisor ;; ironprom) echo storm-ironprom ;; *) echo kube-system ;; esac; }
 for sa in cadvisor cadvisor-scraper ironprom nobody; do
-    c=$(code "$admin" POST "/api/v1/namespaces/kube-system/serviceaccounts/$sa/token" -d "$tr")
+    c=$(code "$admin" POST "/api/v1/namespaces/$(sans $sa)/serviceaccounts/$sa/token" -d "$tr")
     [ "$c" = 200 ] || [ "$c" = 201 ] || fail "no token for $sa: HTTP $c"
     field status.token > "$W/$sa.token"
 done
@@ -76,8 +78,8 @@ cad=$(cat "$W/cadvisor.token")
 review() { local t; t=$(cat "$W/$1.token")
     c=$(code "$cad" POST /apis/authentication.k8s.io/v1/tokenreviews -d "{\"apiVersion\":\"authentication.k8s.io/v1\",\"kind\":\"TokenReview\",\"spec\":{\"token\":\"$t\"}}")
     { [ "$c" = 201 ] || [ "$c" = 200 ]; } || fail "cadvisor may not review a token: HTTP $c: $(cat "$W/body")"
-    [ "$(field status.authenticated)" = true ] && [ "$(field status.user.username)" = "system:serviceaccount:kube-system:$1" ] || fail "$1's token did not review as itself: $(cat "$W/body")"
-    c=$(code "$cad" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:kube-system:$1\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:kube-system\"],\"resourceAttributes\":{\"resource\":\"nodes\",\"subresource\":\"metrics\",\"name\":\"n1\",\"verb\":\"get\"}}}")
+    [ "$(field status.authenticated)" = true ] && [ "$(field status.user.username)" = "system:serviceaccount:$(sans $1):$1" ] || fail "$1's token did not review as itself: $(cat "$W/body")"
+    c=$(code "$cad" POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "{\"apiVersion\":\"authorization.k8s.io/v1\",\"kind\":\"SubjectAccessReview\",\"spec\":{\"user\":\"system:serviceaccount:$(sans $1):$1\",\"groups\":[\"system:serviceaccounts\",\"system:serviceaccounts:$(sans $1)\"],\"resourceAttributes\":{\"resource\":\"nodes\",\"subresource\":\"metrics\",\"name\":\"n1\",\"verb\":\"get\"}}}")
     { [ "$c" = 201 ] || [ "$c" = 200 ]; } || fail "cadvisor may not ask a SubjectAccessReview: HTTP $c: $(cat "$W/body")"
     field status.allowed; }
 [ "$(review ironprom)" = true ] || fail "ironprom may not get nodes/metrics"
