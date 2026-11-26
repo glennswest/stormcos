@@ -2082,7 +2082,7 @@ crds = {x["metadata"]["name"] for x in yaml.safe_load_all(open(f"{d}/94-stormrai
 assert crds == {"raidsets.storage.storm.io", "raidpools.storage.storm.io", "raidspares.storage.storm.io", "raidbenches.storage.storm.io"}, crds
 docs = [x for x in yaml.safe_load_all(open(f"{d}/94-stormraid.yaml")) if x]
 b = next(x for x in docs if x["kind"] == "ClusterRoleBinding" and x["roleRef"]["name"] == "stormraid-controller")
-assert {"kind": "ServiceAccount", "name": "stormraid", "namespace": "kube-system"} in b["subjects"], b
+assert {"kind": "ServiceAccount", "name": "stormraid", "namespace": "storm-raid"} in b["subjects"], b
 PY
     echo "   stormraid: token minted; 4 CRDs (RaidBench, #856) and the controller role in manifests.d"
     # stormdrive's controller (#369): its six CRDs (Shelf, #683; HostBusAdapter and
@@ -2273,7 +2273,7 @@ PY
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: storm-sectionsystems/sectionsystems cannot get nodes or create events in default (#227)"
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
-sa = {"kind": "ServiceAccount", "name": "sectionsystems", "namespace": "kube-system"}
+sa = {"kind": "ServiceAccount", "name": "sectionsystems", "namespace": "storm-sectionsystems"}
 cr = next(d for d in docs if d["kind"] == "ClusterRole")
 assert cr["rules"] == [{"apiGroups": [""], "resources": ["nodes"], "verbs": ["get"]}], cr
 r = next(d for d in docs if d["kind"] == "Role")

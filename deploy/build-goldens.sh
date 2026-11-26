@@ -5402,7 +5402,7 @@ cadvisor_tls_apiserver() { # <config.toml>
     # A prefix: on sno the line goes on with --dev-anonymous-admin (APISERVER_EXTRA).
     [ "$(grep -c "^$old" "$1")" = 1 ] || { echo "cadvisor_tls_apiserver: the apiserver's --manifest-dir line is not as expected" >&2; return 1; }
     sed -i 's|^  "--manifest-dir", "/etc/kubernetes/manifests.d"|  "--cadvisor-scheme", "https",\n  "--cadvisor-ca-file", "/data/stormcert/ca.crt",\n  "--cadvisor-token-file", "/data/stormcert/cadvisor-scraper.token",\n&|' "$1"
-    echo "   cadvisor (#143): the apiserver reads cadvisor over https as kube-system/cadvisor-scraper"
+    echo "   cadvisor (#143): the apiserver reads cadvisor over https as storm-cadvisor/cadvisor-scraper"
 }
 STORMD_API_TLS="${STORMD_API_TLS:-0}"
 stormd_api_tls() { # <config.toml>
