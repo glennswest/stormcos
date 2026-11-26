@@ -4,6 +4,8 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 11-26: #802 (P0) handed again: nothing to build; re-held --after stormcentral#1222 (open: the test install mints + prints the admin password). sc#27 open (not needed to close); stormcentral#807 closed. Then: sign in, admin format, storage-admin user, stormdrive admin_gate enforce (master's edit).
+
 - 11-26: #842 (P0): nothing to build; 14.06 carries stormcluster 6e6f337 (>= ea9f18c) and the bind; stormcentral#1575 closed. Last paired run 8da0423770 (12.97). wait-owner --until the master runs the paired cluster-test on 14.06-flowsdn+ (step 'the image pulled from the seed').
 
 - 11-26: #1045 closed: check-metrics on pvetest1 (14.06-flowsdn, flowsdn 4bc9748 >= f7097dc): network: flowsdn agent up, flowsdn_build_info present, controllers_failing 0, unreachable_nodes 0 (sc-build-7571653dcc). Remaining MISSING rows are cadvisor#3, cadvisor#29, stormlb#12/#367, stormconsole#41 (#64 stays open).
