@@ -4,7 +4,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
-- 11-25: #143 step 2: master did the cadvisor registry row (scraper token on both APIs, stats /healthz/collecting); G = golden-cadvisor-eeeac97e921e (not 1d1961dfbab3: built with no APIs). wip/143 merged with main, SHIPS_WITH cadvisor>=eeeac97e921e; VM PASS sc-build-ffda7f165a (cadvisor-rbac, ironprom-node, aggregated-apis, stage). Merged; apiserver stage + ironprom rebuild (config_from ironprom-node.yml); shipped with the live check.
+- 11-25: #143 step 2: master did the cadvisor registry row (scraper token on both APIs, stats /healthz/collecting); G = golden-cadvisor-eeeac97e921e (not 1d1961dfbab3: built with no APIs). wip/143 merged with main, SHIPS_WITH cadvisor>=eeeac97e921e; VM PASS sc-build-ffda7f165a (cadvisor-rbac, ironprom-node, aggregated-apis, stage). Merged ce3887b; apiserver stage f06c26825bd6; shipped (proof: metrics.k8s.io nodes usage). ironprom build after ce3887b is the ironprom session's/master's (403 here).
 
 - 11-25: #1542 (P3, stormgit-tls Secret): stormcert#179 and stormcos-options#32 done. stormgit pair, kube-system/stormgit-certs, stormgit-secret (k8s-secret --wait-for-namespace); stage-build runs stormgit-tls.sh with the staged agent on rustkube (waits with no ns, waits on 403, writes once the option's Role is there). VM PASS sc-build-7f7e1e4abb (29d272d). Merged, apiserver stage, shipped.
 
