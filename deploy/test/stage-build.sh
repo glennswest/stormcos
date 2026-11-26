@@ -375,6 +375,18 @@ case " $ONLY " in *" stormpump "*)
         grep -qxF "$want" <<< "$ra" || fail "stormpump: 05-registry-auth lacks '$want' (#355)"
     done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/registry-auth.sh || fail "registry-auth under the golden's own busybox and PATH (#355)"
+    # The other network's objects off a node whose flavour changed (#1652).
+    cmp -s "$OUT/stormpump/usr/libexec/stormcos/flavour-cleanup" deploy/node/flavour-cleanup.sh \
+        || fail "stormpump: usr/libexec/stormcos/flavour-cleanup is not deploy/node/flavour-cleanup.sh (#1652)"
+    fc=$(golden_cat stormpump ./etc/stormpump/boot.d/45-flavour-cleanup)
+    for want in "volume  flcapi  /pallets/rustkube-apiserver" "volume  flccil  /pallets/cilium" "volume  flcfsd  /pallets/flowsdn" \
+                "spec    flavour-cleanup" "  domain    task" "  root      fed" "  mount     sclibexec /mnt ro" \
+                "  mount     stormcertdata /data/stormcert ro" "  mount     flcapi /opt ro" "  mount     flccil /media ro optional" \
+                "  mount     flcfsd /srv ro optional" "  env       HOME=/nonexistent" "  argv      /bin/bash /mnt/flavour-cleanup" \
+                "start   flavour-cleanup after=rustkube-apiserver roles=sno,master"; do
+        grep -qxF "$want" <<< "$fc" || fail "stormpump: 45-flavour-cleanup lacks '$want' (#1652)"
+    done
+    echo "   flavour-cleanup (#1652): task on the fedora root after the apiserver, masters only; script as shipped"
     for want in "  env       SBREGISTRY_TLS_CERT=/etc/stormcert/registry.crt" "  env       SBREGISTRY_TLS_KEY=/etc/stormcert/registry.key" \
                 "  env       SBREGISTRY_TLS_CLIENT_CA=/etc/stormcert/ca.crt" \
                 "  env       SBREGISTRY_REQUESTHEADER_ALLOWED_NAMES=front-proxy-client" \

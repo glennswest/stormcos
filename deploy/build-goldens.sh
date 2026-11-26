@@ -2708,6 +2708,36 @@ spec    registry-auth
 start   registry-auth
 UNIT
 
+# The other pod network's objects off a node whose flavour changed under kept
+# data (#1652): deploy/node/flavour-cleanup.sh, on the fedora root (it has
+# `sc`), once the apiserver answers, on masters (a worker applies no
+# manifests). The script is this golden's, bound at /mnt as 20-fedora's are;
+# the flavour is which network image is mounted; the Cilium objects to delete
+# are the apiserver golden's own manifests. Idempotent, so every boot runs it.
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/flavour-cleanup.sh" "$MNT/usr/libexec/stormcos/flavour-cleanup"
+cat > "$MNT/etc/stormpump/boot.d/45-flavour-cleanup" << 'UNIT'
+# A flavour change under kept data (#1652): delete the other network's objects.
+# /opt, /media and /srv are directories every Fedora root has; the two network
+# images are optional, since a node mounts only its flavour's.
+volume  flcapi  /pallets/rustkube-apiserver
+volume  flccil  /pallets/cilium
+volume  flcfsd  /pallets/flowsdn
+spec    flavour-cleanup
+  domain    task
+  root      fed
+  profile   host
+  mount     sclibexec /mnt ro
+  mount     stormcertdata /data/stormcert ro
+  mount     flcapi /opt ro
+  mount     flccil /media ro optional
+  mount     flcfsd /srv ro optional
+  # No sc config, so sc uses its implicit node context: the node's apiserver,
+  # tier-0's node-admin token and CA, read at each run and never written.
+  env       HOME=/nonexistent
+  argv      /bin/bash /mnt/flavour-cleanup
+start   flavour-cleanup after=rustkube-apiserver roles=sno,master
+UNIT
+
 cat > "$MNT/etc/stormpump/boot.d/10-registry" << 'UNIT'
 # The digest of everything on the node, and what mints clones from it. After
 # storage, because that is what it clones through.
