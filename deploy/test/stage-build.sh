@@ -337,6 +337,9 @@ case " $ONLY " in *" stormpump "*)
         esac
     done
     [ "$(readlink "$RM/60-flowsdn.yaml")" = /pallets/flowsdn/manifests/flowsdn.yaml ] || fail "stormpump: no 60-flowsdn link (#1665)"
+    [ "$(readlink "$RM/05-bootstrap-tokens.yaml")" = /state/config/bootstrap-tokens.yaml ] \
+        || fail "stormpump: 05-bootstrap-tokens.yaml does not link PID 1's bootstrap-token Secrets (#1555, stormpump#320)"
+    echo "   stormpump: 05-bootstrap-tokens.yaml -> /state/config/bootstrap-tokens.yaml (#1555)"
     echo "   stormpump: the cluster manifests in its root, the pod networks' behind /pallets links into network/ (#1665)"
     # fastetcd's static pod in this root (#1659, option A): made from the
     # fastetcd golden at $STAGE_IN/fastetcd when the platform mounts it, and
@@ -1690,6 +1693,9 @@ PY
     done
     [ "$(readlink "$_md/57-cilium-lb-pool.yaml")" = /pallets/cilium/usr/../../../state/config/lb-pool.yaml ] \
         || fail "rustkube-apiserver: 57-cilium-lb-pool.yaml does not link the site's pool (#215)"
+    [ "$(readlink "$_md/05-bootstrap-tokens.yaml")" = /state/config/bootstrap-tokens.yaml ] \
+        || fail "rustkube-apiserver: 05-bootstrap-tokens.yaml does not link PID 1's bootstrap-token Secrets (#1555, stormpump#320)"
+    echo "   rustkube-apiserver: 05-bootstrap-tokens.yaml -> /state/config/bootstrap-tokens.yaml (#1555)"
     grep -q "^  enable-l2-announcements: 'true'$" "$OUT/rustkube-apiserver/etc/kubernetes/network/cilium/50-cilium-config.yaml" \
         || fail "rustkube-apiserver: Cilium does not announce LoadBalancer addresses (#215)"
     echo "   LoadBalancer: CRDs, pool link and L2 policy, cilium only"

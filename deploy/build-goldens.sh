@@ -346,6 +346,15 @@ STRICT
     # and is skipped, and LoadBalancer Services wait for an address.
     ln -s /pallets/cilium/usr/../../../state/config/lb-pool.yaml \
         "$_dst/57-cilium-lb-pool.yaml"
+    # The install-config's bootstrap tokens (#1555, stormpump#320, #1553):
+    # PID 1 writes one kube-system/bootstrap-token-<id> Secret per live
+    # token to /state/config/bootstrap-tokens.yaml (0600, Reconcile, so a
+    # token a newer install-config drops is pruned, rustkube#236), and
+    # rustkube signs kube-public/cluster-info for each (rustkube#388), which
+    # is how a forge/build node's stormcentral enrols. Every flavor, so not
+    # through /pallets. No live token: no file, the link dangles and is
+    # skipped (rustkube#378). 05-: kube-system exists before the pass.
+    ln -s /state/config/bootstrap-tokens.yaml "$_dst/05-bootstrap-tokens.yaml"
     # flowsdn's manifests are flowsdn's (#264): the flowsdn golden
     # carries them, built from the same commit as its binaries, and
     # this link resolves only where that golden is mounted.
