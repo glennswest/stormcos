@@ -253,6 +253,124 @@ if [ ! -d "$MANIFESTS_DIR" ] || [ -z "$(ls "$MANIFESTS_DIR"/*.yaml 2>/dev/null)"
     echo "       Set MANIFESTS_DIR, or check out this repo properly." >&2
     exit 1
 fi
+
+# The cluster manifests, laid out for the apiserver's --manifest-dir (#261,
+# #1665): lay_cluster_manifests WHO DEST NETDIR NETLINK. DEST gets every
+# manifest, or a link to it; NETDIR holds each pod network's own; NETLINK is
+# where NETDIR is inside the apiserver's container, which the links name.
+# Used for the apiserver golden (manifests.d beside network/, as before) and
+# for the stormpump root, stormcos's content golden (#1659 option A), whose
+# copy sits at /usr/share/stormcos/kubernetes/manifests.d with network/
+# inside it: the applier reads only the files directly in the dir
+# (rustkube manifests.rs: read_dir, is_file), so a subdirectory is never applied.
+lay_cluster_manifests() {
+    local _who="$1" _dst="$2" _net="$3" _link="$4" _m _b n
+    # Strict-parse before baking, duplicate keys included. The
+    # applier is serde_yaml, which refuses a document PyYAML would
+    # shrug at — a duplicate `enable-hubble` key made the whole
+    # cilium ConfigMap silently not apply, and the failure surfaced
+    # three causes away as the operator crash-looping on a literal
+    # "$(CILIUM_DEBUG)". A manifest the applier will refuse must
+    # refuse the build instead, here, with the file named.
+    python3 - "$MANIFESTS_DIR"/*.yaml << 'STRICT' || return 1
+import sys, yaml
+class Strict(yaml.SafeLoader): pass
+def mapping(loader, node, deep=False):
+    seen = set()
+    for k, _ in node.value:
+        key = loader.construct_object(k, deep=deep)
+        if key in seen:
+            raise yaml.YAMLError(f"duplicate key: {key}")
+        seen.add(key)
+    return yaml.SafeLoader.construct_mapping(loader, node, deep)
+Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
+bad = 0
+for f in sys.argv[1:]:
+    try:
+        for _ in yaml.load_all(open(f), Loader=Strict):
+            pass
+    except Exception as e:
+        print(f"   MANIFEST REFUSED: {f}: {e}")
+        bad += 1
+if bad:
+    sys.exit(1)
+STRICT
+    # **The pod network's manifests are chosen by the node, not by this
+    # build** (#261). One apiserver golden serves every flavor, but a
+    # flavor carries only its own network's images: the flowsdn flavor
+    # applied Cilium's DaemonSet, operator and relay, whose images it
+    # does not have, and no flowsdn agent at all.
+    #
+    # So each network's manifests live in network/<type>/, and
+    # manifests.d holds a link to each that resolves only when that
+    # network's golden is mounted on the node:
+    #
+    #   60-cilium-agent.yaml -> /pallets/cilium/usr/../../../etc/kubernetes/network/cilium/60-cilium-agent.yaml
+    #
+    # `/pallets/cilium/usr/..` exists only where the cilium golden (a
+    # container root, so it has /usr) is mounted there: the node
+    # mounts it only in the cilium flavor. Through a directory *inside*
+    # the golden, not /pallets/cilium/.., because the read-only root
+    # carries every mount point, and an empty /p/cilium on a flowsdn
+    # node applied Cilium there (#500, #470). The
+    # applier reads a manifest if it `is_file()`, following links, so
+    # a link into the absent network is skipped like a missing file.
+    # The apiserver's container sees the host's /pallets (30-kube).
+    mkdir -p "$_dst" "$_net/cilium" "$_net/flowsdn"
+    # kube-dns lists CoreDNS's metrics port 9153 (#152), so the node
+    # scraper's ClusterIP target has a backend.
+    # Every workload here tolerates the storage taint, so a pure
+    # storage cluster can still run them (#316,
+    # deploy/test/storage-tolerations.sh).
+    for _m in "$MANIFESTS_DIR"/*.yaml; do
+        _b=$(basename "$_m")
+        case "$_b" in
+            *-cilium-*.yaml|75-hubble-relay.yaml)
+                cp "$_m" "$_net/cilium/"
+                ln -s "/pallets/cilium/usr/../../..$_link/cilium/$_b" \
+                    "$_dst/$_b" ;;
+            *)  cp "$_m" "$_dst/" ;;
+        esac
+    done
+    # cadvisor's route, only once it serves TLS with review auth (#143).
+    if [ "${CADVISOR_TLS:-1}" = 1 ]; then
+        cp "$MANIFESTS_DIR/../cadvisor-tls/85-cadvisor-route.yaml" "$_dst/" || return 1
+        echo "   cadvisor (#143): routed as cadvisor.storm1.g8.lo over https"
+    fi
+    # The site's LoadBalancer pool (#215): a CiliumLoadBalancerIPPool
+    # stormpump writes at first boot from install-config's
+    # networking.loadBalancerPool into /state/config/lb-pool.yaml (the
+    # apiserver mounts /state read-only). Linked through
+    # /pallets/cilium like Cilium's own manifests, so it applies only
+    # in the cilium flavor; with no pool configured the link dangles
+    # and is skipped, and LoadBalancer Services wait for an address.
+    ln -s /pallets/cilium/usr/../../../state/config/lb-pool.yaml \
+        "$_dst/57-cilium-lb-pool.yaml"
+    # flowsdn's manifests are flowsdn's (#264): the flowsdn golden
+    # carries them, built from the same commit as its binaries, and
+    # this link resolves only where that golden is mounted.
+    ln -s /pallets/flowsdn/manifests/flowsdn.yaml "$_dst/60-flowsdn.yaml"
+    # The site's LoadBalancer pool on the flowsdn flavor (#385, flowsdn#475):
+    # a FlowsdnLoadBalancerIPPool stormpump writes from the same
+    # networking.loadBalancerPool (lb-pool-flowsdn.yaml, stormpump#256).
+    # Through /pallets/flowsdn, so only on that flavor; with no pool the
+    # link dangles and is skipped, as cilium's 57- does.
+    ln -s /pallets/flowsdn/manifests/../../../state/config/lb-pool-flowsdn.yaml \
+        "$_dst/61-flowsdn-lb-pool.yaml"
+    # stormcos's own additions for the flowsdn edition, if any, live in
+    # network/flowsdn/ and are linked the same way as Cilium's. There
+    # is no kube-proxy: ClusterIPs are flowsdn's own (owner, #265;
+    # flowsdn#292).
+    for _m in "$MANIFESTS_DIR"/network-flowsdn/*.yaml; do
+        [ -f "$_m" ] || continue
+        _b=$(basename "$_m")
+        cp "$_m" "$_net/flowsdn/"
+        ln -s "/pallets/flowsdn/manifests/../../..$_link/flowsdn/$_b" \
+            "$_dst/$_b"
+    done
+    n=$(find "$_dst" -maxdepth 1 ! -type d | wc -l)
+    echo "   $_who: $n cluster manifest file(s) laid in"
+}
 STORMCERT_SRC="${STORMCERT_SRC:-$SRC_DEFAULT/stormcert}"
 STORMCOREDNS_SRC="${STORMCOREDNS_SRC:-$SRC_DEFAULT/stormcoredns}"
 CADVISOR_SRC="${CADVISOR_SRC:-$SRC_DEFAULT/cadvisor}"
@@ -1939,7 +2057,7 @@ fi
 # deploy/node/*.sh are installed into this golden (boot-ok, timesync,
 # stormraid's wrapper), so a change to one is a new stormpump (#381: a
 # boot-ok fix came back "unchanged").
-GOLDEN_KEY="$(srckey stormpump)@32M@ro@mounts:$(python3 -c 'import sys,tomllib,hashlib; print(hashlib.sha256("\n".join(tomllib.load(open(sys.argv[1],"rb"))["mounts"]["list"]).encode()).hexdigest()[:16])' "$(cd "$(dirname "$0")" && pwd)/image.toml")@node:$(cat "$(cd "$(dirname "$0")" && pwd)"/node/*.sh | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
+GOLDEN_KEY="$(srckey stormpump)@32M@ro@mounts:$(python3 -c 'import sys,tomllib,hashlib; print(hashlib.sha256("\n".join(tomllib.load(open(sys.argv[1],"rb"))["mounts"]["list"]).encode()).hexdigest()[:16])' "$(cd "$(dirname "$0")" && pwd)/image.toml")@node:$(cat "$(cd "$(dirname "$0")" && pwd)"/node/*.sh | sha256sum | cut -c1-16)@manifests:$(cd "$MANIFESTS_DIR/.." && find manifests cadvisor-tls -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
 if ! golden_unchanged stormpump "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden stormpump 32M ro)
 mkdir -p "$MNT"/{sbin,lib64,dev,proc,sys,run,tmp,var/log,p,d,l}
@@ -2349,6 +2467,14 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/sshd-unit.sh" "$MNT/usr/libe
 # The control plane's static pods (#559): each boot.d task (30-kube) places
 # its pod's manifest, from that golden, in the kubelet's manifest dir.
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/static-pod.sh" "$MNT/usr/libexec/stormcos/static-pod"
+# The cluster manifests in this root (#1665, #1659 option A): stormcos's own,
+# so they move with stormcos and not with the apiserver golden, which
+# rustkube#403 builds without them. Laid as for the apiserver golden, with
+# network/ inside manifests.d, since the apiserver's container gets this one
+# directory over its /etc/kubernetes/manifests.d. Not read by anything yet:
+# the apiserver's static pod mounts it once a stormpump with it has shipped.
+lay_cluster_manifests stormpump "$MNT/usr/share/stormcos/kubernetes/manifests.d" \
+    "$MNT/usr/share/stormcos/kubernetes/manifests.d/network" /etc/kubernetes/manifests.d/network || exit 1
 # fastetcd's static pod in this root (#1659, option A: stormcos's content is
 # the stormpump root's, and fastetcd's golden, built by its own repo since
 # fastetcd#257, no longer carries it). From the fastetcd golden the platform
@@ -8494,37 +8620,6 @@ CONF
             else
                 echo "   WARNING: no stormcert at $STORMCERT_SRC — the apiserver will have no TLS"
             fi
-            # Strict-parse before baking, duplicate keys included. The
-            # applier is serde_yaml, which refuses a document PyYAML would
-            # shrug at — a duplicate `enable-hubble` key made the whole
-            # cilium ConfigMap silently not apply, and the failure surfaced
-            # three causes away as the operator crash-looping on a literal
-            # "$(CILIUM_DEBUG)". A manifest the applier will refuse must
-            # refuse the build instead, here, with the file named.
-            python3 - "$MANIFESTS_DIR"/*.yaml << 'STRICT' || exit 1
-import sys, yaml
-class Strict(yaml.SafeLoader): pass
-def mapping(loader, node, deep=False):
-    seen = set()
-    for k, _ in node.value:
-        key = loader.construct_object(k, deep=deep)
-        if key in seen:
-            raise yaml.YAMLError(f"duplicate key: {key}")
-        seen.add(key)
-    return yaml.SafeLoader.construct_mapping(loader, node, deep)
-Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
-bad = 0
-for f in sys.argv[1:]:
-    try:
-        for _ in yaml.load_all(open(f), Loader=Strict):
-            pass
-    except Exception as e:
-        print(f"   MANIFEST REFUSED: {f}: {e}")
-        bad += 1
-if bad:
-    sys.exit(1)
-STRICT
-            mkdir -p "$stage/etc/kubernetes/manifests.d"
             # 93-snapshot-controller.yaml runs image /pallets/snapshot-controller
             # (#357): this golden ships with that pinned golden (stormcentral#668).
             echo "@@SHIPS_WITH rustkube-apiserver snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw"
@@ -8548,81 +8643,7 @@ STRICT
             # token (stats on /healthz/collecting, cadvisor#44). Without it
             # `kubectl top` is empty and stormd shows both cadvisor APIs down.
             echo "@@SHIPS_WITH rustkube-apiserver cadvisor@>=golden-cadvisor-eeeac97e921e"
-            # **The pod network's manifests are chosen by the node, not by this
-            # build** (#261). One apiserver golden serves every flavor, but a
-            # flavor carries only its own network's images: the flowsdn flavor
-            # applied Cilium's DaemonSet, operator and relay, whose images it
-            # does not have, and no flowsdn agent at all.
-            #
-            # So each network's manifests live in network/<type>/, and
-            # manifests.d holds a link to each that resolves only when that
-            # network's golden is mounted on the node:
-            #
-            #   60-cilium-agent.yaml -> /pallets/cilium/usr/../../../etc/kubernetes/network/cilium/60-cilium-agent.yaml
-            #
-            # `/pallets/cilium/usr/..` exists only where the cilium golden (a
-            # container root, so it has /usr) is mounted there: the node
-            # mounts it only in the cilium flavor. Through a directory *inside*
-            # the golden, not /pallets/cilium/.., because the read-only root
-            # carries every mount point, and an empty /p/cilium on a flowsdn
-            # node applied Cilium there (#500, #470). The
-            # applier reads a manifest if it `is_file()`, following links, so
-            # a link into the absent network is skipped like a missing file.
-            # The apiserver's container sees the host's /pallets (30-kube).
-            mkdir -p "$stage/etc/kubernetes/network/cilium" "$stage/etc/kubernetes/network/flowsdn"
-            # kube-dns lists CoreDNS's metrics port 9153 (#152), so the node
-            # scraper's ClusterIP target has a backend.
-            # Every workload here tolerates the storage taint, so a pure
-            # storage cluster can still run them (#316,
-            # deploy/test/storage-tolerations.sh).
-            for _m in "$MANIFESTS_DIR"/*.yaml; do
-                _b=$(basename "$_m")
-                case "$_b" in
-                    *-cilium-*.yaml|75-hubble-relay.yaml)
-                        cp "$_m" "$stage/etc/kubernetes/network/cilium/"
-                        ln -s "/pallets/cilium/usr/../../../etc/kubernetes/network/cilium/$_b" \
-                            "$stage/etc/kubernetes/manifests.d/$_b" ;;
-                    *)  cp "$_m" "$stage/etc/kubernetes/manifests.d/" ;;
-                esac
-            done
-            # cadvisor's route, only once it serves TLS with review auth (#143).
-            if [ "$CADVISOR_TLS" = 1 ]; then
-                cp "$MANIFESTS_DIR/../cadvisor-tls/85-cadvisor-route.yaml" "$stage/etc/kubernetes/manifests.d/" || exit 1
-                echo "   cadvisor (#143): routed as cadvisor.storm1.g8.lo over https"
-            fi
-            # The site's LoadBalancer pool (#215): a CiliumLoadBalancerIPPool
-            # stormpump writes at first boot from install-config's
-            # networking.loadBalancerPool into /state/config/lb-pool.yaml (the
-            # apiserver mounts /state read-only). Linked through
-            # /pallets/cilium like Cilium's own manifests, so it applies only
-            # in the cilium flavor; with no pool configured the link dangles
-            # and is skipped, and LoadBalancer Services wait for an address.
-            ln -s /pallets/cilium/usr/../../../state/config/lb-pool.yaml \
-                "$stage/etc/kubernetes/manifests.d/57-cilium-lb-pool.yaml"
-            # flowsdn's manifests are flowsdn's (#264): the flowsdn golden
-            # carries them, built from the same commit as its binaries, and
-            # this link resolves only where that golden is mounted.
-            ln -s /pallets/flowsdn/manifests/flowsdn.yaml "$stage/etc/kubernetes/manifests.d/60-flowsdn.yaml"
-            # The site's LoadBalancer pool on the flowsdn flavor (#385, flowsdn#475):
-            # a FlowsdnLoadBalancerIPPool stormpump writes from the same
-            # networking.loadBalancerPool (lb-pool-flowsdn.yaml, stormpump#256).
-            # Through /pallets/flowsdn, so only on that flavor; with no pool the
-            # link dangles and is skipped, as cilium's 57- does.
-            ln -s /pallets/flowsdn/manifests/../../../state/config/lb-pool-flowsdn.yaml \
-                "$stage/etc/kubernetes/manifests.d/61-flowsdn-lb-pool.yaml"
-            # stormcos's own additions for the flowsdn edition, if any, live in
-            # network/flowsdn/ and are linked the same way as Cilium's. There
-            # is no kube-proxy: ClusterIPs are flowsdn's own (owner, #265;
-            # flowsdn#292).
-            for _m in "$MANIFESTS_DIR"/network-flowsdn/*.yaml; do
-                [ -f "$_m" ] || continue
-                _b=$(basename "$_m")
-                cp "$_m" "$stage/etc/kubernetes/network/flowsdn/"
-                ln -s "/pallets/flowsdn/manifests/../../../etc/kubernetes/network/flowsdn/$_b" \
-                    "$stage/etc/kubernetes/manifests.d/$_b"
-            done
-            n=$(ls "$stage/etc/kubernetes/manifests.d" 2>/dev/null | wc -l)
-            echo "   apiserver: $n cluster manifest file(s) baked in"
+            lay_cluster_manifests apiserver "$stage/etc/kubernetes/manifests.d" "$stage/etc/kubernetes/network" /etc/kubernetes/network || exit 1
         fi
 
         # Its static pod (#559): the apiserver, from the config above. The rest
