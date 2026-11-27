@@ -3623,3 +3623,4 @@ fails verification.
 ### 2026-11-27 — #1555 (P0): the bootstrap-tokens link (stormpump#340, forge1's enrolment)
 
 - Master: do it now. The issue's "ship with #1026" was this session's own condition, and the master's order overrides it. It adds no exposure while anonymous admin stands (anonymous is cluster-admin: it could make its own token, or approve its own CSR, #901). Link `05-bootstrap-tokens.yaml -> /state/config/bootstrap-tokens.yaml` in lay_cluster_manifests (apiserver golden + stormpump root), stage checks for both, INSTALL-CONFIG.md rows. One build: ONLY="stormpump rustkube-apiserver" stage-build; then stage both.
+- Build 1 sc-build-3fe7fabb80 FAIL: the #261 network-link check asserts every manifests.d link is under /pallets; exempted 05-bootstrap-tokens.yaml by name and target. Rebuild.

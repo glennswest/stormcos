@@ -1569,6 +1569,10 @@ def applied(present):
         p = os.path.join(md, name)
         if os.path.islink(p):
             t = os.readlink(p)
+            # PID 1's bootstrap-token Secrets (#1555): every flavor, not a
+            # network's, so not through /pallets; checked by name below.
+            if name == "05-bootstrap-tokens.yaml" and t == "/state/config/bootstrap-tokens.yaml":
+                continue
             assert t.startswith("/pallets/"), t
             # the kernel's walk: every component must exist before /.. is
             # taken, so no normpath here
