@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### 2026-11-26
+- **fix:** two of stormcos's own engine callers move to TLS (#374, stormblock#203). The node scraper's `stormblock` job (`ironprom-node.yml`) now uses `scheme: https` with the node CA; the engine's pair names 127.0.0.1, checked on pvetest2. check-metrics now probes `https://<node>:9090`.
+  - Measured on 14.09 (pvetest2/3), `increase(stormblock_mgmt_plain_requests_total[30m])` by `caller, route` is still about 3 per second, so `tls_mode = "required"` waits.
+  - vmimages' address-derived `http://<InternalIP>:9090` is the bulk of it (vmcloud-image-operator#103). Then sectionsystems' default engine URL (a registry line, the master's), a 127.0.0.1 poller reading arrays, health, slabs and volumes not yet named, and kernel-optional's busybox wget, which needs `stormpump --request --data` (stormpump#334).
 - **fix:** metrics at every level, re-measured on 14.09 (#64). check-metrics reported 4 missing on pvetest2 (14.09-flowsdn); 3 were stormcos's own.
   - stormlb's metrics are on **:9111** since stormlb#30 (9104 is stormblock-csi's). The node scraper's `stormlb` job (`deploy/metrics/ironprom-node.yml`) and check-metrics still read 9104, so the job was `up 0` on every node. Both now read 9111.
   - cadvisor answers 401 off the node, so check-metrics found no per-container series and no NIC MTU, while the node scraper had them: 59 containers, and 16 NICs incl. eth0 at 9000. When cadvisor is guarded, those two lines now read the scraper's copy.

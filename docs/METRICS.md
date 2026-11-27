@@ -44,7 +44,7 @@ pvetest2 (flowsdn): 1 missing, flowsdn#420.
 | level | endpoint | state | owner |
 |---|---|---|---|
 | drives: SMART, temperature, wear, errors | stormdrive `:9092/metrics` (HTTPS from its node-CA pair since #352; reads need a credential once `allow_anonymous` goes, stormconsole#49) | **missing** (404) on 11.50; served since stormdrive#18 | — |
-| volumes, slabs, IO | stormblock `:9090/metrics` | guarded (engine token) | stormblock#197 (one gauge never set) |
+| volumes, slabs, IO | stormblock `:9090/metrics` (https from the node CA; the node scraper reads it over TLS since #374) | guarded (engine token) | stormblock#197 (one gauge never set) |
 | workloads per container | cadvisor `:9096/metrics` (https, review auth since #143; the node's ironprom reads it with `ironprom.token`) | serves every `/stormpump/w…` workload; pod labels from the kubelet's identity records (host `/run` read-only at `/hostrun`, #391, rustkube-node#84) | cadvisor#3 |
 | each NIC's MTU and speed | cadvisor `:9096/metrics`: `machine_nic_mtu_bytes{device, mac}`, `machine_nic_speed_mbps` (-1: the driver reports none), refreshed every 5 min | serves (cadvisor ≥ 32b167d); `EXPECT_MTU=9000 deploy/test/check-metrics.sh` fails while no NIC runs at 9000 (#637) | cadvisor#29 (done) |
 | host ports: link, speed, FEC, FEC corrected/uncorrectable blocks, rx/tx, errors, drops, pause, module temperature and power | stormport `127.0.0.1:9112/metrics` (`storm_port_*`, labelled `node`, `ifname`, `mac`; `/healthz`), loopback only: the node's ironprom reads it (`stormport` job) | new in #960; its object per port is `NetworkPort` (docs/NIC.md) | stormpump#236 |
