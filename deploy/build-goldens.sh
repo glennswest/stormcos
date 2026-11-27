@@ -7139,6 +7139,7 @@ args = [
   "--cn", "apiserver",
   "--dns", "kubernetes,kubernetes.default,kubernetes.default.svc,kubernetes.default.svc.cluster.local,localhost",
   "--ip", "10.96.0.1,${NODE_IP},127.0.0.1",
+  "--node-names",
   "--out-dir", "/data/stormcert",
 ]
 # `fail` rather than `restart`: if the node cannot mint its own certificate,
@@ -7838,6 +7839,11 @@ on_exit = "stop"
 # CA, for the node's name and address and loopback. The stormblock golden's config
 # names it. The engine starts long before this unit and picks the pair up when it
 # appears (stormblock#483). Its unit binds tier-0 read-only at /etc/stormcert.
+# `--node-names` (#1553, stormcert#173, stormblock#662): the pair also names the
+# hostname, its FQDN and every global address, found again at each renew, so a
+# caller on a second uplink (forge1's .203, server8's .114) or by FQDN
+# (stormcentral: forge1.g16.lo) passes the name check. The same on the other
+# pairs stormcentral dials from off the node: the apiserver, stormdrive, stormd.
 [[process]]
 name = "stormcert-serving-stormblock"
 command = "/usr/bin/stormcert-agent"
@@ -7847,6 +7853,7 @@ args = [
   "--cn", "stormblock",
   "--dns", "${NODE_NAME},localhost",
   "--ip", "${NODE_IP},127.0.0.1",
+  "--node-names",
   "--out-dir", "/data/stormcert",
 ]
 on_failure = "ignore"
@@ -7864,6 +7871,7 @@ args = [
   "--cn", "stormdrive",
   "--dns", "${NODE_NAME},localhost",
   "--ip", "${NODE_IP},127.0.0.1",
+  "--node-names",
   "--out-dir", "/data/stormcert",
 ]
 on_failure = "ignore"
@@ -7987,6 +7995,7 @@ args = [
   "--cn", "stormd",
   "--dns", "${NODE_NAME},localhost",
   "--ip", "${NODE_IP},127.0.0.1",
+  "--node-names",
   "--out-dir", "/data/stormcert",
 ]
 on_failure = "ignore"

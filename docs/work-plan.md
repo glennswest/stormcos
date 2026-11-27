@@ -169,6 +169,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 - VM PASS sc-build-61f2b95381 (stormcentral-forge-rbac: SAR + mTLS 201/200/403; apiserver stage). apiserver stage e49a72aeac65. cluster-info constraint posted on #1026. Held after stormcert#171, #129 (asked master P2→P1), stormblock#731. Then: Policies in the golden's stormcert config, the SAR binding if #731 chooses it, end-to-end proof on an EPYC forge install.
 - 11-23 back: stormcert#129/#171, stormblock#731, stormpump#320 closed. Doing: [[policy]] x2 in stormcert-server.toml; storage-admin → stormcentral:forge; RBAC test (engine SAR cases); stage check (config + server seed line). SANs need stormcert#173 (filed: --node-names). rustkube#388 open.
 - VM PASS sc-build-56c569c4d2 (RBAC incl. engine SAR; stormcert seeded both Policies at start). apiserver stage c4670ce78b2e. storage-rbac.sh stale → #1556 (own item). Held after stormcert#173 + rustkube#388 (asked master to P1 #173). Then: --node-names on stormcert-serving-stormblock, end-to-end proof.
+- 11-27 (master: whole change, one build, ship): stormcert#173 + rustkube#388 closed. rustkube writes kube-public `system:bootstrap-signer-clusterinfo` (anonymous get cluster-info only) itself, so no manifest here. Doing: `--node-names` on stormcert-init (apiserver), -serving-stormblock, -stormdrive, -stormd; stage check (config + the image's agent minting with it). Then ONLY=rustkube-apiserver on a VM, stage, ship; proof stormblock#662's INFO line on forge1.
 
 ### 2026-11-23 — #1551: one stormd, phase 2
 
