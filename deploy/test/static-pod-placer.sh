@@ -82,6 +82,19 @@ if run STATIC_POD_ONCE=1 "${SH[@]}" deploy/node/static-pod.sh old fastetcd > "$T
 fi
 grep -q 'predates static pods' "$T/out" || bad "no reason for the missing manifest: $(cat "$T/out")"
 
+# The stormpump root's own copy wins (#1659, option A: stormcos's content in
+# its root), so a member golden with no manifest (its recipe moved to its own
+# repo) still gets its pod; the env.d defaults come from the root's .env.
+R=$T/root; mkdir -p "$R/etc/kubernetes/static"
+sed 's/"--data-dir"/"--data-dir-from-root"/' "$P/fastetcd/etc/kubernetes/static/fastetcd.json" > "$R/etc/kubernetes/static/fastetcd.json"
+cp "$P/fastetcd/etc/kubernetes/static/fastetcd.env" "$R/etc/kubernetes/static/fastetcd.env"
+run STATIC_POD_ONCE=1 STATIC_POD_ROOT="$R" "${SH[@]}" deploy/node/static-pod.sh fastetcd fastetcd > "$T/out" 2>&1 || bad "root copy: exit $?: $(cat "$T/out")"
+grep -q -- '--data-dir-from-root' "$D/fastetcd.json" || bad "the root's copy did not win over the member golden's: $(cat "$D/fastetcd.json")"
+grep -q '"value": "/data/fastetcd"' "$D/fastetcd.json" || bad "root copy: its .env default not placed"
+grep -qF "placed $D/fastetcd.json from $R/etc/kubernetes/static/fastetcd.json" "$T/out" || bad "root copy: the log does not name the source: $(cat "$T/out")"
+run STATIC_POD_ONCE=1 STATIC_POD_ROOT="$R" "${SH[@]}" deploy/node/static-pod.sh old fastetcd > "$T/out" 2>&1 || bad "root copy, member golden with none: exit $?: $(cat "$T/out")"
+grep -q -- '--data-dir-from-root' "$D/fastetcd.json" || bad "root copy, member golden with none: not placed"
+
 # As a task: placed, stays, and gone after SIGTERM.
 rm -f "$D/fastetcd.json"
 # Not through run(): a backgrounded function is a subshell, and $! would be
@@ -101,4 +114,4 @@ grep -q 'removed' "$T/task" || bad "the stop was not said: $(cat "$T/task")"
 # Every output, any case: a tool the script calls that is not there (#587).
 if grep -h 'not found' "$T/all" "$T/task" 2>/dev/null; then bad "a tool the script calls is not there (#587)"; fi
 [ "$fails" = 0 ] || { echo "FAIL: static-pod placer ($fails)"; exit 1; }
-echo "PASS: static-pod placer (${SH[*]}): default, SNO membership, join from env.d, IPv6, env.d, refused value, unlisted placeholder, pre-switch golden, stop removes"
+echo "PASS: static-pod placer (${SH[*]}): default, SNO membership, join from env.d, IPv6, env.d, refused value, unlisted placeholder, pre-switch golden, the root's own copy first (#1659), stop removes"

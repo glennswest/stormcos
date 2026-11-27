@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### 2026-11-26
+- **feat:** stormcos's content golden is the stormpump root (#1659, option A, decided by the master). The first piece is fastetcd's static pod: fastetcd#257's golden no longer carries it.
+  - The stormpump stage generates `etc/kubernetes/static/etcd.json|.env` into its root from the fastetcd golden at `$STAGE_IN/fastetcd`, using `gen-static-pod.py`'s new `<out dir>` argument. Without that input it writes nothing.
+  - `static-pod.sh` takes the root's copy first, then the member golden's, and logs which one it used.
+  - Tests: `static-pods.sh` checks that the copy written into the root equals the golden's own byte for byte, and that the read-only input is untouched; `static-pod-placer.sh` checks that the root's copy wins and that a member with none still gets its pod.
+  - stormcentral#1859 mounts the input. docs/goldens.md describes the content golden.
 - **fix:** two of stormcos's own engine callers move to TLS (#374, stormblock#203). The node scraper's `stormblock` job (`ironprom-node.yml`) now uses `scheme: https` with the node CA; the engine's pair names 127.0.0.1, checked on pvetest2. check-metrics now probes `https://<node>:9090`.
   - Measured on 14.09 (pvetest2/3), `increase(stormblock_mgmt_plain_requests_total[30m])` by `caller, route` is still about 3 per second, so `tls_mode = "required"` waits.
   - vmimages' address-derived `http://<InternalIP>:9090` is the bulk of it (vmcloud-image-operator#103). Then sectionsystems' default engine URL (a registry line, the master's), a 127.0.0.1 poller reading arrays, health, slabs and volumes not yet named, and kernel-optional's busybox wget, which needs `stormpump --request --data` (stormpump#334).

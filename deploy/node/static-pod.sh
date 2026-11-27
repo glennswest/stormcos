@@ -4,9 +4,11 @@
 #
 #   static-pod <pallet> <pod>     (busybox sh; a boot.d task, 30-kube)
 #
-# The pod's manifest comes from its own golden,
-# /pallets/<pallet>/etc/kubernetes/static/<pod>.json, generated at build from
-# that golden's stormd config. This copies it into the kubelet's manifest dir
+# The pod's manifest is this root's own /etc/kubernetes/static/<pod>.json when
+# the stormpump root carries it (#1659, option A: stormcos's content lives in
+# its root, generated at stage from the member golden's stormd config), else
+# the member golden's /pallets/<pallet>/etc/kubernetes/static/<pod>.json (a
+# golden from before its recipe moved to its own repo still carries it). This copies it into the kubelet's manifest dir
 # (/run/kubernetes/manifests, a tmpfs) and stays, so the boot.d spec keeps
 # what the stormd unit had:
 #
@@ -22,8 +24,8 @@
 # fails, rather than a node coming up with no control plane and no reason.
 # The goldens and this stormpump ship together.
 #
-# Test hooks: STATIC_POD_PALLETS, STATIC_POD_DIR, STATIC_POD_ONCE=1 (place,
-# then exit without waiting).
+# Test hooks: STATIC_POD_PALLETS, STATIC_POD_ROOT (this root, default /),
+# STATIC_POD_DIR, STATIC_POD_ONCE=1 (place, then exit without waiting).
 set -u
 # Every tool through busybox by name (#587): PID 1's root has busybox and no
 # applet links, so a bare `mkdir` is "not found" there (12.28), as it was for
@@ -35,8 +37,14 @@ pallet=${1:?usage: static-pod <pallet> <pod>}
 pod=${2:?usage: static-pod <pallet> <pod>}
 pallets=${STATIC_POD_PALLETS:-/pallets}
 dir=${STATIC_POD_DIR:-/run/kubernetes/manifests}
-src=$pallets/$pallet/etc/kubernetes/static/$pod.json
-defaults=$pallets/$pallet/etc/kubernetes/static/$pod.env
+own=${STATIC_POD_ROOT:-}/etc/kubernetes/static
+if [ -s "$own/$pod.json" ]; then
+    src=$own/$pod.json
+    defaults=$own/$pod.env
+else
+    src=$pallets/$pallet/etc/kubernetes/static/$pod.json
+    defaults=$pallets/$pallet/etc/kubernetes/static/$pod.env
+fi
 dst=$dir/$pod.json
 
 say() { echo "static-pod $pod: $*"; }
@@ -82,7 +90,7 @@ fi
 # The kubelet reads .json/.yaml/.yml only, so the temporary name is never a
 # half-written pod; the rename is atomic.
 $bb mv -f "$tmp" "$dst" || { say "ERROR: cannot place $dst"; $bb rm -f "$tmp"; exit 1; }
-say "placed $dst from $pallet"
+say "placed $dst from $src"
 
 [ "${STATIC_POD_ONCE:-}" = 1 ] && exit 0
 

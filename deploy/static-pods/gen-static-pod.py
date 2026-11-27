@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """A golden's static pod, from its own stormd config (#559).
 
-    gen-static-pod.py <stage> <process> <template.yaml>
+    gen-static-pod.py <stage> <process> <template.yaml> [<out dir>]
 
 Reads <stage>/etc/stormd/config.toml, takes the [[process]] named <process>,
-and writes, inside the golden:
+and writes, inside the golden (or into <out dir>: the stormpump root, from a
+member golden mounted read-only in $STAGE_IN, #1659):
 
   etc/kubernetes/static/<pod>.json   the template with its container's
                                      command and args set to the process's,
@@ -28,6 +29,7 @@ except ImportError:
     sys.exit("gen-static-pod: python3-yaml is needed to read the template")
 
 stage, pname, template = sys.argv[1:4]
+out = sys.argv[4] if len(sys.argv) > 4 else os.path.join(stage, "etc/kubernetes/static")
 cfg = tomllib.load(open(os.path.join(stage, "etc/stormd/config.toml"), "rb"))
 procs = [p for p in cfg.get("process", []) if p["name"] == pname]
 if len(procs) != 1:
@@ -71,7 +73,6 @@ for var in defaults:
         sys.exit(f"gen-static-pod: {name}: the template sets {var}, an env_default of the config")
     env.append({"name": var, "value": f"@@{var}@@"})
 
-out = os.path.join(stage, "etc/kubernetes/static")
 os.makedirs(out, exist_ok=True)
 # JSON is YAML; the kubelet reads either.
 open(os.path.join(out, f"{name}.json"), "w").write(json.dumps(pod, indent=2) + "\n")

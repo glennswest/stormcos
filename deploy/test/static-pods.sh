@@ -52,3 +52,30 @@ if fails:
     print(f"FAIL: {fails}"); sys.exit(1)
 print(f"PASS: static-pods ({len(files)} manifest(s))")
 PY
+
+# gen-static-pod.py's <out dir> (#1659, option A): the stormpump root's copy,
+# made from a member golden mounted read-only in $STAGE_IN, is byte for byte
+# what the member's own build wrote into itself. The stage below is
+# fastetcd-shaped: the [[process]] and env_default the fastetcd section writes.
+G=$(mktemp -d "${TMPDIR:-/tmp}/genpod.XXXXXX"); trap 'rm -rf "$G"' EXIT
+mkdir -p "$G/in/etc/stormd" "$G/in/usr/bin" "$G/root"
+: > "$G/in/usr/bin/fastetcd"
+cat > "$G/in/etc/stormd/config.toml" << 'TOML'
+[[process]]
+name = "fastetcd"
+command = "/usr/bin/fastetcd"
+args = ["--data-dir", "${FASTETCD_DATA_DIR}", "--name", "${FASTETCD_NAME}", "--listen-client-urls", "https://${NODE_IP}:2379"]
+env_default = { FASTETCD_DATA_DIR = "/data/fastetcd", FASTETCD_NAME = "default" }
+TOML
+cp -a "$G/in" "$G/self"
+python3 deploy/static-pods/gen-static-pod.py "$G/self" fastetcd deploy/static-pods/etcd.yaml > /dev/null
+chmod -R a-w "$G/in"
+python3 deploy/static-pods/gen-static-pod.py "$G/in" fastetcd deploy/static-pods/etcd.yaml "$G/root/etc/kubernetes/static" > /dev/null \
+    || { echo "FAIL: gen-static-pod.py into an out dir from a read-only input"; exit 1; }
+[ ! -e "$G/in/etc/kubernetes" ] || { echo "FAIL: gen-static-pod.py wrote into its read-only input"; exit 1; }
+for f in etcd.json etcd.env; do
+    cmp -s "$G/self/etc/kubernetes/static/$f" "$G/root/etc/kubernetes/static/$f" \
+        || { echo "FAIL: $f into the root differs from the golden's own (#1659)"; diff "$G/self/etc/kubernetes/static/$f" "$G/root/etc/kubernetes/static/$f"; exit 1; }
+done
+chmod -R u+w "$G/in"
+echo "PASS: gen-static-pod.py <out dir>: etcd.json and etcd.env from a read-only input equal the golden's own (#1659)"
