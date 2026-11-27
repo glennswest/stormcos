@@ -6,6 +6,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 - 11-26: #1655 (P1): 82-stormblock-crds re-copied at stormblock 42c6455 (Golden CRD + goldens, goldens/status on stormcos:stormblock-objects). VM PASS sc-build-8eb1837005; merged; apiserver stage; shipped. Gate check (a node service's 403 in the node log fails) → stormcentral#1830.
 
+- 11-26: #45 (P2, a node proving its release): sc#187 closed (sc verify live). Nodes report incomplete: pvetest2 109 gaps (manifest golden rows have no digest: stormcentral#1742), pvetest3 3 errors (engine refused at the boot pass: sectionsystems#35, filed). Queued --after both; proof must be "result":"pass" (not incomplete).
 - 11-26: #374 (P2, engine :9090 TLS): hold met (14.09 carries stormpump ≥539f800). Plain still ~3/s on pvetest2/3 by caller,route: vmimages address-derived (filed vmcloud-image-operator#103), sectionsystems (no [engine] in registry: master), 127.0.0.1 poller arrays/health/slabs/volumes /6s (unnamed; the six registry callers' 14.09 builds postdate the 11-24 edits), kernel-optional (stormpump#334: --request --data). stormcos: ironprom stormblock job + check-metrics → https (sc-build-4a855095ec, merged b94864e). Master noted (sectionsystems line, the 127.0.0.1 poller, priorities). Queued --after vmcloud-image-operator#103 + stormpump#334; `required` after plain stays flat.
 - 11-26: #176 (P2, SA key cluster-scoped): built, unproven. No promote-test ever ran and there is no role=cluster record. Filed stormcentral#1856 (the master: three-machine record + one promote-test); #176 queued --after it, closes on its token step.
 - 11-26: #1672 (rtbench stage deletion): not before the cutover. rtbench row still special (golden-rtbench-0a8459e4aae3 from stormcos f7f7ccb), stormrtbench#1 open. Parked on a probe (`release:rtbench>=42df1cb`, stormrtbench's head: holds only once the wave builds rtbench from stormrtbench; `--after stormrtbench#1` was refused as circular, since that issue waits on this one). Then check row=tree and its golden from stormrtbench, delete build-goldens.sh §rtbench + stage-build.sh's rtbench block, keep image.toml's volume/slab/carried and the carried-not-mounted check.
@@ -244,7 +245,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ### 2026-11-21 — #45 (P2): a node proves its release
 
-- Verifier = sectionsystems (#49 shipped, #227 unit on main). Endpoint exists: GET :9103/api/v1/status. `sc verify` missing → filed sc#187 (gap; master asked to propose). #45 held after sc#187 + #49. Then ship, proof get:http://{node}:9103/api/v1/status ~ "result":"(pass|incomplete)".
+- Verifier = sectionsystems (#49 shipped, #227 unit on main). Endpoint exists: GET :9103/api/v1/status. `sc verify` missing → filed sc#187 (gap; master asked to propose). #45 held after sc#187 + #49. 
 
 ### 2026-11-21 — #49 (P2): sectionsystems verifies the node (umbrella)
 
