@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### 2026-11-26
+- **feat:** the cluster manifests are also in the stormpump root, stormcos's content golden (#1665, #1659 option A), at `/usr/share/stormcos/kubernetes/manifests.d`. Step 1 of the control plane's move.
+  - One function, `lay_cluster_manifests`, lays them for the apiserver golden (unchanged: 94 entries, links and contents compared byte for byte against the old code) and for the root. In the root, `network/` sits inside manifests.d and the links name `/etc/kubernetes/manifests.d/network/…`; the applier reads only files directly in the dir, so a subdirectory is never applied.
+  - The root's key now includes the manifests' hash, so a manifests-only commit rebuilds it.
+  - Nothing reads the root's copy yet. Step 1b mounts it over the apiserver's `/etc/kubernetes/manifests.d` once a stormpump carrying it has shipped.
+  - Stage check: every manifest is in the root, or linked through `/pallets/cilium` or `/pallets/flowsdn` into the root's own `network/`.
 - **feat:** stormcos's content golden is the stormpump root (#1659, option A, decided by the master). The first piece is fastetcd's static pod: fastetcd#257's golden no longer carries it.
   - The stormpump stage generates `etc/kubernetes/static/etcd.json|.env` into its root from the fastetcd golden at `$STAGE_IN/fastetcd`, using `gen-static-pod.py`'s new `<out dir>` argument. Without that input it writes nothing.
   - `static-pod.sh` takes the root's copy first, then the member golden's, and logs which one it used.

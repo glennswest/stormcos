@@ -321,6 +321,23 @@ case " $ONLY " in *" stormpump "*)
             || fail "stormpump: usr/libexec/stormcos/${sc%%:*} is not deploy/node/${sc#*:}"
     done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/static-pod-placer.sh || fail "static-pod under the golden's own busybox and PATH (#587)"
+    # The cluster manifests in this root (#1665): every manifest, or a link
+    # into the root's own network/ for the pod networks (a directory, which
+    # the applier never reads as a manifest).
+    RM="$OUT/stormpump/usr/share/stormcos/kubernetes/manifests.d"
+    [ -f "$RM/08-projects.yaml" ] || fail "stormpump: no cluster manifests in the root (#1665)"
+    for m in deploy/manifests/*.yaml; do
+        b=$(basename "$m")
+        case "$b" in
+            *-cilium-*.yaml|75-hubble-relay.yaml)
+                [ "$(readlink "$RM/$b")" = "/pallets/cilium/usr/../../../etc/kubernetes/manifests.d/network/cilium/$b" ] \
+                    || fail "stormpump: $b is not linked through /pallets/cilium into the root's network/ (#1665)"
+                cmp -s "$m" "$RM/network/cilium/$b" || fail "stormpump: network/cilium/$b is not deploy/manifests' (#1665)" ;;
+            *)  cmp -s "$m" "$RM/$b" || fail "stormpump: $b in the root is not deploy/manifests' (#1665)" ;;
+        esac
+    done
+    [ "$(readlink "$RM/60-flowsdn.yaml")" = /pallets/flowsdn/manifests/flowsdn.yaml ] || fail "stormpump: no 60-flowsdn link (#1665)"
+    echo "   stormpump: the cluster manifests in its root, the pod networks' behind /pallets links into network/ (#1665)"
     # fastetcd's static pod in this root (#1659, option A): made from the
     # fastetcd golden at $STAGE_IN/fastetcd when the platform mounts it, and
     # not made without it (the fastetcd golden's own copy is used then).
