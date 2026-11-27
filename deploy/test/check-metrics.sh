@@ -36,7 +36,7 @@ NODE="${NODE:?set NODE to the address of the node}"
 ENDPOINTS="
 node scraper (ironprom)        | http://$NODE:9091/metrics                | open    | ironprom           | #1019
 drives (stormdrive)            | -                                        | -       | stormdrive         | loopback since #352: the node scraper reads it (stormdrive#19)
-volumes, slabs, IO (stormblock)| http://$NODE:9090/metrics                | engine  | stormblock         | stormblock#197
+volumes, slabs, IO (stormblock)| https://$NODE:9090/metrics               | engine  | stormblock         | stormblock#197
 workloads per container        | https://$NODE:9096/metrics               | cadvisor| cadvisor           | cadvisor#3
 node (kubelet)                 | https://$NODE:10250/metrics              | kubelet | kubelet            | rustkube-node#36
 containers (kubelet cadvisor)  | https://$NODE:10250/metrics/cadvisor     | kubelet | kubelet-cadvisor   | rustkube-node#21
@@ -97,6 +97,10 @@ if [ -z "${FLAVOUR:-}" ]; then
     if node_query 'count(flowsdn_build_info)' | grep -q .; then
         FLAVOUR=flowsdn
     elif node_query 'count(cilium_controllers_failing)' | grep -q .; then
+        FLAVOUR=cilium
+    elif node_query 'machine_nic_mtu_bytes{device="cilium_host"}' | grep -q .; then
+        # The agent is down, so its series are gone; Cilium's host device
+        # stays, and the agent's line below then says MISSING.
         FLAVOUR=cilium
     else
         echo "== $NODE: cannot tell the flavour from the node scraper (neither flowsdn_build_info nor cilium_controllers_failing); set FLAVOUR"
