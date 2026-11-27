@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-11-26
+- **feat:** the apiserver applies the stormpump root's cluster manifests (#1665 step 1b). `kube-apiserver.yaml` mounts `/usr/share/stormcos/kubernetes/manifests.d` read-only over `/etc/kubernetes/manifests.d`. The apiserver golden ships with golden-stormpump-ca2ea2f50108 or later, the first root to carry them. The root now names the minimum versions its manifests imply (snapshot-controller, stormblock, coredns, stormconsole, registry, cadvisor), as the apiserver golden did. docs/STATIC-PODS.md describes it.
 - **feat:** the cluster manifests are also in the stormpump root, stormcos's content golden (#1665, #1659 option A), at `/usr/share/stormcos/kubernetes/manifests.d`. Step 1 of the control plane's move.
   - One function, `lay_cluster_manifests`, lays them for the apiserver golden (unchanged: 94 entries, links and contents compared byte for byte against the old code) and for the root. In the root, `network/` sits inside manifests.d and the links name `/etc/kubernetes/manifests.d/network/…`; the applier reads only files directly in the dir, so a subdirectory is never applied.
   - The root's key now includes the manifests' hash, so a manifests-only commit rebuilds it.

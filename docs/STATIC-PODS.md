@@ -75,6 +75,18 @@ Directory`, nothing is created on the read-only root (#470), and every probe
 is on loopback. Nothing waits on anything else: an apiserver that starts
 before fastetcd answers exits and is restarted.
 
+**The cluster manifests come from the stormpump root** (#1665, #1659 option
+A). The apiserver pod mounts the root's `/usr/share/stormcos/kubernetes/manifests.d`
+read-only over its image's `/etc/kubernetes/manifests.d` (`--manifest-dir`).
+The pod networks' manifests are in that directory's `network/` subdirectory,
+which the applier never reads as a manifest. `manifests.d`'s links into it
+(`/pallets/cilium/usr/../../../etc/kubernetes/manifests.d/network/cilium/…`)
+still resolve only where that network's golden is mounted. So the manifests
+move with stormcos and not with the apiserver image, which rustkube#403 builds
+with an empty `manifests.d`. The apiserver golden ships with
+golden-stormpump-ca2ea2f50108 or later, the first root carrying them, and the
+root ships with what those manifests need.
+
 ## Pairing
 
 The release that switches carries **stormpump with all four goldens built
