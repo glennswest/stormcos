@@ -2349,6 +2349,21 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/sshd-unit.sh" "$MNT/usr/libe
 # The control plane's static pods (#559): each boot.d task (30-kube) places
 # its pod's manifest, from that golden, in the kubelet's manifest dir.
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/static-pod.sh" "$MNT/usr/libexec/stormcos/static-pod"
+# fastetcd's static pod in this root (#1659, option A: stormcos's content is
+# the stormpump root's, and fastetcd's golden, built by its own repo since
+# fastetcd#257, no longer carries it). From the fastetcd golden the platform
+# mounts read-only at $STAGE_IN/fastetcd: its stormd config gives the program
+# and flags, deploy/static-pods/etcd.yaml the rest, as the fastetcd section
+# below did into its own golden. The placer takes this copy first. Without the
+# input (a stage before stormcentral mounts it) nothing is written, and the
+# placer takes the fastetcd golden's own copy as before.
+if [ -n "${STAGE_IN:-}" ] && [ -f "$STAGE_IN/fastetcd/etc/stormd/config.toml" ]; then
+    python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-static-pod.py" "$STAGE_IN/fastetcd" fastetcd \
+        "$(cd "$(dirname "$0")" && pwd)/static-pods/etcd.yaml" "$MNT/etc/kubernetes/static" || exit 1
+    echo "   stormpump: fastetcd's static pod from \$STAGE_IN/fastetcd into this root (#1659)"
+else
+    echo "   stormpump: no \$STAGE_IN/fastetcd: fastetcd's static pod stays its golden's (#1659)"
+fi
 # And so it ships with goldens that carry the manifests: stormcentral reads
 # this line from the build log and compose refuses a release that splits them
 # (stormcentral#668). The first goldens with them: stormcos@d89245f. And with

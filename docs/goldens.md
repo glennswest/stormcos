@@ -184,6 +184,19 @@ The manifest also ships *inside the release* as a sealed volume
 against it. That verifier is sectionsystems (#49), on every node once the
 registry places its image (#227), with `sc verify` as its front (#45).
 
+**stormcos's content golden is the stormpump root (#1659, option A, the
+master 2026-11-26).** As each member's recipe moves to its own repo
+(stormcentral#1836), what was stormcos's inside those goldens moves into the
+`stormpump` root: the static pods, the manifests, the cert plane's config and
+the mirror-namespace map. The root keeps its name and its volume, which the
+initramfs mounts. It takes its binaries from `stormpump-bin` (#1667), and its
+inputs are mounted at `$STAGE_IN`. So a stormcos-only commit rebuilds this one
+golden and no member. Done so far: fastetcd's `etcd.json`/`.env`, generated
+from `$STAGE_IN/fastetcd` (`gen-static-pod.py … <out dir>`). The node's
+`static-pod` takes the root's `/etc/kubernetes/static/<pod>.json` first and the
+member golden's copy after it. Next: #1665 (the kube-* pods, manifests and
+cert plane), #1666 (mirror namespaces) and #1667 (stormpump-bin).
+
 ### 4. Compose
 
 `compose-release.py` reads `deploy/image.toml` and assembles the goldens into
@@ -369,7 +382,7 @@ step that failed:
 | `STORMCONSOLE_START=0` | the console is carried but not started |
 | `FW_PROFILE` | no longer used (#254): every firmware set is built, and the release picks which it carries |
 | `STAGE_DIR`, `ONLY`, `STAGE_OUT` | a staged build, below |
-| `STAGE_IN` | stage mode: golden inputs the platform mounted (stormd, fedora-base, CLI goldens) |
+| `STAGE_IN` | stage mode: golden inputs the platform mounted (stormd, fedora-base, CLI goldens; for stormpump, the fastetcd golden, from which its static pod is generated into the root: #1659 option A, stormcentral#1859) |
 | `STORMD_STATIC` | a stormd binary to use instead of compiling one (stage mode: from `STAGE_IN`) |
 | `KERNEL` | `keep` (default: the tree a previous run fetched), `running` (the build host's own), a Fedora releasever, or an exact n-v-r (`7.2.9-200.fc44`, fetched from that release's repos) |
 | `FEDORA_RELEASE` | fedora-base's and fips-base's Fedora release (default 44: the kernel's and the build VMs', #685); installed from Fedora's own `fedora` + `updates` for it, never the build host's repo files |
