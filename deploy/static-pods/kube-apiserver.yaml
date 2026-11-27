@@ -31,6 +31,12 @@ spec:
         - { name: pallets, mountPath: /pallets, readOnly: true }
         # install-config's apiToken, /state/config/token-auth.csv (#256).
         - { name: state, mountPath: /state, readOnly: true }
+        # The cluster manifests are the stormpump root's, stormcos's content
+        # golden (#1665, #1659 option A), over the image's own --manifest-dir:
+        # rustkube#403's apiserver golden carries only the empty directory.
+        # The pod networks' manifests are in its network/, which the applier
+        # never reads as a manifest; the links into it name this path.
+        - { name: manifests, mountPath: /etc/kubernetes/manifests.d, readOnly: true }
       startupProbe:
         httpGet: { host: 127.0.0.1, port: 6443, path: /healthz, scheme: HTTPS }
         periodSeconds: 1
@@ -47,3 +53,4 @@ spec:
     - { name: stormcert, hostPath: { path: /data/stormcert, type: Directory } }
     - { name: pallets, hostPath: { path: /pallets, type: Directory } }
     - { name: state, hostPath: { path: /state, type: Directory } }
+    - { name: manifests, hostPath: { path: /usr/share/stormcos/kubernetes/manifests.d, type: Directory } }

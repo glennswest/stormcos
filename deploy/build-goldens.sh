@@ -2471,10 +2471,16 @@ install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/static-pod.sh" "$MNT/usr/lib
 # so they move with stormcos and not with the apiserver golden, which
 # rustkube#403 builds without them. Laid as for the apiserver golden, with
 # network/ inside manifests.d, since the apiserver's container gets this one
-# directory over its /etc/kubernetes/manifests.d. Not read by anything yet:
-# the apiserver's static pod mounts it once a stormpump with it has shipped.
+# directory over its /etc/kubernetes/manifests.d (kube-apiserver.yaml), from
+# golden-stormpump-ca2ea2f50108 on.
 lay_cluster_manifests stormpump "$MNT/usr/share/stormcos/kubernetes/manifests.d" \
     "$MNT/usr/share/stormcos/kubernetes/manifests.d/network" /etc/kubernetes/manifests.d/network || exit 1
+# The apiserver applies these now (its static pod mounts them), so this root
+# ships with what they need, as the apiserver golden did for its own copy:
+# the snapshot controller image, an engine over https (forge-trust), coredns'
+# probes, the console's https route, the registry's EndpointSlice and
+# cadvisor's TLS route (#357, #374, #377, #200, #1557, #143).
+echo "@@SHIPS_WITH stormpump snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw stormblock@>=golden-stormblock-9e36b0662d66 coredns@>=golden-coredns-fce7aecdebe1 stormconsole@>=golden-stormconsole-6a826c80c4c0 registry@>=golden-registry-374dc3b30b16 cadvisor@>=golden-cadvisor-eeeac97e921e"
 # fastetcd's static pod in this root (#1659, option A: stormcos's content is
 # the stormpump root's, and fastetcd's golden, built by its own repo since
 # fastetcd#257, no longer carries it). From the fastetcd golden the platform
@@ -8620,6 +8626,9 @@ CONF
             else
                 echo "   WARNING: no stormcert at $STORMCERT_SRC — the apiserver will have no TLS"
             fi
+            # Its static pod mounts the stormpump root's manifests (#1665):
+            # the first root that carries them.
+            echo "@@SHIPS_WITH rustkube-apiserver stormpump@>=golden-stormpump-ca2ea2f50108"
             # 93-snapshot-controller.yaml runs image /pallets/snapshot-controller
             # (#357): this golden ships with that pinned golden (stormcentral#668).
             echo "@@SHIPS_WITH rustkube-apiserver snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw"

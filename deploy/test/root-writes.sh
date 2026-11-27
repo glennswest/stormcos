@@ -50,7 +50,10 @@ WRITABLE = ["/run", "/var/run", "/sys", "/proc", "/dev"] + mounts
 READ_ONLY = ["/lib/modules",
              # The node's images, read-only in the apiserver's static pod so its
              # network manifest links resolve (#559, #261): /pallets is /p.
-             "/p"]
+             "/p",
+             # The stormpump root's cluster manifests, read-only over the
+             # apiserver's --manifest-dir (#1665): stormcos's content golden.
+             "/usr/share/stormcos/kubernetes"]
 # The root's links (cmdline-fits checks them): /pallets, /data and /logs are
 # /p, /d and /l, where the [mounts] volumes are.
 LINK = {"/pallets": "/p", "/data": "/d", "/logs": "/l"}

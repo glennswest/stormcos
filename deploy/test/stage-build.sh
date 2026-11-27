@@ -2806,6 +2806,15 @@ if g == "fastetcd":
     vols = {v["name"]: v["hostPath"]["path"] for v in s["volumes"]}
     assert vols[mounts["/data"]] == "/data/fastetcd" and vols[mounts["/data/backup"]] == "/data/fe-backup", (mounts, vols)
     assert mounts["/etc/stormcert"] == "stormcert" and next(x for x in c["volumeMounts"] if x["mountPath"] == "/etc/stormcert")["readOnly"]
+if g == "rustkube-apiserver":
+    # The cluster manifests are the stormpump root's (#1665): its directory,
+    # read-only, over the image's --manifest-dir.
+    mounts = {x["mountPath"]: x for x in c["volumeMounts"]}
+    vols = {v["name"]: v["hostPath"]["path"] for v in s["volumes"]}
+    md = mounts["/etc/kubernetes/manifests.d"]
+    assert md["readOnly"] and vols[md["name"]] == "/usr/share/stormcos/kubernetes/manifests.d", (md, vols)
+    assert "/etc/kubernetes/manifests.d" in c["args"], "--manifest-dir is not the mounted path"
+    print("   rustkube-apiserver: manifests.d is the stormpump root's /usr/share/stormcos/kubernetes/manifests.d, read-only (#1665)")
 print(f"   {g}: static pod {pod} = [[process]] {proc} ({len(want)} args" + (f", env.d: {' '.join(env_keys)}" if env_keys else "") + ")")
 PY
     esac
