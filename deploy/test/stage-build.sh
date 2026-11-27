@@ -321,6 +321,20 @@ case " $ONLY " in *" stormpump "*)
             || fail "stormpump: usr/libexec/stormcos/${sc%%:*} is not deploy/node/${sc#*:}"
     done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/static-pod-placer.sh || fail "static-pod under the golden's own busybox and PATH (#587)"
+    # fastetcd's static pod in this root (#1659, option A): made from the
+    # fastetcd golden at $STAGE_IN/fastetcd when the platform mounts it, and
+    # not made without it (the fastetcd golden's own copy is used then).
+    if [ -f "${STAGE_IN:-}/fastetcd/etc/stormd/config.toml" ]; then
+        [ -s "$OUT/stormpump/etc/kubernetes/static/etcd.json" ] || fail "stormpump: no etc/kubernetes/static/etcd.json from \$STAGE_IN/fastetcd (#1659)"
+        grep -qx 'FASTETCD_DATA_DIR=.*' "$OUT/stormpump/etc/kubernetes/static/etcd.env" 2>/dev/null \
+            || fail "stormpump: no etc/kubernetes/static/etcd.env with its defaults from \$STAGE_IN/fastetcd (#1659)"
+        python3 -I -c 'import json,sys; p=json.load(open(sys.argv[1])); c=p["spec"]["containers"][0]; assert p["metadata"]["name"]=="etcd" and c["command"]==["/usr/bin/fastetcd"], c' \
+            "$OUT/stormpump/etc/kubernetes/static/etcd.json" || fail "stormpump: etcd.json is not fastetcd's pod (#1659)"
+        echo "   stormpump: etcd.json and etcd.env generated into the root from \$STAGE_IN/fastetcd (#1659)"
+    else
+        [ ! -e "$OUT/stormpump/etc/kubernetes/static/etcd.json" ] || fail "stormpump: an etcd.json in the root with no \$STAGE_IN/fastetcd (#1659)"
+        echo "   stormpump: no \$STAGE_IN/fastetcd, so no etcd.json in the root; the fastetcd golden's copy is used (#1659)"
+    fi
     # And over TLS with the golden's own stormpump --request (#1546): those cases must run here.
     bo=$(BB="$GBB" SCRIPT_PATH="$RP" REQUEST_BIN="$OUT/stormpump/sbin/init" deploy/test/boot-ok.sh 2>&1) || { echo "$bo"; fail "boot-ok under the golden's own busybox and PATH (#587)"; }
     echo "$bo"
