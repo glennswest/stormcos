@@ -2612,6 +2612,27 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
         grep -q 'stormcentral-forge-first' <<< "$_seed" && grep -q 'stormcentral-forge-renew' <<< "$_seed" \
             || fail "stormcert did not seed the stormcentral-forge Policies from the golden's config (#1553): ${_seed:-no seed line}"
         echo "   stormcert: seeded at start: $(sed 's/.*policies from/policies from/' <<< "$_seed" | head -1)"
+        # The pairs stormcentral dials from off the node name the node's own
+        # names and every global address (#1553, stormcert#173, stormblock#662),
+        # and the image's agent takes the flag: a pair it minted here names this
+        # build VM's hostname and its address on the default route.
+        python3 - "$OUT/rustkube-apiserver/etc/stormd/config.toml" << 'PY' || fail "rustkube-apiserver: a serving pair stormcentral dials (apiserver, stormblock, stormdrive, stormd) lacks --node-names (#1553)"
+import sys, tomllib
+procs = {p["name"]: p for p in tomllib.load(open(sys.argv[1], "rb"))["process"]}
+for n in ("stormcert-init", "stormcert-serving-stormblock", "stormcert-serving-stormdrive", "stormcert-serving-stormd"):
+    a = procs[n]["args"]
+    assert a[a.index("--tier0") + 2] == "serving" and "--node-names" in a, (n, a)
+print("   serving pairs with --node-names: apiserver, stormblock, stormdrive, stormd (#1553)")
+PY
+        mkdir -p "$WORK/node-names"
+        "$OUT/rustkube-apiserver/usr/bin/stormcert-agent" --tier0 "$T" serving --cn stormblock --dns localhost --ip 127.0.0.1 \
+            --node-names --out-dir "$WORK/node-names" > "$WORK/node-names.log" 2>&1 \
+            || fail "the image's stormcert-agent refused serving --node-names (#1553, stormcert#173): $(tail -3 "$WORK/node-names.log")"
+        _sans=$(openssl x509 -in "$WORK/node-names/stormblock.crt" -noout -ext subjectAltName 2>/dev/null | tail -1)
+        _addr=$(ip -4 route get 1.1.1.1 2>/dev/null | grep -o 'src [0-9.]*' | cut -d' ' -f2)
+        grep -q "DNS:$(hostname -s)\b" <<< "$_sans" && { [ -z "$_addr" ] || grep -q "IP Address:$_addr\b" <<< "$_sans"; } \
+            || fail "serving --node-names did not name this VM's hostname $(hostname -s) and address ${_addr:-?}: $_sans (#1553)"
+        echo "   stormcert-agent serving --node-names: $_sans (#1553)"
         # The apiserver waits 120 s for crl/root.crl (#481): the server has
         # written it, signed by the node CA, within these 8 s.
         [ -s "$T/crl/root.crl" ] || fail "stormcert did not write crl/root.crl within 8 s of start: the apiserver would wait for it (#481)"

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-27
+- **feat:** the serving pairs stormcentral dials from off the node name every name and global address the node has (#1553, stormcert#173, stormblock#662). `stormcert-init` (the apiserver's :6443), `stormcert-serving-stormblock` (:9090), `-stormdrive` (:9092) and `-stormd` add `--node-names`: the hostname, its FQDN and every global address, found again at each renew. A caller on a second uplink (forge1's .203, server8's .114) or by FQDN (`forge1.g16.lo`) now passes the name check. Stage check: the four units carry it, and the image's own agent mints a pair with it that names the build VM's hostname and address. `kube-public/cluster-info` stays anonymous through rustkube's own `system:bootstrap-signer-clusterinfo` Role (rustkube#388).
+
 ### 2026-11-26
 - **feat:** the apiserver applies the stormpump root's cluster manifests (#1665 step 1b). `kube-apiserver.yaml` mounts `/usr/share/stormcos/kubernetes/manifests.d` read-only over `/etc/kubernetes/manifests.d`. The apiserver golden ships with golden-stormpump-ca2ea2f50108 or later, the first root to carry them. The root now names the minimum versions its manifests imply (snapshot-controller, stormblock, coredns, stormconsole, registry, cadvisor), as the apiserver golden did. docs/STATIC-PODS.md describes it.
 - **feat:** the cluster manifests are also in the stormpump root, stormcos's content golden (#1665, #1659 option A), at `/usr/share/stormcos/kubernetes/manifests.d`. Step 1 of the control plane's move.
