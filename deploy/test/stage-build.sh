@@ -1631,6 +1631,12 @@ PY
     grep -qF '"sa-token", "--serviceaccount", "storm-lb/stormlb",' <<< "$_sac" && grep -qF '"--out", "/data/stormcert/stormlb.token",' <<< "$_sac" \
         || fail "rustkube-apiserver: no sa-token mint for storm-lb/stormlb into stormlb.token (#395)"
     echo "   apiserver: mints storm-lb/stormlb's token (#395)"
+    # stormipmi's own identity (#380): its token, from its project, and its manifest shipped.
+    grep -qF '"sa-token", "--serviceaccount", "storm-ipmi/stormipmi",' <<< "$_sac" && grep -qF '"--out", "/data/stormcert/stormipmi.token",' <<< "$_sac" \
+        || fail "rustkube-apiserver: no sa-token mint for storm-ipmi/stormipmi into stormipmi.token (#380)"
+    [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/86-stormipmi.yaml" ] \
+        || fail "rustkube-apiserver: 86-stormipmi.yaml is not in manifests.d (#380)"
+    echo "   apiserver: mints storm-ipmi/stormipmi's token, ships 86-stormipmi.yaml (#380)"
     # What the schema does not declare is pruned as the object is written, so the
     # copy must declare what stormcluster reads from a Cluster (#833).
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/81-cluster-storm-io-crd.yaml" << 'PY' || fail "81-cluster-storm-io-crd.yaml: a stale copy, Cluster's spec.endpoint or spec.forge would be pruned (#833)"

@@ -64,6 +64,7 @@ the file needs no change. What changes is the subject, from
 | stormimds | storm-imds | 93-stormimds |
 | stormrdp | storm-rdp | 86-stormrdp |
 | stormlb | storm-lb | 85-stormlb |
+| stormipmi | storm-ipmi (its BareMetalHosts' Secrets in `metal`) | 86-stormipmi |
 | stormport | storm-port | 99-stormport |
 | stormupdate | storm-update | 99-stormupdate |
 | stormoptions | storm-options | 98-stormoptions |

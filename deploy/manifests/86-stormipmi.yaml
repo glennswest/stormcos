@@ -1,0 +1,149 @@
+# stormipmi's identity (#380, #76 step 2, stormipmi#29). Every SNO runs
+# stormipmi (#269), and it reached the apiserver anonymously, which works only
+# because sno admits anonymous as cluster-admin. Its account lives in its
+# project (#1240), storm-ipmi. The apiserver golden mints its token to
+# /data/stormcert/stormipmi.token, and stormipmi's registry config names it as
+# [kube] tokenFile (the stormipmi side).
+#
+# What stormipmi does at the apiserver (its source, kube 0.99):
+# - BareMetalHost (metal3.io), its controller in every namespace: list and watch;
+#   get, create (adopt, discovery), patch (finalizers, labels), update (boot
+#   overrides); status get/patch/update.
+# - BMCDiscovery, MachineBoot and NodeThermal (metal.storm.io): list
+#   (discovery, boot overrides), get, create (a node's NodeThermal), patch
+#   (finalizers); status get/patch/update.
+#   status.rs's writer falls back to updating the whole object, so update too.
+# - its four CRDs at start: create, then a server-side apply on 409 (rustkube#74).
+# - Nodes: get and patch, for the rack label topology.storm.io/rack (stormipmi#29).
+# - Events (events.k8s.io, the Recorder): create, patch.
+# - Leases: kube-system/stormipmi (config leader.namespace, the default):
+#   create, get, update.
+# - Secrets: BMC credentials, join and override-token Secrets, read in the
+#   host's namespace; adopt creates `<host>-bmc`. Only in `metal`, stormipmi's
+#   own default for hosts (adopt's namespace, config `namespace` unset). A host
+#   in another namespace gets 403 on its Secret, not every Secret in the cluster
+#   (kube-system's bootstrap tokens, #1026).
+#
+# Nothing else: no delete anywhere, no list or watch of Secrets, no Pods.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: metal
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stormipmi
+  namespace: storm-ipmi
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:stormipmi
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["metal3.io"]
+    resources: ["baremetalhosts"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["metal.storm.io"]
+    resources: ["bmcdiscoveries", "machineboots", "nodethermals"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["metal3.io"]
+    resources: ["baremetalhosts/status"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["metal.storm.io"]
+    resources: ["bmcdiscoveries/status", "machineboots/status", "nodethermals/status"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["create"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    resourceNames: ["baremetalhosts.metal3.io", "bmcdiscoveries.metal.storm.io", "machineboots.metal.storm.io", "nodethermals.metal.storm.io"]
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["events.k8s.io"]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:stormipmi
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:stormipmi
+subjects:
+  - kind: ServiceAccount
+    name: stormipmi
+    namespace: storm-ipmi
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:stormipmi-secrets
+  namespace: metal
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:stormipmi-secrets
+  namespace: metal
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:stormipmi-secrets
+subjects:
+  - kind: ServiceAccount
+    name: stormipmi
+    namespace: storm-ipmi
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:stormipmi-lease
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["stormipmi"]
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:stormipmi-lease
+  namespace: kube-system
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:stormipmi-lease
+subjects:
+  - kind: ServiceAccount
+    name: stormipmi
+    namespace: storm-ipmi

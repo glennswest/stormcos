@@ -7238,6 +7238,22 @@ on_failure = "ignore"
 on_exit = "stop"
 depends_on = ["stormcert-sa"]
 
+# stormipmi's token (#380, 86-stormipmi.yaml): storm-ipmi/stormipmi, the
+# BareMetalHost controller's own identity ([kube] tokenFile, the stormipmi
+# side). `ignore`, like stormlb's: until its config names the file it calls
+# as it did before.
+[[process]]
+name = "stormcert-sa-stormipmi"
+command = "/usr/bin/stormcert-agent"
+args = [
+  "--tier0", "/data/stormcert",
+  "sa-token", "--serviceaccount", "storm-ipmi/stormipmi",
+  "--out", "/data/stormcert/stormipmi.token",
+]
+on_failure = "ignore"
+on_exit = "stop"
+depends_on = ["stormcert-sa"]
+
 # stormfn's token (#636, 98-stormfn.yaml): kube-system/stormfn, the functions
 # controller's (stormfn.toml token_file). `ignore`, like stormrdp: a function
 # platform nobody uses yet is no reason to hold the apiserver back.

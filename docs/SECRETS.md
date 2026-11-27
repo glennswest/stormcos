@@ -131,7 +131,8 @@ hourly on the same rule. The node CA itself lasts ten years and is not renewed.
 
 Anonymous is still cluster-admin on `sno` and `bastion` (`--dev-anonymous-admin`), and it
 stays so until every anonymous caller has an identity: vmimages (#382),
-stormipmi (#380), stormlb (#395), and stormcentral's install checks.
+stormipmi (#380: its account and token ship; it calls anonymously until its config names
+`stormipmi.token`), stormlb (#395), and stormcentral's install checks.
 
 **Everything else the apiserver image mints into tier-0** (one-shots in its
 stormd config, all `0600` under `/data/stormcert`; none leaves the node):
@@ -144,6 +145,7 @@ stormd config, all `0600` under `/data/stormcert`; none leaves the node):
 | `console-admin.token` | `kube-system/stormconsole-admin`, bound to nothing | the console's own `:9094` admin bearer (#200) |
 | `<sa>.token` | `kube-system/<sa>` for stormrdp, stormcluster, stormblock, stormdrive, stormstorage, stormimds, stormraid, ironprom, sectionsystems, stormconsole, registry | each service's own identity at the apiserver (roles in `86-`…`96-*.yaml`; the console's, which signs users in from `storm-users`, in `89-stormconsole.yaml`, #802; the node registry's, the Image controller, in `95-registry.yaml`, read by 10-registry from `/etc/stormcert/registry.token`, #1043) |
 | `stormlb.token` | `storm-lb/stormlb`: the router's polls only (`85-stormlb.yaml`, #395) | stormlb |
+| `stormipmi.token` | `storm-ipmi/stormipmi`: its BareMetalHosts, MachineBoots, BMCDiscoveries, NodeThermals and their CRDs, Nodes get/patch, Events, its kube-system Lease; Secrets get/create in `metal` only (`86-stormipmi.yaml`, #380) | stormipmi, once its `[kube] tokenFile` names it |
 | `vm-migration.token` | kube-system/vm-migration: create/update `vmmigrations` (#682) | the kubelet's `--stormstorage-token-file`, sent to the cluster stormstorage | sno/master: `stormcert-sa-vm-migration`; worker: the join (stormcluster service_tokens) |
 | `fastetcd.{crt,key}` | serving | fastetcd `:2379` (#146) |
 | `apiserver-etcd-client`, `stormconsole-etcd`, `stormcluster-etcd` `.{crt,key}` | client | fastetcd's mutual TLS (#146) |

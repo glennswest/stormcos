@@ -136,6 +136,14 @@ Changes since the 11.50 table below:
   `stormcos:stormlb` (`85-stormlb.yaml`): list HTTPRoutes, ReferenceGrants,
   Services, Endpoints and EndpointSlices, patch HTTPRoutes' status, nothing
   else. Its token is `/data/stormcert/stormlb.token`.
+- **stormipmi's identity** (#380): `storm-ipmi/stormipmi`, ClusterRole
+  `stormcos:stormipmi` (`86-stormipmi.yaml`): its four kinds and their status
+  (no delete), its CRDs by name, Nodes get/patch, Events; Role
+  `stormcos:stormipmi-lease` (its kube-system Lease) and
+  `stormcos:stormipmi-secrets`, Secrets get/create in `metal` only, the
+  namespace its hosts default to. It reads no Secret elsewhere, so not
+  kube-system's bootstrap tokens (#1026). Its token is
+  `/data/stormcert/stormipmi.token`.
 - **RuntimeClasses** `realtime-soft` and `realtime-hard` (#1477,
   `48-runtimeclasses.yaml`, handler = name) are served by the apiserver golden;
   the isolation they promise is stormpump#295, not this repo.
