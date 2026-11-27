@@ -98,6 +98,10 @@ if [ -z "${FLAVOUR:-}" ]; then
         FLAVOUR=flowsdn
     elif node_query 'count(cilium_controllers_failing)' | grep -q .; then
         FLAVOUR=cilium
+    elif node_query 'machine_nic_mtu_bytes{device="cilium_host"}' | grep -q .; then
+        # The agent is down, so its series are gone; Cilium's host device
+        # stays, and the agent's line below then says MISSING.
+        FLAVOUR=cilium
     else
         echo "== $NODE: cannot tell the flavour from the node scraper (neither flowsdn_build_info nor cilium_controllers_failing); set FLAVOUR"
         exit 1
