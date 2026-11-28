@@ -112,7 +112,9 @@ for w in "${no_[@]}"; do
 done
 # The token itself, on real objects: a BMC Secret in metal (adopt's), its Lease,
 # and no Secret outside metal.
-c=$(code "$root" POST /api/v1/namespaces/kube-system/secrets -d '{"apiVersion":"v1","kind":"Secret","metadata":{"name":"bootstrap-token-abcdef"},"type":"bootstrap.kubernetes.io/token","stringData":{"token-id":"abcdef","token-secret":"0123456789abcdef"}}')
+# The token's secret is made here, not committed (secret scans, #1697).
+tsec=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
+c=$(code "$root" POST /api/v1/namespaces/kube-system/secrets -d "{\"apiVersion\":\"v1\",\"kind\":\"Secret\",\"metadata\":{\"name\":\"bootstrap-token-abcdef\"},\"type\":\"bootstrap.kubernetes.io/token\",\"stringData\":{\"token-id\":\"abcdef\",\"token-secret\":\"$tsec\"}}")
 ok2 "$c" || fail "root cannot make the bootstrap token: HTTP $c"
 c=$(code "$ipmi" POST /api/v1/namespaces/metal/secrets -d '{"apiVersion":"v1","kind":"Secret","metadata":{"name":"h1-bmc"},"stringData":{"username":"u","password":"p"}}')
 ok2 "$c" || fail "stormipmi cannot create metal/h1-bmc: HTTP $c: $(cat "$W/body")"

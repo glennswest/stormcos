@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-28
+- **test:** `stormipmi-rbac.sh` makes its bootstrap token's secret at run time instead of committing a literal one, so the secret scan no longer flags it (#1697, stormcentral#1679).
+
 ### 2026-11-27
 - **feat:** the install-config's bootstrap tokens reach the apiserver (#1555, stormpump#320, stormpump#340, #1553). Both manifests.d copies (the apiserver golden and the stormpump root) link `05-bootstrap-tokens.yaml` to `/state/config/bootstrap-tokens.yaml`, PID 1's kube-system bootstrap-token Secrets. rustkube then signs `kube-public/cluster-info` for each token, which a forge/build node's stormcentral enrols by. With no live token the link dangles and is skipped. Stage checks cover both links. While sno's anonymous admin stands (#1026, #76), anonymous can read these Secrets, but it could already create its own token or approve its own CSR (#901).
 - **feat:** stormipmi's own identity (#380, #76 step 2): `86-stormipmi.yaml` adds the ServiceAccount `storm-ipmi/stormipmi`. ClusterRole `stormcos:stormipmi` covers its four kinds and their status (no delete), its CRDs by name, Nodes get/patch and Events. Roles cover its kube-system Lease, and Secrets get/create in `metal` only, the namespace its hosts default to (also made here). The apiserver golden mints `/data/stormcert/stormipmi.token`. stormipmi keeps calling anonymously until its registry config names the token (`[kube] tokenFile`). Tests: `deploy/test/stormipmi-rbac.sh` on a real rustkube, and a stage check.

@@ -3625,3 +3625,7 @@ fails verification.
 - Master: do it now. The issue's "ship with #1026" was this session's own condition, and the master's order overrides it. It adds no exposure while anonymous admin stands (anonymous is cluster-admin: it could make its own token, or approve its own CSR, #901). Link `05-bootstrap-tokens.yaml -> /state/config/bootstrap-tokens.yaml` in lay_cluster_manifests (apiserver golden + stormpump root), stage checks for both, INSTALL-CONFIG.md rows. One build: ONLY="stormpump rustkube-apiserver" stage-build; then stage both.
 - Build 1 sc-build-3fe7fabb80 FAIL: the #261 network-link check asserts every manifests.d link is under /pallets; exempted 05-bootstrap-tokens.yaml by name and target. Rebuild.
 - VM PASS sc-build-505d86eac2 (ONLY="stormpump rustkube-apiserver": both links, #261 check, staged 2). Staged 91cf23e7f4b2: golden-rustkube-apiserver-91cf23e7f4b2, golden-stormpump-91cf23e7f4b2 (ec886ee). Closed #1555. Node proof is stormpump#340 (forge1 upgrade on a release with these: PID 1 should say signed for x84pyo), the master's.
+
+### 2026-11-28 — #1697 (P1): secret scan, stormipmi-rbac.sh:115
+
+- My #380 fixture: a literal 16-hex `token-secret`. False positive, fixed by generating it in the test (od /dev/urandom), not allowlisted. One build: the RBAC test + gitleaks on the file if the VM has it; the nightly scan closes the issue.
