@@ -3629,3 +3629,4 @@ fails verification.
 ### 2026-11-28 — #1697 (P1): secret scan, stormipmi-rbac.sh:115
 
 - My #380 fixture: a literal 16-hex `token-secret`. False positive, fixed by generating it in the test (od /dev/urandom), not allowlisted. One build: the RBAC test + gitleaks on the file if the VM has it; the nightly scan closes the issue.
+- VM PASS sc-build-4678b2ff6c (cd2391c). No gitleaks on build VMs; left open for the nightly scan to close (commented).
