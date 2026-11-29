@@ -1,6 +1,6 @@
 # Rust control container plan
 
-Status: proposed for [#1698](https://github.com/glennswest/stormcos/issues/1698), 2026-11-29. The shipped control container is still the Fedora-based image described in [CONTROL.md](CONTROL.md). No Rust replacement image or acceptance result exists yet.
+Status: integration plan for [#1698](https://github.com/glennswest/stormcos/issues/1698), 2026-11-29. [stormshell-admin](https://github.com/glennswest/stormshell-admin) owns the Rust control programs and candidate root; StormCOS owns golden composition, node mounts, release tests and cutover. The shipped control container is still the Fedora-based image described in [CONTROL.md](CONTROL.md). No Rust replacement image or acceptance result exists yet.
 
 ## Target
 
@@ -27,14 +27,14 @@ The commands in [CONTROL.md](CONTROL.md) and `FEDORA_PACKAGES` in `deploy/build-
 
 Build a sealed control golden from pinned Rust source revisions and data files, with executable provenance and digest for each binary. Keep current `fedora-base`/`fedora` and `20-fedora` image names during comparison; change release recipe and unit names only at cutover so old and new releases remain coherent. `stormpump` continues supervising SSH and console services. Use existing `control-data` for kept files and node host keys, with the same read-only mounts and capabilities. The Rust login process must not read authorization from kept `/root` keys; authorized keys remain the baked and install-config paths that the key reporter exposes.
 
-The candidate root is staged separately. Remove the Fedora root from a release only after VM and hardware rounds prove SSH, console, node CLI, modules and hardware access, kept-data persistence across update and reinstall, and recovery with the apiserver unavailable. No command may invoke an old Fedora binary as a hidden fallback.
+The candidate root comes from stormshell-admin and is staged separately by StormCOS. Remove the Fedora root from a release only after VM and hardware rounds prove SSH, console, node CLI, modules and hardware access, kept-data persistence across update and reinstall, and recovery with the apiserver unavailable. No command may invoke an old Fedora binary as a hidden fallback.
 
 ## Work order and proof
 
 1. Inventory every command invoked by boot units, tests and documented maintenance procedures; name its observable behavior and required machine/device. Capture current-image reference output and errors.
-2. Implement Rust SSH/login, terminal shell and base inspection commands with host tests and a bootable candidate image. Keep the shipped Fedora login active while comparing both.
-3. Add module, PCI/USB/SCSI/NVMe/SMART/network/BMC and firmware functions. Track device-specific gaps in owning projects and require hardware proof before claiming them.
-4. Replace scripts and interpreter-dependent maintenance flows with Rust code or a compatible Rust shell. Verify key lifetime, PTY behavior, modules, NIC and storage operations, firmware identification and node CLI access in one recorded VM plus hardware matrix.
+2. Receive Rust SSH/login, terminal shell and base inspection commands from stormshell-admin with their host tests and candidate root. Keep the shipped Fedora login active while comparing both.
+3. Integrate module, PCI/USB/SCSI/NVMe/SMART/network/BMC and firmware functions from stormshell-admin and stormkernel-kmod. Require hardware proof before claiming them.
+4. Verify key lifetime, PTY behavior, scripts, modules, NIC and storage operations, firmware identification and node CLI access in one recorded VM plus hardware matrix.
 5. Switch the release image only when the full matrix passes; then remove the old Fedora runtime recipe and packages in the same change. Record image digest, release, install IDs and commands observed on the node.
 
-The shell/script compatibility choice remains open with the owner. Until answered, the plan treats existing maintenance scripts and command habits as acceptance inputs.
+The proposed Bash replacement is the Rust [brush](https://github.com/reubeno/brush) shell. Its actual compatibility with current maintenance scripts is an acceptance gate; the final shell/script contract remains an owner decision.

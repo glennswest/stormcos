@@ -140,7 +140,7 @@ follow stormcentral's test standard (the stormcos system suites are
 |---|---|
 | [BOOT.md](docs/BOOT.md), [BOOT-TIMING.md](docs/BOOT-TIMING.md) | the boot chain as built, and its timing |
 | [CONTROL.md](docs/CONTROL.md) | the control container: where `ssh root@<node>` lands, its tools, what it sees, its kept `/root` and `/maint` (#968) |
-| [RUST-CONTROL.md](docs/RUST-CONTROL.md) | proposed Rust replacement and the existing maintenance functions it must prove (#1698) |
+| [RUST-CONTROL.md](docs/RUST-CONTROL.md) | stormshell-admin integration and the existing maintenance functions it must prove (#1698) |
 | [PROJECTS.md](docs/PROJECTS.md) | a project (namespace) per node service, `storm-<component>`; kube-system for the control plane (#1020) |
 | [NIC.md](docs/NIC.md) | host NICs at runtime: FEC rule, per-port settings/state/counters, who builds what (#958, #959) |
 | [SPEED.md](docs/SPEED.md) | where boot, install, container and VM start time goes per machine type, ranked fixes, targets (#804) |
