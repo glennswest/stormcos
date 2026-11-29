@@ -3630,3 +3630,7 @@ fails verification.
 
 - My #380 fixture: a literal 16-hex `token-secret`. False positive, fixed by generating it in the test (od /dev/urandom), not allowlisted. One build: the RBAC test + gitleaks on the file if the VM has it; the nightly scan closes the issue.
 - VM PASS sc-build-4678b2ff6c (cd2391c). No gitleaks on build VMs; left open for the nightly scan to close (commented).
+
+### 2026-11-29 — #1698 (P2): Rust control container — waiting on the owner
+
+- Plan is docs/RUST-CONTROL.md (744a46d). Before any code, asked the owner on #1698: (1) the shell/script contract: a bash-compatible Rust shell + uutils (recommended), nushell, or programs only; (2) where the new tools live (sshd, smartctl, nvme, ipmitool, mstflint, tlshd have no mature Rust replacement): one component per family (recommended) or one stormcontrol. `wait-owner` set. On the answer: step 1, the per-command inventory with reference output from the current image.
