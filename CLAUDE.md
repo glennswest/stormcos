@@ -1,5 +1,7 @@
 # stormcos
 
+#1698 plan (2026-11-29): the owner wants the per-node maintenance control container implemented in Rust throughout. `docs/RUST-CONTROL.md` records the current Fedora-based surface and candidate-image proof gates. Next: settle shell/script compatibility, inventory each executable and hardware operation, implement and test a Rust candidate without replacing the shipped login image, then cut over only after VM and hardware proof. No replacement image or runtime proof is claimed by this documentation batch.
+
 The product. The build that assembles it lives here too — see
 [docs/goldens.md](docs/goldens.md), which is the one authority for how a
 release is built and composed. Do not add a second builder beside it.

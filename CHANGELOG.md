@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-11-29
+- **docs:** Record the all-Rust control container target, current tool inventory and cutover proof for #1698.
+
 ### 2026-11-28
 - **test:** `stormipmi-rbac.sh` makes its bootstrap token's secret at run time instead of committing a literal one, so the secret scan no longer flags it (#1697, stormcentral#1679).
 

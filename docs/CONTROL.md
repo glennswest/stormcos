@@ -1,5 +1,7 @@
 # The control container (#968)
 
+The proposed all-Rust replacement is tracked in [RUST-CONTROL.md](RUST-CONTROL.md) and [#1698](https://github.com/glennswest/stormcos/issues/1698). This document describes the current shipped container.
+
 `ssh root@<node>` lands here. This is the node's maintenance shell: for the
 person who has to look at the drives, the HBA, the NICs or the BMC, flash
 firmware, or run a script, without anything being installed on the node.
