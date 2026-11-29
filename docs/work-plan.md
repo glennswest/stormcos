@@ -3634,3 +3634,4 @@ fails verification.
 ### 2026-11-29 — #1698 (P2): Rust control container — waiting on the owner
 
 - Plan is docs/RUST-CONTROL.md (744a46d). Before any code, asked the owner on #1698: (1) the shell/script contract: a bash-compatible Rust shell + uutils (recommended), nushell, or programs only; (2) where the new tools live (sshd, smartctl, nvme, ipmitool, mstflint, tlshd have no mature Rust replacement): one component per family (recommended) or one stormcontrol. `wait-owner` set. On the answer: step 1, the per-command inventory with reference output from the current image.
+- Withdrawn the same day: glennswest/stormshell-admin (created 11-29) already answers where the tools live, and proposes brush + uutils (the final shell/script contract stays the owner's, per RUST-CONTROL.md). stormshell-admin owns the executables and images (nonadmin base #2, admin image #1); stormcos owns mounts, integration and cutover. #1698 moved --after stormshell-admin#1.
