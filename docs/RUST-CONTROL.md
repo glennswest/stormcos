@@ -1,6 +1,6 @@
 # Rust control container plan
 
-Status: integration plan for [#1698](https://github.com/glennswest/stormcos/issues/1698), 2026-11-29. [stormshell-admin](https://github.com/glennswest/stormshell-admin) owns the Rust control programs and candidate root; StormCOS owns golden composition, node mounts, release tests and cutover. The shipped control container is still the Fedora-based image described in [CONTROL.md](CONTROL.md). No Rust replacement image or acceptance result exists yet.
+Status: integration plan for [#1698](https://github.com/glennswest/stormcos/issues/1698), 2026-11-29. [stormshell-admin](https://github.com/glennswest/stormshell-admin) builds a nonadmin Rust app base first ([#2](https://github.com/glennswest/stormshell-admin/issues/2)), then derives its admin image from that base digest ([#1](https://github.com/glennswest/stormshell-admin/issues/1)). StormCOS owns golden composition, node mounts, release tests and cutover. The shipped control container is still the Fedora-based image described in [CONTROL.md](CONTROL.md). No Rust replacement image or acceptance result exists yet.
 
 ## Target
 
@@ -27,7 +27,7 @@ The commands in [CONTROL.md](CONTROL.md) and `FEDORA_PACKAGES` in `deploy/build-
 
 Build a sealed control golden from pinned Rust source revisions and data files, with executable provenance and digest for each binary. Keep current `fedora-base`/`fedora` and `20-fedora` image names during comparison; change release recipe and unit names only at cutover so old and new releases remain coherent. `stormpump` continues supervising SSH and console services. Use existing `control-data` for kept files and node host keys, with the same read-only mounts and capabilities. The Rust login process must not read authorization from kept `/root` keys; authorized keys remain the baked and install-config paths that the key reporter exposes.
 
-The candidate root comes from stormshell-admin and is staged separately by StormCOS. Remove the Fedora root from a release only after VM and hardware rounds prove SSH, console, node CLI, modules and hardware access, kept-data persistence across update and reinstall, and recovery with the apiserver unavailable. No command may invoke an old Fedora binary as a hidden fallback.
+The candidate admin root comes from stormshell-admin's pinned nonadmin base and is staged separately by StormCOS. Verify the base as a non-root user-app image, then verify the derived admin image. Remove the Fedora root from a release only after VM and hardware rounds prove SSH, console, node CLI, modules and hardware access, kept-data persistence across update and reinstall, and recovery with the apiserver unavailable. No command may invoke an old Fedora binary as a hidden fallback.
 
 ## Work order and proof
 

@@ -1,6 +1,6 @@
 # stormcos
 
-#1698 plan (2026-11-29): the owner assigned the Rust control programs and candidate root to separate project `stormshell-admin` (#1). StormCOS owns golden assembly, mounts, release tests and cutover. `docs/RUST-CONTROL.md` records the current Fedora-based surface and integration gates. Next: settle shell/script compatibility, inventory each executable and hardware operation with the new project, test its candidate without replacing the shipped login image, then cut over only after VM and hardware proof. No replacement image or runtime proof is claimed by this documentation batch.
+#1698 plan (2026-11-29): the owner assigned the Rust control project to `stormshell-admin`, with nonadmin user-app base #2 first and admin image #1 derived from that base digest. StormCOS owns golden assembly, mounts, release tests and cutover. `docs/RUST-CONTROL.md` records the current Fedora-based surface and integration gates. Next: verify the non-root app image, then test the derived admin candidate without replacing the shipped login image; cut over only after VM and hardware proof. No replacement image or runtime proof is claimed by this documentation batch.
 
 The product. The build that assembles it lives here too — see
 [docs/goldens.md](docs/goldens.md), which is the one authority for how a
