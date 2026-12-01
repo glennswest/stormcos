@@ -3638,4 +3638,5 @@ fails verification.
 
 ### 2026-12-01 — #1699: unsupported research claim
 
-- Remove the unverified Talos sequencing conclusion from `docs/research/2026-10-13.md`. Keep the dated research record otherwise intact; record the correction in CHANGELOG.md. After pushing the documentation change, run the single requested build and a focused documentation check. The nightly claim sweep remains the issue's closure gate.
+- Remove the unverified Talos sequencing conclusion from `docs/research/2026-10-13.md`. Keep the dated research record otherwise intact; record the correction in CHANGELOG.md. After pushing the documentation change, run the single requested build and a focused documentation check.
+- Done at `155472b`: the claim and now-empty section are gone. `sc-build-9107f02ef6` passed (11 unit tests and all-target check); a read of the pushed GitHub file confirmed the cited claim is absent and the action section remains. Close #1699 with this proof.
