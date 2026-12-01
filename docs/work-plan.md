@@ -3635,3 +3635,7 @@ fails verification.
 
 - Plan is docs/RUST-CONTROL.md (744a46d). Before any code, asked the owner on #1698: (1) the shell/script contract: a bash-compatible Rust shell + uutils (recommended), nushell, or programs only; (2) where the new tools live (sshd, smartctl, nvme, ipmitool, mstflint, tlshd have no mature Rust replacement): one component per family (recommended) or one stormcontrol. `wait-owner` set. On the answer: step 1, the per-command inventory with reference output from the current image.
 - Withdrawn the same day: glennswest/stormshell-admin (created 11-29) already answers where the tools live, and proposes brush + uutils (the final shell/script contract stays the owner's, per RUST-CONTROL.md). stormshell-admin owns the executables and images (nonadmin base #2, admin image #1); stormcos owns mounts, integration and cutover. #1698 moved --after stormshell-admin#1.
+
+### 2026-12-01 — #1699: unsupported research claim
+
+- Remove the unverified Talos sequencing conclusion from `docs/research/2026-10-13.md`. Keep the dated research record otherwise intact; record the correction in CHANGELOG.md. After pushing the documentation change, run the single requested build and a focused documentation check. The nightly claim sweep remains the issue's closure gate.
