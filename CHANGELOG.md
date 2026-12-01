@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-12-01
+- **docs:** Remove an unverified Talos sequencing conclusion from the 2026-10-13 research note (#1699).
+
 ### 2026-11-29
 - **docs:** Record the all-Rust control container target, current tool inventory and cutover proof for #1698.
 - **docs:** Assign Rust control implementation to stormshell-admin and retain StormCOS image integration ownership.
