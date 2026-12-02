@@ -137,6 +137,37 @@ subjects:
     kind: Group
     name: stormcentral:forge-client:seal
 ---
+# Named `sc-cred-*` certificates (#1710, stormcentral#1996) have
+# O=stormcentral:credential and optionally O=stormcentral:scope:seal. The
+# engine reviews a volume seal/unseal as `destroy` on `volumes`. The base
+# credential group gets no binding; only the seal scope authorizes this
+# destructive verb. Map-only credentials keep the node-CA ordinary tier.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:credential-seal
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["storage.storm.io"]
+    resources: ["volumes"]
+    verbs: ["destroy"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:credential-seal
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:credential-seal
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: stormcentral:scope:seal
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:

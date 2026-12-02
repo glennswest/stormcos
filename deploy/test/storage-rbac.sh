@@ -17,6 +17,7 @@ import glob, sys, yaml
 docs = [d for f in sorted(glob.glob("deploy/manifests/*.yaml"))
         for d in yaml.safe_load_all(open(f)) if d]
 roles = {d["metadata"]["name"]: d for d in docs if d.get("kind") == "ClusterRole"}
+bindings = [d for d in docs if d.get("kind") in ("ClusterRoleBinding", "RoleBinding")]
 fails = 0
 def ok(m): print(f"   [ok] {m}")
 def bad(m):
@@ -55,6 +56,16 @@ for scope in ("read", "map", "seal"):
     name = "stormcos:forge-client-" + scope
     want = [{"apiGroups": ["storage.storm.io"], "resources": ["forge-clients"], "verbs": [scope]}]
     (ok if rules(name) == want else bad)(f"{name}: only {scope} on forge-clients")
+
+# sc-cred certificates' base group has no explicit grant. The seal group
+# alone may destroy volumes; it cannot destroy slabs or change forge state.
+name = "stormcos:credential-seal"
+want = [{"apiGroups": ["storage.storm.io"], "resources": ["volumes"], "verbs": ["destroy"]}]
+(ok if rules(name) == want else bad)(f"{name}: only destroy on volumes (#1710)")
+for group, bound_roles in (("stormcentral:scope:seal", [name]), ("stormcentral:credential", [])):
+    got = [b["roleRef"]["name"] for b in bindings
+           if any(s.get("kind") == "Group" and s.get("name") == group for s in b.get("subjects", []))]
+    (ok if got == bound_roles else bad)(f"{group}: bindings {got}, want {bound_roles}")
 
 for n in ("storage-admin", "storage-viewer", "storage-user"):
     labels = (roles.get(n) or {}).get("metadata", {}).get("labels", {}) or {}
@@ -121,7 +132,7 @@ for name, r in roles.items():
             if rule.get("apiGroups") != ["storage.storm.io"] or rule.get("resources") != ["releases"]:
                 bad(f"stormcos:stormupdate-releases reaches past releases: {rule}")
         continue
-    if name in ("storage-admin", "storage-user", "stormupdate") or name in CONTROLLERS or name in {"stormcos:forge-client-map", "stormcos:forge-client-seal"}:
+    if name in ("storage-admin", "storage-user", "stormupdate") or name in CONTROLLERS or name in {"stormcos:forge-client-map", "stormcos:forge-client-seal", "stormcos:credential-seal"}:
         continue
     for rule in r.get("rules", []):
         groups = set(rule.get("apiGroups", []))

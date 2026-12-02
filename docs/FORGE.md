@@ -56,6 +56,16 @@ revoke) and stormblock#772 (scope checks for every call, node-CA CRL reload and
 last-used). A forge1-class node test must prove read/map/seal grants, refusal of
 another verb and 401 after revocation before this source is claimed as shipped.
 
+For the `sc-cred-<name>` credential path (stormcentral#1996, #1710), the
+certificate carries `O=stormcentral:credential`; a seal-scope certificate also
+carries `O=stormcentral:scope:seal`. The image binds that seal group to one
+engine review: `destroy` on `storage.storm.io` `volumes`, used for seal and
+unseal. It binds no role to the base credential group. A map-only certificate
+keeps the node-CA ordinary tier but cannot pass a volume seal review. The
+issuer's `stormcentral:forge` storage-admin binding is separate. Issuance of
+this `sc-cred-` subject waits for stormcert#189; forge1 seal proof also needs
+stormcentral#1996's credential tool and a release carrying the RBAC grant.
+
 **One image, and forge is a day-2 fact of a running node, not an install
 choice** (owner, 2026-10-03 and 2026-10-05: "a sno node should have it by
 default"). Every node installs and boots as an SNO, and **every SNO is a

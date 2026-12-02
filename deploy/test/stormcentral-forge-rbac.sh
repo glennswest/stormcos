@@ -10,7 +10,8 @@
 # - the same user without the group may do none of it.
 # - on the engine (stormblock#731) the issuer group is storage-admin;
 # - a named client has only its read/map/seal scope grants (#1709), with no
-#   ordinary storage verb or issuer permission.
+#   ordinary storage verb or issuer permission;
+# - sc-cred seal may destroy volumes, but map-only cannot (#1710).
 # Last, a real create: a certificate from the test CA with
 # O=stormcentral:forge files a CSR over mTLS and reads it back.
 set -euo pipefail
@@ -53,9 +54,9 @@ W = sys.argv[1]
 objs = [o for o in yaml.safe_load_all(open("deploy/manifests/47-storage-rbac.yaml"))
         if o and o["kind"] == "ClusterRole" and o["metadata"]["name"] == "storage-admin"]
 objs += [o for o in yaml.safe_load_all(open("deploy/manifests/99-stormcentral-forge.yaml")) if o]
-assert len(objs) == 10, objs
-assert sum(o["kind"] == "ClusterRole" for o in objs) == 5, objs
-assert sum(o["kind"] == "ClusterRoleBinding" for o in objs) == 5, objs
+assert len(objs) == 12, objs
+assert sum(o["kind"] == "ClusterRole" for o in objs) == 6, objs
+assert sum(o["kind"] == "ClusterRoleBinding" for o in objs) == 6, objs
 for i, o in enumerate(objs):
     json.dump(o, open(f"{W}/o{i}.json", "w"))
     print(i, o["kind"].lower() + "s", file=open(f"{W}/paths", "a"))
@@ -128,6 +129,41 @@ for groups in "$R" "$M" "$S" "$RMS"; do
     expect_eng "$groups" destroy volumes no forge-client:owner-tool
     expect_eng "$groups" list volumes no forge-client:owner-tool
     expect_eng "$groups" settrust forge no forge-client:owner-tool
+done
+
+# The new sc-cred subject has a base group with no grant. Seal alone adds the
+# engine's exact destructive review; a map-only certificate remains on the
+# ordinary node-CA tier, which the engine does not review for these verbs.
+C='["stormcentral:credential","system:authenticated"]'
+CS='["stormcentral:credential","stormcentral:scope:seal","system:authenticated"]'
+expect "$C" create '' no
+expect "$CS" create '' no
+for verb in destroy list; do
+    expect_eng "$C" "$verb" volumes no sc-cred-drive-tool
+done
+expect_eng "$CS" destroy volumes yes sc-cred-drive-tool
+expect_eng "$CS" destroy slabs no sc-cred-drive-tool
+expect_eng "$CS" destroy images no sc-cred-drive-tool
+expect_eng "$CS" settrust forge no sc-cred-drive-tool
+
+# An actual node-CA certificate goes through rustkube's x509 authenticator.
+# SelfSubjectAccessReview catches a mismatch between the intended O groups and
+# the groups the apiserver reads from the certificate.
+for mode in map seal; do
+    subj='/O=stormcentral:credential/CN=sc-cred-drive-tool'
+    [ "$mode" = seal ] && subj='/O=stormcentral:credential/O=stormcentral:scope:seal/CN=sc-cred-drive-tool'
+    openssl req -newkey rsa:2048 -nodes -keyout "$W/$mode.key" -out "$W/$mode.csr" -subj "$subj" 2>/dev/null
+    openssl x509 -req -in "$W/$mode.csr" -CA "$W/ca.crt" -CAkey "$W/ca.key" -CAcreateserial \
+        -days 1 -out "$W/$mode.crt" 2>/dev/null
+    c=$(curl -s -o "$W/body" -w '%{http_code}' --cacert "$W/ca.crt" \
+        --cert "$W/$mode.crt" --key "$W/$mode.key" -H 'Content-Type: application/json' \
+        -X POST -d '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"storage.storm.io","resource":"volumes","verb":"destroy"}}}' \
+        "$A/apis/authorization.k8s.io/v1/selfsubjectaccessreviews")
+    [ "$c" = 201 ] || [ "$c" = 200 ] || fail "$mode certificate self-review: HTTP $c: $(cat "$W/body")"
+    got=$(python3 -I -c "import json; print('yes' if json.load(open('$W/body'))['status'].get('allowed') else 'no')")
+    want=no; [ "$mode" = seal ] && want=yes
+    [ "$got" = "$want" ] || fail "$mode certificate destroy volumes: allowed=$got, want $want"
+    echo "   mTLS as sc-cred-drive-tool ($mode): destroy volumes $got"
 done
 
 # A real renewal's two calls, over mTLS as the certificate stormcentral holds.
