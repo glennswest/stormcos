@@ -4485,6 +4485,7 @@ data_dir = "/data"
 tls_cert = "/etc/stormcert/stormblock.crt"
 tls_key = "/etc/stormcert/stormblock.key"
 tls_client_ca = "/etc/stormcert/ca.crt"
+tls_client_crl = "/etc/stormcert/crl/root.crl"
 tls_mode = "optional"
 boot_listen = "0.0.0.0:9089"
 tls_admin_ca = "/etc/stormcert/forge-ca.crt"
@@ -7109,6 +7110,17 @@ name = "stormcentral-forge-renew"
 signer = "kubernetes.io/kube-apiserver-client"
 matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"] }
 allow = { subjectPattern = "^stormcentral$", organizations = ["stormcentral:forge"], noSans = true, maxDuration = "720h" }
+
+# A named client is issued by stormcentral's enrolled identity only (#1709,
+# stormcert#188). The client key stays with the CLI or browser. Each requested O
+# is one scope; it never carries stormcentral:forge, whose binding is admin.
+# stormcert refuses a wider CN, O, SAN or lifetime. Its delegated revocation
+# path is restricted to certificates this issuer gave to named clients.
+[[policy]]
+name = "stormcentral-forge-named-client"
+signer = "kubernetes.io/kube-apiserver-client"
+matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"] }
+allow = { subjectPattern = "^forge-client:[a-z0-9][a-z0-9-]{0,62}$", organizations = ["stormcentral:forge-client:read", "stormcentral:forge-client:map", "stormcentral:forge-client:seal"], noSans = true, maxDuration = "720h" }
 CONF
         cat > "$stage/etc/stormd/config.toml" << 'CONF'
 [general]

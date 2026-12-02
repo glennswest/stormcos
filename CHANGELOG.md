@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-01
+- **feat:** Define forge1 named-client certificate policy and separate read/map/seal scope bindings, while keeping the issuer's storage-admin identity unchanged (#1709). Point the engine at the node-CA CRL for stormblock#772; add image, RBAC and CRL-reload checks. Runtime scope and revocation proof waits for stormcert#188 and stormblock#772.
 - **docs:** Remove an unverified Talos sequencing conclusion from the 2026-10-13 research note (#1699).
 
 ### 2026-11-29

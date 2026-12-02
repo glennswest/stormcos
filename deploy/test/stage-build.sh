@@ -2327,25 +2327,30 @@ print(f"   stormcentral:checks: group bound, {len(got)} rights = stormcentral's 
 PY
     # Zero-touch forge onboarding (#1553): stormcentral:forge files and reads
     # its own renewal CSR, and nothing else (no list, approval or delete).
-    python3 - "$B/etc/kubernetes/manifests.d/99-stormcentral-forge.yaml" << 'PY' || fail "99-stormcentral-forge.yaml: stormcentral:forge is not bound to exactly CSR create+get (#1553)"
+    python3 - "$B/etc/kubernetes/manifests.d/99-stormcentral-forge.yaml" << 'PY' || fail "99-stormcentral-forge.yaml: issuer or named-client scopes differ (#1553, #1709)"
 import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
-cr = next(d for d in docs if d["kind"] == "ClusterRole")
+roles = {d["metadata"]["name"]: d for d in docs if d["kind"] == "ClusterRole"}
 crbs = {d["metadata"]["name"]: d for d in docs if d["kind"] == "ClusterRoleBinding"}
-assert sorted(crbs) == ["stormcentral:forge", "stormcentral:forge-storage-admin"], sorted(crbs)
+assert sorted(roles) == ["stormcentral:forge", "stormcos:forge-client-map", "stormcos:forge-client-read", "stormcos:forge-client-seal"], sorted(roles)
+assert sorted(crbs) == ["stormcentral:forge", "stormcentral:forge-storage-admin", "stormcos:forge-client-map", "stormcos:forge-client-read", "stormcos:forge-client-seal"], sorted(crbs)
 g = [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "stormcentral:forge"}]
-assert all(b["subjects"] == g for b in crbs.values()), crbs
-assert crbs["stormcentral:forge"]["roleRef"]["name"] == cr["metadata"]["name"] == "stormcentral:forge"
+assert crbs["stormcentral:forge"]["subjects"] == crbs["stormcentral:forge-storage-admin"]["subjects"] == g, crbs
+assert crbs["stormcentral:forge"]["roleRef"]["name"] == "stormcentral:forge"
 assert crbs["stormcentral:forge-storage-admin"]["roleRef"]["name"] == "storage-admin"
-assert cr["rules"] == [{"apiGroups": ["certificates.k8s.io"], "resources": ["certificatesigningrequests"], "verbs": ["create", "get"]}], cr["rules"]
-print("   stormcentral:forge: CSR create+get, and storage-admin for the engine (#1553)")
+assert roles["stormcentral:forge"]["rules"] == [{"apiGroups": ["certificates.k8s.io"], "resources": ["certificatesigningrequests"], "verbs": ["create", "get"]}]
+for scope in ("read", "map", "seal"):
+    n = "stormcos:forge-client-" + scope
+    assert roles[n]["rules"] == [{"apiGroups": ["storage.storm.io"], "resources": ["forge-clients"], "verbs": [scope]}], roles[n]
+    assert crbs[n]["roleRef"]["name"] == n and crbs[n]["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "stormcentral:forge-client:" + scope}], crbs[n]
+print("   forge: issuer CSR create+get and storage-admin unchanged; named clients have only read/map/seal scope groups (#1709)")
 PY
     # stormcert signs that group only by its two seeded Policies (#1553, stormcert#171).
-    python3 - "$B/etc/stormcert-server.toml" << 'PY' || fail "rustkube-apiserver: stormcert-server.toml lacks the stormcentral-forge Policies, or they sign more than CN stormcentral, O stormcentral:forge, no SANs, 720h (#1553)"
+    python3 - "$B/etc/stormcert-server.toml" << 'PY' || fail "rustkube-apiserver: stormcert-server.toml forge policies are missing or wider than the issuer and named-client contracts (#1553, #1709)"
 import sys, tomllib
 c = tomllib.load(open(sys.argv[1], "rb"))
 pol = {p["name"]: p for p in c.get("policy", [])}
-assert sorted(pol) == ["stormcentral-forge-first", "stormcentral-forge-renew"], sorted(pol)
+assert sorted(pol) == ["stormcentral-forge-first", "stormcentral-forge-named-client", "stormcentral-forge-renew"], sorted(pol)
 want_allow = {"subjectPattern": "^stormcentral$", "organizations": ["stormcentral:forge"], "noSans": True, "maxDuration": "720h"}
 for name, grp in (("stormcentral-forge-first", "system:bootstrappers:stormcentral"), ("stormcentral-forge-renew", "stormcentral:forge")):
     p = pol[name]
@@ -2353,7 +2358,11 @@ for name, grp in (("stormcentral-forge-first", "system:bootstrappers:stormcentra
     assert p["matches"] == {"requesterGroups": [grp], "usages": ["clientAuth"]}, p
     assert p["allow"] == want_allow, p
 assert c["csr-signer"]["signers"]["kubernetes.io/kube-apiserver-client"] == "root"
-print("   stormcert: stormcentral-forge-first/-renew seeded, CN stormcentral, O stormcentral:forge, no SANs, 720h (#1553)")
+n = pol["stormcentral-forge-named-client"]
+assert n["signer"] == "kubernetes.io/kube-apiserver-client", n
+assert n["matches"] == {"requesterGroups": ["stormcentral:forge"], "usages": ["clientAuth"]}, n
+assert n["allow"] == {"subjectPattern": "^forge-client:[a-z0-9][a-z0-9-]{0,62}$", "organizations": ["stormcentral:forge-client:read", "stormcentral:forge-client:map", "stormcentral:forge-client:seal"], "noSans": True, "maxDuration": "720h"}, n
+print("   stormcert: issuer unchanged; named clients limited to forge-client:<name>, read/map/seal O, no SANs, 720h (#1709)")
 PY
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: storm-sectionsystems/sectionsystems cannot get nodes or create events in default (#227)"
 import sys, yaml
@@ -2626,7 +2635,8 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
         # would have stopped the server above; this is the server naming them.
         _seed=$(grep 'policies from \[\[policy\]\]' "$WORK/stormcert-csr.log" || true)
         grep -q 'stormcentral-forge-first' <<< "$_seed" && grep -q 'stormcentral-forge-renew' <<< "$_seed" \
-            || fail "stormcert did not seed the stormcentral-forge Policies from the golden's config (#1553): ${_seed:-no seed line}"
+            && grep -q 'stormcentral-forge-named-client' <<< "$_seed" \
+            || fail "stormcert did not seed the issuer and named-client Policies from the golden's config (#1553, #1709): ${_seed:-no seed line}"
         echo "   stormcert: seeded at start: $(sed 's/.*policies from/policies from/' <<< "$_seed" | head -1)"
         # The pairs stormcentral dials from off the node name the node's own
         # names and every global address (#1553, stormcert#173, stormblock#662),

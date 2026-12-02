@@ -32,6 +32,30 @@ forge), stormcentral#225 (a release swap keeps the node's data), stormraid#45
 stormraid daemon on every node) shipped 10-09 and closes with a release. The
 set's bring-up on the machine is stormraid#49.
 
+### Named client credential image contract (#1709)
+
+The image source seeds a bounded `stormcentral-forge-named-client` policy in
+`stormcert-server.toml`. Only a requester in `stormcentral:forge` may request a
+client certificate with `CN=forge-client:<name>` (lowercase letters, digits and
+hyphens; at most 63 name characters), no SAN, no more than 720 hours, and O
+values drawn from `stormcentral:forge-client:{read,map,seal}`. The private key
+belongs to the browser or CLI that requests it. The issuer's own certificate
+remains `CN=stormcentral, O=stormcentral:forge` and keeps its separate
+`storage-admin` binding.
+
+The image binds each named-client O to exactly one `storage.storm.io` permission:
+`read`, `map` or `seal` on the synthetic `forge-clients` resource. That resource
+is an authorization target for the engine's per-request SubjectAccessReview,
+not a general volume permission. The named groups receive no CSR rights,
+`storage-user` or `storage-admin`. The engine config names the node CA CRL at
+`/etc/stormcert/crl/root.crl`; stormcert re-signs it after revocation. The
+apiserver already reads the same CRL and refreshes it every 30 seconds.
+
+The image source is paired with stormcert#188 (bounded issue and delegated
+revoke) and stormblock#772 (scope checks for every call, node-CA CRL reload and
+last-used). A forge1-class node test must prove read/map/seal grants, refusal of
+another verb and 401 after revocation before this source is claimed as shipped.
+
 **One image, and forge is a day-2 fact of a running node, not an install
 choice** (owner, 2026-10-03 and 2026-10-05: "a sno node should have it by
 default"). Every node installs and boots as an SNO, and **every SNO is a

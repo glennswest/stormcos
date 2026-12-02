@@ -8,7 +8,9 @@
 #   renewal path;
 # - it may not list, watch, delete or approve one;
 # - the same user without the group may do none of it.
-# - on the engine (stormblock#731) the group is storage-admin; without it, not.
+# - on the engine (stormblock#731) the issuer group is storage-admin;
+# - a named client has only its read/map/seal scope grants (#1709), with no
+#   ordinary storage verb or issuer permission.
 # Last, a real create: a certificate from the test CA with
 # O=stormcentral:forge files a CSR over mTLS and reads it back.
 set -euo pipefail
@@ -51,7 +53,9 @@ W = sys.argv[1]
 objs = [o for o in yaml.safe_load_all(open("deploy/manifests/47-storage-rbac.yaml"))
         if o and o["kind"] == "ClusterRole" and o["metadata"]["name"] == "storage-admin"]
 objs += [o for o in yaml.safe_load_all(open("deploy/manifests/99-stormcentral-forge.yaml")) if o]
-assert [o["kind"] for o in objs] == ["ClusterRole", "ClusterRole", "ClusterRoleBinding", "ClusterRoleBinding"], objs
+assert len(objs) == 10, objs
+assert sum(o["kind"] == "ClusterRole" for o in objs) == 5, objs
+assert sum(o["kind"] == "ClusterRoleBinding" for o in objs) == 5, objs
 for i, o in enumerate(objs):
     json.dump(o, open(f"{W}/o{i}.json", "w"))
     print(i, o["kind"].lower() + "s", file=open(f"{W}/paths", "a"))
@@ -89,15 +93,15 @@ expect "$N" get '' no
 
 # The engine's review of a destructive call (stormblock#731): user = CN, groups =
 # every O plus system:authenticated, on storage.storm.io.
-eng() { # groups verb resource -> yes|no
-    local sar c
-    sar='{"apiVersion":"authorization.k8s.io/v1","kind":"SubjectAccessReview","spec":{"user":"stormcentral","groups":'"$1"',"resourceAttributes":{"group":"storage.storm.io","resource":"'"$3"'","verb":"'"$2"'"}}}'
+eng() { # groups verb resource [user] -> yes|no
+    local sar c user="${4:-stormcentral}"
+    sar='{"apiVersion":"authorization.k8s.io/v1","kind":"SubjectAccessReview","spec":{"user":"'"$user"'","groups":'"$1"',"resourceAttributes":{"group":"storage.storm.io","resource":"'"$3"'","verb":"'"$2"'"}}}'
     c=$(code POST /apis/authorization.k8s.io/v1/subjectaccessreviews -d "$sar")
     [ "$c" = 201 ] || [ "$c" = 200 ] || fail "SubjectAccessReview: HTTP $c: $(cat "$W/body")"
     python3 -I -c "import json; print('yes' if json.load(open('$W/body'))['status'].get('allowed') else 'no')"
 }
 expect_eng() { local got
-    for _ in $(seq 20); do got=$(eng "$1" "$2" "$3"); [ "$got" = "$4" ] && break; sleep 0.5; done
+    for _ in $(seq 20); do got=$(eng "$1" "$2" "$3" "${5:-stormcentral}"); [ "$got" = "$4" ] && break; sleep 0.5; done
     [ "$got" = "$4" ] || fail "stormcentral $1: $2 $3 on the engine: allowed=$got, want $4"
     echo "   engine review, stormcentral $1: $2 $3: $got"
 }
@@ -106,6 +110,25 @@ expect_eng "$G" seal images yes
 expect_eng "$G" destroy slabs yes
 expect_eng "$N" delete volumes no
 expect_eng '["system:authenticated"]' delete volumes no
+R='["stormcentral:forge-client:read","system:authenticated"]'
+M='["stormcentral:forge-client:map","system:authenticated"]'
+S='["stormcentral:forge-client:seal","system:authenticated"]'
+RMS='["stormcentral:forge-client:read","stormcentral:forge-client:map","stormcentral:forge-client:seal","system:authenticated"]'
+for groups in "$R" "$M" "$S" "$RMS"; do
+    expect "$groups" create '' no
+    expect "$groups" get '' no
+done
+for scope in read map seal; do
+    for groups in "$R" "$M" "$S" "$RMS"; do
+        case "$groups" in *"forge-client:$scope"*) want=yes ;; *) want=no ;; esac
+        expect_eng "$groups" "$scope" forge-clients "$want" forge-client:owner-tool
+    done
+done
+for groups in "$R" "$M" "$S" "$RMS"; do
+    expect_eng "$groups" destroy volumes no forge-client:owner-tool
+    expect_eng "$groups" list volumes no forge-client:owner-tool
+    expect_eng "$groups" settrust forge no forge-client:owner-tool
+done
 
 # A real renewal's two calls, over mTLS as the certificate stormcentral holds.
 openssl req -newkey rsa:2048 -nodes -keyout "$W/c.key" -out "$W/c.csr" -subj "/O=stormcentral:forge/CN=stormcentral" 2>/dev/null
@@ -129,4 +152,13 @@ c=$(as_sc "$A/apis/certificates.k8s.io/v1/certificatesigningrequests/stormcentra
 c=$(as_sc "$A/apis/certificates.k8s.io/v1/certificatesigningrequests")
 [ "$c" = 403 ] || fail "stormcentral's certificate listed every CSR: HTTP $c"
 echo "   mTLS as CN=stormcentral, O=stormcentral:forge: filed its CSR (201), read it back (200), list refused (403)"
+openssl req -newkey rsa:2048 -nodes -keyout "$W/named.key" -out "$W/named.csr" \
+    -subj "/O=stormcentral:forge-client:read/CN=forge-client:owner-tool" 2>/dev/null
+openssl x509 -req -in "$W/named.csr" -CA "$W/ca.crt" -CAkey "$W/ca.key" -CAcreateserial \
+    -days 1 -out "$W/named.crt" 2>/dev/null
+c=$(curl -s -o "$W/body" -w '%{http_code}' --cacert "$W/ca.crt" \
+    --cert "$W/named.crt" --key "$W/named.key" -H 'Content-Type: application/json' \
+    -X POST --data-binary "@$W/csr.json" "$A/apis/certificates.k8s.io/v1/certificatesigningrequests")
+[ "$c" = 403 ] || fail "named client certificate can file a CSR: HTTP $c"
+echo "   mTLS as CN=forge-client:owner-tool, O=stormcentral:forge-client:read: CSR create refused (403)"
 echo "stormcentral-forge-rbac: PASS"

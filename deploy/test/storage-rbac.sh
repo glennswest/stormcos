@@ -48,6 +48,14 @@ if u == [{"apiGroups": ["storage.storm.io"], "resources": ["*"], "verbs": ["get"
 else:
     bad(f"storage-user rules: {u}")
 
+# Named forge client grants are virtual scope checks, not permissions on the
+# ordinary volume API (#1709). The engine asks these for every named-client
+# request, including reads (stormblock#772).
+for scope in ("read", "map", "seal"):
+    name = "stormcos:forge-client-" + scope
+    want = [{"apiGroups": ["storage.storm.io"], "resources": ["forge-clients"], "verbs": [scope]}]
+    (ok if rules(name) == want else bad)(f"{name}: only {scope} on forge-clients")
+
 for n in ("storage-admin", "storage-viewer", "storage-user"):
     labels = (roles.get(n) or {}).get("metadata", {}).get("labels", {}) or {}
     agg = [k for k in labels if "aggregate-to" in k]
@@ -91,7 +99,7 @@ for name, (allowed, deletable) in CONTROLLERS.items():
     ok(f"controller {name}: writes only {sorted(allowed)}, deletes {sorted(deletable) or 'nothing'}")
 
 # No other role writes storage.storm.io (a wildcard group counts).
-WRITE = {"*", "create", "update", "patch", "delete", "deletecollection", "settrust"}
+WRITE = {"*", "create", "update", "patch", "delete", "deletecollection", "settrust", "map", "seal"}
 # What every booting node trusts (#837, stormblock#555): only the forge role names
 # settrust, on forge only, and it has no way to turn forge off. storage-admin has
 # it through its `*`.
@@ -113,7 +121,7 @@ for name, r in roles.items():
             if rule.get("apiGroups") != ["storage.storm.io"] or rule.get("resources") != ["releases"]:
                 bad(f"stormcos:stormupdate-releases reaches past releases: {rule}")
         continue
-    if name in ("storage-admin", "storage-user", "stormupdate") or name in CONTROLLERS:
+    if name in ("storage-admin", "storage-user", "stormupdate") or name in CONTROLLERS or name in {"stormcos:forge-client-map", "stormcos:forge-client-seal"}:
         continue
     for rule in r.get("rules", []):
         groups = set(rule.get("apiGroups", []))
