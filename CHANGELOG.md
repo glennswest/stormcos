@@ -4,6 +4,7 @@
 
 ### 2026-12-02
 - **feat:** Bind `stormcentral:scope:seal` to only `destroy` on `storage.storm.io` volumes for named forge credentials; leave `stormcentral:credential` without a role, and test the RBAC grant with real certificate identities (#1710).
+- **fix:** Refresh the storage RBAC test for stormdrive's HostBusAdapter and CardOperation status rights and the exact shipped service-writer scopes, so legitimate scoped roles pass while new grants remain guarded (#1556).
 
 ### 2026-12-01
 - **feat:** Define forge1 named-client certificate policy and separate read/map/seal scope bindings, while keeping the issuer's storage-admin identity unchanged (#1709). Point the engine at the node-CA CRL for stormblock#772; add image, RBAC and CRL-reload checks. Runtime scope and revocation proof waits for stormcert#188 and stormblock#772.

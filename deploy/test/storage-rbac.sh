@@ -5,11 +5,8 @@
 #
 # storage-admin may do anything in storage.storm.io and nothing else;
 # storage-viewer may only read it; neither aggregates into the built-in
-# admin/edit/view roles, and no other manifest grants storage.storm.io
-# writes to anyone, except the controllers named in CONTROLLERS: a node
-# service's role over exactly the kinds it controls, deleting only what it
-# keeps as inventory, with no wildcard (stormraid's RaidSet controller, #293;
-# stormdrive's Drive controller, #369).
+# admin/edit/view roles. Node controllers and the named service writers below
+# have explicit resource sets, never a storage group wildcard.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 python3 - << 'PY'
@@ -83,14 +80,15 @@ CONTROLLERS = {
     "stormraid-controller": ({"raidsets", "raidpools", "raidspares",
                               "raidsets/status", "raidpools/status", "raidspares/status",
                               "raidbenches/status"}, set()),
-    # stormdrive keeps this node's Drive objects, the inventory of its drives:
-    # a drive that leaves the node is deleted (stormdrive#45, #369). It only
-    # reads DriveOperations: creating one, which formats or closes a drive,
-    # is storage-admin's. Shelves likewise: the enclosures and backplanes it
-    # finds on this node, deleted when they leave (stormdrive#65, #152, #683).
+    # stormdrive keeps this node's Drive, Shelf and HostBusAdapter inventory:
+    # objects leaving the node are deleted. DriveOperations and CardOperations
+    # remain a person's storage-admin write; the controller only reports their
+    # status (#369, stormdrive#1242).
     "stormdrive-controller": ({"drives", "drives/status", "shelves", "shelves/status",
-                               "driveoperations/status", "drivepolicies/status"},
-                              {"drives", "shelves"}),
+                               "hostbusadapters", "hostbusadapters/status",
+                               "driveoperations/status", "drivepolicies/status",
+                               "cardoperations/status"},
+                              {"drives", "shelves", "hostbusadapters"}),
     # The forge server gives its engine forge's trust (#490, stormcert#81): that
     # one resource, never a delete, and never destroy (stormblock#555).
     "stormcos:forge-trust": ({"forge"}, set()),
@@ -109,8 +107,33 @@ for name, (allowed, deletable) in CONTROLLERS.items():
             bad(f"controller {name} deletes what it may not: {rule}")
     ok(f"controller {name}: writes only {sorted(allowed)}, deletes {sorted(deletable) or 'nothing'}")
 
+# Other service writers have fixed scopes; these were omitted from the old
+# catch-all assertion (#1556), which rejected rights already shipped for
+# stormblock, migration and the registry. Keep their exact rules here so a
+# future expansion cannot silently pass the storage security check.
+DIRECT_WRITERS = {
+    "stormcos:stormblock-objects": [
+        {"apiGroups": ["storage.storm.io"],
+         "resources": ["volumes", "volumes/status", "replications", "replications/status",
+                       "nodeinstalls", "nodeinstalls/status", "goldens", "goldens/status"],
+         "verbs": ["get", "list", "watch", "create", "update", "patch", "delete"]}],
+    "stormcos:vm-migration": [
+        {"apiGroups": ["storage.storm.io"], "resources": ["vmmigrations"],
+         "verbs": ["create", "update"]}],
+    "stormcos:registry-engine": [
+        {"apiGroups": ["storage.storm.io"],
+         "resources": ["fstemplates", "volumes", "images", "pallets", "goldens"],
+         "verbs": ["destroy"]},
+        {"apiGroups": ["storage.storm.io"], "resources": ["goldens"],
+         "verbs": ["create"]},
+        {"apiGroups": ["storage.storm.io"], "resources": ["volumes", "exports"],
+         "verbs": ["delete"]}],
+}
+for name, want in DIRECT_WRITERS.items():
+    (ok if rules(name) == want else bad)(f"{name}: exact service storage scope")
+
 # No other role writes storage.storm.io (a wildcard group counts).
-WRITE = {"*", "create", "update", "patch", "delete", "deletecollection", "settrust", "map", "seal"}
+WRITE = {"*", "create", "update", "patch", "delete", "deletecollection", "destroy", "settrust", "map", "seal"}
 # What every booting node trusts (#837, stormblock#555): only the forge role names
 # settrust, on forge only, and it has no way to turn forge off. storage-admin has
 # it through its `*`.
@@ -132,14 +155,14 @@ for name, r in roles.items():
             if rule.get("apiGroups") != ["storage.storm.io"] or rule.get("resources") != ["releases"]:
                 bad(f"stormcos:stormupdate-releases reaches past releases: {rule}")
         continue
-    if name in ("storage-admin", "storage-user", "stormupdate") or name in CONTROLLERS or name in {"stormcos:forge-client-map", "stormcos:forge-client-seal", "stormcos:credential-seal"}:
+    if name in ("storage-admin", "storage-user", "stormupdate") or name in CONTROLLERS or name in DIRECT_WRITERS or name in {"stormcos:forge-client-map", "stormcos:forge-client-seal", "stormcos:credential-seal"}:
         continue
     for rule in r.get("rules", []):
         groups = set(rule.get("apiGroups", []))
         if groups & {"storage.storm.io", "*"} and WRITE & set(rule.get("verbs", [])):
             bad(f"ClusterRole {name} can write storage.storm.io: {rule}")
 if not fails:
-    ok("no other ClusterRole in the release can write storage.storm.io (storage-user, stormupdate (the updater, any kind), its releases role and controllers above excepted)")
+    ok("no other ClusterRole in the release can write storage.storm.io (the exact service and controller roles above excepted)")
 sys.exit(1 if fails else 0)
 PY
 echo "PASS: storage-rbac"

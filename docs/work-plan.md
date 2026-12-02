@@ -3651,3 +3651,4 @@ fails verification.
 
 - Add a ClusterRole with only `destroy` on `storage.storm.io` `volumes`, bound only to `stormcentral:scope:seal`, beside the existing issuer `storage-admin` binding. Leave `stormcentral:credential` without a dedicated grant. Extend the manifest, storage RBAC and live SubjectAccessReview checks; update the forge contract and changelog.
 - Push the complete source before one `sc-build --wait` and one image boot/test round. Close #1710 only after an issued seal-scope credential can seal a forge1 volume and a map-only credential gets 403, or move it behind the exact external dependency if runtime proof is unavailable.
+- Source and checks pushed at `5e4e72a`. The first build's seal role/binding checks passed, then the existing storage RBAC test rejected stormdrive's already shipped HostBusAdapter/CardOperation status rights (#1556). Correct the test's inventory and exact service-writer scopes in one fix commit; rebuild the same batch command.
