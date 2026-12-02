@@ -3640,3 +3640,8 @@ fails verification.
 
 - Remove the unverified Talos sequencing conclusion from `docs/research/2026-10-13.md`. Keep the dated research record otherwise intact; record the correction in CHANGELOG.md. After pushing the documentation change, run the single requested build and a focused documentation check.
 - Done at `155472b`: the claim and now-empty section are gone. `sc-build-9107f02ef6` passed (11 unit tests and all-target check); a read of the pushed GitHub file confirmed the cited claim is absent and the action section remains. Close #1699 with this proof.
+
+### 2026-12-01 — #1709 (P0): named forge1 client credentials
+
+- Implement the forge1 image side of stormcentral#1996: bounded named-client signer policy, narrow read/map/seal RBAC, and explicit node-CA CRL wiring and refresh checks. Preserve stormcentral's existing enrollment and storage-admin identity.
+- Coordinate the certificate subject and scope groups with stormcert#188 and the engine's per-request authorization and CRL enforcement with stormblock#772. Complete source and focused checks before one pushed `sc-build --wait` and one node test round. Close #1709 only after a named credential lists, maps and seals within its grant, denies another verb, and returns 401 after revocation on a forge1-class node.
