@@ -38,10 +38,31 @@ The image source seeds a bounded `stormcentral-forge-named-client` policy in
 `stormcert-server.toml`. Only a requester in `stormcentral:forge` may request a
 client certificate with `CN=forge-client:<name>` (lowercase letters, digits and
 hyphens; at most 63 name characters), no SAN, no more than 720 hours, and O
-values drawn from `stormcentral:forge-client:{read,map,seal}`. The private key
-belongs to the browser or CLI that requests it. The issuer's own certificate
-remains `CN=stormcentral, O=stormcentral:forge` and keeps its separate
-`storage-admin` binding.
+values drawn from `stormcentral:forge-client:{read,map,seal}` (several O in one
+certificate are kept, one scope each). A longer requested lifetime is denied,
+not capped (`refuseOverMaxDuration`). The private key belongs to the browser or
+CLI that requests it. The issuer's own certificate remains
+`CN=stormcentral, O=stormcentral:forge` and keeps its separate `storage-admin`
+binding.
+
+The renewal policy and the named-client policy both match requester group
+`stormcentral:forge`, and a matching policy's deny wins. Each one therefore
+carries `matches.subjectPattern` (`^stormcentral$`, `^forge-client:`) so it
+judges only its own CNs. Without that, each denied the other's requests,
+stormcentral's own renewal included (#1712).
+
+**Revocation by the issuer.** The named-client policy carries
+`delegate = { revoke = true }`. stormcentral, with its own enrolled node-CA pair,
+lists and revokes the certificates *that policy* approved at stormcert's `:9098`:
+`GET /api/v1/delegations/stormcentral-forge-named-client` and
+`POST …/revocations` with `{"subject": "forge-client:<name>"}` or a serial. It
+cannot revoke its own certificate or reach `POST /api/v1/revocations`, policies,
+signers, or the release of a retired name (403). A revoked name is retired:
+the policy denies it again until an admin releases it
+(`DELETE /api/v1/delegations/stormcentral-forge-named-client/retired/<CN>`). The
+revocation lands in the node CA's CRL (`/data/stormcert/crl/root.crl`), which
+the engine re-reads without a restart: the client gets 401 from its next
+connection (stormblock#772).
 
 The image binds each named-client O to exactly one `storage.storm.io` permission:
 `read`, `map` or `seal` on the synthetic `forge-clients` resource. That resource
@@ -53,8 +74,11 @@ apiserver already reads the same CRL and refreshes it every 30 seconds.
 
 The image source is paired with stormcert#188 (bounded issue and delegated
 revoke) and stormblock#772 (scope checks for every call, node-CA CRL reload and
-last-used). A forge1-class node test must prove read/map/seal grants, refusal of
-another verb and 401 after revocation before this source is claimed as shipped.
+last-used), both closed. The apiserver stage runs the shipped `stormcert` with
+the seeded policies (`deploy/test/named-client-policies.sh`): renewal, a bounded
+issue, the refusals, and the delegated revoke into the CRL. A forge1-class node
+test must still prove read/map/seal grants, refusal of another verb and 401
+after revocation before this source is claimed as shipped.
 
 For the `sc-cred-<name>` credential path (stormcentral#1996, #1710), the
 certificate carries `O=stormcentral:credential`; a seal-scope certificate also

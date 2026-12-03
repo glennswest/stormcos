@@ -7120,19 +7120,31 @@ allow = { subjectPattern = "^stormcentral$", organizations = ["stormcentral:forg
 [[policy]]
 name = "stormcentral-forge-renew"
 signer = "kubernetes.io/kube-apiserver-client"
-matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"] }
+matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"], subjectPattern = "^stormcentral$" }
 allow = { subjectPattern = "^stormcentral$", organizations = ["stormcentral:forge"], noSans = true, maxDuration = "720h" }
 
 # A named client is issued by stormcentral's enrolled identity only (#1709,
 # stormcert#188). The client key stays with the CLI or browser. Each requested O
 # is one scope; it never carries stormcentral:forge, whose binding is admin.
-# stormcert refuses a wider CN, O, SAN or lifetime. Its delegated revocation
-# path is restricted to certificates this issuer gave to named clients.
+# stormcert refuses a wider CN, O, SAN or lifetime (refuseOverMaxDuration: a
+# longer expirationSeconds is denied, not capped).
+#
+# matches.subjectPattern on this policy and on stormcentral-forge-renew (#1712):
+# both match the same requester group, and a matching policy's deny wins, so
+# without it each denied the other's subjects, stormcentral's own renewal
+# included. Each now matches only its own CNs.
+#
+# delegate.revoke: stormcentral (O=stormcentral:forge, its node-CA client pair)
+# lists and revokes what *this policy* approved, at :9098
+# /api/v1/delegations/stormcentral-forge-named-client, and nothing else: not its
+# own certificate, not POST /api/v1/revocations, policies or signers. A revoked
+# name is retired until an admin releases it. The node CA's CRL carries it.
 [[policy]]
 name = "stormcentral-forge-named-client"
 signer = "kubernetes.io/kube-apiserver-client"
-matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"] }
-allow = { subjectPattern = "^forge-client:[a-z0-9][a-z0-9-]{0,62}$", organizations = ["stormcentral:forge-client:read", "stormcentral:forge-client:map", "stormcentral:forge-client:seal"], noSans = true, maxDuration = "720h" }
+matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"], subjectPattern = "^forge-client:" }
+allow = { subjectPattern = "^forge-client:[a-z0-9][a-z0-9-]{0,62}$", organizations = ["stormcentral:forge-client:read", "stormcentral:forge-client:map", "stormcentral:forge-client:seal"], noSans = true, maxDuration = "720h", refuseOverMaxDuration = true }
+delegate = { revoke = true }
 CONF
         cat > "$stage/etc/stormd/config.toml" << 'CONF'
 [general]

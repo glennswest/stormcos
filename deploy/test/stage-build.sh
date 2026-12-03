@@ -2365,17 +2365,20 @@ c = tomllib.load(open(sys.argv[1], "rb"))
 pol = {p["name"]: p for p in c.get("policy", [])}
 assert sorted(pol) == ["stormcentral-forge-first", "stormcentral-forge-named-client", "stormcentral-forge-renew"], sorted(pol)
 want_allow = {"subjectPattern": "^stormcentral$", "organizations": ["stormcentral:forge"], "noSans": True, "maxDuration": "720h"}
-for name, grp in (("stormcentral-forge-first", "system:bootstrappers:stormcentral"), ("stormcentral-forge-renew", "stormcentral:forge")):
+for name, m in (("stormcentral-forge-first", {"requesterGroups": ["system:bootstrappers:stormcentral"], "usages": ["clientAuth"]}),
+                ("stormcentral-forge-renew", {"requesterGroups": ["stormcentral:forge"], "usages": ["clientAuth"], "subjectPattern": "^stormcentral$"})):
     p = pol[name]
     assert p["signer"] == "kubernetes.io/kube-apiserver-client", p
-    assert p["matches"] == {"requesterGroups": [grp], "usages": ["clientAuth"]}, p
+    assert p["matches"] == m, p
     assert p["allow"] == want_allow, p
+    assert "delegate" not in p, p
 assert c["csr-signer"]["signers"]["kubernetes.io/kube-apiserver-client"] == "root"
 n = pol["stormcentral-forge-named-client"]
 assert n["signer"] == "kubernetes.io/kube-apiserver-client", n
-assert n["matches"] == {"requesterGroups": ["stormcentral:forge"], "usages": ["clientAuth"]}, n
-assert n["allow"] == {"subjectPattern": "^forge-client:[a-z0-9][a-z0-9-]{0,62}$", "organizations": ["stormcentral:forge-client:read", "stormcentral:forge-client:map", "stormcentral:forge-client:seal"], "noSans": True, "maxDuration": "720h"}, n
-print("   stormcert: issuer unchanged; named clients limited to forge-client:<name>, read/map/seal O, no SANs, 720h (#1709)")
+assert n["matches"] == {"requesterGroups": ["stormcentral:forge"], "usages": ["clientAuth"], "subjectPattern": "^forge-client:"}, n
+assert n["allow"] == {"subjectPattern": "^forge-client:[a-z0-9][a-z0-9-]{0,62}$", "organizations": ["stormcentral:forge-client:read", "stormcentral:forge-client:map", "stormcentral:forge-client:seal"], "noSans": True, "maxDuration": "720h", "refuseOverMaxDuration": True}, n
+assert n["delegate"] == {"revoke": True}, n
+print("   stormcert: issuer unchanged; named clients limited to forge-client:<name>, read/map/seal O, no SANs, 720h refused over; each policy matches its own CNs (#1712); stormcentral revokes only named clients (#1709)")
 PY
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/96-sectionsystems.yaml" << 'PY' || fail "96-sectionsystems.yaml: storm-sectionsystems/sectionsystems cannot get nodes or create events in default (#227)"
 import sys, yaml
@@ -2651,6 +2654,13 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
             && grep -q 'stormcentral-forge-named-client' <<< "$_seed" \
             || fail "stormcert did not seed the issuer and named-client Policies from the golden's config (#1553, #1709): ${_seed:-no seed line}"
         echo "   stormcert: seeded at start: $(sed 's/.*policies from/policies from/' <<< "$_seed" | head -1)"
+        # The same policies judging requests (#1709, #1712, stormcert#188):
+        # stormcentral renews beside the named-client policy, a named client
+        # issues inside its bounds only, and stormcentral's delegated revoke
+        # reaches named clients and nothing else.
+        bash "$(dirname "$0")/named-client-policies.sh" "$OUT/rustkube-apiserver/usr/bin/stormcert" \
+            "$OUT/rustkube-apiserver/etc/stormcert-server.toml" \
+            || fail "stormcert: the golden's stormcentral Policies do not issue, refuse and revoke as #1709 and #1712 need"
         # The pairs stormcentral dials from off the node name the node's own
         # names and every global address (#1553, stormcert#173, stormblock#662),
         # and the image's agent takes the flag: a pair it minted here names this
