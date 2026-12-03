@@ -136,6 +136,11 @@ diskless slab. On a local boot of an installed disk, an empty tier-0 means the k
 is missing. The agent refuses by name and the apiserver does not start, because a new CA would void
 every certificate issued from the old one (forge1, 2026-12-03). Restore the volume; do not re-mint. The apiserver stage runs the agent it ships against these records
 (`deploy/test/mint-guard.sh`), so an apiserver image built from a stormcert without the guard is refused.
+**Not yet covered (stormcert#196):** an upgrade boot carries `install`, and a claimed or diskless boot
+names a remote slab, so both are allowed to mint today. forge1's 12-03 mint was the second kind: its
+data half was torn (#1715), /init fell back to running diskless from the appliance's clone, and that
+clone's blank `stormcert-data` got a new CA. stormblock#775 (a4446789) now stops on an unreadable
+data half instead of falling back.
 
 Anonymous is still cluster-admin on `sno` and `bastion` (`--dev-anonymous-admin`), and it
 stays so until every anonymous caller has an identity: vmimages (#382),
