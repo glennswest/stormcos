@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-12-03
+- **fix:** The `stormcert` unit sets `STORMCERT_MINT_GUARD=/run/stormblock/handover.json`, so a tier-0 found empty on a local boot of an installed disk is refused rather than read as a new node and minted a new CA. forge1's 12-03 cold power-on had voided every client certificate this way. Stage check added; it takes effect with stormcert#190, and the empty volume itself is stormblock#775 (#1711).
+
 ### 2026-12-02
 - **feat:** Bind `stormcentral:scope:seal` to only `destroy` on `storage.storm.io` volumes for named forge credentials; leave `stormcentral:credential` without a role, and test the RBAC grant with real certificate identities (#1710).
 - **fix:** Refresh the storage RBAC test for stormdrive's HostBusAdapter and CardOperation status rights and the exact shipped service-writer scopes, so legitimate scoped roles pass while new grants remain guarded (#1556).

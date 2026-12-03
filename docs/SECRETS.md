@@ -129,6 +129,13 @@ verifies, names another subject, or has used 80% of its year, and
 image, #119) re-runs every recorded issue (`/data/stormcert/issued.json`)
 hourly on the same rule. The node CA itself lasts ten years and is not renewed.
 
+The node CA, node key and SA key are **created only by an install** (#1711). The `stormcert` unit
+sets `STORMCERT_MINT_GUARD=/run/stormblock/handover.json`: with it (stormcert#190), the agent creates
+one only when the boot's handover record shows an install (`install` or `flow_over`) or a claimed or
+diskless slab. On a local boot of an installed disk, an empty tier-0 means the kept `stormcert-data`
+is missing. The agent refuses by name and the apiserver does not start, because a new CA would void
+every certificate issued from the old one (forge1, 2026-12-03). Restore the volume; do not re-mint.
+
 Anonymous is still cluster-admin on `sno` and `bastion` (`--dev-anonymous-admin`), and it
 stays so until every anonymous caller has an identity: vmimages (#382),
 stormipmi (#380: its account and token ship; it calls anonymously until its config names

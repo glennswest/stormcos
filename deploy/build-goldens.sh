@@ -3388,6 +3388,18 @@ spec    stormcert
   # and forge's CA never reached tier-0 (#486). `sbrun` is 00-stormblock's;
   # its directory always exists (the initramfs's handover.json is in it).
   mount     sbrun /run/stormblock ro
+  # Never a new identity because tier-0 is empty *now* (#1711, forge1
+  # 2026-12-03). A cold power-on of forge1 brought its kept stormcert-data up
+  # empty, `stormcert-agent init` read "no CA" as "a new node" and minted one,
+  # and every certificate issued from the Nov 27 CA died. Every tier-0 writer
+  # in stormcert.toml inherits this from stormd: with it, the agent mints a
+  # node CA, node key or SA key only when the boot's handover record says the
+  # data half is new (an install: an install ticket or a flow-over) or not
+  # local (a claimed or diskless boot). A local boot of an installed disk with
+  # an empty tier-0 is refused, by name, and the apiserver does not start: the
+  # kept volume is missing, not the node new. An agent without the guard
+  # ignores the variable (stormcert#190; the empty volume is stormblock#775).
+  env       STORMCERT_MINT_GUARD=/run/stormblock/handover.json
   # Kept data for forge-enroll's key (#486): its state dir is under here, so a
   # reinstall presents the same key. Optional (stormpump#172): on a diskless boot
   # there is none, and forge-enroll keeps its key in /run and says so.

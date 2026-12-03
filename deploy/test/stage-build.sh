@@ -259,6 +259,10 @@ case " $ONLY " in *" stormpump "*)
         | grep -qx '  mount     sbrun /run/stormblock ro' \
         || fail "stormpump: stormcert does not see /run/stormblock/forge, so forge-trust never seeds forge's CA (#572, #486)"
     echo "   stormcert: /run/stormblock read-only (forge's trust from the claim, #486)"
+    awk '/^spec    stormcert$/{f=1} f&&/^  argv/{exit} f' <<< "$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)" \
+        | grep -qx '  env       STORMCERT_MINT_GUARD=/run/stormblock/handover.json' \
+        || fail "stormpump: stormcert has no STORMCERT_MINT_GUARD, so an empty tier-0 on a local boot mints a new CA (#1711)"
+    echo "   stormcert: mints only on an install or a claimed boot (STORMCERT_MINT_GUARD, #1711)"
     # In-place updates (#803, stormupdate#38): the switch, the mount list, readers
     # that follow it, and what each rootless task runs from.
     _bd=$(for f in 10-registry 30-kube 40-services 50-stormpanel 60-stormraid 65-stormbootx-stick; do golden_cat stormpump ./etc/stormpump/boot.d/$f 2>/dev/null; done)
