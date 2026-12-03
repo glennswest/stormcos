@@ -8679,13 +8679,24 @@ CONF
                 #
                 # It is going to matter more, not less: every service added
                 # here needs its own identity, and the count only goes up.
-                ( cd "$STORMCERT_SRC" && cargo build $(profile_flag "$STORMCERT_SRC") --quiet --locked \
-                    --target "$MUSL_TRIPLE" -p stormcert-agent -p stormcertctl -p stormcert ) \
-                  && for b in stormcert-agent stormcertctl stormcert; do
-                        cp "$(musl_bin "$STORMCERT_SRC" "$b")" "$stage/usr/bin/$b" \
-                          && record_asset binary "$b" "$stage/usr/bin/$b" \
-                               "stormcert@$(git -C "$STORMCERT_SRC" rev-parse --short HEAD 2>/dev/null)"
-                     done
+                #
+                # A failed build stops here (#1711). It was `( cargo build ) &&
+                # for … cp`, and an && list is exempt from `set -e`: stormcert
+                # d148c6f did not compile for these three packages, and the
+                # stage went on to seal an apiserver with no stormcert-agent,
+                # no stormcert and no stormcertctl -- 11.24 again, caught only
+                # by mint-guard.sh finding no agent to run.
+                if ! ( cd "$STORMCERT_SRC" && cargo build $(profile_flag "$STORMCERT_SRC") --quiet --locked \
+                        --target "$MUSL_TRIPLE" -p stormcert-agent -p stormcertctl -p stormcert ); then
+                    echo "   ERROR: stormcert@$(git -C "$STORMCERT_SRC" rev-parse --short HEAD 2>/dev/null) did not build (-p stormcert-agent -p stormcertctl -p stormcert, $MUSL_TRIPLE): the apiserver would have no TLS and no certificate plane" >&2
+                    exit 1
+                fi
+                for b in stormcert-agent stormcertctl stormcert; do
+                    cp "$(musl_bin "$STORMCERT_SRC" "$b")" "$stage/usr/bin/$b" \
+                      || { echo "   ERROR: no $b in stormcert's build" >&2; exit 1; }
+                    record_asset binary "$b" "$stage/usr/bin/$b" \
+                        "stormcert@$(git -C "$STORMCERT_SRC" rev-parse --short HEAD 2>/dev/null)"
+                done
             elif [ -n "$STAGE_DIR" ]; then
                 # Refused, not warned, when staging: a builder that forgot to
                 # pass STORMCERT_SRC would otherwise get an apiserver golden
