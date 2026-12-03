@@ -4171,6 +4171,14 @@ volume  stormulogs  /logs/stormupdate
 volume  sturel      /etc/stormcos/release
 volume  stublk      /etc/stormblock
 volume  stureq      /run/stormpump/requests
+# PID 1's run directory, read-only (#1719, stormupdate#85): the golden gate
+# swaps a component with no stormd of its own (the registry's `10-registry`, a
+# direct argv spec) by asking PID 1 through requests/restart, then proves it
+# back from PID 1's own assets.json (running, on a run started after the
+# request) and health.json (each `api` line healthy or slow, probed since). The
+# directory, not the files: PID 1 replaces both by rename, so a file bind goes
+# stale. Without it the gate refuses a direct spec before attaching anything.
+volume  sturun      /run/stormpump
 volume  stup        /p
 volume  studev      /dev
 # Its update token (#604, stormcentral#710): install-config's
@@ -4188,6 +4196,9 @@ volume  stucfg      /state/config/stormupdate
 spec    stormupdate
   domain    container
   root      stormu
+  # First and read-only: binds go on in the order written, so health.d here and
+  # requests below are bound read-write over it (#1719).
+  mount     sturun /run/stormpump ro
   mount     sphealth /run/stormpump/health.d
   profile   host
   share     uts

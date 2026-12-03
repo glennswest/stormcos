@@ -861,6 +861,20 @@ TIERS
         grep -qx 'start   stormupdate' <<< "$svc" || fail "stormupdate: not started on every node (#208)"
         grep -qx 'volume  stucfg      /state/config/stormupdate' <<< "$svc" || fail "stormupdate: no stucfg volume at /state/config/stormupdate (#604)"
         echo "   stormupdate: started on every node; reboot requests, /p rshared, tier-0, engine token, install update token ro (#604)"
+        # PID 1's run directory, read-only and before health.d and requests,
+        # which stay read-write on top (#1719, stormupdate#85: the golden gate
+        # proves a direct spec back from assets.json and health.json).
+        grep -qx 'volume  sturun      /run/stormpump' <<< "$svc" || fail "stormupdate: no sturun volume at /run/stormpump (#1719)"
+        python3 - "$su" << 'PY' || fail "stormupdate: /run/stormpump is not bound read-only ahead of health.d and requests, so the golden gate cannot read assets.json/health.json (#1719)"
+import sys
+m = [l.split() for l in sys.argv[1].splitlines() if l.startswith("  mount ")]
+at = {x[2]: i for i, x in enumerate(m)}
+run = at.get("/run/stormpump")
+assert run is not None and m[run][1] == "sturun" and m[run][3:] == ["ro"], m
+assert run < at["/run/stormpump/health.d"] and run < at["/run/stormpump/requests"], at
+assert "ro" not in m[at["/run/stormpump/requests"]][3:], m[at["/run/stormpump/requests"]]
+PY
+        echo "   stormupdate: /run/stormpump ro first (assets.json, health.json), health.d and requests read-write over it (#1719)"
     fi
     # The VGA console's screens tty1-tty4 (#218): one spec per VT on the fedora
     # root, `tty ttyN`, the host's issue read-only, started on every node.

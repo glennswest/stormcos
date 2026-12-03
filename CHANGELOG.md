@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-12-03 (later)
+- **fix:** The stormupdate unit binds PID 1's `/run/stormpump` read-only (`sturun`), ahead of its read-write `health.d` and `requests` binds. stormupdate's golden gate can then prove a component with no stormd of its own (the registry's direct `10-registry` spec) back from `assets.json` and `health.json` after a `requests/restart`. Stage check added (#1719, stormupdate#85).
+
 ### 2026-12-03
 - **test:** `mint-guard.sh` adds forge1's own 12-03 path: a boot from the appliance while the machine's own data half is `failed` (stormblock's `local-disk.json`) is refused on an empty tier-0. A diskless machine (`none`) still mints. Each record now sits in its own directory, with its report beside it as on a node (#1711, stormcert#197).
 - **fix:** A stormcert that does not compile now stops the rustkube-apiserver stage. The build was `( cargo build ) && for … cp`, which `set -e` does not cover, so stormcert d148c6f's compile error (rcgen 0.14, stormcert#199) went on to seal an apiserver with no stormcert-agent, stormcert or stormcertctl. Only mint-guard.sh, finding no agent to run, caught it (#1711).
