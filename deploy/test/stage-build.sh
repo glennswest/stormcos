@@ -1648,6 +1648,11 @@ PY
     [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/86-stormipmi.yaml" ] \
         || fail "rustkube-apiserver: 86-stormipmi.yaml is not in manifests.d (#380)"
     echo "   apiserver: mints storm-ipmi/stormipmi's token, ships 86-stormipmi.yaml (#380)"
+    # The agent it ships refuses to mint on a local-only boot with an empty
+    # tier-0, and still mints on an install or a claimed boot (#1711,
+    # stormcert#190): run, not grepped, against stormblock-shaped records.
+    bash deploy/test/mint-guard.sh "$OUT/rustkube-apiserver/usr/bin/stormcert-agent" \
+        || fail "rustkube-apiserver: its stormcert-agent mints a new node CA on a local boot with an empty tier-0 (#1711, stormcert#190)"
     # What the schema does not declare is pruned as the object is written, so the
     # copy must declare what stormcluster reads from a Cluster (#833).
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/81-cluster-storm-io-crd.yaml" << 'PY' || fail "81-cluster-storm-io-crd.yaml: a stale copy, Cluster's spec.endpoint or spec.forge would be pruned (#833)"

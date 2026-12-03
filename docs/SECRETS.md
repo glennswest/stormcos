@@ -134,7 +134,8 @@ sets `STORMCERT_MINT_GUARD=/run/stormblock/handover.json`: with it (stormcert#19
 one only when the boot's handover record shows an install (`install` or `flow_over`) or a claimed or
 diskless slab. On a local boot of an installed disk, an empty tier-0 means the kept `stormcert-data`
 is missing. The agent refuses by name and the apiserver does not start, because a new CA would void
-every certificate issued from the old one (forge1, 2026-12-03). Restore the volume; do not re-mint.
+every certificate issued from the old one (forge1, 2026-12-03). Restore the volume; do not re-mint. The apiserver stage runs the agent it ships against these records
+(`deploy/test/mint-guard.sh`), so an apiserver image built from a stormcert without the guard is refused.
 
 Anonymous is still cluster-admin on `sno` and `bastion` (`--dev-anonymous-admin`), and it
 stays so until every anonymous caller has an identity: vmimages (#382),

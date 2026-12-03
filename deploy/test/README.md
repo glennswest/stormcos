@@ -77,6 +77,7 @@ mounted filesystem on the node.
 | `slab-fits.sh` | every data golden image.toml puts in `[data_slab]` fits its size: the slab reserves a blank's full size in slots (#122) |
 | `cmdline-fits.sh` | the kernel command line, as compose writes it for each edition, fits in 2047 bytes; each data/logs mount is one a manifest registers; the stormpump root links pallets/data/logs to p/d/l (#236) |
 | `engine-token.sh` | every release script sends the engine's bearer token, against a stand-in engine that requires it (#89) |
+| `mint-guard.sh` | the apiserver golden's `stormcert-agent` under `STORMCERT_MINT_GUARD` (#1711, stormcert#190), run by stage-build.sh: a local-only boot with an empty tier-0 is refused with nothing created; install and claimed boots mint; a local boot with tier-0 present keeps the node CA and SA key. `deploy/test/mint-guard.sh <stormcert-agent>` |
 | `esp-fat.sh` | the release ESP's FAT type matches its cluster count (64 MiB → FAT16 at 4K sectors) and a mismatch is refused (#188) |
 | `kernel-move.sh` | `compose-release.py` refuses a kernel change from the previous release unless `--kernel` names it (#56) |
 | `pallet-label.sh` | a kernel pallet is labelled with the kernel it packs, and a disagreeing spec label is refused (#57) |

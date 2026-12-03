@@ -4,6 +4,7 @@
 
 ### 2026-12-03
 - **fix:** The `stormcert` unit sets `STORMCERT_MINT_GUARD=/run/stormblock/handover.json`, so a tier-0 found empty on a local boot of an installed disk is refused rather than read as a new node and minted a new CA. forge1's 12-03 cold power-on had voided every client certificate this way. Stage check added; it takes effect with stormcert#190, and the empty volume itself is stormblock#775 (#1711).
+- **test:** The rustkube-apiserver stage now runs the agent it ships against stormblock-shaped handover records (`deploy/test/mint-guard.sh`). A local-only boot with an empty tier-0 must be refused with nothing created. Install and claimed boots must mint. A local boot with tier-0 present must keep the node CA and SA key. So an apiserver golden staged from a stormcert without the guard is refused (#1711).
 
 ### 2026-12-02
 - **feat:** Bind `stormcentral:scope:seal` to only `destroy` on `storage.storm.io` volumes for named forge credentials; leave `stormcentral:credential` without a role, and test the RBAC grant with real certificate identities (#1710).

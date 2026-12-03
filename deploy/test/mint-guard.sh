@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# The shipped stormcert-agent honours STORMCERT_MINT_GUARD (#1711, stormcert#190).
+#
+#   deploy/test/mint-guard.sh <path to stormcert-agent>
+#
+# stage-build.sh runs it on the rustkube-apiserver golden's usr/bin/stormcert-agent
+# (the agent every node runs; stormpump's stormcert unit sets the guard). It runs
+# the two tier-0 creators the image starts on every boot, `serving` (which makes
+# the node CA when there is none) and `keypair --name sa-token`, exactly as
+# stormcert.toml does, against handover records shaped as stormblock writes them
+# (src/drive/handover.rs Record):
+#
+#   local-only boot, empty tier-0   refused, non-zero, nothing but lock files left
+#   install boot, empty tier-0      the node CA, serving pair and SA key are minted
+#   claimed boot, empty tier-0      minted (slabs name nvme-tcp://)
+#   local-only boot, full tier-0    the node CA and SA key are byte-identical, the
+#                                   serving pair is re-issued from the same CA
+#
+# forge1 2026-12-03: a cold power-on mounted the kept stormcert-data empty on a
+# local boot, `init` read "no CA" as a new node, and every certificate issued from
+# the Nov 27 CA died. An agent without the guard ignores the variable; this check
+# is what refuses an apiserver golden staged from such a stormcert.
+set -euo pipefail
+AGENT=${1:?usage: mint-guard.sh <stormcert-agent>}
+[ -x "$AGENT" ] || { echo "FAIL: no executable stormcert-agent at $AGENT" >&2; exit 1; }
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/mint-guard.XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+cat > "$WORK/local.json" << 'J'
+{"slabs":["/dev/sda3","/dev/sda4"],"devices":[{"dev_id":0,"volume":"root"}],"local_boot":"/dev/sda","engine_version":"19.0.0"}
+J
+cat > "$WORK/install.json" << 'J'
+{"slabs":["nvme-tcp://192.168.30.10:4420/nqn.2024-01.io.storm:forge"],"devices":[],"flow_over":{"disk":"/dev/sda","system_slab":"/dev/sda3","data_slab":"/dev/sda4"},"local_boot":"/dev/sda","install":{"boothost":"b","host":"h","volume":"v"}}
+J
+cat > "$WORK/claimed.json" << 'J'
+{"slabs":["nvme-tcp://192.168.30.10:4420/nqn.2024-01.io.storm:forge"],"devices":[{"dev_id":0,"volume":"root"}]}
+J
+
+# stormcert.toml's stormcert-init and stormcert-sa, with a test tier-0.
+mint() { # RECORD TIER0
+    STORMCERT_MINT_GUARD="$1" "$AGENT" --tier0 "$2" serving --cn apiserver \
+        --dns kubernetes,kubernetes.default,localhost --ip 10.96.0.1,127.0.0.1 \
+        --node-names --out-dir "$2" > "$2.log" 2>&1 || return 1
+    STORMCERT_MINT_GUARD="$1" "$AGENT" --tier0 "$2" keypair --name sa-token \
+        --out-dir "$2" >> "$2.log" 2>&1
+}
+# Everything in tier-0 that is not a lock file.
+made() { find "$1" -type f ! -name '*.lock' ! -name '.lock*' | LC_ALL=C sort; }
+
+# 1. Local-only boot of an installed disk, tier-0 empty: refuse, create nothing.
+mkdir "$WORK/t-local"
+if mint "$WORK/local.json" "$WORK/t-local"; then
+    cat "$WORK/t-local.log" >&2
+    fail "a local-only boot with an empty tier-0 minted (the agent has no mint guard: stormcert < 5b71ddd, stormcert#190)"
+fi
+grep -q 'mint guard' "$WORK/t-local.log" || { cat "$WORK/t-local.log" >&2; fail "local-only refusal does not name the mint guard"; }
+[ -z "$(made "$WORK/t-local")" ] || fail "local-only refusal left files in tier-0: $(made "$WORK/t-local" | tr '\n' ' ')"
+echo "   mint guard: local-only boot, empty tier-0 -> refused, nothing created"
+
+# 2./3. Install and claimed boots, tier-0 empty: mint.
+for kind in install claimed; do
+    mkdir "$WORK/t-$kind"
+    mint "$WORK/$kind.json" "$WORK/t-$kind" || { cat "$WORK/t-$kind.log" >&2; fail "$kind boot with an empty tier-0 did not mint"; }
+    [ -s "$WORK/t-$kind/node-ca.crt.pem" ] || fail "$kind boot: no node-ca.crt.pem"
+    ls "$WORK/t-$kind" | grep -q '^sa-token' || fail "$kind boot: no sa-token key"
+    echo "   mint guard: $kind boot, empty tier-0 -> minted"
+done
+
+# 4. Local-only boot with tier-0 present (every warm reboot): keep it.
+cp -a "$WORK/t-install" "$WORK/t-full"
+ca0=$(sha256sum < "$WORK/t-full/node-ca.crt.pem")
+sa0=$(cat "$WORK/t-full"/sa-token.key | sha256sum)
+mint "$WORK/local.json" "$WORK/t-full" || { cat "$WORK/t-full.log" >&2; fail "local-only boot with a full tier-0 failed"; }
+[ "$(sha256sum < "$WORK/t-full/node-ca.crt.pem")" = "$ca0" ] || fail "local-only boot with a full tier-0 changed the node CA"
+[ "$(cat "$WORK/t-full"/sa-token.key | sha256sum)" = "$sa0" ] || fail "local-only boot with a full tier-0 changed the SA key"
+srv="$WORK/t-full/apiserver.crt"
+[ -s "$srv" ] || fail "local-only boot with a full tier-0: no apiserver serving certificate"
+openssl verify -CAfile "$WORK/t-full/node-ca.crt.pem" "$srv" > /dev/null \
+    || fail "the serving certificate is not issued by the kept node CA"
+echo "   mint guard: local-only boot, full tier-0 -> node CA and SA key kept, serving from the same CA"
+echo "PASS mint-guard"
