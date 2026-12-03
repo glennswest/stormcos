@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-03
+- **test:** `mint-guard.sh` adds forge1's own 12-03 path: a boot from the appliance while the machine's own data half is `failed` (stormblock's `local-disk.json`) is refused on an empty tier-0. A diskless machine (`none`) still mints. Each record now sits in its own directory, with its report beside it as on a node (#1711, stormcert#197).
 - **fix:** A stormcert that does not compile now stops the rustkube-apiserver stage. The build was `( cargo build ) && for … cp`, which `set -e` does not cover, so stormcert d148c6f's compile error (rcgen 0.14, stormcert#199) went on to seal an apiserver with no stormcert-agent, stormcert or stormcertctl. Only mint-guard.sh, finding no agent to run, caught it (#1711).
 - **test:** `deploy/test/mint-guard.sh` adds the upgrade cases. An install whose `installed` report adopted the node's data half is refused on an empty tier-0, and keeps the CA and SA key on a full one, so the apiserver stage needs a stormcert with #196 (#1711).
 - **fix:** The seeded stormcentral stormcert policies each carry `matches.subjectPattern`, so the renewal policy and the named-client policy no longer deny each other's requests, stormcentral's own renewal included (#1712). The named-client policy now refuses an over-long lifetime and delegates revocation of its own certificates to stormcentral (`delegate.revoke`, stormcert#188). The apiserver stage runs the shipped stormcert on these policies: `deploy/test/named-client-policies.sh` (#1709).

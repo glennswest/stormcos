@@ -138,11 +138,12 @@ every certificate issued from the old one (forge1, 2026-12-03). Restore the volu
 (`deploy/test/mint-guard.sh`), so an apiserver image built from a stormcert without the guard is refused.
 **Upgrades** (stormcert#196): an install that adopted the node's data half (handover's `installed`)
 is not a new node either, and an empty tier-0 there is refused; the stage runs that case too.
-**Not yet covered (stormcert#197):** a claimed or diskless boot names a remote slab, so it may mint
-even on a machine whose own data half is merely not mounted. forge1's 12-03 mint was that: its data
-half was torn (#1715), /init fell back to running diskless from the appliance's clone, and that
-clone's blank `stormcert-data` got a new CA. stormblock#775 (a4446789) now stops on an unreadable
-data half instead of falling back.
+**Claimed and diskless boots** (stormcert#197): a boot from the appliance mints only when stormblock's
+local-disk report (`/run/stormblock/local-disk.json`, beside the handover record, in the same
+read-only mount) says `none`, so no drive of the machine's own carries slabs. forge1's 12-03 mint
+was the other kind: its data half was torn (#1715), /init fell back to running diskless from the
+appliance's clone, and that clone's blank `stormcert-data` got a new CA. With #197 that boot is
+refused, and stormblock#775 (a4446789) no longer falls back over an unreadable data half.
 
 Anonymous is still cluster-admin on `sno` and `bastion` (`--dev-anonymous-admin`), and it
 stays so until every anonymous caller has an identity: vmimages (#382),
