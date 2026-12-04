@@ -4,6 +4,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 12-04: #1724 held --after stormcos-options#37 (catalog entry; needs the master's P1). Still the master's: a release wave. Close on its notes once #37 closes.
 - 12-04: #1711 on C2NR0Q2 (14.15-flowsdn, master): step 1 (install mints) and step 2 (warm reboot keeps the CA) PASS; step 3 did not run: a BMC reboot boots the own disk, forge's install-config word never reaches it (stormblock#791, P0 asked). Re-proposed --after stormblock#791; then stage stormblock and re-queue step 3. Also seen: no syslog from C2NR0Q2 since the install, so a `log:` proof can't be read there.
 - 12-04: #1724 acceptance (a wave composing) is the master's: `release wave` is 403 for this session's token. stormcentral's sort_picks leaves out picks absent from the spec before the #863 split check, so the wave at stormpump e6f0d5c832fd's spec (6e1bf9d) should compose. Close on its notes (irondirectory/dirop left out, fastetcd newest).
 - 12-04: #1724 PASS sc-build-4c96e7a212 (stage stormpump: 14 carried, irondirectory/dirop left out). Staged golden-stormpump-e6f0d5c832fd (#1677). Closes when the next wave composes with no irondirectory#92 refusal and fastetcd at its newest; stormcos-options#37 needs the master's P1.
