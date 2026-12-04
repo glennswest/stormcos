@@ -111,7 +111,7 @@ staged golden and a component golden of one commit carry the same bytes.
 Roughly in order: stormpump (PID 1), stormblock, registry, a Fedora userland
 (fedora-base, fedora), kernel + initramfs + modules (and the optional `gpu`
 and `misc`), qemu and cloud-hypervisor, fastetcd, the rustkube control plane,
-fips-base and irondirectory, busybox/stormbox, the CNI for this edition,
+fips-base and irondirectory (staged only on request: not in releases for now, #1724), busybox/stormbox, the CNI for this edition,
 CoreDNS, rustkube-node, the node services (`service_golden`), then the blanks
 (below).
 

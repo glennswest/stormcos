@@ -450,7 +450,7 @@ case " $ONLY " in *" stormpump "*)
     rm -rf "$RP"
     # Carried, not started and not mounted (#140, #390, #826, #820): in carried, not
     # in mounts, and nothing in boot.d. No mount point on the root either.
-    for n in nextnfs nfsop rocketsmbd smbop stormgit irondirectory dirop stormblock-csi stormblock-operator csi-provisioner csi-attacher csi-resizer csi-node-driver-registrar csi-snapshotter rtbench network-operator; do
+    for n in nextnfs nfsop rocketsmbd smbop stormgit stormblock-csi stormblock-operator csi-provisioner csi-attacher csi-resizer csi-node-driver-registrar csi-snapshotter rtbench network-operator; do
         golden_cat stormpump ./etc/stormblock/carried | grep -qx "$n:/p/$n" \
             || fail "stormpump: /etc/stormblock/carried lacks $n:/p/$n (#826)"
         ! golden_cat stormpump ./etc/stormblock/mounts | grep -qE "^[?]?$n:" \
@@ -459,9 +459,16 @@ case " $ONLY " in *" stormpump "*)
         ! grep -qE "^(spec|start) +$n( |\$)" "$OUT"/stormpump/etc/stormpump/boot.d/* \
             || fail "stormpump: boot.d starts $n, which only stormoptions may (#140, #128)"
     done
+    # Left out until irondirectory#90 is fixed (#1724): no member, no carried line.
+    for n in irondirectory dirop; do
+        ! golden_cat stormpump ./etc/stormblock/carried | grep -q "^$n:" \
+            || fail "stormpump: /etc/stormblock/carried still lists $n, left out of releases (#1724)"
+    done
+    python3 -c 'import sys, tomllib; s = tomllib.load(open(sys.argv[1], "rb")); n = {m["name"] for p in s["pallet"] for m in p["members"]} | {g["name"] for g in s["slab"]["golden"]} | {c.split(":")[0] for c in s["mounts"].get("carried", [])}; sys.exit(bool({"irondirectory", "dirop"} & n))' "$(cd "$(dirname "$0")/.." && pwd)/image.toml" \
+        || fail "image.toml still has an irondirectory or dirop member (#1724)"
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx "snapshot-controller:/p/snapshot-controller" \
         || fail "stormpump: /etc/stormblock/mounts lacks snapshot-controller:/p/snapshot-controller (#357)"
-    echo "   16 optional images carried (rtbench #1477, network-operator #1475), not mounted, no boot.d spec or start (#826, #820)"
+    echo "   14 optional images carried (rtbench #1477, network-operator #1475; irondirectory and dirop left out, #1724), not mounted, no boot.d spec or start (#826, #820)"
     # The mount list in the root volume (#259): per edition, what /init would
     # mount from the file (required entries, and optional ones the edition
     # has) is exactly image.toml's [mounts] for that edition (#259 phase 2).

@@ -8859,6 +8859,11 @@ fi   # stormd present
 # were skipped, and the build ended in "named in ONLY and not staged" (#216).
 # ------------------------------------------------------- fips-base, irondirectory
 #
+# Not in releases for now (#1724, owner 2026-12-04): image.toml carries neither
+# irondirectory nor dirop until irondirectory#90 is fixed. These steps stay so
+# `component stage irondirectory` (ONLY="fips-base irondirectory") can rebuild it
+# then; fips-base's only user is irondirectory.
+#
 # irondirectory (optional, #128): LDAP and Kerberos, run by its operator as a
 # pod per directory member. Its daemons link glibc and load the OS's OpenSSL
 # FIPS provider (irondirectory D4), so the image is a Fedora root, not a static

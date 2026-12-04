@@ -12,7 +12,15 @@ optional service, comes in through it. Its decisions were taken on
 |---|---|---|---|
 | nextnfs | NFSv4 server | nextnfs-operator | `NFSServer` (`nextnfs.storm.io/v1alpha1`) |
 | rocketsmbd | SMB server | rocketsmbd-operator | `SMBServer` (`rocketsmbd.storm.io/v1alpha1`) |
-| irondirectory | AD-compatible identity provider | irondirectory-operator | `Directory` (`irondirectory.storm.io/v1alpha1`) |
+| irondirectory | AD-compatible identity provider | irondirectory-operator | `Directory` (`irondirectory.storm.io/v1alpha1`). **Not carried for now** (#1724) |
+
+**irondirectory is left out of releases (#1724, owner 2026-12-04).** Its image is
+made from fastetcd's and does not rebuild (irondirectory#90), and every wave since
+12-01 was refused for it (irondirectory#92) and held fastetcd back. Releases carry
+neither `irondirectory` nor `dirop`, and stormoptions' catalog drops its entry
+(stormcos-options#37) so nothing offers the option. After StormKernel is done,
+irondirectory resumes #90, and one commit restores the member, its `[[slab.golden]]`
+and its carried line.
 
 ## stormoptions: the one default
 
@@ -43,8 +51,8 @@ runs as a Deployment and its instances as pods, with PVCs for their drives. The
 registry marks them `start = false` (stormcentral#81), and image.toml's
 `[mounts] optional` makes their mounts `?vol:path`, so a release that carries no
 golden for one still boots and stormoptions reports the option `Unavailable`.
-nextnfs, nfsop (#140), rocketsmbd, smbop (#390), stormgit (#638), irondirectory and dirop (#922), network-operator for the VLAN option (#1475) and stormblock-csi with its operator and sidecars (#820) are carried this way, listed in `/etc/stormblock/carried` and not mounted at boot (#826; the kubelet clones the sealed golden, needs rustkube-node >= cfb9471);
-irondirectory and its operator follow the same shape once they are components.
+nextnfs, nfsop (#140), rocketsmbd, smbop (#390), stormgit (#638), network-operator for the VLAN option (#1475) and stormblock-csi with its operator and sidecars (#820) are carried this way, listed in `/etc/stormblock/carried` and not mounted at boot (#826; the kubelet clones the sealed golden, needs rustkube-node >= cfb9471);
+irondirectory and dirop (#922) were carried the same way and are left out for now (#1724).
 
 ## The contract every optional service follows
 

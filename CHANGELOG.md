@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-12-04
+- **change:** Releases no longer carry `irondirectory` or `dirop`, the optional AD add-on (owner, 2026-12-04). Its image is made from fastetcd's and does not rebuild (irondirectory#90). Every wave since 12-01 was refused for it (irondirectory#92), which held fastetcd at the 886314 pair. The member, `[[slab.golden]]` and carried lines are gone from `image.toml`. The stage check now refuses them in the spec and in stormpump's `/etc/stormblock/carried`. The stage steps stay so irondirectory can rebuild after StormKernel. stormoptions' catalog entry is stormcos-options#37 (#1724).
+
 ### 2026-12-03 (later)
 - **fix:** The stormupdate unit binds PID 1's `/run/stormpump` read-only (`sturun`), ahead of its read-write `health.d` and `requests` binds. stormupdate's golden gate can then prove a component with no stormd of its own (the registry's direct `10-registry` spec) back from `assets.json` and `health.json` after a `requests/restart`. Stage check added (#1719, stormupdate#85).
 
