@@ -4,6 +4,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 12-04: #1724 acceptance (a wave composing) is the master's: `release wave` is 403 for this session's token. stormcentral's sort_picks leaves out picks absent from the spec before the #863 split check, so the wave at stormpump e6f0d5c832fd's spec (6e1bf9d) should compose. Close on its notes (irondirectory/dirop left out, fastetcd newest).
 - 12-04: #1724 PASS sc-build-4c96e7a212 (stage stormpump: 14 carried, irondirectory/dirop left out). Staged golden-stormpump-e6f0d5c832fd (#1677). Closes when the next wave composes with no irondirectory#92 refusal and fastetcd at its newest; stormcos-options#37 needs the master's P1.
 - 12-04: #1724 (P0, owner option 1): irondirectory + dirop out of image.toml (member, slab golden, carried); stage check refuses them in the spec and in stormpump's carried; build-goldens' stage steps kept for irondirectory#90's fix. Catalog entry: stormcos-options#37 (P1). Then: sc-build stage stormpump, stage stormpump; done when a wave composes without irondirectory#92 and fastetcd moves. **Later:** after StormKernel, irondirectory resumes #90 and one commit restores the three lines.
 - 12-04: stormblock#788 closed (a186b5e0). Staged golden-stormblock-ddd18225e80b (stormblock@a11fccd ⊇ a186b5e0, a4446789). Re-queued #1711's C2NR0Q2 hardware boot with apiserver cc41f1aa1c44 + stormpump d7c9660e09fd + stormblock ddd18225e80b and the erase-word step 3.
