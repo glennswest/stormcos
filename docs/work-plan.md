@@ -4,6 +4,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 12-04: stormblock#788 closed (a186b5e0). Staged golden-stormblock-ddd18225e80b (stormblock@a11fccd ⊇ a186b5e0, a4446789). Re-queued #1711's C2NR0Q2 hardware boot with apiserver cc41f1aa1c44 + stormpump d7c9660e09fd + stormblock ddd18225e80b and the erase-word step 3.
 - 12-03 late: #1711 proof reshaped by the owner on stormblock#788: step 3 = install-config erase word (boot-local erases stormcert-data before mounts; syslog `ERASE: done`, then stormcert-init's mint-guard refusal); step 4 dropped; a fresh install restores. Media's stormblock must carry #788: stage stormblock when #788 closes, then the master's C2NR0Q2 boot. Posted on #1711.
 - 12-03: #1719 fa89215 PASS sc-build-498a68b00a (stage stormpump: sturun ro first, health.d/requests rw over it). Staged golden-stormpump-f92013544ea2 (release request #1677). Shipped with proof `on pvetest1 log:restarted by PID 1` (stormupdate testgolden.rs's line once a direct spec is proven back from assets.json/health.json): it needs stormblock-registry#280's registry gate to run on that install.
 - 12-03: #1719 (P1, stormupdate#85): stormupdate unit binds `sturun /run/stormpump ro` first, health.d and requests rw over it (the console's pattern); stage check asserts the order and modes. Then: one sc-build (stage stormpump), stage stormpump; the gate proof (stormblock-registry#280's registry candidate Ready, revert Reverted on pvetest1) needs a release with that stormpump: shipped with a log proof.
