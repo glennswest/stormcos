@@ -4,6 +4,7 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+- 12-05: #1710 closed (superseded by #1709): sc-cred seal grant removed (2e0fa90, 117b89e, 918cc12); sc-build-a1bc80e494 PASS (storage-rbac, forge-rbac on a real apiserver: sc-cred seal denied, stage rustkube-apiserver). Staged golden-rustkube-apiserver-a54dced76289 (#1678). #1716 (seed the sc-cred policy) is obsolete with it: for the master to close or for validate.
 - 12-05: #1710 superseded: stormcentral#2054 retired sc-cred (files only forge-client:<name>; seal = engine forge-clients seal, #1709). Removed stormcos:credential-seal (scope:seal → destroy volumes); tests now refuse that grant. Then sc-build (storage-rbac, stormcentral-forge-rbac on a real apiserver, stage rustkube-apiserver), close #1710 as superseded.
 - 12-05: #1709: stormcentral#2054 closed (2834aec). Code complete on all sides; live proof queued for the master on forge1 (needs forge1 powered on + the owner's admin sign-in), marked shipped. Close on the posted issue/verb/403/revoke-401/list outputs.
 - 12-04: filed #1726 (P1): CA escrow volume + STORMCERT_ESCROW wiring for stormcert#205 (stormcert side built, 7652720). Not started; for the scheduler.
