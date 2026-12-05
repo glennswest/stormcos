@@ -1051,6 +1051,13 @@ case " $ONLY " in *" stormblock "*)
     grep -qaF 'stormcert-data' "$OUT/stormblock/usr/bin/stormblock" \
         || fail "stormblock: the engine does not name stormcert-data, so this check no longer sees the erase word (#1726, stormblock#788)"
     echo "   stormblock: the erase word names stormcert-data; nothing names the CA escrow (#1726)"
+    # A local boot keeps forwarding syslog (#1729, stormblock#804): /init's
+    # logcast, this binary, takes the collector an install kept in system-data
+    # when the boot itself names none. Without it a node booted from its own
+    # disk sends only to the multicast group, which does not leave the subnet.
+    grep -qaF 'the collector kept from the install' "$OUT/stormblock/usr/bin/stormblock" \
+        || fail "stormblock: this engine does not keep the install's syslog collector, so a local boot forwards nothing (#1729, stormblock#804)"
+    echo "   stormblock: logcast keeps the install's syslog collector for local boots (#1729, stormblock#804)"
     # The golden ships the crate's ship profile (#169): stormblock defines
     # [profile.dist] (stormblock#209), so its binary is the dist build,
     # byte for byte, not the thin-LTO release one.
