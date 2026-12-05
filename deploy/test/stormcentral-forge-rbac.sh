@@ -54,9 +54,9 @@ W = sys.argv[1]
 objs = [o for o in yaml.safe_load_all(open("deploy/manifests/47-storage-rbac.yaml"))
         if o and o["kind"] == "ClusterRole" and o["metadata"]["name"] == "storage-admin"]
 objs += [o for o in yaml.safe_load_all(open("deploy/manifests/99-stormcentral-forge.yaml")) if o]
-assert len(objs) == 12, objs
-assert sum(o["kind"] == "ClusterRole" for o in objs) == 6, objs
-assert sum(o["kind"] == "ClusterRoleBinding" for o in objs) == 6, objs
+assert len(objs) == 10, objs  # 12 until the sc-cred seal grant went (#1710)
+assert sum(o["kind"] == "ClusterRole" for o in objs) == 5, objs
+assert sum(o["kind"] == "ClusterRoleBinding" for o in objs) == 5, objs
 for i, o in enumerate(objs):
     json.dump(o, open(f"{W}/o{i}.json", "w"))
     print(i, o["kind"].lower() + "s", file=open(f"{W}/paths", "a"))
