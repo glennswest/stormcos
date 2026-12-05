@@ -446,6 +446,12 @@ members = [
   # boot and never leaves it, so there is nothing to bake — which is exactly
   # why re-cloning this blank over a live one is unrecoverable.
   { name = "stormcert-data", role = "state", kind = "raw", file = "build/goldens/stormcert-data.img" },
+  # Tier-0's escrow (#1726, stormcert#205): the agent keeps a sealed copy of
+  # every tier-0 identity here, so a lost `stormcert-data` comes back as the
+  # same CA ("CA restored from escrow") instead of needing a fresh install.
+  # Never `stormcert-data`, never named by the erase word or any reset path
+  # (stage-build.sh checks), and on the machine only: forge is optional.
+  { name = "stormcert-escrow", role = "state", kind = "raw", file = "build/goldens/stormcert-escrow.img" },
   # What the engine remembers about itself: the export table, the LUN map, the
   # /v1 epochs, the filesystem templates. The one volume that is never exported
   # and never mounted — the engine reads it in-process with the ext4 library,
@@ -534,6 +540,15 @@ tier = "hot"
   [[data_slab.golden]]
   name = "stormcert-data"
   from = "pallet:data1/stormcert-data"
+
+  # Its escrow (#1726): its own volume, so erasing tier-0 leaves it. On a
+  # system pair (stormblock#350) every data volume is mirror:2 across the two
+  # drives, this one too. Apart from stormcert-data on a node whose other
+  # drives are not a pair is stormblock's placement, which image.toml cannot
+  # state yet (stormblock#803).
+  [[data_slab.golden]]
+  name = "stormcert-escrow"
+  from = "pallet:data1/stormcert-escrow"
 
   [[data_slab.golden]]
   name = "stormblock-state"
@@ -1063,6 +1078,7 @@ list = [
   "cni-netd:/etc/cni/net.d",
   "flowsdn-state:/var/lib/flowsdn",
   "stormcert-data:/d/stormcert",
+  "stormcert-escrow:/d/stormcert-escrow",
   "stormcos-state:/state",
   "stormblock-data:/d/stormblock",
   "registry-data:/d/registry",
@@ -1139,7 +1155,7 @@ list = [
 # In the list, and optional (`?vol` in /etc/stormblock/mounts): mounted when the
 # release carries the volume, left out when it does not. For a volume new to
 # the image, until every release has it (#968).
-optional = ["control-data", "stormd"]
+optional = ["control-data", "stormd", "stormcert-escrow"]
 # Carried, not mounted at boot (#826, #647, #820, rustkube-node#294): written to
 # /etc/stormblock/carried, which /init never reads. The kubelet clones the sealed
 # <vol>.golden for a pod's image by this list, so a server nobody enabled costs no

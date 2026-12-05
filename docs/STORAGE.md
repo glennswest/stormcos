@@ -224,6 +224,7 @@ size in slots, not what it occupies, so the size must hold them all;
 | `fastetcd-backup` | 6 GiB | `/d/fe-backup` (fastetcd's backups, #132; 2 kept, 3 at the peak, a store up to its 2 GiB data volume, #648, #523) | data |
 | `pvc-ext4j-1m` … `-1024m` | 1 MiB – 1 GiB | (claims clone them) | data |
 | `stormblock-data`, `stormcert-data`, each service's `-data` | 64 MiB | `/d/<service>` | data |
+| `stormcert-escrow` (CA escrow, #1726; never erased) | 16 MiB | `/d/stormcert-escrow` | data |
 | `stormcos-state` | 64 MiB | `/state` (with `/config`) | data |
 | `stormblock-state` | 64 MiB | not mounted (the engine reads it itself) | data |
 | `pod-logs` | 2 GiB | `/var/log/pods` | system |

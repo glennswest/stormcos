@@ -263,6 +263,38 @@ case " $ONLY " in *" stormpump "*)
         | grep -qx '  env       STORMCERT_MINT_GUARD=/run/stormblock/handover.json' \
         || fail "stormpump: stormcert has no STORMCERT_MINT_GUARD, so an empty tier-0 on a local boot mints a new CA (#1711)"
     echo "   stormcert: mints only on an install or a claimed boot (STORMCERT_MINT_GUARD, #1711)"
+    # The CA escrow (#1726, stormcert#205): its own data-half volume, optional
+    # in the mount list (a release from before it boots), bound by the
+    # stormcert container alone, with the variables its agent and server read.
+    _kube=$(golden_cat stormpump ./etc/stormpump/boot.d/30-kube)
+    _scu=$(awk '/^spec    stormcert$/{f=1} f&&/^  argv/{exit} f' <<< "$_kube")
+    golden_cat stormpump ./etc/stormblock/mounts | grep -qx '?stormcert-escrow:/d/stormcert-escrow' \
+        || fail "stormpump: stormcert-escrow is not an optional mount at /d/stormcert-escrow (#1726)"
+    golden_cat stormpump ./etc/stormpump/boot.d/15-stormcert | grep -qx 'volume  stormcertesc /data/stormcert-escrow' \
+        || fail "stormpump: no stormcertesc volume in 15-stormcert (#1726)"
+    for _want in '  mount     stormcertesc /data/stormcert-escrow optional' \
+                 '  env       STORMCERT_ESCROW=/data/stormcert-escrow' \
+                 '  env       STORMCERT_ESCROW_KEY=/system-data/stormcert/escrow.key' \
+                 '  mount     stormcertsys /system-data optional'; do
+        grep -qxF -- "$_want" <<< "$_scu" || fail "stormpump: the stormcert unit lacks '$_want' (#1726)"
+    done
+    # The key file is off both volumes: not under tier-0 and not in the escrow.
+    case "$(sed -n 's/^  env       STORMCERT_ESCROW_KEY=//p' <<< "$_scu")" in
+        /data/stormcert/*|/data/stormcert-escrow/*) fail "stormpump: the escrow key sits on tier-0 or the escrow (#1726)" ;;
+    esac
+    # Never erased (#1726 item 4): the erase word lays stormcert-data only
+    # (stormblock#788), and nothing in the image that resets a volume may name
+    # the escrow. stormpump's golden names it in exactly three places: the
+    # mount list, 15-stormcert's volume line and 30-kube's stormcert unit.
+    _escn=$(grep -rlaE 'stormcert-escrow|stormcertesc' "$OUT/stormpump" | sed "s|^$OUT/stormpump/||" | LC_ALL=C sort | tr '\n' ' ')
+    [ "$_escn" = "etc/stormblock/mounts etc/stormpump/boot.d/15-stormcert etc/stormpump/boot.d/30-kube " ] \
+        || fail "stormpump: the escrow is named outside the mount list and the stormcert unit: $_escn(#1726)"
+    _bind=$(grep -hE '^  mount +stormcertesc ' "$OUT"/stormpump/etc/stormpump/boot.d/* | wc -l)
+    [ "$_bind" = 1 ] || fail "stormpump: $_bind units bind the escrow; only stormcert may (#1726)"
+    ! grep -hE 'stormcert-escrow|stormcertesc' "$OUT"/stormpump/etc/stormpump/boot.d/* | grep -vE '^ *#' \
+        | grep -qiE 'erase|wipe|reset|rm |mkfs|format|discard|truncate' \
+        || fail "stormpump: a boot.d line that names the escrow erases, wipes or formats (#1726)"
+    echo "   stormcert: CA escrow at /data/stormcert-escrow (optional), key in system-data; named by nothing that resets (#1726)"
     # In-place updates (#803, stormupdate#38): the switch, the mount list, readers
     # that follow it, and what each rootless task runs from.
     _bd=$(for f in 10-registry 30-kube 40-services 50-stormpanel 60-stormraid 65-stormbootx-stick; do golden_cat stormpump ./etc/stormpump/boot.d/$f 2>/dev/null; done)
@@ -1012,6 +1044,13 @@ case " $ONLY " in *" stormblock "*)
     for d in etc/stormcert srv/registry data dev run/stormblock; do
         [ -d "$OUT/stormblock/$d" ] || fail "stormblock: no /$d mount point in the image (#373, stormpump#102)"
     done
+    # The erase word and boot-local's resets live in the engine (stormblock#788,
+    # #291): it lays stormcert-data only and never names the CA escrow (#1726).
+    ! grep -rqaF 'stormcert-escrow' "$OUT/stormblock" \
+        || fail "stormblock: the engine names stormcert-escrow; the erase word and every reset path must not (#1726)"
+    grep -qaF 'stormcert-data' "$OUT/stormblock/usr/bin/stormblock" \
+        || fail "stormblock: the engine does not name stormcert-data, so this check no longer sees the erase word (#1726, stormblock#788)"
+    echo "   stormblock: the erase word names stormcert-data; nothing names the CA escrow (#1726)"
     # The golden ships the crate's ship profile (#169): stormblock defines
     # [profile.dist] (stormblock#209), so its binary is the dist build,
     # byte for byte, not the thin-LTO release one.
@@ -1673,7 +1712,12 @@ PY
     # tier-0, and still mints on an install or a claimed boot (#1711,
     # stormcert#190): run, not grepped, against stormblock-shaped records.
     bash deploy/test/mint-guard.sh "$OUT/rustkube-apiserver/usr/bin/stormcert-agent" \
-        || fail "rustkube-apiserver: its stormcert-agent mints a new node CA on a local boot with an empty tier-0 (#1711, stormcert#190)"
+        || fail "rustkube-apiserver: its stormcert-agent mints a new node CA on a local boot with an empty tier-0, or does not restore tier-0 from the CA escrow (#1711, #1726, stormcert#190, #205)"
+    # The server reports the escrow on /metrics from the same STORMCERT_ESCROW
+    # the unit sets (#1726): its --escrow takes the variable.
+    "$OUT/rustkube-apiserver/usr/bin/stormcert" --help 2>&1 | grep -q -- '--escrow' \
+        || fail "rustkube-apiserver: this stormcert server has no --escrow (stormcert#205), so the escrow is not on /metrics (#1726)"
+    echo "   apiserver: stormcert server takes --escrow / STORMCERT_ESCROW (#1726)"
     # What the schema does not declare is pruned as the object is written, so the
     # copy must declare what stormcluster reads from a Cluster (#833).
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/81-cluster-storm-io-crd.yaml" << 'PY' || fail "81-cluster-storm-io-crd.yaml: a stale copy, Cluster's spec.endpoint or spec.forge would be pruned (#833)"

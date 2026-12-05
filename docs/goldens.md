@@ -149,6 +149,7 @@ the question asked when something is wrong.
 | `registry-data` (the node registry's blobs, #122; a node a sync targets grows it day 2, #1042) | 4G | data |
 | `fastetcd-data` / `fastetcd-backup` (#132, #648) | 1G / 3G | data |
 | `stormcert-data`, `stormblock-state`, `stormblock-data`, `stormcos-state` (made with an empty `/config`) | 64M each | data |
+| `stormcert-escrow` (the CA escrow, #1726) | 16M | data |
 | `control-data` (the control container's `/root` 0700 and `/maint`, #968; an optional mount until every release carries it) | 1G | data |
 | `<service>-data` for each node service | 64M | data |
 | `pod-logs` (`/var/log/pods`, #231) | 2G | system |

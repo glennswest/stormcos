@@ -145,6 +145,33 @@ was the other kind: its data half was torn (#1715), /init fell back to running d
 appliance's clone, and that clone's blank `stormcert-data` got a new CA. With #197 that boot is
 refused, and stormblock#775 (a4446789) no longer falls back over an unreadable data half.
 
+**The CA escrow** (#1726, stormcert#205; the owner, 2026-12-04: "escrow is good, but it cant be
+off the machine"). A lost `stormcert-data` (a dead drive, the erase word) comes back as the **same**
+CA instead of needing a fresh install. The escrow never leaves the machine, because forge is optional infrastructure.
+- **Where:** `stormcert-escrow`, its own 16M volume in the data half (an install keeps it), mounted
+  at `/d/stormcert-escrow` and bound into the `stormcert` container alone, at `/data/stormcert-escrow`.
+  On a system pair it is mirrored across both drives, like every data volume. Keeping it on a
+  different drive from `stormcert-data` on other multi-drive nodes is stormblock#803.
+- **Wiring:** the unit sets `STORMCERT_ESCROW=/data/stormcert-escrow`. Every tier-0 writer in
+  `stormcert.toml` (stormcert-init, stormcert-sa*, renew) inherits it, and the stormcert server reads
+  it as `--escrow` and puts each directory's state on `/metrics` (`stormcert_escrow_usable{dir}`).
+- **Key:** the agent seals each file with AES-256-GCM. The wrapping key is sealed to the TPM
+  (`/dev/tpmrm0`) where there is one. Otherwise it is `STORMCERT_ESCROW_KEY=/system-data/stormcert/escrow.key`,
+  in system-data (the node's kept system state), off both volumes. That key file only guards
+  against the escrow volume being read on its own; whoever reads both holds the CA (stormcert's README).
+  On a diskless boot there is no system-data and nothing is escrowed. The agent says so, and the
+  boot goes on.
+- **Restore:** tier-0 empty or damaged, escrow valid → `CA restored from escrow`, and every
+  certificate issued before still verifies. No usable copy → the mint guard refuses as above, after
+  `STORMCERT_ESCROW_WAIT` (120 s) for a drive that comes up late.
+- **Never erased:** the erase word lays `stormcert-data` only (stormblock#788). The stormpump and
+  stormblock stages fail if any boot unit or the engine names the escrow anywhere except the mount
+  list and the stormcert unit. A release erase (stormblock#291) is a deliberate wipe of everything
+  the node holds for its cluster, the escrow included, and a deliberate new identity means erasing
+  the escrow too.
+- **Tested:** `deploy/test/mint-guard.sh`, run on the shipped agent, covers an install that escrows,
+  tier-0 erased → same CA, CA key and SA key, and tier-0 plus escrow gone → refused.
+
 Anonymous is still cluster-admin on `sno` and `bastion` (`--dev-anonymous-admin`), and it
 stays so until every anonymous caller has an identity: vmimages (#382),
 stormipmi (#380: its account and token ship; it calls anonymously until its config names

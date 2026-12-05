@@ -3054,6 +3054,10 @@ cat > "$MNT/etc/stormpump/boot.d/15-stormcert" << 'UNIT'
 # there instead, disabling the login container would take the apiserver's
 # certificates with it.
 volume  stormcertdata /data/stormcert
+# Tier-0's escrow (#1726, stormcert#205): its own data-half volume, mounted by
+# the stormcert container alone. No other unit binds it, and no reset path
+# names it (stage-build.sh): the erase word lays `stormcert-data` only.
+volume  stormcertesc /data/stormcert-escrow
 # Each container's stormd writes its API health here (stormd#52) and PID 1
 # merges them into /run/stormpump/health.json (#458, stormpump#127). PID 1
 # makes the directory before any unit starts.
@@ -3400,6 +3404,23 @@ spec    stormcert
   # kept volume is missing, not the node new. An agent without the guard
   # ignores the variable (stormcert#190; the empty volume is stormblock#775).
   env       STORMCERT_MINT_GUARD=/run/stormblock/handover.json
+  # The CA escrow (#1726, stormcert#205). Every tier-0 writer in stormcert.toml
+  # (stormcert-init, stormcert-sa*, renew) inherits it from stormd: each
+  # identity is written to the escrow sealed, and an erased or damaged tier-0
+  # is restored from it as the same CA (`CA restored from escrow`) before the
+  # mint guard is asked. The stormcert server reads the same variable as its
+  # `--escrow` and reports each directory's status.json on /metrics. With no
+  # usable copy the guard refuses as before, after STORMCERT_ESCROW_WAIT (120 s)
+  # for a drive that comes up late. Optional: a release from before #1726 has
+  # no such volume, and then nothing is escrowed (the agent says so).
+  mount     stormcertesc /data/stormcert-escrow optional
+  env       STORMCERT_ESCROW=/data/stormcert-escrow
+  # The escrow's wrapping key when there is no TPM (/dev/tpmrm0, the agent's
+  # default, is used first). A file in system-data, the node's kept system
+  # state (stormblock#355): off stormcert-data and off the escrow, so it
+  # guards against the escrow volume alone being read (stormcert's README has
+  # the threat model). The agent makes it, 64 hex digits, on the first write.
+  env       STORMCERT_ESCROW_KEY=/system-data/stormcert/escrow.key
   # Kept data for forge-enroll's key (#486): its state dir is under here, so a
   # reinstall presents the same key. Optional (stormpump#172): on a diskless boot
   # there is none, and forge-enroll keeps its key in /run and says so.
@@ -10092,7 +10113,7 @@ done
 # is a cycle, and it wedged this node four seconds into every boot.
 #
 # Not in rd.stormblock.mount= for the same reason. Nothing mounts this.
-wanted_any cni-bin stormcert-data stormblock-state && echo "== stormblock state — what the engine remembers =="
+wanted_any cni-bin stormcert-data stormcert-escrow stormblock-state && echo "== stormblock state — what the engine remembers =="
 # The CNI plugin directory, on its own volume.
 #
 # **A hostPath write lands on the node's root filesystem, and that root is a
@@ -10209,6 +10230,11 @@ blank_golden flowsdn-state 64M
 # cannot be baked into an artifact that gets copied to other nodes. Small: a CA
 # and a handful of leaves.
 blank_golden stormcert-data 64M
+
+# Tier-0's escrow (#1726, stormcert#205): one sealed escrow.json and its
+# status.json, a few KiB. Its own volume, so an erase of stormcert-data
+# (stormblock#788) leaves it. 16M, the smallest blank the build makes.
+blank_golden stormcert-escrow 16M
 
 blank_golden stormblock-state 64M
 

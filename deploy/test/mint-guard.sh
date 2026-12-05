@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The shipped stormcert-agent honours STORMCERT_MINT_GUARD (#1711, stormcert#190, #196, #197).
+# The shipped stormcert-agent honours STORMCERT_MINT_GUARD (#1711, stormcert#190, #196, #197)
+# and restores tier-0 from the CA escrow (#1726, stormcert#205).
 #
 #   deploy/test/mint-guard.sh <path to stormcert-agent>
 #
@@ -23,6 +24,16 @@
 #   upgrade boot, full tier-0       the node CA and SA key are kept
 #   local-only boot, full tier-0    the node CA and SA key are byte-identical, the
 #                                   serving pair is re-issued from the same CA
+#
+# And the escrow, as 30-kube's stormcert unit sets it (STORMCERT_ESCROW, and
+# STORMCERT_ESCROW_KEY because a build VM has no TPM):
+#
+#   install boot, escrow set        minted, and escrow.json written with no key
+#                                   in the clear
+#   tier-0 erased, local boot       `CA restored from escrow`: the same node CA,
+#                                   CA key and SA key, and the serving pair from
+#                                   before still verifies
+#   escrow gone too, local boot     refused by the mint guard, nothing created
 #
 # forge1 2026-12-03: a cold power-on mounted the kept stormcert-data empty on a
 # local boot, `init` read "no CA" as a new node, and every certificate issued from
@@ -135,4 +146,46 @@ mint "$WORK/upgrade/handover.json" "$WORK/t-upfull" || { cat "$WORK/t-upfull.log
 [ "$(sha256sum < "$WORK/t-upfull/node-ca.crt.pem")" = "$ca0" ] || fail "upgrade boot with a full tier-0 changed the node CA"
 [ "$(cat "$WORK/t-upfull"/sa-token.key | sha256sum)" = "$sa0" ] || fail "upgrade boot with a full tier-0 changed the SA key"
 echo "   mint guard: upgrade boot, full tier-0 -> node CA and SA key kept"
+
+# 6.-8. The CA escrow (#1726, stormcert#205), with the unit's variables: the
+# escrow directory, a key file off tier-0 and off the escrow (no TPM here),
+# and no wait for a late drive.
+ESC="$WORK/escrow"; KEY="$WORK/system-data/stormcert/escrow.key"
+mkdir "$ESC"
+emint() { # RECORD TIER0
+    STORMCERT_ESCROW="$ESC" STORMCERT_ESCROW_KEY="$KEY" STORMCERT_ESCROW_TPM="$WORK/no-tpm" \
+        STORMCERT_ESCROW_WAIT=0 mint "$@"
+}
+# 6. A fresh install mints and escrows.
+mkdir "$WORK/t-esc"
+emint "$WORK/install/handover.json" "$WORK/t-esc" || { cat "$WORK/t-esc.log" >&2; fail "install boot with an escrow did not mint"; }
+[ -s "$ESC/escrow.json" ] || { cat "$WORK/t-esc.log" >&2; fail "install boot: no escrow.json in the escrow (the agent lacks stormcert#205's --escrow)"; }
+! grep -q 'PRIVATE KEY' "$ESC/escrow.json" || fail "the escrow holds a private key in the clear"
+[ -s "$KEY" ] || fail "no escrow key file at STORMCERT_ESCROW_KEY"
+ca1=$(sha256sum < "$WORK/t-esc/node-ca.crt.pem"); cak1=$(sha256sum < "$WORK/t-esc/node-ca.key.pem")
+sa1=$(cat "$WORK/t-esc"/sa-token.key | sha256sum)
+cp "$WORK/t-esc/apiserver.crt" "$WORK/apiserver-before.crt"
+echo "   escrow: install boot -> minted, escrow.json written, no key in the clear"
+
+# 7. stormcert-data erased (the erase word), then a local boot: the same CA.
+rm -rf "$WORK/t-esc"; mkdir "$WORK/t-esc"
+emint "$WORK/local/handover.json" "$WORK/t-esc" || { cat "$WORK/t-esc.log" >&2; fail "tier-0 erased with the escrow present: the local boot did not restore"; }
+grep -q 'CA restored from escrow' "$WORK/t-esc.log" || { cat "$WORK/t-esc.log" >&2; fail "tier-0 erased: no 'CA restored from escrow'"; }
+[ "$(sha256sum < "$WORK/t-esc/node-ca.crt.pem")" = "$ca1" ] || fail "restored from escrow: a different node CA certificate"
+[ "$(sha256sum < "$WORK/t-esc/node-ca.key.pem")" = "$cak1" ] || fail "restored from escrow: a different node CA key"
+[ "$(cat "$WORK/t-esc"/sa-token.key | sha256sum)" = "$sa1" ] || fail "restored from escrow: a different SA key, every token would die"
+openssl verify -CAfile "$WORK/t-esc/node-ca.crt.pem" "$WORK/apiserver-before.crt" > /dev/null \
+    || fail "the serving certificate issued before the erase does not verify under the restored CA"
+echo "   escrow: tier-0 erased, local boot -> CA restored from escrow, same CA, CA key and SA key; old pairs verify"
+
+# 8. The escrow gone too: refused, nothing created.
+rm -rf "$WORK/t-esc"; mkdir "$WORK/t-esc"
+rm -f "$ESC/escrow.json"
+if emint "$WORK/local/handover.json" "$WORK/t-esc"; then
+    cat "$WORK/t-esc.log" >&2
+    fail "tier-0 and the escrow both gone: the local boot minted a new CA"
+fi
+grep -q 'mint guard' "$WORK/t-esc.log" || { cat "$WORK/t-esc.log" >&2; fail "escrow-gone refusal does not name the mint guard"; }
+[ -z "$(made "$WORK/t-esc")" ] || fail "escrow-gone refusal left files in tier-0: $(made "$WORK/t-esc" | tr '\n' ' ')"
+echo "   escrow: tier-0 and the escrow gone, local boot -> refused, nothing created"
 echo "PASS mint-guard"
