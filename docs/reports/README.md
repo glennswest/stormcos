@@ -1,0 +1,7 @@
+# stormcos snapshot reports
+
+Size, effort and syscall-coverage snapshots of the stormcos epic against its baseline, one PDF per snapshot, named by date (US Central). stormcentral#2035 adds a row with each nightly report.
+
+| Snapshot | Day | Kernel-space Rust vs matching baseline | Agent hours | Lines per hour | Test functions |
+|---|---|---|---|---|---|
+| [2026-12-05](stormcos-size-report-2026-12-05.pdf) | Saturday | - | 5736 (epic) | 255 epic; stormcos 2; window 484 net, 511 added per hour | 13,878 epic; stormcos 11 (main) |
