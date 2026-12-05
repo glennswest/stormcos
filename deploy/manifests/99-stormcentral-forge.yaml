@@ -142,7 +142,6 @@ subjects:
 # stormcentral#2054, whose seal is the engine's forge-clients `seal` review
 # above (#1709), so that grant is gone: nothing may bind
 # stormcentral:scope:seal or stormcentral:credential (stage check).
----
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
