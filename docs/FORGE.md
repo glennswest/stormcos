@@ -80,15 +80,13 @@ issue, the refusals, and the delegated revoke into the CRL. A forge1-class node
 test must still prove read/map/seal grants, refusal of another verb and 401
 after revocation before this source is claimed as shipped.
 
-For the `sc-cred-<name>` credential path (stormcentral#1996, #1710), the
-certificate carries `O=stormcentral:credential`; a seal-scope certificate also
-carries `O=stormcentral:scope:seal`. The image binds that seal group to one
-engine review: `destroy` on `storage.storm.io` `volumes`, used for seal and
-unseal. It binds no role to the base credential group. A map-only certificate
-keeps the node-CA ordinary tier but cannot pass a volume seal review. The
-issuer's `stormcentral:forge` storage-admin binding is separate. Issuance of
-this `sc-cred-` subject waits for stormcert#189; forge1 seal proof also needs
-stormcentral#1996's credential tool and a release carrying the RBAC grant.
+The earlier `sc-cred-<name>` scheme (stormcentral#1996, #1710) is retired:
+stormcentral files only `CN=forge-client:<name>` since stormcentral#2054, and
+a seal is the engine's `seal` review on `forge-clients` above. #1710's binding
+of `O=stormcentral:scope:seal` to `destroy` on volumes is removed, and the
+stage checks refuse any binding of `stormcentral:scope:seal` or
+`stormcentral:credential`. A pre-#2054 `sc-cred-` certificate keeps only the
+node-CA ordinary tier to its expiry.
 
 **One image, and forge is a day-2 fact of a running node, not an install
 choice** (owner, 2026-10-03 and 2026-10-05: "a sno node should have it by

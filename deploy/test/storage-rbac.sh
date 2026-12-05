@@ -54,12 +54,10 @@ for scope in ("read", "map", "seal"):
     want = [{"apiGroups": ["storage.storm.io"], "resources": ["forge-clients"], "verbs": [scope]}]
     (ok if rules(name) == want else bad)(f"{name}: only {scope} on forge-clients")
 
-# sc-cred certificates' base group has no explicit grant. The seal group
-# alone may destroy volumes; it cannot destroy slabs or change forge state.
-name = "stormcos:credential-seal"
-want = [{"apiGroups": ["storage.storm.io"], "resources": ["volumes"], "verbs": ["destroy"]}]
-(ok if rules(name) == want else bad)(f"{name}: only destroy on volumes (#1710)")
-for group, bound_roles in (("stormcentral:scope:seal", [name]), ("stormcentral:credential", [])):
+# The retired sc-cred scheme's groups (#1710): stormcentral files only
+# forge-client:<name> since stormcentral#2054, so neither group is bound.
+(bad if "stormcos:credential-seal" in roles else ok)("stormcos:credential-seal: gone with the sc-cred scheme (#1710)")
+for group, bound_roles in (("stormcentral:scope:seal", []), ("stormcentral:credential", [])):
     got = [b["roleRef"]["name"] for b in bindings
            if any(s.get("kind") == "Group" and s.get("name") == group for s in b.get("subjects", []))]
     (ok if got == bound_roles else bad)(f"{group}: bindings {got}, want {bound_roles}")
@@ -155,7 +153,7 @@ for name, r in roles.items():
             if rule.get("apiGroups") != ["storage.storm.io"] or rule.get("resources") != ["releases"]:
                 bad(f"stormcos:stormupdate-releases reaches past releases: {rule}")
         continue
-    if name in ("storage-admin", "storage-user", "stormupdate") or name in CONTROLLERS or name in DIRECT_WRITERS or name in {"stormcos:forge-client-map", "stormcos:forge-client-seal", "stormcos:credential-seal"}:
+    if name in ("storage-admin", "storage-user", "stormupdate") or name in CONTROLLERS or name in DIRECT_WRITERS or name in {"stormcos:forge-client-map", "stormcos:forge-client-seal"}:
         continue
     for rule in r.get("rules", []):
         groups = set(rule.get("apiGroups", []))

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-12-05
+- **security:** Removed #1710's `stormcos:credential-seal` grant, which gave `O=stormcentral:scope:seal` `destroy` on volumes. The `sc-cred-*` scheme it served is retired: stormcentral files only `CN=forge-client:<name>` since stormcentral#2054, and a seal is the engine's `seal` review on `forge-clients` (#1709). The stage checks and the real-apiserver test now refuse any binding of `stormcentral:scope:seal` or `stormcentral:credential`, and check that a seal-scope `sc-cred` certificate is denied (#1710).
+
 ### 2026-12-04
 - **change:** Releases no longer carry `irondirectory` or `dirop`, the optional AD add-on (owner, 2026-12-04). Its image is made from fastetcd's and does not rebuild (irondirectory#90). Every wave since 12-01 was refused for it (irondirectory#92), which held fastetcd at the 886314 pair. The member, `[[slab.golden]]` and carried lines are gone from `image.toml`. The stage check now refuses them in the spec and in stormpump's `/etc/stormblock/carried`. The stage steps stay so irondirectory can rebuild after StormKernel. stormoptions' catalog entry is stormcos-options#37 (#1724).
 

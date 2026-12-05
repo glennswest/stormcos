@@ -11,7 +11,7 @@
 # - on the engine (stormblock#731) the issuer group is storage-admin;
 # - a named client has only its read/map/seal scope grants (#1709), with no
 #   ordinary storage verb or issuer permission;
-# - sc-cred seal may destroy volumes, but map-only cannot (#1710).
+# - the retired sc-cred groups, seal scope included, may not destroy volumes (#1710).
 # Last, a real create: a certificate from the test CA with
 # O=stormcentral:forge files a CSR over mTLS and reads it back.
 set -euo pipefail
@@ -131,9 +131,9 @@ for groups in "$R" "$M" "$S" "$RMS"; do
     expect_eng "$groups" settrust forge no forge-client:owner-tool
 done
 
-# The new sc-cred subject has a base group with no grant. Seal alone adds the
-# engine's exact destructive review; a map-only certificate remains on the
-# ordinary node-CA tier, which the engine does not review for these verbs.
+# The retired sc-cred scheme (#1710; stormcentral files only forge-client:<name>
+# since stormcentral#2054): neither its base group nor its seal scope passes
+# the engine's destructive review.
 C='["stormcentral:credential","system:authenticated"]'
 CS='["stormcentral:credential","stormcentral:scope:seal","system:authenticated"]'
 expect "$C" create '' no
@@ -141,7 +141,7 @@ expect "$CS" create '' no
 for verb in destroy list; do
     expect_eng "$C" "$verb" volumes no sc-cred-drive-tool
 done
-expect_eng "$CS" destroy volumes yes sc-cred-drive-tool
+expect_eng "$CS" destroy volumes no sc-cred-drive-tool
 expect_eng "$CS" destroy slabs no sc-cred-drive-tool
 expect_eng "$CS" destroy images no sc-cred-drive-tool
 expect_eng "$CS" settrust forge no sc-cred-drive-tool
@@ -161,7 +161,7 @@ for mode in map seal; do
         "$A/apis/authorization.k8s.io/v1/selfsubjectaccessreviews")
     [ "$c" = 201 ] || [ "$c" = 200 ] || fail "$mode certificate self-review: HTTP $c: $(cat "$W/body")"
     got=$(python3 -I -c "import json; print('yes' if json.load(open('$W/body'))['status'].get('allowed') else 'no')")
-    want=no; [ "$mode" = seal ] && want=yes
+    want=no
     [ "$got" = "$want" ] || fail "$mode certificate destroy volumes: allowed=$got, want $want"
     echo "   mTLS as sc-cred-drive-tool ($mode): destroy volumes $got"
 done

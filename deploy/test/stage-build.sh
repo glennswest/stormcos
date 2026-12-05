@@ -2362,8 +2362,8 @@ import sys, yaml
 docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
 roles = {d["metadata"]["name"]: d for d in docs if d["kind"] == "ClusterRole"}
 crbs = {d["metadata"]["name"]: d for d in docs if d["kind"] == "ClusterRoleBinding"}
-assert sorted(roles) == ["stormcentral:forge", "stormcos:credential-seal", "stormcos:forge-client-map", "stormcos:forge-client-read", "stormcos:forge-client-seal"], sorted(roles)
-assert sorted(crbs) == ["stormcentral:forge", "stormcentral:forge-storage-admin", "stormcos:credential-seal", "stormcos:forge-client-map", "stormcos:forge-client-read", "stormcos:forge-client-seal"], sorted(crbs)
+assert sorted(roles) == ["stormcentral:forge", "stormcos:forge-client-map", "stormcos:forge-client-read", "stormcos:forge-client-seal"], sorted(roles)
+assert sorted(crbs) == ["stormcentral:forge", "stormcentral:forge-storage-admin", "stormcos:forge-client-map", "stormcos:forge-client-read", "stormcos:forge-client-seal"], sorted(crbs)
 g = [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "stormcentral:forge"}]
 assert crbs["stormcentral:forge"]["subjects"] == crbs["stormcentral:forge-storage-admin"]["subjects"] == g, crbs
 assert crbs["stormcentral:forge"]["roleRef"]["name"] == "stormcentral:forge"
@@ -2373,11 +2373,8 @@ for scope in ("read", "map", "seal"):
     n = "stormcos:forge-client-" + scope
     assert roles[n]["rules"] == [{"apiGroups": ["storage.storm.io"], "resources": ["forge-clients"], "verbs": [scope]}], roles[n]
     assert crbs[n]["roleRef"]["name"] == n and crbs[n]["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "stormcentral:forge-client:" + scope}], crbs[n]
-n = "stormcos:credential-seal"
-assert roles[n]["rules"] == [{"apiGroups": ["storage.storm.io"], "resources": ["volumes"], "verbs": ["destroy"]}], roles[n]
-assert crbs[n]["roleRef"]["name"] == n and crbs[n]["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "stormcentral:scope:seal"}], crbs[n]
-assert not any(s.get("name") == "stormcentral:credential" for b in crbs.values() for s in b.get("subjects", [])), crbs
-print("   forge: issuer storage-admin unchanged; named client scopes kept; sc-cred seal grants only destroy volumes, never base credential (#1709, #1710)")
+assert not any(s.get("name") in ("stormcentral:credential", "stormcentral:scope:seal") for b in crbs.values() for s in b.get("subjects", [])), crbs
+print("   forge: issuer storage-admin unchanged; named client scopes kept; the retired sc-cred groups have no binding (#1709, #1710)")
 PY
     # stormcert signs that group only by its two seeded Policies (#1553, stormcert#171).
     python3 - "$B/etc/stormcert-server.toml" << 'PY' || fail "rustkube-apiserver: stormcert-server.toml forge policies are missing or wider than the issuer and named-client contracts (#1553, #1709)"
