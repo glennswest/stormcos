@@ -5,3 +5,4 @@ Size, effort and syscall-coverage snapshots of the stormcos epic against its bas
 | Snapshot | Day | Kernel-space Rust vs matching baseline | Agent hours | Lines per hour | Test functions |
 |---|---|---|---|---|---|
 | [2026-12-05](stormcos-size-report-2026-12-05.pdf) | Saturday | - | 5736 (epic) | 255 epic; stormcos 2; window 484 net, 511 added per hour | 13,878 epic; stormcos 11 (main) |
+| [2026-12-06](stormcos-size-report-2026-12-06.pdf) | Sunday | - | 5759 (epic) | 255 epic; stormcos 2; window 336 net, 355 added per hour | 13,913 epic; stormcos 11 (main) |
