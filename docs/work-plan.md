@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-12-07 — #1731: kernel 7.3.8-300.fc45, passt, qemu
+
+- Staged both through `stormcentral component stage`; neither needs code. passt golden-passt-78246ad67e24: "fits kernel 7.3.8-300.fc45 too: the same bytes (#1140)". qemu golden-qemu-dcd13897a847 (qemu-system-x86-core 10.1.5-1.fc43): "unchanged"; a second stage printed no fit line, as the fit is only reported when first recorded. No source change, so no sc-build.
+
 ### 2026-12-05 — #1730: kernel 7.3.7-300.fc45, passt, qemu
 
 - Staged both through `stormcentral component stage`; neither needs code. passt golden-passt-78246ad67e24 (passt-0^20261002.gcba3570-1.fc43) and qemu golden-qemu-dcd13897a847 (qemu-system-x86-core 10.1.5-1.fc43): "unchanged … fits kernel 7.3.7-300.fc45 too: the same bytes (#1140)". No source change, so no sc-build.
