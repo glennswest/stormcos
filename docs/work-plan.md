@@ -4,6 +4,12 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-12-08 — #1732 (P1): C2NR0Q2 without /etc/stormcert/ca.crt since 12-05 — #1711 step 3's designed state, not a new defect
+
+- The first boot without a CA was 17:05Z on 12-05, right after the master's #1711 step 3: the erase word `c2nr0q2-1711-3b` on `stormcert-data` at 17:03Z (master's comment on #1711, 12-05 17:28Z: "The guard held: no new CA, apiserver down"; the same again at 17:24Z). Every power-on since is the mint guard refusing on an empty tier-0, as designed. 14.16-flowsdn has no CA escrow (#1726 came later), so nothing restores the CA.
+- The OS's syslog really stopped at 16:31Z (the install's last runtime lines), not 17:24Z: the 16:33, 17:05 and 17:24 boots sent only stormbootx's lines. That is #1729 (stormblock#804, golden-stormblock-8e7d60c6f58b staged, awaiting a release).
+- Restoring the machine = a fresh install, the master's, after the owner's answer on #1711 (whether a one-time read-only ssh may read the console ring and erase-words.json first). Step 3 is re-run end to end once #1729's stormblock or stormcentral#2091 is in a release. No stormcos change; #1732 closed with this.
+
 ### 2026-12-07 — #1731: kernel 7.3.8-300.fc45, passt, qemu
 
 - Staged both through `stormcentral component stage`; neither needs code. passt golden-passt-78246ad67e24: "fits kernel 7.3.8-300.fc45 too: the same bytes (#1140)". qemu golden-qemu-dcd13897a847 (qemu-system-x86-core 10.1.5-1.fc43): "unchanged"; a second stage printed no fit line, as the fit is only reported when first recorded. No source change, so no sc-build.
