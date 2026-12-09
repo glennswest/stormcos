@@ -8,3 +8,4 @@ Size, effort and syscall-coverage snapshots of the stormcos epic against its bas
 | [2026-12-06](stormcos-size-report-2026-12-06.pdf) | Sunday | - | 5759 (epic) | 255 epic; stormcos 2; window 336 net, 355 added per hour | 13,913 epic; stormcos 11 (main) |
 | [2026-12-07](stormcos-size-report-2026-12-07.pdf) | Monday | - | 5761 (epic) | 255 epic; stormcos 2; window 9 net, 28 added per hour | 13,913 epic; stormcos 11 (main) |
 | [2026-12-08](stormcos-size-report-2026-12-08.pdf) | Tuesday | - | 5762 (epic) | 255 epic; stormcos 2; window 0 net, 0 added per hour | 13,913 epic; stormcos 11 (main) |
+| [2026-12-09](stormcos-size-report-2026-12-09.pdf) | Wednesday | - | 5763 (epic) | 255 epic; stormcos 2; window 0 net, 0 added per hour | 13,913 epic; stormcos 11 (main) |
