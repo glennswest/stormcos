@@ -4,6 +4,10 @@ Kept here whole, newest notes as they were. Write new intentions here.
 
 ## Next — in order
 
+### 2026-12-15 — #1735: kernel 7.3.9-300.fc45, passt, qemu
+
+- Staged both through `stormcentral component stage`; neither needs code. passt golden-passt-78246ad67e24 and qemu golden-qemu-dcd13897a847: "unchanged … fits kernel 7.3.9-300.fc45 too: the same bytes (#1140)" (both lines captured; this also covers the qemu line not captured on #1731). No source change, so no sc-build.
+
 ### 2026-12-08 — #1732 (P1): C2NR0Q2 without /etc/stormcert/ca.crt since 12-05 — #1711 step 3's designed state, not a new defect
 
 - The first boot without a CA was 17:05Z on 12-05, right after the master's #1711 step 3: the erase word `c2nr0q2-1711-3b` on `stormcert-data` at 17:03Z (master's comment on #1711, 12-05 17:28Z: "The guard held: no new CA, apiserver down"; the same again at 17:24Z). Every power-on since is the mint guard refusing on an empty tier-0, as designed. 14.16-flowsdn has no CA escrow (#1726 came later), so nothing restores the CA.
