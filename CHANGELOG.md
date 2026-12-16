@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-12-16
+- **fix:** `84-csr-signer.yaml` gives `User stormcert:csr-signer` what stormcert's NodeCertificateAuthority publisher needs (#1736, stormcert#205). That is `create` on CRDs, and `get`, `update` and `patch` on `nodecertificateauthorities.storm.io` alone. On `storm.io` `nodecertificateauthorities` (and `/status`) it gets `get`, `create`, `update` and `patch`. On 14.17 the server got 403 on every try, so the CRD was never registered and `oc get nodeca` was empty on every node. The escrow itself was working. The stage now fails without these rights (`forge-signer-check.py --nodeca`). It also checks that CRD `get`/`update` is limited to that one name, and that the role cannot delete, escalate or bind.
+
 ### 2026-12-05
 - **test:** The stormblock stage now requires an engine that keeps the install's syslog collector (stormblock#804). C2NR0Q2 forwarded nothing after its first local reboot: nothing claimed, no install-config, no `stormpump.syslog=`, so logcast and stormpump sent only to the multicast group. pve nodes are claimed every boot (#1729).
 - **feat:** The CA escrow (#1726, stormcert#205). A new 16M `stormcert-escrow` volume in the data half keeps an install's copy, never `stormcert-data`. It is an optional mount at `/d/stormcert-escrow`, bound only into the `stormcert` container. That unit sets `STORMCERT_ESCROW=/data/stormcert-escrow` for every tier-0 one-shot and for the server's `--escrow` (`/metrics`). Without a TPM it sets `STORMCERT_ESCROW_KEY=/system-data/stormcert/escrow.key`, off both volumes. When tier-0 is erased or damaged, it comes back as the same CA (`CA restored from escrow`). With no usable copy the mint guard refuses as before. On a system pair the escrow is mirrored like every data volume. Keeping it on a different drive on other multi-drive nodes is stormblock#803.

@@ -3705,3 +3705,11 @@ fails verification.
 - Push the complete source before one `sc-build --wait` and one image boot/test round. Close #1710 only after an issued seal-scope credential can seal a forge1 volume and a map-only credential gets 403, or move it behind the exact external dependency if runtime proof is unavailable.
 - Source and checks pushed at `5e4e72a`. The first build's seal role/binding checks passed, then the existing storage RBAC test rejected stormdrive's already shipped HostBusAdapter/CardOperation status rights (#1556). Correct the test's inventory and exact service-writer scopes in one fix commit; rebuild the same batch command.
 - Fix pushed at `0a56af5`; `sc-build-026b98a844` passed the storage RBAC check, real apiserver certificate/SAR checks (seal allowed on volumes, map-only denied, slabs/images denied), and the rustkube-apiserver stage check. Requested the rustkube-apiserver and stormpump stages together as `0397c2781ad9`. Live forge1 proof and the image boot/test run remain pending on stormcert#189 issuing `sc-cred-*` certificates and stormcentral#1996 providing the credential command, then a release/install carrying these manifests. Keep #1710 open behind both issues.
+
+### 2026-12-16 — #1736: stormcert:csr-signer's NodeCertificateAuthority RBAC
+
+On 14.17 (C2NR0Q2, #1711 step 3), stormcert's publisher got 403 on GET of the CRD. So `nodecertificateauthorities.storm.io` was never registered and `oc get nodeca` was empty. stormcert's `nodeca.rs` does the following. It GETs the CRD, POSTs it if absent, and PUTs it to update the columns. It then GETs, POSTs and PUTs the node's object whole (no status subresource). Done:
+`stormcos:csr-signer-nodeca` ClusterRole + binding in `84-csr-signer.yaml`. CRD `create` is in its own rule (it cannot be limited by name). `get`/`update`/`patch` cover that one CRD name. The objects get `get`/`create`/`update`/`patch`. The stage check is `forge-signer-check.py --nodeca`. The #286 check now selects its role by name.
+Proof still to come: on the next pve install, `api:/apis/storm.io/v1alpha1/nodecertificateauthorities ~ "escrow"`. That needs a release, which is the master's.
+Not done here: forge's own CRDs (`forge.rs` `ensure_crds`, `storm.io` machines etc.) use the same identity. They are registered only on a forge node and are not in this issue.
+

@@ -2158,8 +2158,8 @@ PY
     python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/84-csr-signer.yaml" << 'PY' || fail "84-csr-signer.yaml: stormcert:csr-signer is not bound to exactly its three signers (#286)"
 import sys, yaml
 docs = list(yaml.safe_load_all(open(sys.argv[1])))
-role = next(d for d in docs if d["kind"] == "ClusterRole")
-bind = next(d for d in docs if d["kind"] == "ClusterRoleBinding")
+role = next(d for d in docs if d["kind"] == "ClusterRole" and d["metadata"]["name"] == "stormcos:csr-signer")
+bind = next(d for d in docs if d["kind"] == "ClusterRoleBinding" and d["metadata"]["name"] == "stormcos:csr-signer")
 signers = [r for r in role["rules"] if "signers" in r["resources"]]
 assert len(signers) == 1 and sorted(signers[0]["verbs"]) == ["approve", "sign"]
 assert sorted(signers[0]["resourceNames"]) == ["kubernetes.io/kube-apiserver-client",
@@ -2167,6 +2167,10 @@ assert sorted(signers[0]["resourceNames"]) == ["kubernetes.io/kube-apiserver-cli
 assert bind["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "User", "name": "stormcert:csr-signer"}]
 assert not any("*" in r["verbs"] or "*" in r["resources"] for r in role["rules"])
 PY
+    # Its NodeCertificateAuthority CRD and objects (#1736, stormcert#205).
+    "$(dirname "$0")/forge-signer-check.py" --nodeca "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/84-csr-signer.yaml" \
+        || fail "84-csr-signer.yaml: stormcert:csr-signer cannot register nodecertificateauthorities.storm.io or write its object (#1736)"
+    echo "   csr-signer: three signers; NodeCertificateAuthority CRD and objects (#286, #1736)"
     # stormstorage at one address (#354): the Service and its identity's rights ship,
     # and no Endpoints, which only the leader writes. stormstorage-service.sh runs
     # them against a real apiserver.

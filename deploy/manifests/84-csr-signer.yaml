@@ -44,3 +44,44 @@ subjects:
   - apiGroup: rbac.authorization.k8s.io
     kind: User
     name: stormcert:csr-signer
+---
+# Its NodeCertificateAuthority (#1736, stormcert#205): the server registers the
+# cluster-scoped CRD nodecertificateauthorities.storm.io (GET, POST if absent,
+# PUT for this build's printer columns) and writes its node's object whole
+# (GET, POST, PUT; the CRD has no status subresource). `oc get nodeca` reads
+# them. `create` cannot be limited by name (the name is in the body), so it is
+# its own rule; get/update/patch on CRDs are for its own CRD only. The objects
+# are named by node, so those verbs are not limited by name. /status is granted
+# for a later CRD that splits it out.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stormcos:csr-signer-nodeca
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["create"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    resourceNames: ["nodecertificateauthorities.storm.io"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["storm.io"]
+    resources: ["nodecertificateauthorities", "nodecertificateauthorities/status"]
+    verbs: ["get", "create", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stormcos:csr-signer-nodeca
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stormcos:csr-signer-nodeca
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: stormcert:csr-signer
