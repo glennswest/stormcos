@@ -2454,6 +2454,19 @@ UNIT
 # task from the stormraid golden (/pallets/stormraid). The script says what it
 # runs and why: deploy/node/stormraid.sh. Needs stormraid >= v0.20.1.
 install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/stormraid.sh" "$MNT/usr/libexec/stormcos/stormraid"
+# The CNI dhcp IPAM daemon on every node (#913, network-operator#32): a host
+# task running the cni-bin volume's /opt/cni/bin/dhcp, for NADs with
+# `"ipam": {"type": "dhcp"}`. Host, not a container: the host's /run (the
+# kubelet's plugins dial /run/cni/dhcp.sock there), its PIDs (a pod's netns is
+# /proc/<pid>/ns/net) and root. What it runs and why: deploy/node/cni-dhcp.sh.
+# No runs-from: it runs from the cni-bin data volume, not an image under /p.
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/node/cni-dhcp.sh" "$MNT/usr/libexec/stormcos/cni-dhcp"
+cat > "$MNT/etc/stormpump/boot.d/64-cni-dhcp" << 'UNIT'
+spec    cni-dhcp
+  domain    task
+  argv      /usr/bin/busybox sh /usr/libexec/stormcos/cni-dhcp
+start   cni-dhcp
+UNIT
 # stormfw, the node host firewall (#877, stormcos#558): its boot window and
 # controller, a host task from the stormfw image member (/pallets/stormfw).
 # What it runs and why: deploy/node/stormfw.sh. Early (58), before the network

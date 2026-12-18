@@ -681,7 +681,7 @@ assert re.search(r"(?m)^  api +healthz https://127\.0\.0\.1:6443/healthz .*ca=/d
 late = "stormimds stormdrive stormcluster stormstorage stormconsole cadvisor ironprom stormlb vmimages stormvm stormrdp stormoptions stormipmi minismbd".split()
 for n in late:
     assert n in starts and "after=rustkube-apiserver" in starts[n], (n, starts.get(n))
-early = "stormcert fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node registry timesync sshd fedora ssh-keys tlshd stormport stormraid stormupdate kernel-optional boot-ok".split()
+early = "stormcert fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node registry timesync sshd fedora ssh-keys tlshd stormport stormraid cni-dhcp stormupdate kernel-optional boot-ok".split()
 for n in early:
     assert n in starts and "after=" not in starts[n], (n, starts.get(n))
 print(f"   start tiers: stormblock first; {len(early)} early; {len(late)} after the apiserver answers (#810)")
@@ -847,6 +847,14 @@ TIERS
     done
     golden_cat stormpump ./etc/stormblock/mounts | grep -qx 'stormraid:/p/stormraid' || fail "stormraid: not in the mount list (#293)"
     echo "   stormraid: host task on every node, sysfs scan, node name from the kernel, its own token"
+    # The CNI dhcp IPAM daemon on every node (#913, network-operator#32): a host
+    # task (the host's /run, PIDs and root; never a container), untiered, on
+    # the cni-bin volume's dhcp, and run for real by cni-dhcp.sh.
+    cdu=$(golden_cat stormpump ./etc/stormpump/boot.d/64-cni-dhcp) || fail "cni-dhcp: no boot.d unit (#913)"
+    [ "$(grep -v '^ *#' <<< "$cdu" | grep -v '^$')" = "$(printf 'spec    cni-dhcp\n  domain    task\n  argv      /usr/bin/busybox sh /usr/libexec/stormcos/cni-dhcp\nstart   cni-dhcp')" ] \
+        || fail "cni-dhcp: its unit is not a plain host task started on every node (#913): $cdu"
+    "$(dirname "$0")/cni-dhcp.sh" "$OUT/stormpump/usr/libexec/stormcos/cni-dhcp" "$OUT/stormpump/usr/bin/busybox" \
+        || fail "cni-dhcp: the shipped script does not serve /run/cni/dhcp.sock with the pinned dhcp (#913)"
     # stormport on every node (#960, stormpump#236): its own root, binds in
     # order (/run/stormpump ro, then ports.d rw), tier-0 read-only, loopback
     # metrics. Then the shipped binary run from that root, with its own loader,

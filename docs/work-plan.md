@@ -3720,3 +3720,9 @@ Not done here: forge's own CRDs (`forge.rs` `ensure_crds`, `storm.io` machines e
 
 The refusal: busybox is pinned to sha256:a34ce92094b7…, but forge1 has no sealed `fstemplate-img-a34ce92094b7-root-raw`. The pin is not in stormcos's source. The cause is that forge1 lacks the old forge's inputs (pinned images and the stage builds' parent volume). That is stormcentral#2238, P0, filed by the master. No stormcos change is needed. #1737 is queued `--after stormcentral#2238`. When that closes: confirm that a 14.20 wave composes, then close #1737.
 - 12-17 later: stormcentral#2238 closed with only the export 404 fixed (c8c1a1c), with no pinned-image import. `forge list` shows forge1 (also `forge`) still missing every `fstemplate-img-*-root-raw` from deploy/pinned-images.txt: busybox a34ce92094b7, the cilium images, hubble-relay and the CSI sidecars. 14.19 is missing 14 members. Filed stormcentral#2246 (import by digest on forge1) and re-queued #1737 `--after stormcentral#2246`.
+
+### 2026-12-18 — #913 (P2): the CNI dhcp daemon on nodes (network-operator#32)
+
+The `dhcp` plugin is in cni-bin (v1.9.1) and dials /run/cni/dhcp.sock. rustkube-node binds the host's /run at /run, and a pod's netns is /proc/<pid>/ns/net in the host PID namespace (stormpump_runtime.rs). So the daemon runs as a host task: boot.d 64-cni-dhcp, deploy/node/cni-dhcp.sh. It waits for cni-bin's dhcp, mkdirs /run/cni, removes a stale socket, then runs `exec dhcp daemon -socketpath`. Checks: the stage requires the unit as an untiered plain task and runs deploy/test/cni-dhcp.sh. That test uses the pinned dhcp: it waits once, serves (RPC 405 on the socket), and serves again after kill -9. Without the rm it fails with EADDRINUSE. It passed locally with the extracted pinned dhcp.
+Build: one sc-build, ONLY=stormpump stage plus cni-dhcp.sh, then stage stormpump. Node proof: a lease in a pod on a dhcp VLAN is network-operator#32's live run, after a release carries this stormpump.
+
