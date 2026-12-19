@@ -2451,7 +2451,16 @@ PY
 import sys, tomllib
 c = tomllib.load(open(sys.argv[1], "rb"))
 pol = {p["name"]: p for p in c.get("policy", [])}
-assert sorted(pol) == ["stormcentral-forge-first", "stormcentral-forge-named-client", "stormcentral-forge-renew"], sorted(pol)
+assert sorted(pol) == ["sqlair-operator-serving", "stormcentral-forge-first", "stormcentral-forge-named-client", "stormcentral-forge-renew"], sorted(pol)
+# SQLair's (#1764): exactly the scope SECURITY.md states; sqlair-signer.sh runs it.
+q = pol["sqlair-operator-serving"]
+assert q["signer"] == "storm.io/sqlair-serving" and c["csr-signer"]["signers"]["storm.io/sqlair-serving"] == "root", q
+assert q["matches"] == {"requesterGroups": ["system:serviceaccounts:kube-system"],
+                        "requesterUsernames": ["system:serviceaccount:kube-system:sqlair-operator"], "usages": ["serverAuth"]}, q
+assert q["allow"] == {"dnsPattern": r"[a-z0-9]([-a-z0-9]*[a-z0-9])?\.[a-z0-9]([-a-z0-9]*[a-z0-9])?\.svc(\.cluster\.local)?",
+                      "dnsExclude": ["kubernetes.default.svc", "kubernetes.default.svc.cluster.local"],
+                      "dnsSuffixes": ["svc", "svc.cluster.local"], "maxDuration": "720h"}, q
+assert "delegate" not in q, q
 want_allow = {"subjectPattern": "^stormcentral$", "organizations": ["stormcentral:forge"], "noSans": True, "maxDuration": "720h"}
 for name, m in (("stormcentral-forge-first", {"requesterGroups": ["system:bootstrappers:stormcentral"], "usages": ["clientAuth"]}),
                 ("stormcentral-forge-renew", {"requesterGroups": ["stormcentral:forge"], "usages": ["clientAuth"], "subjectPattern": "^stormcentral$"})):
