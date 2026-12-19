@@ -40,6 +40,14 @@ The checks:
     cannot mean what it says, and which one a `rd.stormblock.mount=` entry
     reaches would be decided by attach order.
 
+7.  **Every volume in `rd.stormblock.derived=` may lose its writes (#1766).**
+    stormblock puts the golden back over a marked clone that does not match its
+    seal (stormblock#241). A name has to be one [slab] golden's clone, made from
+    a sealed image member (not a text), and in every edition, because stormblock
+    refuses to boot a marked name it cannot find. It must not be a blank, state,
+    `-data` or log volume, or anything in [data_slab]: reseeding one of those
+    throws away what the node wrote. The word may appear once, with no repeats.
+
 Run: check-image-spec.py deploy/image.toml
 """
 
@@ -108,9 +116,12 @@ def main(path):
     # or defaulting to `name`), plus any extra `clones`.
     have = set()
     in_slab = {"slab": set(), "data_slab": set()}
+    golden_of = {}  # clone name -> (slab, its golden), for check 7
     for which in ("slab", "data_slab"):
         for g in spec.get(which, {}).get("golden", []):
             names = {g.get("clone") or g["name"]} | set(g.get("clones", []))
+            for n in names:
+                golden_of.setdefault(n, (which, g))
             have |= names
             in_slab[which] |= names
 
@@ -167,10 +178,48 @@ def main(path):
                 "stormblock exits during early boot and the node gets no root device"
             )
 
+    # 7. The disposable volumes (#1766, stormblock#241).
+    member_of = {
+        (p.get("name"), m.get("name")): m for p in pallets for m in p.get("members", [])
+    }
+    derived_words = [w for w in cmdline.split() if w.startswith("rd.stormblock.derived=")]
+    if len(derived_words) > 1:
+        problems.append("rd.stormblock.derived= appears more than once; the initramfs keeps only the last")
+    derived = [n for w in derived_words for n in w.split("=", 1)[1].split(",") if n]
+    for name in sorted({n for n in derived if derived.count(n) > 1}):
+        problems.append(f"rd.stormblock.derived= names {name!r} twice")
+    for name in dict.fromkeys(derived):
+        why = "stormblock would reseed it from its golden at every mismatch, throwing its writes away"
+        if name not in golden_of:
+            problems.append(
+                f"rd.stormblock.derived= names {name!r}, which no [[slab.golden]] creates — "
+                "stormblock refuses to boot a marked volume it cannot find")
+            continue
+        which, g = golden_of[name]
+        src = g.get("from", "")
+        pallet, _, mname = src[len("pallet:"):].partition("/") if src.startswith("pallet:") else ("", "", "")
+        m = member_of.get((pallet, mname))
+        if which != "slab":
+            problems.append(f"rd.stormblock.derived= names {name!r}, a [data_slab] volume: {why}")
+        elif m is None:
+            problems.append(
+                f"rd.stormblock.derived= names {name!r}, whose golden is not a pallet member, "
+                "so the release records no sealed image for it to be checked against")
+        elif m.get("file") is None:
+            problems.append(f"rd.stormblock.derived= names {name!r}, whose member carries no image to seal")
+        elif must_outlive_the_image(m) or m.get("role") == "logs" or name.endswith(("-logs", "-state", "-backup")) \
+                or name.startswith("pvc-"):
+            problems.append(f"rd.stormblock.derived= names {name!r}, which holds what the node writes: {why}")
+        if "edition" in g or (m is not None and "edition" in m):
+            problems.append(
+                f"rd.stormblock.derived= names {name!r}, which only one edition composes — "
+                "the other boots refuse a marked volume they cannot find")
+
     if problems:
         fail(problems)
     print(
-        f"image spec ok: {len(wanted)} command-line volume(s), "
+        f"image spec ok: {len(derived)} disposable volume(s) ({', '.join(derived) or 'none'}), "
+        f"{len(wanted)} command-line volume(s), "
         f"{len(in_slab['slab'])} system-slab + {len(in_slab['data_slab'])} data-slab "
         f"volume(s), {len(members)} pallet member(s)"
     )

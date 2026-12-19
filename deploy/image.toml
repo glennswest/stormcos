@@ -145,7 +145,20 @@ members = [
   # console=ttyS1 for the X9 blades' SOL (COM2), ttyS0 last for iDRAC and pve, so
   # /dev/console stays where it was; the kernel writes to every console= named
   # (#220). stormuefi >= 0.9 appends the port ACPI SPCR names, last (stormuefi#23).
-  { name = "cmdline", role = "cmdline", kind = "bootconfig", text = "console=tty0 console=ttyS1,115200 console=ttyS0,115200n8 root=/dev/ublkb0 rd.stormblock.slab=/dev/sda rd.stormblock.assimilate=any stormblock.volume=stormpump ip=dhcp ro" },
+  #
+  # `rd.stormblock.derived=` is the disposable-volume policy (#1766,
+  # stormblock#241). It names the writable clones whose writes may be thrown
+  # away. Before it exports anything, stormblock checks each one against its
+  # sealed golden's digest, puts the golden back over a clone that differs,
+  # and counts each repair in /api/v1/health (`derived_reseeds`). Only
+  # `cni-bin` is named: it ships with the release's pinned plugins, and the
+  # network agents copy theirs in again at every start. So on a node that
+  # boots its own disk, a reboot after an agent ran is one reseed, and the
+  # count is not a corruption alarm for it. Nothing whose writes matter may
+  # be named. check-image-spec.py refuses a name that is not a [slab]
+  # golden's clone, is a blank, state or log, or is missing in one edition
+  # (stormblock refuses to boot a marked name it cannot find).
+  { name = "cmdline", role = "cmdline", kind = "bootconfig", text = "console=tty0 console=ttyS1,115200 console=ttyS0,115200n8 root=/dev/ublkb0 rd.stormblock.slab=/dev/sda rd.stormblock.assimilate=any rd.stormblock.derived=cni-bin stormblock.volume=stormpump ip=dhcp ro" },
 ]
 
 [[pallet]]

@@ -228,7 +228,7 @@ size in slots, not what it occupies, so the size must hold them all;
 | `stormcos-state` | 64 MiB | `/state` (with `/config`) | data |
 | `stormblock-state` | 64 MiB | not mounted (the engine reads it itself) | data |
 | `pod-logs` | 2 GiB | `/var/log/pods` | system |
-| `cni-bin` | 256 MiB | `/opt/cni/bin` | system |
+| `cni-bin` | 256 MiB | `/opt/cni/bin` | system; disposable: stormblock reseeds it from its golden at boot when it differs (`rd.stormblock.derived=cni-bin`, #1766) |
 | each service's `-logs` | 64 MiB | `/l/<service>` | system |
 | `node-logs` (recipe only, #647) | 2 GiB | `/l`, a directory per service | system. Built by `build-goldens.sh` (`ONLY=node-logs`) but not in the release: the switch from 19 `-logs` to this one volume waits on its registry entry (branch `wip/647-node-logs`) |
 
