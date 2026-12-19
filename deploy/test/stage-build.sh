@@ -2753,13 +2753,17 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
         # names and every global address (#1553, stormcert#173, stormblock#662),
         # and the image's agent takes the flag: a pair it minted here names this
         # build VM's hostname and its address on the default route.
-        python3 - "$OUT/rustkube-apiserver/etc/stormd/config.toml" << 'PY' || fail "rustkube-apiserver: a serving pair stormcentral dials (apiserver, stormblock, stormdrive, stormd) lacks --node-names (#1553)"
+        python3 - "$OUT/rustkube-apiserver/etc/stormd/config.toml" << 'PY' || fail "rustkube-apiserver: a serving pair dialled from off the node (apiserver, stormblock, stormdrive, stormd, registry, vmimages, cadvisor, router) lacks --node-names (#1553, #1740)"
 import sys, tomllib
 procs = {p["name"]: p for p in tomllib.load(open(sys.argv[1], "rb"))["process"]}
-for n in ("stormcert-init", "stormcert-serving-stormblock", "stormcert-serving-stormdrive", "stormcert-serving-stormd"):
+off_node = ("stormcert-init", "stormcert-serving-stormblock", "stormcert-serving-stormdrive", "stormcert-serving-stormd",
+            "stormcert-serving-registry", "stormcert-serving-vmimages", "stormcert-serving-cadvisor", "stormcert-serving-router")
+for n in off_node:
     a = procs[n]["args"]
     assert a[a.index("--tier0") + 2] == "serving" and "--node-names" in a, (n, a)
-print("   serving pairs with --node-names: apiserver, stormblock, stormdrive, stormd (#1553)")
+# The registry keeps the name the aggregator verifies it by (#1557).
+assert "registry.storm-registry.svc" in procs["stormcert-serving-registry"]["args"][procs["stormcert-serving-registry"]["args"].index("--dns") + 1]
+print("   serving pairs with --node-names: apiserver, stormblock, stormdrive, stormd, registry, vmimages, cadvisor, router (#1553, #1740)")
 PY
         mkdir -p "$WORK/node-names"
         "$OUT/rustkube-apiserver/usr/bin/stormcert-agent" --tier0 "$T" serving --cn stormblock --dns localhost --ip 127.0.0.1 \
@@ -2769,6 +2773,17 @@ PY
         _addr=$(ip -4 route get 1.1.1.1 2>/dev/null | grep -o 'src [0-9.]*' | cut -d' ' -f2)
         grep -q "DNS:$(hostname -s)\b" <<< "$_sans" && { [ -z "$_addr" ] || grep -q "IP Address:$_addr\b" <<< "$_sans"; } \
             || fail "serving --node-names did not name this VM's hostname $(hostname -s) and address ${_addr:-?}: $_sans (#1553)"
+        # What DNS calls the address (stormcert >= ded09cf, #1740, stormcert#218):
+        # a two-port node's other name (forge1.g16.lo, the PTR of .203). Only
+        # when the build VM's resolver has a PTR for it.
+        _ptr=$(getent hosts "$_addr" 2>/dev/null | awk '{print $2}' | sed 's/\.$//' || true)
+        if [ -n "$_addr" ] && [ -n "$_ptr" ] && [ "$_ptr" != "$_addr" ]; then
+            grep -q "DNS:$_ptr\b" <<< "$_sans" \
+                || fail "serving --node-names did not name $_ptr, the PTR of $_addr: the image's stormcert predates ded09cf (#1740, stormcert#218): $_sans"
+            echo "   stormcert-agent serving --node-names names the PTR of $_addr: $_ptr (#1740)"
+        else
+            echo "   stormcert-agent serving --node-names: no PTR for ${_addr:-the address} on this build VM; the PTR name is not checked here (#1740)"
+        fi
         echo "   stormcert-agent serving --node-names: $_sans (#1553)"
         # The apiserver waits 120 s for crl/root.crl (#481): the server has
         # written it, signed by the node CA, within these 8 s.

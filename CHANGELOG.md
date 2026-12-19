@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 2026-12-19
+- **fix:** The registry's `:5100` serving pair now passes `--node-names` (#1740, stormcert#218). It used to name only the short hostname, so `https://forge1-p2.g16.lo:5100` failed TLS. It now names the node's FQDN, every global address and, with stormcert >= `ded09cf`, what DNS calls each address, so a two-port node's other name (`forge1.g16.lo`) verifies too. It keeps `registry.storm-registry.svc`. vmimages', cadvisor's and the router's pairs, also dialled from off the node, get the flag too. Each pair is re-issued at the next boot because its names change.
+- **test:** The apiserver stage asserts `--node-names` on all eight pairs dialled from off the node. It now also checks that a pair minted with the image's agent names the build VM address's PTR, where the VM has one (#1740).
+
 ### 2026-12-18
 - **security:** Build-VM ssh host keys no longer reach nodes (#1739). forge1 still had the build VM's `/etc/ssh/ssh_host_ed25519_key` after #1485. Every `fedora` golden clones a fedora-base built before #1485 removed host keys (`golden-fedora-base-247cb4fee033`, stormcos 2cfc6618a987), so that one private key was on every node.
   - The `fedora` recipe now removes any host key its base carries.

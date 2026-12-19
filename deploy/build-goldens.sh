@@ -7919,6 +7919,7 @@ args = [
   "--cn", "cadvisor",
   "--dns", "${NODE_NAME},localhost",
   "--ip", "${NODE_IP},127.0.0.1",
+  "--node-names",
   "--out-dir", "/data/stormcert",
 ]
 on_failure = "ignore"
@@ -7934,8 +7935,14 @@ args = [
   # the storm-registry/registry Service's ClusterIP for image.openshift.io and
   # checks <name>.<namespace>.svc. The pair is kept only for exactly these
   # names, so a node's existing pair is re-issued with it.
+  # `--node-names` (#1740, stormcert#218): the node's FQDN, every global
+  # address and what DNS calls each (stormcert >= ded09cf), so
+  # https://forge1-p2.g16.lo:5100 and https://forge1.g16.lo:5100 verify; the
+  # short name alone failed TLS. vmimages, cadvisor and the router, also dialled
+  # from off the node, carry it too.
   "--dns", "${NODE_NAME},localhost,registry.storm-registry.svc",
   "--ip", "${NODE_IP},127.0.0.1",
+  "--node-names",
   "--out-dir", "/data/stormcert",
 ]
 on_failure = "ignore"
@@ -7951,6 +7958,7 @@ args = [
   "--cn", "vmimages",
   "--dns", "${NODE_NAME},localhost",
   "--ip", "${NODE_IP},127.0.0.1",
+  "--node-names",
   "--out-dir", "/data/stormcert",
 ]
 on_failure = "ignore"
@@ -8016,6 +8024,7 @@ args = [
   "--cn", "router",
   "--dns", "*.storm1.g8.lo,${NODE_NAME},localhost",
   "--ip", "${NODE_IP},127.0.0.1",
+  "--node-names",
   "--out-dir", "/data/stormcert",
 ]
 on_failure = "ignore"

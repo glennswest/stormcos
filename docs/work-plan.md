@@ -3737,3 +3737,9 @@ Round: one sc-build (sshd-hostkeys + seal-hostkeys + ONLY=stormpump stage, storm
 - Build 1 (sc-build-57d96c7bf5, 190dfc1): sshd-hostkeys and seal-hostkeys PASS; the stage exited 2 at my new all-goldens check. With no key, `ls` exits 2, and pipefail plus set -e killed the clean case. Fixed with `|| true` and checked both cases under set -euo pipefail. Cancelled the automatic retry (c64adac294).
 - Build 2 VM PASS sc-build-06c14d28d3 (93ac2bf, PIN stormpump 9c27fd9): sshd-hostkeys PASS (image keys removed and named; read-only warned); seal-hostkeys PASS (the build stops even under ||); the stage says "ssh host keys: none in any of the 1 staged golden(s)". Closed the auto-filed #1741.
 - Test round blocked: `component stage fedora` → 400, "fedora needs input images and has none of: stormblock, stormdrive, sc". forge1 does not have them yet (the forge migration: stormcentral#2236/#2288). Queued #1739 `--after stormcentral#2288`. Then stage fedora: it must log "host keys: removed from the clone" and seal. Node proof: no /etc/ssh/ssh_host_* in the login container on the forge2/forge1 fresh installs.
+
+### 2026-12-19 — #1740 (P1): the registry serving pair lacks --node-names (stormcert#218)
+
+Done: `--node-names` on stormcert-serving-registry, -vmimages, -cadvisor and -router; the registry keeps registry.storm-registry.svc. The stage asserts all 8 off-node pairs, and checks the minted pair names the build VM's PTR when one exists. stormcert main (a5333d7) contains ded09cf, so the apiserver golden carries it.
+Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks), then stage rustkube-apiserver. Proof (the master's install on forge1 or pve): `curl --cacert <CA> https://<fqdn>:5100/v2/` → 401, and the same for the PTR name.
+

@@ -210,6 +210,10 @@ start on a missing pair and the pair is minted under stormcert's stormd
 (stormd#71), and because the console needs `[node_tls]` in the registry first
 (the master's step). `deploy/test/stormd-tls.sh` runs a first boot with it on.
 
+## Serving pairs dialled from off the node name every node name (#1553, #1740)
+
+Some node-CA serving pairs are dialled from off the node: the apiserver (6443), the engine (9090), stormdrive, stormd, the registry (5100), vmimages, cadvisor (9096) and the router. Their stormcert-agent one-shot passes `--node-names`. With it, each pair names the hostname, its FQDN, every global address and what DNS calls each address (stormcert >= `ded09cf`, stormcert#218). That last part covers a two-port node's other name, such as `forge1.g16.lo`, the PTR of .203. They are found again at each renew. Without the flag, the registry's pair named only the short hostname, and `https://forge1-p2.g16.lo:5100` failed TLS. The registry also keeps `registry.storm-registry.svc`, which the aggregator verifies it by (#1557). A pair whose names change is re-issued at the next boot. The apiserver stage checks that all eight pass the flag. It also mints a pair with the image's agent, and checks that it names the build VM's hostname, its address and, where the VM has one, the address's PTR.
+
 ## SSH host keys: each node its own (#1485)
 
 No golden carries an ssh host key; fedora-base removes whatever its packages make. On its first start, the `sshd` unit (`deploy/node/sshd-unit.sh`) makes the node's ed25519, ecdsa and rsa (3072) keys in control-data at `/srv/ssh-host` (0700, private keys 0600) and hands them to sshd with `-h`. They are kept across reboots, updates and keep-data reinstalls; a fresh install makes new ones. With no control-data volume they are made in `/run`, last that boot only, and the unit says so. Before this change every node presented the same keys from the fedora golden, so the first release with this change shows each node's new key once (a `known_hosts` mismatch for clients that pinned the old one; stormcentral's own ssh does not pin). `deploy/test/sshd-hostkeys.sh` tests it.
