@@ -13,7 +13,8 @@ T=$(mktemp -d "${TMPDIR:-/tmp}/hostkeys.XXXXXX")
 trap 'rm -rf "$T"' EXIT
 fail() { echo "FAIL: sshd-hostkeys: $*" >&2; exit 1; }
 : > "$T/tcp"
-run() { SSHD_UNIT_ONCE=1 SSHD_UNIT_PRINT=1 SSHD_UNIT_PROC_TCP="$T/tcp" bash deploy/node/sshd-unit.sh; }
+mkdir -p "$T/etc"
+run() { SSHD_UNIT_ONCE=1 SSHD_UNIT_PRINT=1 SSHD_UNIT_PROC_TCP="$T/tcp" SSHD_UNIT_ETC="$T/etc" bash deploy/node/sshd-unit.sh; }
 
 # With control-data: made in <kept>/ssh-host, handed to sshd with -h.
 mkdir -p "$T/kept/root"
@@ -47,4 +48,24 @@ out=$(SSHD_UNIT_KEPT="$T/none" SSHD_UNIT_HOSTKEYS="$T/run-keys" run) || fail "th
 grep -q "last this boot only" <<< "$out" || fail "a boot-only identity is not said: $out"
 [ -s "$T/run-keys/ssh_host_ed25519_key" ] || fail "no key made without control-data"
 echo "   no control-data: keys made for this boot, and said"
+
+# An image that still carries a host key in /etc/ssh (#1739: forge1, the build
+# VM's ed25519 from a fedora-base older than #1485): removed at start, named
+# by its fingerprint, never handed to sshd; the node's own keys are kept.
+for t in ed25519 rsa; do ssh-keygen -q -t "$t" -N '' -C root@sc-build-test -f "$T/etc/ssh_host_${t}_key" < /dev/null; done
+img_fp=$(ssh-keygen -lf "$T/etc/ssh_host_ed25519_key.pub" | cut -d' ' -f2)
+out=$(SSHD_UNIT_KEPT="$T/kept" run) || fail "the unit failed with image keys present: $out"
+! ls "$T"/etc/ssh_host_* > /dev/null 2>&1 || fail "the image's host keys are still in /etc/ssh: $(ls "$T"/etc)"
+grep -q "removed the image's host key $T/etc/ssh_host_ed25519_key ($img_fp" <<< "$out" || fail "the removal does not name the key by fingerprint: $out"
+! grep -q -- "-h $T/etc/" <<< "$out" || fail "sshd is given an image key: $out"
+[ "$(cat "$T"/kept/ssh-host/*.pub | sha256sum)" = "$fp1" ] || fail "the node's own keys changed when the image's were removed"
+echo "   image host keys in /etc/ssh: removed at start, named by fingerprint, never given to sshd; the node's own kept"
+# A read-only root that will not let one go: said, and sshd still starts on the node's keys.
+ssh-keygen -q -t ed25519 -N '' -f "$T/etc/ssh_host_ed25519_key" < /dev/null; chmod 555 "$T/etc"
+out=$(SSHD_UNIT_KEPT="$T/kept" run) || { chmod 755 "$T/etc"; fail "the unit failed on a read-only /etc/ssh: $out"; }
+chmod 755 "$T/etc"
+if [ "$(id -u)" != 0 ]; then
+    grep -q "WARNING: cannot remove the image's host key" <<< "$out" || fail "a key it cannot remove is not said: $out"
+    echo "   read-only /etc/ssh: the key it cannot remove is said; sshd starts on the node's own"
+fi
 echo "sshd-hostkeys: PASS"

@@ -64,6 +64,22 @@ fi
 # the kept control-data (/srv/ssh-host), so an update or a keep-data reinstall
 # keeps the node's identity. With no control-data they go to /run (this boot
 # only: a new identity at each boot), and that is said.
+# **No image host key left lying in /etc/ssh** (#1739). sshd is never given
+# one (only -h <this node's keys> below), but a fedora golden cloned from a
+# fedora-base staged before #1485 carries the build VM's, the same private key
+# on every node installed from it, which it served before the cutover: a
+# client that saved it still trusts it. Removed at every start, each named by
+# its fingerprint; a root that will not let it go (read-only) is said, loudly.
+ETC_SSH="${SSHD_UNIT_ETC:-/etc/ssh}"
+for f in "$ETC_SSH"/ssh_host_*; do
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    fp=$(ssh-keygen -lf "$f" 2>/dev/null | cut -d' ' -f2,3)
+    if rm -f "$f" 2>/dev/null && [ ! -e "$f" ]; then
+        echo "sshd: removed the image's host key $f${fp:+ ($fp)}; it was never served by this unit (#1739)"
+    else
+        echo "sshd: WARNING: cannot remove the image's host key $f${fp:+ ($fp)}: the image carries a key shared by every node (#1739)"
+    fi
+done
 KEPT="${SSHD_UNIT_KEPT:-/srv}"
 if [ -d "$KEPT/root" ]; then
     HK="${SSHD_UNIT_HOSTKEYS:-$KEPT/ssh-host}"

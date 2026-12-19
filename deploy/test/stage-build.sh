@@ -181,6 +181,12 @@ extra=$(cd "$OUT" && ls | grep -vxF -f <(tr ' ' '\n' <<< "$ONLY ${INPUTS:-}") ||
 [ -z "$extra" ] || fail "asked for goldens not in ONLY: $extra"
 extra=$(cd "$STAGE" && ls | grep -vE '\.(size|kind)$|^manifest\.tsv$|^tmp$' || true)
 [ -z "$extra" ] || fail "left in the stage: $extra"
+# No ssh host key in any staged golden (#1485, #1739): a node's roots come
+# from these (stormpump's, fedora's, each container's), and one baked in is
+# every node's identity. build-goldens.sh's seal refuses them too.
+_hk=$(cd "$OUT" && ls -d */etc/ssh/ssh_host_* 2>/dev/null | tr '\n' ' ')
+[ -z "$_hk" ] || fail "a golden carries ssh host keys: $_hk(#1739)"
+echo "   ssh host keys: none in any of the $(ls -d "$OUT"/*/ | wc -l) staged golden(s) (#1739)"
 case " $ONLY " in *" stormpump "*)
     grep -q <<< "$(listing stormpump)" ' ./sbin/init$' || fail "stormpump: no /sbin/init"
     # What the build is, on rows of their own (#272): the network type and the

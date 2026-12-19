@@ -1944,6 +1944,15 @@ clone_golden() {
 
 seal() {
     local mnt="$1" owner="$GOLDEN_STATE/$(basename "$1").owner" name
+    # **No ssh host key in any golden** (#1485, #1739): one baked in is every
+    # node's identity at once, and the node's sshd never serves it (each node
+    # makes its own, sshd-unit.sh). Refused here so it covers every golden this
+    # script writes, clones included: forge1 still had the build VM's key
+    # because fedora clones a fedora-base staged before #1485 removed them.
+    if ls "$mnt"/etc/ssh/ssh_host_* > /dev/null 2>&1; then
+        echo "   $(cat "$owner" 2>/dev/null || basename "$mnt"): carries ssh host keys, refusing to seal it (#1739): $(cd "$mnt" && ls etc/ssh/ssh_host_* | tr '\n' ' ')" >&2
+        exit 1   # not return: a caller under || would carry on
+    fi
     if [ -n "$STAGE_DIR" ]; then
         name=$(cat "$owner"); rm -f "$owner"
         # The golden is the volume the platform mounted, written in place.
@@ -5230,6 +5239,14 @@ GOLDEN_KEY="$FEDORA_KEY@$(recipe_at $LINENO)"
 if ! golden_unchanged fedora "$GOLDEN_KEY"; then
 MNT=$(clone_golden fedora 832M fedora-base) || exit 1   # its base plus the CLIs (#916)
 [ -d "$MNT/usr/local/bin" ] || { echo "   fedora: the clone is not fedora-base" >&2; exit 1; }
+# Host keys its base carries (#1739): golden-fedora-base-247cb4fee033 (stormcos
+# 2cfc6618a987, 2026-11-16) predates #1485's removal, and fedora-base is built
+# once and reused, so every fedora since cloned the build VM's keys. Removed
+# here whatever the base is; seal refuses a golden that still has one.
+if ls "$MNT"/etc/ssh/ssh_host_* > /dev/null 2>&1; then
+    echo "  host keys:   removed from the clone, its fedora-base carried them: $(cd "$MNT" && ls etc/ssh/ssh_host_* | tr '\n' ' ')(#1739)"
+    rm -f "$MNT"/etc/ssh/ssh_host_*
+fi
 for tool in $FEDORA_CLIS; do
     name="${tool%%:*}"; bin="$STAGE_IN/${tool#*:}"
     cp "$bin" "$MNT/usr/local/bin/$name"

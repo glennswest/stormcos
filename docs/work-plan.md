@@ -3728,3 +3728,9 @@ Build: one sc-build, ONLY=stormpump stage plus cni-dhcp.sh, then stage stormpump
 
 - Build 1 (sc-build-a085a27870) failed in stormpump itself: main e734c3a does not compile since c227195 (exec.rs:2896-2897 calls as_bytes() on &CStr). Filed stormpump#350; my P0 prioritize was refused (token). #913 is re-queued `--after stormpump#350`.
 - Build 2 VM PASS sc-build-28a9932016 (44649d0, PIN=stormpump=9c27fd9, ONLY=stormpump): cni-dhcp.sh PASS on the image's busybox (waits once, serves, serves after kill -9); start tiers 18 early incl. cni-dhcp; `ok 64-cni-dhcp: start cni-dhcp`. Left: stage golden-stormpump once #350 lands (stage builds stormpump main), then a release; node proof = a dhcp lease in network-operator#32's live VLAN run.
+
+### 2026-12-18 — #1739 (P2): build-VM ssh host key on nodes (forge1)
+
+Cause: fedora-base is built once and reused. The newest one, golden-fedora-base-247cb4fee033, is from stormcos 2cfc6618a987 (11-16), before f00d76c (#1485, 11-20), and every fedora golden clones it, keys included. #1485's check ran only on the stage test's fedora, which builds a fresh fedora-base. Done: the fedora recipe rm's the base's keys; seal() refuses any golden with keys (exit); stage-build checks every staged golden; sshd-unit.sh removes /etc/ssh/ssh_host_* at every start (named by fingerprint; read-only → WARNING). Tests: sshd-hostkeys.sh (image keys, read-only) and seal-hostkeys.sh both PASS locally.
+Round: one sc-build (sshd-hostkeys + seal-hostkeys + ONLY=stormpump stage, stormpump pinned 9c27fd9 because of stormpump#350). Then `component stage fedora` on the platform: it clones the old fedora-base and must log "host keys: removed from the clone" and seal. Node proof: on the next install, no /etc/ssh/ssh_host_* in the login container, and sshd still serves the node's own key. stormcentral#2288's forge2/forge1 rebuilds must come up with none.
+

@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### 2026-12-18
+- **security:** Build-VM ssh host keys no longer reach nodes (#1739). forge1 still had the build VM's `/etc/ssh/ssh_host_ed25519_key` after #1485. Every `fedora` golden clones a fedora-base built before #1485 removed host keys (`golden-fedora-base-247cb4fee033`, stormcos 2cfc6618a987), so that one private key was on every node.
+  - The `fedora` recipe now removes any host key its base carries.
+  - `seal` refuses any golden that still has one. It exits rather than returns, so a caller under `||` cannot go on.
+  - The `sshd` unit removes any `/etc/ssh/ssh_host_*` at every start and names each by fingerprint. A read-only root is reported as a WARNING.
+- **test:** `sshd-hostkeys.sh` gains image keys in `/etc/ssh`: they must be removed, named, never handed to sshd, and the node's own keys kept. It also covers the read-only case. A new `seal-hostkeys.sh` runs `build-goldens.sh`'s own `seal()`: a golden with keys must stop the build even under `||`, and a clean one must be sealed. The stage test now checks every staged golden for host keys, not only `fedora` (#1739).
 - **feat:** The CNI `dhcp` IPAM daemon now runs on every node (#913, network-operator#32). It is boot.d `64-cni-dhcp`, a host task that runs `/opt/cni/bin/dhcp daemon` from the cni-bin volume (containernetworking/plugins v1.9.1, already shipped) on `/run/cni/dhcp.sock`. A NetworkAttachmentDefinition with `"ipam": {"type": "dhcp"}`, which is what network-operator's `dhcp` VLANs render, no longer leaves its pod waiting on `dial unix /run/cni/dhcp.sock`. It is a host task, not a container. It needs the host's `/run`, where the kubelet's plugins dial the socket. It also needs the host's PIDs, because a pod's netns is `/proc/<pid>/ns/net`, and root. It waits, saying so once, until cni-bin's `dhcp` is there. On a restart it removes the socket a killed daemon left behind.
 - **test:** `deploy/test/cni-dhcp.sh` runs the shipped script with the image's busybox and the pinned, sha256-checked `dhcp`. With no `dhcp` it waits, says so once, and stays up. Once `dhcp` appears, the daemon's RPC endpoint answers on the socket. After a `kill -9`, a restart serves again; without the stale-socket removal it fails with `address already in use`. The stormpump stage runs it and checks that `64-cni-dhcp` is an untiered plain host task.
 
