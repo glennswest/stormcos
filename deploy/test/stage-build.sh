@@ -2169,8 +2169,8 @@ PY
     done
     [ -f "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/88-storage-identities.yaml" ] \
         || fail "rustkube-apiserver: no 88-storage-identities.yaml (#296)"
-    # The CSR signer's RBAC (#286): User stormcert:csr-signer, its three signers only.
-    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/84-csr-signer.yaml" << 'PY' || fail "84-csr-signer.yaml: stormcert:csr-signer is not bound to exactly its three signers (#286)"
+    # The CSR signer's RBAC (#286): User stormcert:csr-signer, its four signers only (#1764: SQLair's).
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/84-csr-signer.yaml" << 'PY' || fail "84-csr-signer.yaml: stormcert:csr-signer is not bound to exactly its four signers (#286, #1764)"
 import sys, yaml
 docs = list(yaml.safe_load_all(open(sys.argv[1])))
 role = next(d for d in docs if d["kind"] == "ClusterRole" and d["metadata"]["name"] == "stormcos:csr-signer")
@@ -2178,14 +2178,14 @@ bind = next(d for d in docs if d["kind"] == "ClusterRoleBinding" and d["metadata
 signers = [r for r in role["rules"] if "signers" in r["resources"]]
 assert len(signers) == 1 and sorted(signers[0]["verbs"]) == ["approve", "sign"]
 assert sorted(signers[0]["resourceNames"]) == ["kubernetes.io/kube-apiserver-client",
-    "kubernetes.io/kube-apiserver-client-kubelet", "kubernetes.io/kubelet-serving"]
+    "kubernetes.io/kube-apiserver-client-kubelet", "kubernetes.io/kubelet-serving", "storm.io/sqlair-serving"]
 assert bind["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "User", "name": "stormcert:csr-signer"}]
 assert not any("*" in r["verbs"] or "*" in r["resources"] for r in role["rules"])
 PY
     # Its NodeCertificateAuthority CRD and objects (#1736, stormcert#205).
     "$(dirname "$0")/forge-signer-check.py" --nodeca "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/84-csr-signer.yaml" \
         || fail "84-csr-signer.yaml: stormcert:csr-signer cannot register nodecertificateauthorities.storm.io or write its object (#1736)"
-    echo "   csr-signer: three signers; NodeCertificateAuthority CRD and objects (#286, #1736)"
+    echo "   csr-signer: four signers (SQLair's, #1764); NodeCertificateAuthority CRD and objects (#286, #1736)"
     # stormstorage at one address (#354): the Service and its identity's rights ship,
     # and no Endpoints, which only the leader writes. stormstorage-service.sh runs
     # them against a real apiserver.
@@ -2719,7 +2719,8 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
             || fail "stormcert-signer.crt is not a client certificate (#286)"
         golden_cat rustkube-apiserver ./etc/stormcert-server.toml | sed "s#/data/stormcert#$T#g" > "$WORK/stormcert-server.toml"
         for want in '\[csr-signer\]' '"kubernetes.io/kube-apiserver-client" = "root"' \
-                    '"kubernetes.io/kube-apiserver-client-kubelet" = "root"' '"kubernetes.io/kubelet-serving" = "root"'; do
+                    '"kubernetes.io/kube-apiserver-client-kubelet" = "root"' '"kubernetes.io/kubelet-serving" = "root"' \
+                    '"storm.io/sqlair-serving" = "root"'; do
             grep -q "$want" "$WORK/stormcert-server.toml" || fail "stormcert-server.toml lacks $want (#286)"
         done
         # [forge] (#490). The server below must come up on it with no apiserver: it
@@ -2749,6 +2750,19 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
         bash "$(dirname "$0")/named-client-policies.sh" "$OUT/rustkube-apiserver/usr/bin/stormcert" \
             "$OUT/rustkube-apiserver/etc/stormcert-server.toml" \
             || fail "stormcert: the golden's stormcentral Policies do not issue, refuse and revoke as #1709 and #1712 need"
+        # SQLair's serving signer on a real rustkube (#1764, stormcert#220): this
+        # golden's stormcert, agent, apiserver, config and signer RBAC; fastetcd
+        # from SC_TOOLS or this stage. CSRs filed with real ServiceAccount tokens.
+        _fe=${FASTETCD_BIN:-$OUT/fastetcd/usr/bin/fastetcd}
+        if [ -x "$_fe" ]; then
+            _rb="$OUT/rustkube-apiserver/usr/bin"
+            bash "$(dirname "$0")/sqlair-signer.sh" "$_rb/stormcert" "$_rb/stormcert-agent" "$_rb/kube-apiserver" "$_fe" \
+                "$OUT/rustkube-apiserver/etc/stormcert-server.toml" \
+                "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/84-csr-signer.yaml" \
+                || fail "stormcert: the golden does not sign SQLair's serving CSR, or signs one it must deny (#1764)"
+        else
+            echo "   sqlair-signer.sh skipped: no fastetcd (SC_TOOLS=rustkube-apiserver:kube-apiserver,fastetcd or ONLY=... fastetcd)"
+        fi
         # The pairs stormcentral dials from off the node name the node's own
         # names and every global address (#1553, stormcert#173, stormblock#662),
         # and the image's agent takes the flag: a pair it minted here names this

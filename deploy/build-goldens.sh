@@ -7140,6 +7140,10 @@ interval = "5s"
 # them, so a kubelet CSR stays Pending for a person.
 "kubernetes.io/kube-apiserver-client-kubelet" = "root"
 "kubernetes.io/kubelet-serving" = "root"
+# SQLair's serving pairs (#1764, sqlair-operator#2), signed by the node CA, which
+# every pod trusts as its ServiceAccount ca.crt (kube-root-ca.crt). Only the
+# policy sqlair-operator-serving below approves them.
+"storm.io/sqlair-serving" = "root"
 
 [revocation]
 # The apiserver loads crl/root.crl (#481), so a revocation (stormcluster's
@@ -7207,6 +7211,24 @@ signer = "kubernetes.io/kube-apiserver-client"
 matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"], subjectPattern = "^forge-client:" }
 allow = { subjectPattern = "^forge-client:[a-z0-9][a-z0-9-]{0,62}$", organizations = ["stormcentral:forge-client:read", "stormcentral:forge-client:map", "stormcentral:forge-client:seal"], noSans = true, maxDuration = "720h", refuseOverMaxDuration = true }
 delegate = { revoke = true }
+
+# SQLair's serving certificates (#1764, sqlair-operator#2, stormcert#220). The
+# operator files a CSR per SqlAirInstance for `<instance>.<namespace>.svc` and
+# `.svc.cluster.local`, CN the first, with serverAuth, and mounts the pair in
+# the instance's pods. Clients verify it with the root every pod already has.
+# - Only ServiceAccount kube-system/sqlair-operator: requesterUsernames. Its
+#   group is every kube-system ServiceAccount's, so another one in it is denied.
+# - Only `<name>.<namespace>.svc[.cluster.local]`, for the CN and every DNS SAN:
+#   dnsPattern, matched whole, so a deeper name (`a.b.ns.svc`) is denied.
+# - Never the apiserver's names: the root signs both, and a pod would take one
+#   for the apiserver. No IP SANs (none is the operator's own address).
+# - serverAuth only (`digital signature` and `key encipherment` are not
+#   usages here); 720 h at most, the operator's 30 days.
+[[policy]]
+name = "sqlair-operator-serving"
+signer = "storm.io/sqlair-serving"
+matches = { requesterGroups = ["system:serviceaccounts:kube-system"], requesterUsernames = ["system:serviceaccount:kube-system:sqlair-operator"], usages = ["serverAuth"] }
+allow = { dnsPattern = '[a-z0-9]([-a-z0-9]*[a-z0-9])?\.[a-z0-9]([-a-z0-9]*[a-z0-9])?\.svc(\.cluster\.local)?', dnsExclude = ["kubernetes.default.svc", "kubernetes.default.svc.cluster.local"], dnsSuffixes = ["svc", "svc.cluster.local"], maxDuration = "720h" }
 CONF
         cat > "$stage/etc/stormd/config.toml" << 'CONF'
 [general]

@@ -40,9 +40,14 @@ def val(v):
     raise SystemExit(f"unexpected value {v!r}")
 print('tier = "cluster"\ntrust-domain = "site.example"')
 print(f'listen = "127.0.0.1:{port}"\ndata-dir = "{work}/data"\nkey-dir = "{work}/keys"')
+# Only the apiserver-client policies are stormcentral's. Another signer's
+# (sqlair-operator-serving, #1764) is run on a real rustkube by
+# sqlair-signer.sh; moved to `root` here it would judge these requests too.
 for p in pols:
     if p["signer"] != "kubernetes.io/kube-apiserver-client":
-        raise SystemExit(f"{p['name']}: signer {p['signer']}")
+        if p["signer"] != "storm.io/sqlair-serving":
+            raise SystemExit(f"{p['name']}: signer {p['signer']}: no test takes it")
+        continue
     print("\n[[policy]]")
     for k, v in p.items():
         print(f"{k} = {val('root' if k == 'signer' else v)}")

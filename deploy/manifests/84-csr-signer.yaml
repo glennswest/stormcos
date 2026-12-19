@@ -1,7 +1,7 @@
 # The stormcert server as the apiserver's external CSR signer (stormcos#286,
 # stormcert#51). It authenticates as User stormcert:csr-signer, the client pair
 # the apiserver golden mints into tier-0 (stormcert-signer.crt), and may do
-# what an external signer does upstream, for its three signerNames only:
+# what an external signer does upstream, for its four signerNames only:
 # read and watch CSRs, write their approval (Approved/Denied) and status (the
 # certificate), and `approve`/`sign` on those signers. Reading Nodes is for
 # Policy's require.nodeExists. Nothing else: it creates no CSR and touches no
@@ -25,6 +25,8 @@ rules:
       - kubernetes.io/kube-apiserver-client
       - kubernetes.io/kube-apiserver-client-kubelet
       - kubernetes.io/kubelet-serving
+      # SQLair's serving pairs (#1764): approved by policy sqlair-operator-serving only.
+      - storm.io/sqlair-serving
     verbs: ["approve", "sign"]
   - apiGroups: [""]
     resources: ["nodes"]
