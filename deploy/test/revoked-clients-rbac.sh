@@ -54,8 +54,10 @@ for _ in $(seq 360); do [ "$(code "$root" GET /readyz)" = 200 ] && break; sleep 
 python3 -I - "$W" deploy/manifests/88-storage-identities.yaml deploy/manifests/99-stormcentral-forge.yaml << 'SPLIT' || fail "cannot split the manifests"
 import json, sys, yaml
 w = sys.argv[1]
-objs = [{"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": n}} for n in ("storm-block", "other")]
-objs += [d for f in sys.argv[2:] for d in yaml.safe_load_all(open(f)) if d]
+docs = [d for f in sys.argv[2:] for d in yaml.safe_load_all(open(f)) if d]
+# Every namespace the manifests name (88's ServiceAccounts span the projects, #1240), and one more.
+nss = sorted({d["metadata"]["namespace"] for d in docs if d["metadata"].get("namespace")} | {"storm-block", "other"})
+objs = [{"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": n}} for n in nss] + docs
 paths = {"Namespace": "/api/v1/namespaces", "ClusterRole": "/apis/rbac.authorization.k8s.io/v1/clusterroles",
          "ClusterRoleBinding": "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings"}
 with open(f"{w}/paths", "w") as out:
