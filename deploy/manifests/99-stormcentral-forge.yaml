@@ -156,3 +156,38 @@ subjects:
   - apiGroup: rbac.authorization.k8s.io
     kind: Group
     name: stormcentral:forge
+---
+# stormcentral revokes a named forge credential by writing its certificate's
+# SHA-256 into the engine's revoked-client list (#1723, stormblock#773,
+# stormcentral#1996): get, update and patch on that one ConfigMap in storm-block,
+# and create on configmaps there, because its first revoke makes it and `create`
+# cannot be limited by name. No list, watch or delete, and nothing elsewhere.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcentral:forge-revoked-clients
+  namespace: storm-block
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["stormblock-revoked-clients"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcentral:forge-revoked-clients
+  namespace: storm-block
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcentral:forge-revoked-clients
+subjects:
+  - { apiGroup: rbac.authorization.k8s.io, kind: Group, name: stormcentral:forge }

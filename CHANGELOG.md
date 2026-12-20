@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### 2026-12-20
+- **fix:** RBAC for stormblock's revoked-client list, `storm-block/stormblock-revoked-clients` (#1723, stormblock#773). forge1's engine reported `HTTP 403 ... not allowed to get configmaps`, so every named forge client failed closed with 401.
+  - The engine's ServiceAccount `stormblock` (storm-block and kube-system) may `get` that one ConfigMap (88-storage-identities.yaml, as stormblock `b648b2bb`). A missing list reads as 404, which the engine takes as empty.
+  - stormcentral's forge identity (`O=stormcentral:forge`) may `get`, `update` and `patch` it, and `create` configmaps in storm-block (its first revoke makes the list; `create` cannot be limited by name). It gets no list, watch or delete (99-stormcentral-forge.yaml).
+- **test:** `deploy/test/revoked-clients-rbac.sh` runs both grants and their limits on a real rustkube. The apiserver stage pins both Roles' exact scope.
+
 ### 2026-12-19
 - **feat:** stormcert signs SQLair's serving CSRs (#1764, sqlair-operator#2, stormcert#220).
   - The apiserver golden's `stormcert-server.toml` maps `storm.io/sqlair-serving` to the node CA (`root`), the CA every pod trusts as its ServiceAccount `ca.crt`.

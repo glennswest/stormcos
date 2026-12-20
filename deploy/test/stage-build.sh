@@ -2203,6 +2203,27 @@ assert {"persistentvolumes", "persistentvolumeclaims"} <= set(role["rules"][0]["
 b = next(d for d in docs if d["kind"] == "ClusterRoleBinding" and d["roleRef"]["name"] == "stormcos:stormstorage")
 assert {"kind": "ServiceAccount", "name": "stormstorage", "namespace": "kube-system"} in b["subjects"], b
 PY
+    # The engine's revoked-client list (#1723, stormblock#773): the engine gets
+    # it, stormcentral writes it; that one ConfigMap in storm-block, nothing wider.
+    python3 - "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/88-storage-identities.yaml" \
+              "$OUT/rustkube-apiserver/etc/kubernetes/manifests.d/99-stormcentral-forge.yaml" << 'PY' || fail "the revoked-client list's RBAC is missing or wider than get (engine) and get/update/patch + create (stormcentral) in storm-block (#1723)"
+import sys, yaml
+d = {(o["kind"], o["metadata"].get("namespace"), o["metadata"]["name"]): o
+     for f in sys.argv[1:] for o in yaml.safe_load_all(open(f)) if o}
+cm = {"apiGroups": [""], "resources": ["configmaps"], "resourceNames": ["stormblock-revoked-clients"]}
+r = d[("Role", "storm-block", "stormcos:stormblock-revoked-clients")]["rules"]
+assert r == [dict(cm, verbs=["get"])], r
+b = d[("RoleBinding", "storm-block", "stormcos:stormblock-revoked-clients")]
+assert b["roleRef"]["name"] == "stormcos:stormblock-revoked-clients", b
+assert sorted((x["namespace"], x["name"]) for x in b["subjects"]) == [("kube-system", "stormblock"), ("storm-block", "stormblock")], b
+assert all(x["kind"] == "ServiceAccount" for x in b["subjects"]), b
+r = d[("Role", "storm-block", "stormcentral:forge-revoked-clients")]["rules"]
+assert r == [dict(cm, verbs=["get", "update", "patch"]), {"apiGroups": [""], "resources": ["configmaps"], "verbs": ["create"]}], r
+b = d[("RoleBinding", "storm-block", "stormcentral:forge-revoked-clients")]
+assert b["roleRef"]["name"] == "stormcentral:forge-revoked-clients", b
+assert b["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "stormcentral:forge"}], b
+print("   revoked clients: the engine gets storm-block/stormblock-revoked-clients; stormcentral:forge gets, updates, patches it and creates configmaps there (#1723)")
+PY
     echo "   storage identities: stormblock, stormdrive, stormstorage tokens minted; 88-storage-identities.yaml"
     # The NetworkPort controller (#960): its token, the CRD and its role.
     [ -s "$T/stormport.token" ] && [ "$(stat -c %a "$T/stormport.token")" = 600 ] || fail "no 0600 stormport.token (#960)"
@@ -2444,6 +2465,9 @@ for scope in ("read", "map", "seal"):
     assert roles[n]["rules"] == [{"apiGroups": ["storage.storm.io"], "resources": ["forge-clients"], "verbs": [scope]}], roles[n]
     assert crbs[n]["roleRef"]["name"] == n and crbs[n]["subjects"] == [{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "stormcentral:forge-client:" + scope}], crbs[n]
 assert not any(s.get("name") in ("stormcentral:credential", "stormcentral:scope:seal") for b in crbs.values() for s in b.get("subjects", [])), crbs
+# Its only namespaced grant: the engine's revoked-client list (#1723), checked in full with 88's.
+assert sorted((o["kind"], o["metadata"]["namespace"], o["metadata"]["name"]) for o in docs if o["kind"] in ("Role", "RoleBinding")) == \
+    [("Role", "storm-block", "stormcentral:forge-revoked-clients"), ("RoleBinding", "storm-block", "stormcentral:forge-revoked-clients")]
 print("   forge: issuer storage-admin unchanged; named client scopes kept; the retired sc-cred groups have no binding (#1709, #1710)")
 PY
     # stormcert signs that group only by its two seeded Policies (#1553, stormcert#171).

@@ -194,3 +194,37 @@ roleRef:
   name: stormcos:vm-migration
 subjects:
   - { kind: ServiceAccount, name: vm-migration, namespace: kube-system }
+---
+# The engine's revoked-client list (#1723, stormblock#773): it refuses a node-CA
+# client certificate whose DER SHA-256 is a key of this ConfigMap, read every
+# 30 s through [management.kubernetes]. `get` on that one name, nothing else
+# (stormblock deploy/crds.yaml, b648b2bb). A missing ConfigMap reads as 404, an
+# empty list; without this grant the read is 403 and named clients fail closed.
+# stormcentral writes it (99-stormcentral-forge.yaml).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stormcos:stormblock-revoked-clients
+  namespace: storm-block
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["stormblock-revoked-clients"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stormcos:stormblock-revoked-clients
+  namespace: storm-block
+  labels:
+    addonmanager.kubernetes.io/mode: Reconcile
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stormcos:stormblock-revoked-clients
+subjects:
+  - { kind: ServiceAccount, name: stormblock, namespace: storm-block }
+  - { kind: ServiceAccount, name: stormblock, namespace: kube-system }
