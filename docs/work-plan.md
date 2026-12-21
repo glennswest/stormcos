@@ -3773,3 +3773,7 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
 - 14.19 has stormipmi-data 8250493b5330 (stormcos f77591d) and fedora f899d86f89d6 (4589bd1). The wave fell back to older images (stormipmi-data e753c8377f76 from 9150c1c), because what the old forge sealed is `elsewhere` on forge1 (stormcentral#2327).
 - stormipmi-data: the 14.20 wave's stage had failed and the key was held for a day. A forced stage passed (6dde54de78b5) and found the same content as 8250493b5330. fedora: e3be2fc4e6d2 (4eac8d8) was staged after the refusal, so it goes forward.
 - `release compose` is refused for this token (403). The master's command: `release compose --from-scratch --pick stormipmi-data=golden-stormipmi-data-8250493b5330 --pick fedora=golden-fedora-e3be2fc4e6d2`. Both issues are queued `--after stormcentral#2327`. No code change, so no CHANGELOG entry.
+
+### 2026-12-21 — #1832 (image.openshift.io still 503 on 14.19)
+- Cause is in rustkube: `aggregation.rs` `check()` probes `/apis/image.openshift.io/v1` with the front-proxy cert but no `X-Remote-User` (upstream sends `system:kube-aggregator`/`system:masters`). The registry 401s a front proxy that names no user, so the APIService never becomes Available. stormcos's wiring (front-proxy pair, requestheader env, SBREGISTRY_APISERVER) is correct.
+- Filed rustkube#408. P1 was refused for this token (403), so that is the master's. #1832 is queued `--after rustkube#408`. No stormcos code change. Closes on a release whose apiserver answers 200 with `imagestreams`.
