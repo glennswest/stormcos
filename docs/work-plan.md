@@ -3833,3 +3833,9 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 ### 2026-12-29 — #1837 (P0): closed, qemu and passt fit kernel 7.3.11
 
 - qemu 6ec954c3a7b7 and passt 9970ff956538 were restaged for 7.3.11-300.fc45: the same bytes, recorded in `also_kernels`, which compose accepts (14.30 took qemu that way). modules, vmlinuz, gpu, misc and an initramfs exist for it too. No code, no build. No release carries 7.3.11 yet, so nothing has run on it. It did not close itself for stormcentral#1878.
+
+### 2026-12-29 — #1842 (P0): forge1's log volume full
+
+- Cause here: stormcert.toml (made from config.toml before stormd_log_limits) had no limits, so ~60 one-shots kept stormd's default 10 runs each on 64 MiB. The master freed 43 MiB by hand.
+- Code: limits in every stormd config (last 3 runs); rustkube-apiserver-logs and rustkube-node-logs at 1 GiB; the other 19 `-logs` grow to 1 GiB (engine policy), because compose counts a log blank at full size (22 GiB would not fit the pve disk); kubelet cap 768Mi; spec check rule 8; #1049's two data policies merged from wip/1049-grow (its hold, forge's engine, is gone).
+- Not ours: a byte and age cap in stormd (stormd#121), the 80 % alert to the master (stormcentral), the 13:28Z thin leg (stormblock).

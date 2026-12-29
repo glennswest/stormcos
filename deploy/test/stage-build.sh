@@ -2647,6 +2647,12 @@ for n in ("fastetcd-readyz", "apiserver-namespace-default", "controller-manager-
     assert n in rep and "restart_after_stalled_secs" not in rep[n], f"{n}: not reported, or acted on"
 print(f"   stormcert.toml: {len(sn)} processes, no apiserver, renew after every mint; 4 control-plane APIs reported, never restarted")
 PY
+    # #1842: both configs carry the log limits, and this stormd keeps to them.
+    # stormcert.toml is made before they are added, and forge1's had none.
+    for c in config stormcert; do
+        deploy/test/stormd-log-limits.sh "$OUT/rustkube-apiserver" "$OUT/rustkube-apiserver/etc/stormd/$c.toml" \
+            || fail "rustkube-apiserver: $c.toml's log limits (#1842)"
+    done
     # The API VIP (#362): the golden's own stormd and agent, with and without it.
     deploy/test/vip-san.sh "$OUT/rustkube-apiserver" || fail "rustkube-apiserver: the API VIP in the certificate (#362)"
     # #371: with TLS on (STORMD_API_TLS=1), a first boot through the golden's own
@@ -3060,6 +3066,12 @@ for g in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-schedu
         if [ "$g" = rustkube-node ]; then
             golden_cat "$g" ./etc/stormd/config.toml | grep -q '"--pod-manifest-path", "/run/kubernetes/manifests"' \
                 || fail "rustkube-node: no --pod-manifest-path (#559)"
+            # #1842: a kubelet older than the flag would exit at every start.
+            golden_cat "$g" ./etc/stormd/config.toml | grep -q '"--node-log-max-size", "768Mi"' \
+                || fail "rustkube-node: no --node-log-max-size (#1842)"
+            K=$(find "$OUT/$g" -type f -name kubelet | head -1)
+            [ -n "$K" ] && "$K" --help 2>&1 | grep -q -- '--node-log-max-size' \
+                || fail "rustkube-node: this kubelet has no --node-log-max-size (#1842, rustkube-node#493)"
             # Last boot's Cilium CNI config is removed before the kubelet starts
             # (#646): a one-shot through stormd's rm applet, the kubelet after it.
             CFG="$(golden_cat "$g" ./etc/stormd/config.toml)" python3 - << 'PY' || fail "rustkube-node: cni-stale-config is not before the kubelet (#646)"

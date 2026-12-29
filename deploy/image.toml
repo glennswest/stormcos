@@ -588,6 +588,11 @@ tier = "hot"
   [[data_slab.golden]]
   name = "registry-data"
   from = "pallet:data1/registry-data"
+  # Grown by the engine at 80 % used, a step at a time up to max, within the
+  # pool's room (#1049, stormblock#690/#691; compose sets it, stormcentral#1510).
+  # A forge-role node syncs tens of GB (#1042); the registry also grows it ahead
+  # of a sync (stormblock-registry#194).
+  grow = { max = "1T", step = "8G" }
 
   [[data_slab.golden]]
   name = "stormdrive-data"
@@ -608,6 +613,9 @@ tier = "hot"
   [[data_slab.golden]]
   name = "ironprom-data"
   from = "pallet:data1/ironprom-data"
+  # As registry-data (#1049): 90 days of the node's series is 8-18 GB measured
+  # (#1021); ironprom also sizes it itself (ironprom#64).
+  grow = { max = "32G", step = "2G" }
 
   [[data_slab.golden]]
   name = "stormlb-data"
@@ -724,6 +732,12 @@ tier = "hot"
 # The disk: ESP + pallets (~26 GiB at 12.99) + [data_slab] 21G + this 10G
 # = about 57 GiB of the 64 GiB ceiling. deploy/test/slab-fits.sh checks the
 # sum at every push. Growing a slab past it means a bigger pve disk first.
+#
+# Log volumes (#1842): compose counts a log blank at its full size, so only the
+# two that filled are 1 GiB (rustkube-apiserver-logs, which is stormcert's too,
+# and rustkube-node-logs). 14.30 mapped 6.5 GiB with both at 64 MiB; with them
+# about 8.4 GiB. Every other `-logs` stays 64 MiB with `grow = { max = "1G" }`:
+# the engine grows it in place at 80 % used, within the slab's room.
 [slab]
 size = "10G"
 tier = "hot"
@@ -814,6 +828,7 @@ tier = "hot"
   [[slab.golden]]
   name = "stormdrive-logs"
   from = "pallet:system1/stormdrive-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "cadvisor"
@@ -838,6 +853,7 @@ tier = "hot"
   [[slab.golden]]
   name = "cadvisor-logs"
   from = "pallet:system1/cadvisor-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "ironprom"
@@ -846,6 +862,7 @@ tier = "hot"
   [[slab.golden]]
   name = "ironprom-logs"
   from = "pallet:system1/ironprom-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormconsole"
@@ -854,6 +871,7 @@ tier = "hot"
   [[slab.golden]]
   name = "stormconsole-logs"
   from = "pallet:system1/stormconsole-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormstorage"
@@ -862,6 +880,7 @@ tier = "hot"
   [[slab.golden]]
   name = "stormstorage-logs"
   from = "pallet:system1/stormstorage-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormlb"
@@ -870,6 +889,7 @@ tier = "hot"
   [[slab.golden]]
   name = "stormlb-logs"
   from = "pallet:system1/stormlb-logs"
+  grow = { max = "1G" }
 
   # The control plane. Cloned on every node, started on the ones that are
   # promoted. The datastore's own volume is in the data slab, not here.
@@ -892,6 +912,7 @@ tier = "hot"
   [[slab.golden]]
   name = "fastetcd-logs"
   from = "pallet:kube1/fastetcd-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "rustkube-apiserver-logs"
@@ -900,10 +921,12 @@ tier = "hot"
   [[slab.golden]]
   name = "rustkube-controller-manager-logs"
   from = "pallet:kube1/rustkube-controller-manager-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "rustkube-scheduler-logs"
   from = "pallet:kube1/rustkube-scheduler-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "rustkube-node"
@@ -920,6 +943,7 @@ tier = "hot"
   [[slab.golden]]
   name = "vmimages-logs"
   from = "pallet:system1/vmimages-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormvm"
@@ -928,6 +952,7 @@ tier = "hot"
   [[slab.golden]]
   name = "stormvm-logs"
   from = "pallet:system1/stormvm-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormimds"
@@ -936,6 +961,7 @@ tier = "hot"
   [[slab.golden]]
   name = "stormimds-logs"
   from = "pallet:system1/stormimds-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormipmi"
@@ -944,6 +970,7 @@ tier = "hot"
   [[slab.golden]]
   name = "stormipmi-logs"
   from = "pallet:system1/stormipmi-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormrdp"
@@ -952,6 +979,7 @@ tier = "hot"
   [[slab.golden]]
   name = "stormrdp-logs"
   from = "pallet:system1/stormrdp-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormcluster"
@@ -960,6 +988,7 @@ tier = "hot"
   [[slab.golden]]
   name = "stormcluster-logs"
   from = "pallet:system1/stormcluster-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormupdate"
@@ -968,6 +997,7 @@ tier = "hot"
   [[slab.golden]]
   name = "stormupdate-logs"
   from = "pallet:system1/stormupdate-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormoptions"
@@ -976,6 +1006,7 @@ tier = "hot"
   [[slab.golden]]
   name = "stormoptions-logs"
   from = "pallet:system1/stormoptions-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "minismbd"
@@ -984,6 +1015,7 @@ tier = "hot"
   [[slab.golden]]
   name = "minismbd-logs"
   from = "pallet:system1/minismbd-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "sectionsystems"
@@ -992,6 +1024,7 @@ tier = "hot"
   [[slab.golden]]
   name = "sectionsystems-logs"
   from = "pallet:system1/sectionsystems-logs"
+  grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormpanel"

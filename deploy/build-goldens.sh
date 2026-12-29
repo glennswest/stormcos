@@ -5735,18 +5735,29 @@ print(f"   {proc}: {flag} {value} -> env_default {var} (env.d may override it)")
 PY
 }
 
-# The log volume is 64 MiB, so the defaults — rotate at 100 MiB, keep 10
-# generations — would never rotate and would simply fill it. Sized to what is
-# actually there: 8 MiB a file, three generations, five finished runs, which is
-# ~40 MiB worst case and leaves room.
+# stormd's defaults (rotate at 100 MiB, keep 10 rotations and 10 finished runs)
+# are per process and never rotate within a 64 MiB log volume: they fill it.
+# 8 MiB a file, 3 rotations, the last 3 finished runs (#1842).
+#
+# **Every stormd config in the image, not only config.toml.** stormcert.toml is
+# made from config.toml before this runs, so it had no limits: stormcert's ~60
+# one-shots kept 10 runs each and filled forge1's volume (#1842).
+#
+# The limits count files per process, not bytes. The directory's cap in bytes is
+# the kubelet's (--node-log-max-size, rustkube-node#493), and stormd's own once
+# stormd#121 is done.
 stormd_log_limits() {
-    cat >> "$1/etc/stormd/config.toml" << 'CONF'
+    local conf
+    for conf in "$1"/etc/stormd/*.toml; do
+        grep -q '^\[stormlog\.file\]' "$conf" && continue
+        cat >> "$conf" << 'CONF'
 
 [stormlog.file]
 max_size_bytes = 8388608
 max_files = 3
-max_runs = 5
+max_runs = 3
 CONF
+    done
 }
 
 # Stage a stormdbase root at $1. The caller adds the component binary and the
@@ -9573,6 +9584,10 @@ args = [
   # 110. The kubelet writes it to the Node's capacity and allocatable pods
   # (rustkube-node#165); the pod range per node follows (stormcos-cilium, /23).
   "--max-pods", "250",
+  # The most one service's log directory takes (rustkube-node#493). Never more
+  # than 75 % of its volume whatever this says, so a 64 MiB volume is still held
+  # at ~45 MiB, and a 1 GiB one (#1842) is used past the default 40Mi.
+  "--node-log-max-size", "768Mi",
   # Static pods (#559, owner #556 (C)): the control plane runs here, so its
   # probes are the kubelet's. boot.d 30-kube's tasks place each pod's manifest
   # on the host's /run (bound in at /run), only on sno and master nodes; the
@@ -10399,10 +10414,18 @@ blank_golden fastetcd-data 2G
 wanted fastetcd-backup && echo "== fastetcd backups =="
 blank_golden fastetcd-backup 6G
 
-for who in fastetcd rustkube-apiserver rustkube-controller-manager rustkube-scheduler rustkube-node; do
+for who in fastetcd rustkube-controller-manager rustkube-scheduler; do
     wanted "$who-logs" && echo "== $who logs =="
     blank_golden "$who-logs" 64M
 done
+# The two log volumes that have filled on forge1 (#1842, owner: "make it
+# bigger"): stormcert's, with ~60 processes in one directory, and the kubelet's.
+# 1 GiB, thin. The others stay at 64 MiB because compose counts a log blank at
+# its full size in the 10 GiB system slab: 22 of 1 GiB would not fit the pve
+# VMs' disk. Those grow to 1 GiB in place when they fill (`grow`, image.toml).
+wanted_any rustkube-apiserver-logs rustkube-node-logs && echo "== stormcert/apiserver and kubelet logs =="
+blank_golden rustkube-apiserver-logs 1G
+blank_golden rustkube-node-logs 1G
 fi
 
 # The web services keep state as well as logs, and both on every profile — a

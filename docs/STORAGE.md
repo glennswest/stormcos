@@ -229,7 +229,8 @@ size in slots, not what it occupies, so the size must hold them all;
 | `stormblock-state` | 64 MiB | not mounted (the engine reads it itself) | data |
 | `pod-logs` | 2 GiB | `/var/log/pods` | system |
 | `cni-bin` | 256 MiB | `/opt/cni/bin` | system; disposable: stormblock reseeds it from its golden at boot when it differs (`rd.stormblock.derived=cni-bin`, #1766) |
-| each service's `-logs` | 64 MiB | `/l/<service>` | system |
+| `rustkube-apiserver-logs` (stormcert's too), `rustkube-node-logs` | 1 GiB (#1842) | `/l/<service>` | system |
+| every other service's `-logs` | 64 MiB, grown in place to 1 GiB when it fills (#1842) | `/l/<service>` | system |
 | `node-logs` (recipe only, #647) | 2 GiB | `/l`, a directory per service | system. Built by `build-goldens.sh` (`ONLY=node-logs`) but not in the release: the switch from 19 `-logs` to this one volume waits on its registry entry (branch `wip/647-node-logs`) |
 
 All are thin: the size costs nothing until written. On an installed node the
@@ -237,6 +238,20 @@ data slab grows to the rest of the disk, so 21 GiB is only the image's share.
 A node that keeps its data half across an install keeps its old 1 GiB
 `fastetcd-data`; it can be grown in place through the engine's Volume
 (`spec.sizeBytes`, stormblock v24.26.0).
+
+**What keeps a log volume from filling (#1842).** forge1's stormcert volume
+filled on 2026-12-29 and stayed full. Now, in order:
+
+1. stormd keeps 3 rotations of 8 MiB and the last 3 finished runs per process,
+   in every config of an image stormcos builds (`stormd_log_limits`).
+2. The kubelet holds each service's directory at 75 % of its volume, and at most
+   768 MiB, deleting the oldest files first (`--node-log-max-size`,
+   rustkube-node#493).
+3. If one still reaches 80 %, the engine grows it to 1 GiB in place
+   (`grow = { max = "1G" }` in `image.toml`) and logs `VolumeFilling`.
+
+The grow policy comes with a new system half. A running node's volume, or one
+without a policy, is grown by hand with the PATCH below: no reinstall, no restart.
 
 **A blank's size is the image's share, not the node's** (#1042). A node that
 needs more grows the volume in place on day 2, through the engine's Volume

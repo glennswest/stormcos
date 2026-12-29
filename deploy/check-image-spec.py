@@ -48,9 +48,15 @@ The checks:
     `-data` or log volume, or anything in [data_slab]: reseeding one of those
     throws away what the node wrote. The word may appear once, with no repeats.
 
+8.  **A grow policy is whole, and every service's log volume has one** (#1049,
+    #1842). `grow = {max, step}` needs max, and step not over it. It is for a
+    `[data_slab]` `-data` volume or a `[slab]` `-logs` one. A `-logs` volume with
+    none has to be in LOGS_FULL_SIZE, the ones built at 1 GiB.
+
 Run: check-image-spec.py deploy/image.toml
 """
 
+import re
 import sys
 import tomllib
 
@@ -71,6 +77,39 @@ KNOWN_SLAB = {"size", "tier", "slot_size", "name", "meta_size", "golden"}
 # `cni-bin` is role = "data" and is deliberately not caught: what fills it is
 # copied out of the cilium golden on every boot, so it is derived from the
 # image and belongs with the image.
+# Log volumes that start at the size the others grow to (#1842), and pod-logs
+# (2 GiB, capped by the kubelet).
+LOGS_FULL_SIZE = {"pod-logs", "rustkube-apiserver-logs", "rustkube-node-logs"}
+
+
+def size_bytes(v):
+    """A size as the engine reads it: bytes, or 64G / 64Gi (base 1024). None if neither."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, int):
+        return v
+    m = re.fullmatch(r"(\d+)([KMGT])i?B?", str(v).strip())
+    return int(m.group(1)) << {"K": 10, "M": 20, "G": 30, "T": 40}[m.group(2)] if m else None
+
+
+def grow_problem(which, g):
+    """Why a golden's grow policy (or the lack of one) is wrong, or None."""
+    name, gr = g["name"], g.get("grow")
+    logs = which == "slab" and name.endswith("-logs")
+    if gr is None:
+        if logs and name not in LOGS_FULL_SIZE:
+            return "a log volume with no grow policy fills at 64 MiB and stays full (#1842)"
+        return None
+    if not isinstance(gr, dict) or set(gr) - {"max", "step"} or "max" not in gr:
+        return f"grow must be {{max, step}} with max given, not {gr!r}"
+    top, step = size_bytes(gr["max"]), size_bytes(gr.get("step", "1G"))
+    if not top or not step or step > top:
+        return f"grow's step must be over 0 and not over max: {gr!r}"
+    if not logs and not (which == "data_slab" and name.endswith("-data")):
+        return "only a [data_slab] -data volume or a [slab] -logs volume grows"
+    return None
+
+
 def must_outlive_the_image(member):
     return member.get("role") in ("state", "blank") or member.get("name", "").endswith("-data")
 
@@ -124,6 +163,10 @@ def main(path):
                 golden_of.setdefault(n, (which, g))
             have |= names
             in_slab[which] |= names
+
+            # 8. Grow policies.
+            if why := grow_problem(which, g):
+                problems.append(f"{which} golden {g['name']!r}: {why}")
 
             # 3. Pallet references resolve.
             src = g.get("from", "")
