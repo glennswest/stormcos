@@ -157,7 +157,11 @@ for g in $ONLY; do
         fail "$g: provenance is not <component>@<commit>: '$prov'"
     fi
     sum=$(awk -F'\t' -v g="$g" '$1=="golden" && $2==g {print $3}' "$STAGE/manifest.tsv")
-    [ "$sum" = "$(tree_digest "$OUT/$g")" ] || fail "$g: manifest digest is not the golden's content"
+    want=$(tree_digest "$OUT/$g")
+    # A blank's digest carries its size too (#1842).
+    [ "$(cat "$STAGE/$g.kind" 2>/dev/null)" != blank ] \
+        || want=$(printf '%s blank %s\n' "$want" "$(cat "$STAGE/$g.size")" | sha256sum | cut -d' ' -f1)
+    [ "$sum" = "$want" ] || fail "$g: manifest digest is not the golden's content"
     echo "   $g: $(cat "$STAGE/$g.size" 2>/dev/null || echo clone) $(cat "$STAGE/$g.kind" 2>/dev/null)  $prov"
     # A stormdbase golden links exactly its stormd's applets, in /bin and
     # /usr/bin, and nothing else to stormd (#66): any other name starts a

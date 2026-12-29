@@ -2037,6 +2037,11 @@ tree_digest() {
 stage_record() {
     local name="$1" mnt="$2" sum
     sum=$(tree_digest "$mnt")
+    # A blank is its size: every empty tree has one digest, so the platform
+    # called a 64M log volume rebuilt at 1G unchanged and kept the 64M (#1842).
+    if [ "$(cat "$STAGE_DIR/$name.kind" 2>/dev/null)" = blank ]; then
+        sum=$(printf '%s blank %s\n' "$sum" "$(cat "$STAGE_DIR/$name.size")" | sha256sum | cut -d' ' -f1)
+    fi
     printf '@@CONTENT {"name":"%s","content_sha256":"%s"}\n' "$name" "$sum" >&2
     printf '%s\t%s\t%s\t%s\n' "$name" "golden-$name" "$sum" 0 >> "$GOLDEN_MAP"
     printf '%s\t%s\n' "$sum" 0 > "$GOLDEN_STATE/$name.done"

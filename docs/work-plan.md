@@ -3838,4 +3838,5 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 
 - Cause here: stormcert.toml (made from config.toml before stormd_log_limits) had no limits, so ~60 one-shots kept stormd's default 10 runs each on 64 MiB. The master freed 43 MiB by hand.
 - Code: limits in every stormd config (last 3 runs); rustkube-apiserver-logs and rustkube-node-logs at 1 GiB; the other 19 `-logs` grow to 1 GiB (engine policy), because compose counts a log blank at full size (22 GiB would not fit the pve disk); kubelet cap 768Mi; spec check rule 8; #1049's two data policies merged from wip/1049-grow (its hold, forge's engine, is gone).
-- Not ours: a byte and age cap in stormd (stormd#121), the 80 % alert to the master (stormcentral), the 13:28Z thin leg (stormblock).
+- Round at 5b2f9c2 passed. Staged: rustkube-apiserver 5992946eb088, rustkube-node 399b54ba2b74. The two 1 GiB blanks were built and dropped as "unchanged" (one digest for every blank): stage_record now adds a blank's size; stormcentral#2596 for its side.
+- Not ours: a byte and age cap in stormd (stormd#121), the 80 % alert to the master (stormcentral#2575), the 13:28Z thin leg, which failed during the engine's stop (stormblock#881).

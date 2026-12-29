@@ -43,6 +43,19 @@ for what, new, want in (
     print(f"   [ok] refused: {what}")
 PY
 
+# A blank's digest carries its size, or a resized one is "unchanged" to the
+# platform and never sealed.
+digest() (
+    STAGE_DIR="$W/dg"; GOLDEN_MAP="$W/dg/map"; GOLDEN_STATE="$W/dg"; mkdir -p "$W/dg/tree"
+    eval "$(sed -n '/^tree_digest() {/,/^}/p; /^stage_record() {/,/^}/p' deploy/build-goldens.sh)"
+    echo "$1" > "$W/dg/x.size"; echo "$2" > "$W/dg/x.kind"
+    stage_record x "$W/dg/tree" 2>&1 | sed -n 's/.*"content_sha256":"\([0-9a-f]\{64\}\)".*/\1/p'
+)
+d64=$(digest 64M blank); d1g=$(digest 1G blank)
+[ -n "$d64" ] && [ "$d64" = "$(digest 64M blank)" ] && [ "$d64" != "$d1g" ] || fail "a blank's digest does not follow its size"
+[ "$(digest 64M ro)" = "$(digest 1G ro)" ] || fail "a filled image's digest changed with its size"
+echo "   [ok] a blank's digest follows its size"
+
 # A guest of this VM's own kernel: a build job has no root here, so no mount.
 K="/lib/modules/$(uname -r)/vmlinuz"
 for t in qemu-system-x86_64 busybox cpio mkfs.ext4 resize2fs e2fsck; do command -v "$t" > /dev/null || fail "no $t on the build VM"; done
