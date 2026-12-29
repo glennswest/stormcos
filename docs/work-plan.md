@@ -3817,4 +3817,9 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 ### 2026-12-29 — #1828 (P0): closed, resolved by stormcentral#2327
 
 - 14.30 and 14.30-flowsdn composed 12-22 with stormipmi-data 8250493b5330 (f77591d), the same image as 14.19, chosen by the wave without a pick. fedora went forward (4589bd1 → 4b05db5). No code change.
-- #1827 (fedora) stays open: its later refusals are another cause. fedora db283b788489 was made from registry 48bd5f102d54, and 14.30 composed by picking both. The registry has moved on since, so the next wave has to rebuild fedora or pick the pair again.
+- #1827 (fedora) stays open: its later refusals are another cause. fedora db283b788489 was made from registry 48bd5f102d54, and 14.30 composed by picking both. (Corrected the same day: no rebuild or pick is needed now, see #1827 below.)
+
+### 2026-12-29 — #1827 (P0): closed, the fedora/registry refusal is cleared
+
+- Three causes in turn: the old forge's images (stormcentral#2327), then restages that never recorded the new registry (stormcentral#2408), both fixed. fedora db283b788489 now records the newest usable stage image of registry (507a00a8fd5e), stormblock, stormdrive, sc and fedora-base. No wave has run since, so not seen in a compose.
+- fedora has only links to sbregistry, stormblock and stormdrive (#823), so the rule compares images it does not contain. It can refuse again when a `tree` registry image is the newest. Filed stormcentral#2574. No stormcos change: the recipe already reads only sc.
