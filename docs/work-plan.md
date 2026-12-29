@@ -3823,3 +3823,9 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 
 - Three causes in turn: the old forge's images (stormcentral#2327), then restages that never recorded the new registry (stormcentral#2408), both fixed. fedora db283b788489 now records the newest usable stage image of registry (507a00a8fd5e), stormblock, stormdrive, sc and fedora-base. No wave has run since, so not seen in a compose.
 - fedora has only links to sbregistry, stormblock and stormdrive (#823), so the rule compares images it does not contain. It can refuse again when a `tree` registry image is the newest. Filed stormcentral#2574. No stormcos change: the recipe already reads only sc.
+
+### 2026-12-29 — #1835 (P0): closed, kernel 7.3.10 images exist; the set is at 7.3.11
+
+- All four had images for 7.3.10-300.fc45; no code needed. gpu and misc bf6e47a85821 (12-22; the kernel is in their provenance), qemu 6ec954c3a7b7 and passt 9970ff956538 (same bytes, "fits" 7.3.10). 14.30 carries modules, qemu and passt on 7.3.10, and pvetest1 booted it. No node carries gpu or misc.
+- It did not close itself: a stage asked for `modules` seals gpu and misc without `kernel:nvr`, and qemu/passt's `also_kernels` is not counted. Both on stormcentral#1878. #1000 and #1004 are stuck for the same reasons.
+- The set moved to 7.3.11 on 12-25; all four have images for it too (gpu, misc 23f7a3fd0182; the same qemu and passt). #1837 is its issue.
