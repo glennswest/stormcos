@@ -238,6 +238,34 @@ implements, so nothing else signs these CSRs. The signer's RBAC names the
 signer (`84-csr-signer.yaml`). `deploy/test/sqlair-signer.sh` runs all of this on
 a real rustkube with real ServiceAccount tokens in the apiserver stage.
 
+## ktest's fleet issuer: `.g16.lo` nodes only (#1826)
+
+ktest's coordinator signs its own nodes' certificates from forge1's node CA,
+through stormcert's delegated route (`:9098`
+`/api/v1/delegations/ktest-fleet/certificates`, stormcert#223). The node CA also
+signs the apiserver, so the seeded Policy `ktest-fleet`
+(`/etc/stormcert-server.toml`) and stormcert admit only:
+
+- **one caller**, a client certificate with exactly CN `ktest-fleet-issuer` and
+  O `ktest:fleet-issuer`. An admin is refused too;
+- **two shapes:** a forge client `ktest:<node>` (no O, no SAN, clientAuth), and a
+  serving certificate for exactly `<node>.g16.lo` and `ktest.g8.lo` (serverAuth).
+  30 days, never a CA. Never a `.g8.lo` node: that suffix would cover
+  stormcentral and every host on the main LAN (owner, 2026-12);
+- **revoking what it issued**, and nothing else. A revoked name is retired until
+  an admin releases it.
+
+`<node>` is any single label, so the issuer can also name forge1's own hosts
+(`forge1.g16.lo`). Its key is as sensitive as that.
+
+`ktest-fleet-issuer-bootstrap` lets a stormcert admin file the issuer's pair for
+30 days. It is scoped to that one CN, because a matching policy's deny wins and it
+would otherwise refuse every other client pair an admin files.
+
+Every node carries both policies. They do nothing on a node whose CA has signed no
+issuer pair, which is every node but forge1. `deploy/test/ktest-fleet-policy.sh`
+runs all of this on the image's stormcert. Making the pair: [FORGE.md](FORGE.md).
+
 ## SSH host keys: each node its own (#1485)
 
 No golden carries an ssh host key; fedora-base removes whatever its packages make. On its first start, the `sshd` unit (`deploy/node/sshd-unit.sh`) makes the node's ed25519, ecdsa and rsa (3072) keys in control-data at `/srv/ssh-host` (0700, private keys 0600) and hands them to sshd with `-h`. They are kept across reboots, updates and keep-data reinstalls; a fresh install makes new ones. With no control-data volume they are made in `/run`, last that boot only, and the unit says so. Before this change every node presented the same keys from the fedora golden, so the first release with this change shows each node's new key once (a `known_hosts` mismatch for clients that pinned the old one; stormcentral's own ssh does not pin). `deploy/test/sshd-hostkeys.sh` tests it.

@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- **feat:** ktest's fleet issuer (#1826, stormcert#223, ktest#48). The apiserver golden's `stormcert-server.toml` seeds `ktest-fleet` (nodes under `.g16.lo` only, 30 days, issue and revoke) and `ktest-fleet-issuer-bootstrap` (an admin files the issuer's own pair). Making that pair on forge1 is an admin's step (FORGE.md).
+- **test:** `deploy/test/ktest-fleet-policy.sh` runs both on the golden's stormcert; the stage pins their exact scope. `named-client-policies.sh` now runs beside them (`stormcert-policies.lib.sh`).
 - **docs:** ADMIN-LOGIN.md: sign-in is on nodes since 14.06; what is left is the `admin` password on test installs (stormcentral#1222) and stormdrive's `admin_gate` (#802).
 - **docs:** FORGE.md and BOOT.md: forge1 is the forge and the old VM is gone; what is left of #187, and what a release must carry before forge1 takes it (stormblock#880, registry 0.102.0).
 

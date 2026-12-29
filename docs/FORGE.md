@@ -116,6 +116,25 @@ stage checks refuse any binding of `stormcentral:scope:seal` or
 `stormcentral:credential`. A pre-#2054 `sc-cred-` certificate keeps only the
 node-CA ordinary tier to its expiry.
 
+### ktest's fleet issuer credential (#1826, once, on forge1)
+
+The image seeds the policies ([SECURITY.md](SECURITY.md)); the credential is made
+by an admin of forge1's stormcert, once a release carrying them runs there. The
+admin pair is on the node, in `/data/stormcert/admin/`.
+
+1. Make a key and a CSR with CN `ktest-fleet-issuer`, O `ktest:fleet-issuer`, no SAN:
+   `openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout issuer.key -subj "/CN=ktest-fleet-issuer/O=ktest:fleet-issuer" -out issuer.csr`
+2. As the admin, `POST https://<forge1>:9098/api/v1/namespaces/ktest/certificaterequests`:
+   `{"metadata":{"name":"ktest-fleet-issuer-1"},"spec":{"request":"<issuer.csr>","signerRef":"root","usages":["clientAuth"],"expiration":"720h"}}`,
+   then `POST …/ktest-fleet-issuer-1/approval` with `{"approved":true}`. The answer's
+   `status.certificate` is the pair's certificate, good for 30 days.
+3. Give ktest one private file (0600), its `node.issuer.credential_file`:
+   `{"cert_pem","key_pem","ca_pem","engine"}`, with `ca_pem` from `admin/ca.crt` and
+   `engine` `https://forge1.g16.lo:9090`.
+
+Renew it the same way, under a new request name, before the 30 days end. The forge
+engine's side, what `ktest:<node>` may do, is stormblock#857.
+
 **One image, and forge is a day-2 fact of a running node, not an install
 choice** (owner, 2026-10-03 and 2026-10-05: "a sno node should have it by
 default"). Every node installs and boots as an SNO, and **every SNO is a

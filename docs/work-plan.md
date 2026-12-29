@@ -3800,3 +3800,9 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 - Missing: the `admin` password on test installs, stormcentral#1222. stormcentral 271edeb4 mints only its viewer, plus stormcentral-check for paired cluster tests (#1809, the same code path to reuse).
 - Deadlock still there since 11-26: stormcentral#1222 is held --after stormcos#802. My token is refused there (403). To-do card for the master: clear that wait; set stormdrive admin_gate = "enforce" (its condition is met).
 - Then: one passed install that prints the password; sign in as admin, format a drive, make a storage-admin user; close.
+
+### 2026-12-29 — #1826 (P0): ktest's fleet issuer, code
+
+- Owner approved `.g16.lo` only. Written in one batch: `ktest-fleet` + `ktest-fleet-issuer-bootstrap` in stormcert-server.toml, exact stage checks, ktest-fleet-policy.sh, the shared stormcert-policies.lib.sh, SECURITY.md and FORGE.md (the issuer pair's steps).
+- stormcert's README recipe for the bootstrap has no matches.subjectPattern: as written it would refuse every other client pair an admin files on `root` (a matching deny wins). Scoped here; to report on stormcert#223.
+- Round: one sc-build `ONLY=rustkube-apiserver` stage. Then stage rustkube-apiserver. On forge1, the master's: a release carrying it, the issuer pair, ktest enrols a node.

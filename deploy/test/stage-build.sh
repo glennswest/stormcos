@@ -2475,7 +2475,7 @@ PY
 import sys, tomllib
 c = tomllib.load(open(sys.argv[1], "rb"))
 pol = {p["name"]: p for p in c.get("policy", [])}
-assert sorted(pol) == ["sqlair-operator-serving", "stormcentral-forge-first", "stormcentral-forge-named-client", "stormcentral-forge-renew"], sorted(pol)
+assert sorted(pol) == ["ktest-fleet", "ktest-fleet-issuer-bootstrap", "sqlair-operator-serving", "stormcentral-forge-first", "stormcentral-forge-named-client", "stormcentral-forge-renew"], sorted(pol)
 # SQLair's (#1764): exactly the scope SECURITY.md states; sqlair-signer.sh runs it.
 q = pol["sqlair-operator-serving"]
 assert q["signer"] == "storm.io/sqlair-serving" and c["csr-signer"]["signers"]["storm.io/sqlair-serving"] == "root", q
@@ -2485,6 +2485,14 @@ assert q["allow"] == {"dnsPattern": r"[a-z0-9]([-a-z0-9]*[a-z0-9])?\.[a-z0-9]([-
                       "dnsExclude": ["kubernetes.default.svc", "kubernetes.default.svc.cluster.local"],
                       "dnsSuffixes": ["svc", "svc.cluster.local"], "maxDuration": "720h"}, q
 assert "delegate" not in q, q
+# ktest's issuer (#1826): .g16.lo only, and its bootstrap only its own CN;
+# ktest-fleet-policy.sh runs both.
+k = {x: v for x, v in pol["ktest-fleet"].items() if x != "name"}
+assert k == {"signer": "root", "matches": {"requesterGroups": ["ktest:fleet-issuer"], "requesterUsernames": ["ktest-fleet-issuer"]},
+             "allow": {"dnsSuffixes": [".g16.lo"], "maxDuration": "720h"}, "delegate": {"issue": True, "revoke": True}}, k
+k = {x: v for x, v in pol["ktest-fleet-issuer-bootstrap"].items() if x != "name"}
+assert k == {"signer": "root", "matches": {"requesterGroups": ["stormcert:admins"], "usages": ["clientAuth"], "subjectPattern": "^ktest-fleet-issuer$"},
+             "allow": {"subjectPattern": "^ktest-fleet-issuer$", "organizations": ["ktest:fleet-issuer"], "noSans": True, "maxDuration": "720h"}}, k
 want_allow = {"subjectPattern": "^stormcentral$", "organizations": ["stormcentral:forge"], "noSans": True, "maxDuration": "720h"}
 for name, m in (("stormcentral-forge-first", {"requesterGroups": ["system:bootstrappers:stormcentral"], "usages": ["clientAuth"]}),
                 ("stormcentral-forge-renew", {"requesterGroups": ["stormcentral:forge"], "usages": ["clientAuth"], "subjectPattern": "^stormcentral$"})):
@@ -2774,7 +2782,8 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
         _seed=$(grep 'policies from \[\[policy\]\]' "$WORK/stormcert-csr.log" || true)
         grep -q 'stormcentral-forge-first' <<< "$_seed" && grep -q 'stormcentral-forge-renew' <<< "$_seed" \
             && grep -q 'stormcentral-forge-named-client' <<< "$_seed" \
-            || fail "stormcert did not seed the issuer and named-client Policies from the golden's config (#1553, #1709): ${_seed:-no seed line}"
+            && grep -q 'ktest-fleet' <<< "$_seed" && grep -q 'ktest-fleet-issuer-bootstrap' <<< "$_seed" \
+            || fail "stormcert did not seed the issuer, named-client and ktest Policies from the golden's config (#1553, #1709, #1826): ${_seed:-no seed line}"
         echo "   stormcert: seeded at start: $(sed 's/.*policies from/policies from/' <<< "$_seed" | head -1)"
         # The same policies judging requests (#1709, #1712, stormcert#188):
         # stormcentral renews beside the named-client policy, a named client
@@ -2783,6 +2792,10 @@ print("   cilium Secrets: 4 writers, no shell, --only-if-exists /pallets/cilium/
         bash "$(dirname "$0")/named-client-policies.sh" "$OUT/rustkube-apiserver/usr/bin/stormcert" \
             "$OUT/rustkube-apiserver/etc/stormcert-server.toml" \
             || fail "stormcert: the golden's stormcentral Policies do not issue, refuse and revoke as #1709 and #1712 need"
+        # ktest's delegated fleet issuer beside them (#1826, stormcert#223).
+        bash "$(dirname "$0")/ktest-fleet-policy.sh" "$OUT/rustkube-apiserver/usr/bin/stormcert" \
+            "$OUT/rustkube-apiserver/etc/stormcert-server.toml" \
+            || fail "stormcert: the golden's ktest-fleet Policy does not issue, refuse and revoke as #1826 needs"
         # SQLair's serving signer on a real rustkube (#1764, stormcert#220): this
         # golden's stormcert, agent, apiserver, config and signer RBAC; fastetcd
         # from SC_TOOLS or this stage. CSRs filed with real ServiceAccount tokens.

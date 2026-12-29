@@ -7229,6 +7229,35 @@ name = "sqlair-operator-serving"
 signer = "storm.io/sqlair-serving"
 matches = { requesterGroups = ["system:serviceaccounts:kube-system"], requesterUsernames = ["system:serviceaccount:kube-system:sqlair-operator"], usages = ["serverAuth"] }
 allow = { dnsPattern = '[a-z0-9]([-a-z0-9]*[a-z0-9])?\.[a-z0-9]([-a-z0-9]*[a-z0-9])?\.svc(\.cluster\.local)?', dnsExclude = ["kubernetes.default.svc", "kubernetes.default.svc.cluster.local"], dnsSuffixes = ["svc", "svc.cluster.local"], maxDuration = "720h" }
+
+# ktest's fleet issuer (#1826, stormcert#223, ktest#48). ktest's coordinator
+# holds one client pair from this node's CA (CN ktest-fleet-issuer, O
+# ktest:fleet-issuer) and signs its nodes' CSRs with it at :9098
+# /api/v1/delegations/ktest-fleet/certificates: a forge client `ktest:<node>`,
+# or a serving pair for `<node>.g16.lo` and ktest.g8.lo. It lists and revokes
+# what it issued, and does nothing else.
+# - `.g16.lo` only (owner, 2026-12): `.g8.lo` would cover stormcentral and
+#   every other host on the main LAN.
+# - On every node, and inert there: it answers only a certificate from that
+#   node's own CA, which is minted by an admin, on forge1 alone (docs/FORGE.md).
+# - delegate.issue is an endpoint's permission: ordinary CSRs skip this policy.
+[[policy]]
+name = "ktest-fleet"
+signer = "root"
+matches = { requesterGroups = ["ktest:fleet-issuer"], requesterUsernames = ["ktest-fleet-issuer"] }
+allow = { dnsSuffixes = [".g16.lo"], maxDuration = "720h" }
+delegate = { issue = true, revoke = true }
+
+# The issuer's own pair: filed and renewed by a stormcert admin, for 30 days
+# (an admin's request no policy matches gets a day). matches.subjectPattern is
+# what keeps this off everything else: a matching policy's deny wins, so without
+# it every other client certificate an admin files on `root` would be refused
+# (as #1712).
+[[policy]]
+name = "ktest-fleet-issuer-bootstrap"
+signer = "root"
+matches = { requesterGroups = ["stormcert:admins"], usages = ["clientAuth"], subjectPattern = "^ktest-fleet-issuer$" }
+allow = { subjectPattern = "^ktest-fleet-issuer$", organizations = ["ktest:fleet-issuer"], noSans = true, maxDuration = "720h" }
 CONF
         cat > "$stage/etc/stormd/config.toml" << 'CONF'
 [general]
