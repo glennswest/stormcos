@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- **fix:** the snapshot-controller runs one replica with a longer lease (#1687). Two on one node both led under the node's name (rustkube-node#320) and ended each other: on the Dell each exited every one to three minutes, on installs that passed. The crash loop that failed 14.09 and 14.13 was stormblock#760 on top: the restart could not clone the image (fixed in the engine since 14.16).
 - **feat:** the certificate plane's config is the stormpump root's (#1665 step 2). boot.d's `stormcert` runs `stormcert.toml` and `stormcert-server.toml` from `/usr/share/stormcos/stormcert`, bound read-only over the apiserver image's `/etc/stormd`. A new mint now rebuilds the root, not only the apiserver. The source moved out of `build-goldens.sh` into `deploy/stormcert/`; the apiserver image's own copy is unchanged, byte for byte.
 - **feat:** the stormpump stage makes the kube-apiserver, controller-manager and scheduler pods from `$STAGE_IN/rustkube-*` when they are mounted (#1665 step 4, stormcentral#1859), from this recipe's images or rustkube's own, with the profile's flags (anonymous admin on sno, cadvisor over TLS) put on here.
 - **fix:** stormcert's logs no longer fill their volume (#1842). forge1's `/var/log/stormd` was full, and stormcert lost its log lines for hours.

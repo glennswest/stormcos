@@ -3778,13 +3778,13 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
 - Cause is in rustkube: `aggregation.rs` `check()` probes `/apis/image.openshift.io/v1` with the front-proxy cert but no `X-Remote-User` (upstream sends `system:kube-aggregator`/`system:masters`). The registry 401s a front proxy that names no user, so the APIService never becomes Available. stormcos's wiring (front-proxy pair, requestheader env, SBREGISTRY_APISERVER) is correct.
 - Filed rustkube#408. P1 was refused for this token (403), so that is the master's. #1832 is queued `--after rustkube#408`. No stormcos code change. Closes on a release whose apiserver answers 200 with `imagestreams`.
 
-### 2026-12-29 — #1687 (P1): snapshot-controller CrashLoopBackOff on pvetest3 (paused: superseded by P0 #187)
+### 2026-12-29 — #1687 (P1): snapshot-controller CrashLoopBackOff on pvetest3
 
-Read only, nothing changed or built. The cause of the 14.09 install's crash loop is not confirmed: its pod log was not read yet.
-
-- Lead, instead of the issue's CRD start race: both replicas take the node's hostname as leader identity, so both lead and each renewal conflicts with the other's (rustkube-node#320, open). On 13.00-flowsdn (pvetest1-1795575581) that ended in "Failed to renew lease … context deadline exceeded", "Stopped leading" and an exit, and stormblock#529's 409 on the old root blocked the replacement (rustkube#300, comment of 11-25).
-- It happened again on 14.13: pvetest3, 2026-12-01, 8 restarts, both replicas named (#1706).
-- Next: read the pod logs of pvetest3-1795752753 and of 14.13's install (`/api/v1/installs/<id>/bootlog/files/pods.log`, if kept). "Stopped leading" confirms the lead, and #1687 then waits on rustkube-node#320; "CustomResourceDefinitions" errors point to the CRD wait (upstream's default is 30 s, `--retry-crd-interval-max`). Then ask (1), crash-loop logs on the console, and the reinstall loop.
+- Read from the kept pods.log of pvetest3-1795752753 (14.09): not a start race (CRDs listed, caches filled at 04:15:36). Two faults in a row:
+  1. Both replicas lead as `pvetest3` (rustkube-node#320); one lost the lease at 04:18:18 and exited.
+  2. Every recreate failed: stormblock 409, "279 extent(s) map slots its slab records as another volume's" (stormblock#760). 14.13 the same (#1706). Fixed in 428cae44, in the engine of 14.16 and later; no such line in the kept logs of 14.14 to 14.30.
+- Fault 1 is still live: the Dell's two replicas exited 10 and 8 times on 14.16 and 14.17, both passed. Its lease writes are slow as well (one timed out).
+- Doing: `replicas: 1` and lease 137/107/26 s in 93-snapshot-controller.yaml; leader-replicas.py. Back to two after rustkube-node#320.
 
 ### 2026-12-29 — #187 (P0): the new forge (held; nothing to build in stormcos)
 

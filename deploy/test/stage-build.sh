@@ -368,6 +368,7 @@ case " $ONLY " in *" stormpump "*)
             || fail "stormpump: usr/libexec/stormcos/${sc%%:*} is not deploy/node/${sc#*:}"
     done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/static-pod-placer.sh || fail "static-pod under the golden's own busybox and PATH (#587)"
+    python3 -I deploy/test/leader-replicas.py "$OUT/stormpump/usr/share/stormcos/kubernetes/manifests.d" || fail "stormpump: a leader-electing Deployment (#1687)"
     # The certificate plane's config in this root (#1665), bound over the
     # apiserver image's /etc/stormd by the stormcert unit.
     [ -f "$OUT/stormpump/usr/share/stormcos/stormcert/stormcert.toml" ] || fail "stormpump: no certificate plane in the root (#1665)"

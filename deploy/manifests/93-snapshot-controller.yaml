@@ -13,6 +13,7 @@
 #   - tolerations for the control-plane and storage taints (#316).
 #   - `command: ["/snapshot-controller"]`, upstream's Entrypoint: the pallet
 #     carries no image config to take it from (#619).
+#   - one replica, upstream has two, and longer lease times (#1687): see there.
 # It has nothing to snapshot until a driver runs csi-snapshotter
 # (stormblock-csi#40); until then it waits, as upstream's does.
 # RBAC file for the snapshot controller.
@@ -137,7 +138,12 @@ metadata:
   name: snapshot-controller
   namespace: kube-system
 spec:
-  replicas: 2
+  # stormcos: one, until rustkube-node#320. A pod's hostname is its node's, and
+  # that is the controller's leader identity (no flag sets it): two replicas on
+  # one node both lead, each renewal conflicts with the other's, and they exit
+  # with "Stopped leading" (#1687). If its node is lost, the Deployment starts
+  # it on another one.
+  replicas: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: snapshot-controller
@@ -175,6 +181,12 @@ spec:
           args:
             - "--v=5"
             - "--leader-election=true"
+            # stormcos (#1687): the defaults (15 s, 10 s, 5 s) end the controller
+            # at one slow lease write; on the Dell those take seconds while it
+            # boots. Another node's replica then waits up to 137 s to lead.
+            - "--leader-election-lease-duration=137s"
+            - "--leader-election-renew-deadline=107s"
+            - "--leader-election-retry-period=26s"
             # Add a marker to the snapshot-controller manifests. This is needed to enable feature gates in CSI prow jobs.
             # For example, in https://github.com/kubernetes-csi/csi-release-tools/pull/209, the snapshot-controller YAML is updated to add --prevent-volume-mode-conversion=true so that the feature can be enabled for certain e2e tests.
             # end snapshot controller args
