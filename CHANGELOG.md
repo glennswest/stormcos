@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- **test:** `cni-dhcp-lease.sh` gives a pod on a `dhcp` VLAN a real lease through the node's dhcp daemon, in a KVM guest: lease, renewal, release, and a restart of the daemon (#913).
 - **docs:** SPEED.md has the SMR machines after stormblock#723 (#942): the Dell's flow-over is three times as fast, its install is not shorter, and it loses 90 s of every boot before the kernel (stormcentral#2609).
 - **test:** `scripts/check-registry-names.sh` checks that a node's registry verifies on `:5100` under each of its DNS names against the node's CA (#1740).
 - **fix:** the snapshot-controller runs one replica with a longer lease (#1687). Two on one node both led under the node's name (rustkube-node#320) and ended each other: on the Dell each exited every one to three minutes, on installs that passed. The crash loop that failed 14.09 and 14.13 was stormblock#760 on top: the restart could not clone the image (fixed in the engine since 14.16).

@@ -11,8 +11,7 @@
 # - When dhcp appears it makes the socket's directory and serves on it: the
 #   daemon's Go RPC endpoint answers over the unix socket.
 # - Killed, it leaves its socket behind; the next run removes it and serves.
-# What it cannot do unprivileged is a lease inside a pod netns: that is the
-# node round (network-operator#32's live VLAN run).
+# A lease inside a pod's netns needs root: cni-dhcp-lease.sh, in a KVM guest.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 script=${1:-$here/../node/cni-dhcp.sh}
