@@ -190,7 +190,10 @@ master 2026-11-26).** As each member's recipe moves to its own repo
 (stormcentral#1836), what was stormcos's inside those goldens moves into the
 `stormpump` root: the static pods, the manifests, the cert plane's config and
 the mirror-namespace map. The root keeps its name and its volume, which the
-initramfs mounts. It takes its binaries from `stormpump-bin` (#1667), and its
+initramfs mounts. Its own programs, PID 1 and stormport, are the `stormpump-bin`
+golden, built in stormpump's repo as static musl (#1667): taken from
+`$STAGE_IN/stormpump-bin` when it is mounted, else made by stormpump's own
+`deploy/build-image.sh`. The root carries no libc or loader. Its other
 inputs are mounted at `$STAGE_IN`. So a stormcos-only commit rebuilds this one
 golden and no member. Done so far: fastetcd's `etcd.json`/`.env`, generated
 from `$STAGE_IN/fastetcd` (`gen-static-pod.py … <out dir>`). The node's
@@ -201,8 +204,7 @@ plane's config (`/usr/share/stormcos/stormcert`, from `deploy/stormcert/`,
 bound over the apiserver image's `/etc/stormd` by boot.d's `stormcert`), and
 the kube-* pods from `$STAGE_IN/rustkube-*` once stormcentral mounts them
 (stormcentral#1859). stormcert's binaries are still the apiserver image's until
-a `stormcert` image exists (stormcentral#1846). Next: #1666 (mirror namespaces)
-and #1667 (stormpump-bin).
+a `stormcert` image exists (stormcentral#1846). Next: #1666 (mirror namespaces).
 
 ### 4. Compose
 

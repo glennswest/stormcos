@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- **build:** the stormpump root takes PID 1 and stormport from the `stormpump-bin` golden (#1667, stormpump#330) instead of compiling them. Where it is not mounted yet, stormpump's own recipe makes the same tree, so there is one recipe. Its key is their content, so a stormpump commit that changes neither program is not a new root.
+  - Both are now static musl on x86_64 too (they were glibc). The root carries no libc, loader or library.
+- **test:** `stormpump-bin.sh`: bad trees refused, the same root both ways, and that root booted in KVM as PID 1 (#1667).
 - **test:** `cni-dhcp-lease.sh` gives a pod on a `dhcp` VLAN a real lease through the node's dhcp daemon, in a KVM guest: lease, renewal, release, and a restart of the daemon (#913).
 - **docs:** SPEED.md has the SMR machines after stormblock#723 (#942): the Dell's flow-over is three times as fast, its install is not shorter, and it loses 90 s of every boot before the kernel (stormcentral#2609).
 - **test:** `scripts/check-registry-names.sh` checks that a node's registry verifies on `:5100` under each of its DNS names against the node's CA (#1740).
