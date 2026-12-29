@@ -89,7 +89,7 @@ accel=tcg; [ -w /dev/kvm ] && accel=kvm
 timeout 300 qemu-system-x86_64 -accel "$accel" -m 1024 -nographic -no-reboot -nic none \
     -kernel "$K" -initrd "$W/initrd.img" -append "console=ttyS0 panic=-1 quiet" \
     -drive "file=$W/disk,format=raw,if=none,id=d" -device virtio-blk-pci,drive=d < /dev/null > "$W/console" 2>&1 || true
-tr -d '\r' < "$W/console" | grep '^GROW ' > "$W/grow" || true
+tr -d '\r' < "$W/console" | grep -o 'GROW .*' > "$W/grow" || true
 get() { awk -v k="$1" '$2 == k {print $3}' "$W/grow"; }
 if grep -q FAIL "$W/grow" || ! [[ "$(get used) $(get size)" =~ ^[0-9]+\ [0-9]+$ ]] || ! grep -qx 'GROW same' "$W/grow" || ! grep -qx 'GROW done' "$W/grow"; then
     tail -40 "$W/console" >&2; fail "the grow in the guest"
