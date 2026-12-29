@@ -3808,3 +3808,8 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 - Round: one sc-build `ONLY=rustkube-apiserver` stage. Then stage rustkube-apiserver. On forge1, the master's: a release carrying it, the issuer pair, ktest enrols a node.
 - VM PASS sc-build-1cc0f4b6e3 (b5eb6ac, stormcert 537490f, SC_TOOLS kube-apiserver,fastetcd), first round: exact policy list, both seeded at start, ktest-fleet-policy, named-client-policies (revoke now 201) and sqlair-signer PASS. Stage rustkube-apiserver requested (c2a71378fc74).
 - Shipped, proof on forge1: stormcert's start line names ktest-fleet-issuer-bootstrap. Waiting on an install or parking is refused (#2022), and stormcos's epic takes no code-complete. The issuer pair is an admin's step on forge1 afterwards (FORGE.md), recorded on ktest#48; the engine's side is stormblock#857. forge1's next release also needs #187's fixes.
+
+### 2026-12-29 — #1723 (P0): shipped, proof on forge1
+
+- No code left. 14.30's apiserver image (2fa3522) has 4eac8d8. pvetest1 on 14.30: the engine read the list after the install and after the reboot. forge1 still answers 403 (old release).
+- The owner's "upgrade forge1 to 14.30" (13:26Z) predates stormblock#880 (15:24Z, P0). Recommended on the issue: a forge1 admin applies the four RBAC objects now, no upgrade. Shipped with proof `on forge1 syslog:revoked clients: the list read`; the named client itself is stormblock#856.
