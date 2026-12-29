@@ -21,12 +21,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 W=$(mktemp -d "${TMPDIR:-/tmp}/dhcp-lease.XXXXXX"); trap 'rm -rf "${W:?}"' EXIT
 fail() { echo "FAIL: cni-dhcp-lease: $*" >&2; exit 1; }
 K="/lib/modules/$(uname -r)/vmlinuz"
-for t in qemu-system-x86_64 busybox cpio ip bridge; do command -v "$t" > /dev/null || fail "no $t on the build VM"; done
+for t in qemu-system-x86_64 busybox cpio ip bridge nsenter; do command -v "$t" > /dev/null || fail "no $t on the build VM"; done
 [ -r "$K" ] || fail "no $K"
 "$here/../members/cni-plugins.sh" "$W/plugins" "${ASSET_CACHE:-$W}" > /dev/null || fail "cannot fetch the pinned cni-plugins"
 
-I="$W/initrd"; mkdir -p "$I"/{bin,dev,proc,sys,mods,tmp,opt/cni/bin,var/lib/cni,etc}
-for b in busybox ip bridge; do
+I="$W/initrd"; mkdir -p "$I"/{bin,dev,proc,sys,run,mods,tmp,opt/cni/bin,var/lib/cni,etc}
+for b in busybox ip bridge nsenter; do
     cp -L "$(command -v $b)" "$I/bin/$b"
     { ldd "$I/bin/$b" 2>/dev/null || true; } | { grep -o '/[^ ]*' || true; } | while read -r l; do
         mkdir -p "$I$(dirname "$l")"; cp -L "$l" "$I$l"; done
@@ -59,9 +59,10 @@ cat > "$I/init" << 'INIT'
 BB=/bin/busybox
 for a in $($BB --list); do [ -e "/bin/$a" ] || $BB ln -s busybox "/bin/$a"; done
 export PATH=/bin
+for a in udhcpd unshare insmod; do [ -e /bin/$a ] || echo "LEASE FAIL no $a in busybox"; done
 mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev; mount -t tmpfs run /run
 say() { echo "LEASE $*"; }
-die() { say "FAIL $*"; for f in /tmp/*.log /tmp/*.out; do echo "--- $f"; cat "$f"; done; ip -d link; poweroff -f; }
+die() { say "FAIL $*"; for f in /tmp/*.log /tmp/*.out; do echo "--- $f"; cat "$f"; done; ip -color=never -br link; poweroff -f; }
 for m in /mods/*.ko; do insmod "$m" 2>/dev/null; done
 ip link set lo up
 # The LAN's side: a server in its own netns, on the uplink's VLAN 10, tagged.
@@ -81,7 +82,7 @@ cni() {   # $1 ADD|DEL, $2 container id, $3 the pod's pid
     CNI_COMMAND=$1 CNI_CONTAINERID=$2 CNI_NETNS=/proc/$3/ns/net CNI_IFNAME=net1 CNI_PATH=/opt/cni/bin \
         /opt/cni/bin/bridge < /nad.json > "/tmp/$1-$2.out" 2>&1
 }
-addr() { nsenter -t "$1" -n ip -4 -o addr show net1 2>/dev/null | grep -o '10\.99\.10\.[0-9]*/24'; }
+addr() { nsenter -t "$1" -n ip -color=never -4 -o addr show net1 2>/dev/null | grep -o '10\.99\.10\.[0-9]*/24'; }
 pod() { unshare -n sleep 100000 & }
 daemon() {
     sh /cni-dhcp.sh > "/tmp/daemon$1.log" 2>&1 & d=$!
