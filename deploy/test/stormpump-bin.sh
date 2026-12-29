@@ -36,7 +36,8 @@ good; rm "$W/t/SHA256SUMS";                    refused "no SHA256SUMS" 'no SHA25
 echo "   [ok] a changed, unlisted, unexpected or missing file is refused; lost+found is not"
 
 # 2.
-stage() { env -u STAGE_BUILD_NS "$@" ONLY=stormpump "$here/stage-build.sh"; }
+# In this namespace: a second one cannot map the subuids.
+stage() { env "$@" ONLY=stormpump "$here/stage-build.sh"; }
 stage STORMPUMP_KEEP="$W/a" > "$W/a.log" 2>&1 || { tail -60 "$W/a.log" >&2; fail "the stage with no stormpump-bin mounted"; }
 grep -q "made by stormpump's own recipe" "$W/a.log" || fail "the first stage did not say it made stormpump-bin itself"
 [ -x "$W/a/stormpump-bin/sbin/init" ] || fail "the first stage left no stormpump-bin"
