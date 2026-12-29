@@ -3873,3 +3873,8 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
 - Dell: ~90 s lost per boot between loader and kernel, ends with the 90 s console watchdog. Filed stormcentral#2609 (is it our SOL capture? one reboot without it decides).
 - Not measured: the carry (needs a keep-data install on an SMR machine; stormblock#723's proof waits for that line on an X9).
 - Next: after stormcentral#2609, correct the Dell's times or move it to stormuefi; X9's 307 s workloads phase and slow flow-over need a second sample.
+
+### 2026-12-29 — #1667 (P2): the stormpump root takes stormpump-bin
+- Main d028e4a: `lay_stormpump_bin` copies the checked tree; mounted at `$STAGE_IN/stormpump-bin`, else made by stormpump's own `deploy/build-image.sh`. Key = its content. The glibc build, both ldd loops and /lib64's content are gone: PID 1 and stormport are static musl on x86_64 too.
+- PASS sc-build-53f1dc2383 (`stormpump-bin.sh`, `only-guards.sh`): same 285 paths both ways, booted in KVM as PID 1. Not yet on a node.
+- Left: the `stormpump-bin` row (tree) and `stage_inputs("stormpump")` in stormcentral#1859; then one stage from the mounted golden, and a node's boot of a release with it; then close.
