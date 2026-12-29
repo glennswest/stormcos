@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-12-29
+- **docs:** FORGE.md and BOOT.md: forge1 is the forge and the old VM is gone; what is left of #187, and what a release must carry before forge1 takes it (stormblock#880, registry 0.102.0).
+
 ### 2026-12-20
 - **fix:** RBAC for stormblock's revoked-client list, `storm-block/stormblock-revoked-clients` (#1723, stormblock#773). forge1's engine reported `HTTP 403 ... not allowed to get configmaps`, so every named forge client failed closed with 401.
   - The engine's ServiceAccount `stormblock` (storm-block and kube-system) may `get` that one ConfigMap (88-storage-identities.yaml, as stormblock `b648b2bb`). A missing list reads as 404, which the engine takes as empty.

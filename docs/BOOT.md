@@ -169,6 +169,11 @@ publish each as its own block device.
 
 ## Booting the same image over NVMe/TCP
 
+> **2026-12-29:** the serving forge is now forge1, a stormcos node
+> (`192.168.31.203`; `forge.g16.lo` resolves to it). The addresses, drives and
+> subsystem name below are the old forge VM's, deleted 2026-12-22
+> ([FORGE.md](FORGE.md)). How a boot works is unchanged.
+
 **Status: built and served, 2026-09-02.** `stormcos-sno-10.21` is served from
 `forge.g16.lo`, the asset host for g16. Machines boot from it: stormbootx
 claims their `boothost/<name>` and attaches the clone (2026-09-30: `C2NR0Q2`,

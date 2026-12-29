@@ -1,12 +1,43 @@
 # forge.g16.lo — the artifact host
 
-**Status: built and serving, 2026-09-02.** The VM exists, both legs are up,
-and `stormblock-serve` and `sbregistry` are running on it with the golden
-verified byte-identical to dev's. **No node has booted from it**, and the
-crate/container half is not started. What is verified is marked so; nothing
-else is claimed.
+**Status, 2026-12-29: the forge is forge1**, the EPYC machine, a stormcos node
+with a 3+1 stormraid set. It is the only engine forge: builds, composes,
+installs and the test registry use it. The old forge VM was archived and
+deleted on 2026-12-22 (stormcentral#1452), so there is no fallback copy.
+`forge.g16.lo`, `forge.g8.lo` and `forge1.g16.lo` all resolve to
+`192.168.31.203`. The engine is on `:9090` and the registry on `:5100`, both
+https with auth. A second forge, forge2, is planned (stormcentral#1738).
 
-## The next forge is a stormcos node (#187)
+The sections from "What it is" on describe the deleted VM (`192.168.31.202`)
+and are kept as history.
+
+### What is left of #187
+
+| goal | state on 2026-12-29 |
+|---|---|
+| A stormcos node is the forge, the old one is off | done |
+| Rebuild the world, compose a release from it | 14.30 was composed from scratch on forge1; both flavors' last pve installs failed, on the VM probe (stormcentral#2427) |
+| An update keeps the data, every image still served | **not met**, see below |
+
+**Updates and data.** forge1's 14.18 and 14.19 installs (2026-12-16 and 12-17)
+ended failed at "data half kept". 63 of the registry's blob volumes are no
+longer on the engine (stormblock-registry#314). The registry made them with no
+role, so they were in the system half, which an install lays again. That an
+install dropped them is inferred, not proven (stormblock#880).
+
+**Before forge1's next install or upgrade**, the release it takes must carry:
+
+1. the installer fix of stormblock#880. The release's own engine does the
+   install, so this protects the blobs already in the system half;
+2. registry 0.102.0 or later (stormblock-registry b3be212): new blobs go to the
+   data half, and a lost one is reported and fetched again.
+
+14.30 has neither: its registry is 5b9963a, and #880 is open. Blobs in the
+system half move out only once stormblock-registry#316 runs on the node. The
+upgrade path itself is stormcentral#2550 and #2551: forge1 serves its own boot,
+so the 2026-12-29 upgrade to 14.30 failed and forge1 came back by itself.
+
+## The forge is a stormcos node (#187)
 
 **Owner, 2026-10-03:** the first node of a site, installed from the ISO, can
 become the site's forge. It is a bastion: one node (sno), or two, acting as
@@ -25,12 +56,9 @@ into it, each member traced to its recorded source (a Fedora package, an
 upstream release or our commit, #447), and forge.g8.lo stays up, untouched,
 until the new one has four releases that passed.
 
-**forge1, the EPYC machine, runs stormcos (12.91) with its stormraid set Optimal** (2026-11-18). The owner: move to it, keeping a copy on forge.g16.lo until it is stable. The master's plan on #187 has three phases: forge1 as a second forge receiving every push and mirroring forge.g16.lo; consumers moved one at a time, each with a way back; the cutover when the owner says it is stable. stormcos's part is the forge roles as day-2 choices; the one missing is the registry's mirror policy (stormblock-registry#175). Before 11-18 it waited on **the EPYC machine arriving**. The
-rest is in place: stormcentral#416 (build, compose and boot into a stormcos
-forge), stormcentral#225 (a release swap keeps the node's data), stormraid#45
-(scan drives without udev) and #42 (the set) are closed. stormcos#293 (the
-stormraid daemon on every node) shipped 10-09 and closes with a release. The
-set's bring-up on the machine is stormraid#49.
+*(As planned before the move. In the event the old forge was deleted on
+2026-12-22, before four releases had passed.)* forge1 was brought up by
+2026-11-18 on 12.91, with its stormraid set Optimal.
 
 ### Named client credential image contract (#1709)
 
@@ -125,7 +153,7 @@ route (storminstall#7 closed) and no separate image or stormpump profile
 | Builds and composes into a stormcos forge, boots from it | stormcentral#416 | done (`[build] forges`) |
 | Data survives an update (N → N+1, every golden still served) | stormcentral#225 | done |
 | A node's registry mirrors another forge, set day 2 (`PUT /v1/replication`, kept on the data slab), whole (`kind: "*"`, `POST /v1/sync`) | stormblock-registry#175, #177/#178 | done in registry v0.63.0 (golden-registry-3074c2d6596c); no stormcos unit change (the file stays at its default path on the data slab) |
-| forge1 as the second forge, consumers moved one at a time, the cutover | the master, stormcentral | phase 1 started 2026-11-18 (#187) |
+| forge1 as the forge, the cutover | the master, stormcentral | done: only engine forge, old VM deleted 2026-12-22 |
 
 Why not a wrapper in the stormblock unit: it would need new mount targets
 (`/state`, a shell) in the stormblock golden, and a release pairing a new
@@ -133,7 +161,10 @@ stormpump with an older stormblock golden would then fail to start the engine,
 and with it the node. The engine owning its forge settings keeps old and new
 goldens pairable.
 
-### Making forge1 mirror forge.g16.lo (phase 1, step 2)
+### Making a node mirror another forge
+
+Written for forge1 mirroring the old forge.g16.lo, now deleted; the steps are
+the same for any pair.
 
 On forge1's registry (`:5100`, as a global admin), once a release carries
 registry ≥ v0.63.0:
@@ -161,9 +192,7 @@ so no token file is set yet. When stormipmi gets one,
 `STORMBLOCK_BOOT_OVERRIDE_TOKEN_FILE` names the same file. If stormipmi
 doesn't answer, the engine logs it and the boot goes on as it would have.
 
-Today's forge (forge.g16.lo, stormblock 13.7) isn't a stormcos node, so it
-gets this when it is rebuilt as one (#187), or by the same setting in its own
-config.
+The forge is a stormcos node since #187, so it has this.
 
 ## Public images: only the forge pulls them (#321)
 
@@ -180,7 +209,7 @@ setting it is stormcentral#516. stormcos's builds take public images as
 **pinned imports** by digest (`deploy/pinned-images.txt`), which are allowed
 either way.
 
-## What it is
+## What it was: the old forge VM (history)
 
 One VM on `pve.g8.lo` that owns everything a node or a build needs to *fetch*,
 and owns no compiling. Three jobs, one box:

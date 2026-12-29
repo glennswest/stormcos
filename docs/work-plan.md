@@ -3785,3 +3785,11 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 - Lead, instead of the issue's CRD start race: both replicas take the node's hostname as leader identity, so both lead and each renewal conflicts with the other's (rustkube-node#320, open). On 13.00-flowsdn (pvetest1-1795575581) that ended in "Failed to renew lease … context deadline exceeded", "Stopped leading" and an exit, and stormblock#529's 409 on the old root blocked the replacement (rustkube#300, comment of 11-25).
 - It happened again on 14.13: pvetest3, 2026-12-01, 8 restarts, both replicas named (#1706).
 - Next: read the pod logs of pvetest3-1795752753 and of 14.13's install (`/api/v1/installs/<id>/bootlog/files/pods.log`, if kept). "Stopped leading" confirms the lead, and #1687 then waits on rustkube-node#320; "CustomResourceDefinitions" errors point to the CRD wait (upstream's default is 30 s, `--retry-crd-interval-max`). Then ask (1), crash-loop logs on the console, and the reinstall loop.
+
+### 2026-12-29 — #187 (P0): the new forge (held; nothing to build in stormcos)
+
+- Done elsewhere: forge1 is the only engine forge; the old VM was archived and deleted 12-22; DNS names moved. 14.30 was composed on forge1.
+- Not met: "updates keep data". forge1's 14.18 and 14.19 installs failed "data half kept", and 63 registry blob volumes are gone (stormblock-registry#314, stormblock#880; the install as cause is inferred).
+- Order for forge1's next install: the release must carry stormblock#880's fix and registry >= b3be212 (0.102.0). 14.30 has neither (registry 5b9963a). The 12-29 upgrade to 14.30 failed (stormcentral#2550, #2551), and its record says boothost/forge1 stays at 14.30-flowsdn with the intent unchanged. Asked the master on #187 to disarm it. stormblock#880 has no priority and my token is refused there (403).
+- #2550/#2551 cover the upgrade path; #1842 (P0) the full log volume on forge1.
+- Closes when: forge1 takes N -> N+1 with "data half kept" passing, and every sealed image and registry blob from before still served. FORGE.md and BOOT.md refreshed.
