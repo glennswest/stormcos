@@ -222,7 +222,7 @@ sqlair-operator files a CSR per `SqlAirInstance` with signerName
 the root every pod already trusts as its ServiceAccount `ca.crt`. That makes a
 loose policy dangerous: a pod would accept any certificate from it, the
 apiserver's names included. So the seeded Policy `sqlair-operator-serving`
-(`/etc/stormcert-server.toml`, stormcert#220) admits:
+(`deploy/stormcert/stormcert-server.toml`, stormcert#220) admits:
 
 - **one requester**, `system:serviceaccount:kube-system:sqlair-operator`. Any
   other ServiceAccount in `kube-system`, whose group it shares, is denied;
@@ -244,7 +244,7 @@ ktest's coordinator signs its own nodes' certificates from forge1's node CA,
 through stormcert's delegated route (`:9098`
 `/api/v1/delegations/ktest-fleet/certificates`, stormcert#223). The node CA also
 signs the apiserver, so the seeded Policy `ktest-fleet`
-(`/etc/stormcert-server.toml`) and stormcert admit only:
+(`deploy/stormcert/stormcert-server.toml`) and stormcert admit only:
 
 - **one caller**, a client certificate with exactly CN `ktest-fleet-issuer` and
   O `ktest:fleet-issuer`. An admin is refused too;

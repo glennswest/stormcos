@@ -178,7 +178,8 @@ wanted_any() {
 # A golden not listed here needs no component (blanks, qemu, the hypervisor).
 golden_needs() {
     case "$1" in
-        stormpump|stormblock|registry|flowsdn) echo "$1" ;;
+        stormpump) echo "stormpump stormd" ;;
+        stormblock|registry|flowsdn) echo "$1" ;;
         stormbox)  echo "sc?" ;;
         fastetcd)  echo "stormd fastetcd" ;;
         rustkube-apiserver|rustkube-controller-manager|rustkube-scheduler)
@@ -379,6 +380,196 @@ STRICT
     done
     n=$(find "$_dst" -maxdepth 1 ! -type d | wc -l)
     echo "   $_who: $n cluster manifest file(s) laid in"
+}
+
+# TLS and client certificates on a stormd's process API (#371, stormd#32, #59).
+# The pair is the node's one stormd pair, minted by stormcert-serving-stormd
+# under stormcert's own stormd, so it is absent when these start on a first
+# boot: stormd >= 64c7080 (stormd#71) starts anyway, fails handshakes until the
+# pair loads, and never answers in the clear. A forge CA that isn't there is
+# skipped and taken up when it appears (stormd#59).
+#
+# Off until the console reads over TLS: a stormd on TLS is invisible to a console
+# without [node_tls] (the registry's, then a console golden), and #200's rule is
+# no blind window. Turned on with that golden named in @@SHIPS_WITH; service
+# goldens follow stormcentral's [build] stormd_api_tls (stormcentral#670), the
+# same paths. fastetcd, the controller-manager and the scheduler have no stormd
+# on a node since #559, so nothing to set in theirs.
+# The API VIP in the apiserver's certificate (#362, stormcluster#10): a master's
+# stormcluster writes CLUSTER_VIP to env.d/stormcert, PID 1 restarts the spec, and
+# stormcert-init re-issues the pair with it. Only with a stormd that fills a
+# declared variable in `args` (stormd#72, 5cfd412): an older one would hand the
+# agent the literal text, the agent refuses it, and the node has no control plane.
+# So this asks the stormd being staged, by running it, and leaves the line alone
+# if not, as env_default_flag does.
+cluster_vip_san() { # <config.toml>
+    local t rc=0; t=$(mktemp -d)
+    cat > "$t/c.toml" << PROBE
+[general]
+name = "probe"
+log_dir = "$t"
+
+[api]
+bind = "127.0.0.1:0"
+
+[[process]]
+name = "probe"
+command = "/bin/sh"
+args = ["-c", "printf %s \"\$1\" > $t/out", "x", "[\${V}]"]
+env_default = { V = "" }
+on_failure = "ignore"
+on_exit = "stop"
+PROBE
+    "$STORMD_STATIC" --config "$t/c.toml" > "$t/log" 2>&1 & local p=$!
+    for _ in $(seq 40); do [ -e "$t/out" ] && break; sleep 0.25; done
+    kill "$p" 2>/dev/null; wait "$p" 2>/dev/null
+    if [ "$(cat "$t/out" 2>/dev/null)" != "[]" ]; then
+        echo "   stormcert-init: no \${CLUSTER_VIP}: this stormd does not fill it in args (stormd#72)"
+        rm -rf "$t"; return 0
+    fi
+    rm -rf "$t"
+    python3 - "$1" << 'PY' || rc=1
+import sys
+path = sys.argv[1]
+s = open(path).read()
+old = '  "--ip", "10.96.0.1,${NODE_IP},127.0.0.1",\n'
+if s.count(old) != 1:
+    sys.exit("stormcert-init's --ip line is not as expected")
+s = s.replace(old, '  "--ip", "10.96.0.1,${NODE_IP},127.0.0.1,${CLUSTER_VIP}",\n')
+head = 'name = "stormcert-init"\n'
+i = s.index(head)
+j = s.index("on_failure", i)
+s = s[:j] + 'env_default = { CLUSTER_VIP = "" }\n' + s[j:]
+open(path, "w").write(s)
+PY
+    echo "   stormcert-init: --ip takes \${CLUSTER_VIP}, empty until a master's env.d sets it"
+    return $rc
+}
+# cadvisor TLS + review auth (#143 step 2, cadvisor#27), off until one release
+# turns it on everywhere at once: cadvisor's own argv (registry, the master's:
+# --tls-cert-file/--tls-key-file /data/stormcert/cadvisor.{crt,key}, --auth-mode
+# review, --kube-* with cadvisor.token) and its readers, here: the apiserver's
+# metrics.k8s.io scrape (rustkube --cadvisor-*), and the router. An https reader
+# against a plain cadvisor, or the other way round, leaves `kubectl top` empty.
+# On by default (#143): cadvisor serves :9096 over TLS with review auth
+# (cadvisor#27, its registry argv), so the apiserver reads it over https.
+CADVISOR_TLS="${CADVISOR_TLS:-1}"
+cadvisor_tls_apiserver() { # <config.toml>
+    [ "$CADVISOR_TLS" = 1 ] || return 0
+    local old='  "--manifest-dir", "/etc/kubernetes/manifests.d"'
+    # A prefix: on sno the line goes on with --dev-anonymous-admin (APISERVER_EXTRA).
+    [ "$(grep -c "^$old" "$1")" = 1 ] || { echo "cadvisor_tls_apiserver: the apiserver's --manifest-dir line is not as expected" >&2; return 1; }
+    sed -i 's|^  "--manifest-dir", "/etc/kubernetes/manifests.d"|  "--cadvisor-scheme", "https",\n  "--cadvisor-ca-file", "/data/stormcert/ca.crt",\n  "--cadvisor-token-file", "/data/stormcert/cadvisor-scraper.token",\n&|' "$1"
+    echo "   cadvisor (#143): the apiserver reads cadvisor over https as storm-cadvisor/cadvisor-scraper"
+}
+STORMD_API_TLS="${STORMD_API_TLS:-0}"
+stormd_api_tls() { # <config.toml>
+    [ "$STORMD_API_TLS" = 1 ] || return 0
+    sed -i '/^\[api\]/,/^bind = /{/^bind = /a\
+tls_cert_file = "/data/stormcert/stormd.crt"\
+tls_key_file = "/data/stormcert/stormd.key"\
+client_ca_file = ["/data/stormcert/ca.crt", "/run/stormblock/forge/ca.crt"]
+}' "$1"
+    grep -q '^tls_cert_file = "/data/stormcert/stormd.crt"$' "$1" || { echo "stormd_api_tls: no [api] bind in $1" >&2; return 1; }
+}
+
+# stormd's defaults (rotate at 100 MiB, keep 10 rotations and 10 finished runs)
+# are per process and never rotate within a 64 MiB log volume: they fill it.
+# 8 MiB a file, 3 rotations, the last 3 finished runs (#1842).
+#
+# **Every stormd config in the image, not only config.toml.** stormcert.toml is
+# made from config.toml before this runs, so it had no limits: stormcert's ~60
+# one-shots kept 10 runs each and filled forge1's volume (#1842).
+#
+# The limits count files per process, not bytes. The directory's cap in bytes is
+# the kubelet's (--node-log-max-size, rustkube-node#493), and stormd's own once
+# stormd#121 is done.
+stormd_log_limits() {
+    local conf
+    for conf in "$1"/etc/stormd/*.toml; do
+        grep -q '^\[stormlog\.file\]' "$conf" && continue
+        cat >> "$conf" << 'CONF'
+
+[stormlog.file]
+max_size_bytes = 8388608
+max_files = 3
+max_runs = 3
+CONF
+    done
+}
+
+# The apiserver's flags that are this profile's policy, not rustkube's (#1665):
+# put on a config.toml that has them already (an apiserver golden from this
+# recipe), or not (rustkube's own image, rustkube#403). Idempotent.
+apiserver_profile_flags() { # <config.toml>
+    # sno is a test rig, and a test rig nobody can point kubectl at is not one.
+    # The flag says DEV ONLY in rustkube's own help and it means it: it binds
+    # anonymous requests to cluster-admin. It goes in this profile and no other.
+    # stormipmi and the console have no identity of their own yet (#76 step 2);
+    # this is what lets them read a BareMetalHost meanwhile.
+    sed -i 's|APISERVER_EXTRA||' "$1"
+    if [ "$PROFILE" = sno ] && ! grep -q '"--dev-anonymous-admin"' "$1"; then
+        sed -i 's|^  "--manifest-dir", "/etc/kubernetes/manifests.d"|&, "--dev-anonymous-admin", "true"|' "$1"
+        grep -q '"--dev-anonymous-admin", "true"' "$1" || { echo "apiserver_profile_flags: no --manifest-dir line in $1" >&2; return 1; }
+        echo "   sno: anonymous requests are cluster-admin (test images only)"
+    fi
+    grep -q '"--cadvisor-scheme"' "$1" || cadvisor_tls_apiserver "$1"
+}
+
+# The node's certificate plane, stormcos's own (#1665, option A):
+# lay_cert_plane STAGE SRC writes, from SRC (deploy/stormcert/):
+#   etc/stormcert-server.toml   the stormcert server's config
+#   etc/stormd/config.toml      the apiserver and every mint, for the static pod
+#   etc/stormd/stormcert.toml   the same less the apiserver: boot.d's stormcert
+# SRC is an argument so each section that uses this names the directory: that is
+# how stormcentral's stage key knows which images a change to it rebuilds.
+lay_cert_plane() {
+    local st="$1" src="$2"
+    mkdir -p "$st/etc/stormd"
+    cp "$src/stormcert-server.toml" "$st/etc/stormcert-server.toml" || return 1
+    cp "$src/config.toml" "$st/etc/stormd/config.toml" || return 1
+    apiserver_profile_flags "$st/etc/stormd/config.toml" || return 1
+    cluster_vip_san "$st/etc/stormd/config.toml" || return 1
+    stormd_api_tls "$st/etc/stormd/config.toml" || return 1
+    python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-stormcert-config.py" "$st"
+}
+
+# What the stormpump root carries of it: lay_root_cert_plane DEST SRC. The unit
+# binds DEST over the container's /etc/stormd, so the server's config sits
+# beside stormcert.toml there and is named by that path.
+lay_root_cert_plane() {
+    local dest="$1" t
+    t=$(mktemp -d)
+    { lay_cert_plane "$t" "$2" && stormd_log_limits "$t"; } || { rm -rf "$t"; return 1; }
+    [ "$(grep -c '"/etc/stormcert-server.toml"' "$t/etc/stormd/stormcert.toml")" = 1 ] \
+        || { echo "lay_root_cert_plane: stormcert.toml does not name /etc/stormcert-server.toml once" >&2; rm -rf "$t"; return 1; }
+    sed -i 's|"/etc/stormcert-server.toml"|"/etc/stormd/stormcert-server.toml"|' "$t/etc/stormd/stormcert.toml"
+    mkdir -p "$dest"
+    install -m 644 "$t/etc/stormd/stormcert.toml" "$t/etc/stormcert-server.toml" "$dest/" || { rm -rf "$t"; return 1; }
+    rm -rf "$t"
+}
+
+# The kube-* static pods into the stormpump root (#1665 step 4), as fastetcd's
+# (#1659): lay_control_plane_pods IN TEMPLATES OUT. Program and flags from each
+# rustkube image's own stormd config in IN, plus this profile's policy flags. An
+# image that is not mounted is said, and its pod stays that image's own.
+lay_control_plane_pods() {
+    local in="$1" tpl="$2" out="$3" c t bin
+    for c in apiserver controller-manager scheduler; do
+        if [ ! -f "$in/rustkube-$c/etc/stormd/config.toml" ]; then
+            echo "   stormpump: no \$STAGE_IN/rustkube-$c: kube-$c's static pod stays its golden's (#1665)"
+            continue
+        fi
+        t=$(mktemp -d); mkdir -p "$t/etc/stormd" "$t/usr/bin"
+        install -m 644 "$in/rustkube-$c/etc/stormd/config.toml" "$t/etc/stormd/config.toml"
+        bin="usr/bin/kube-$c"
+        [ -f "$in/rustkube-$c/$bin" ] && ln -s "$(readlink -f "$in/rustkube-$c/$bin")" "$t/$bin"
+        { [ "$c" != apiserver ] || apiserver_profile_flags "$t/etc/stormd/config.toml"; } \
+            && python3 "$tpl/gen-static-pod.py" "$t" "$c" "$tpl/kube-$c.yaml" "$out" \
+            || { rm -rf "$t"; return 1; }
+        rm -rf "$t"
+        echo "   stormpump: kube-$c's static pod from \$STAGE_IN/rustkube-$c into this root (#1665)"
+    done
 }
 STORMCERT_SRC="${STORMCERT_SRC:-$SRC_DEFAULT/stormcert}"
 STORMCOREDNS_SRC="${STORMCOREDNS_SRC:-$SRC_DEFAULT/stormcoredns}"
@@ -2080,7 +2271,7 @@ fi
 # deploy/node/*.sh are installed into this golden (boot-ok, timesync,
 # stormraid's wrapper), so a change to one is a new stormpump (#381: a
 # boot-ok fix came back "unchanged").
-GOLDEN_KEY="$(srckey stormpump)@32M@ro@mounts:$(python3 -c 'import sys,tomllib,hashlib; print(hashlib.sha256("\n".join(tomllib.load(open(sys.argv[1],"rb"))["mounts"]["list"]).encode()).hexdigest()[:16])' "$(cd "$(dirname "$0")" && pwd)/image.toml")@node:$(cat "$(cd "$(dirname "$0")" && pwd)"/node/*.sh | sha256sum | cut -c1-16)@manifests:$(cd "$MANIFESTS_DIR/.." && find manifests cadvisor-tls -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
+GOLDEN_KEY="$(srckey stormpump)@32M@ro@mounts:$(python3 -c 'import sys,tomllib,hashlib; print(hashlib.sha256("\n".join(tomllib.load(open(sys.argv[1],"rb"))["mounts"]["list"]).encode()).hexdigest()[:16])' "$(cd "$(dirname "$0")" && pwd)/image.toml")@node:$(cat "$(cd "$(dirname "$0")" && pwd)"/node/*.sh | sha256sum | cut -c1-16)@manifests:$(cd "$MANIFESTS_DIR/.." && find manifests cadvisor-tls stormcert static-pods -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
 if ! golden_unchanged stormpump "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden stormpump 32M ro)
 mkdir -p "$MNT"/{sbin,lib64,dev,proc,sys,run,tmp,var/log,p,d,l}
@@ -2532,6 +2723,13 @@ if [ -n "${STAGE_IN:-}" ] && [ -f "$STAGE_IN/fastetcd/etc/stormd/config.toml" ];
 else
     echo "   stormpump: no \$STAGE_IN/fastetcd: fastetcd's static pod stays its golden's (#1659)"
 fi
+lay_control_plane_pods "${STAGE_IN:-/nonexistent}" "$(cd "$(dirname "$0")" && pwd)/static-pods" "$MNT/etc/kubernetes/static" || exit 1
+# The certificate plane's config (#1665 step 2): boot.d's stormcert unit binds
+# this over the apiserver image's /etc/stormd. cluster_vip_san asks the stormd
+# being shipped what it can fill, so this needs it.
+STORMD_STATIC="${STORMD_STATIC:-$(musl_bin "$STORMD_SRC" stormd)}"
+[ -x "$STORMD_STATIC" ] || { echo "stormpump: no stormd at $STORMD_STATIC: the certificate plane's config needs it (#1665)" >&2; exit 1; }
+lay_root_cert_plane "$MNT/usr/share/stormcos/stormcert" "$(cd "$(dirname "$0")" && pwd)/stormcert" || exit 1
 # And so it ships with goldens that carry the manifests: stormcentral reads
 # this line from the build log and compose refuses a release that splits them
 # (stormcentral#668). The first goldens with them: stormcos@d89245f. And with
@@ -2539,9 +2737,11 @@ fi
 # and a stormbootx-stick one (/p/stormbootx-stick, #589), and the
 # snapshot-controller image its mount list carries (#357).
 # rustkube-node: clones what /etc/stormblock/carried lists with nothing mounted (cfb9471, #826).
+# rustkube-apiserver: the root's stormcert.toml names flags of the stormcert-agent
+# and stormcert in that image (#1665). A new flag there raises this.
 # registry >= 8ba6d9542049: 10-registry serves :5100 over TLS, and that registry
 # starts before its pair exists (#355, stormblock-registry#253, v0.91.1).
-echo "@@SHIPS_WITH stormpump rustkube-node@>=golden-rustkube-node-53fe7e4a535e snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-1b0d074fdf66 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196 stormblock@>=golden-stormblock-9e36b0662d66 registry@>=golden-registry-8ba6d9542049 stormvm@>=golden-stormvm-0c64dda8e77b stormlb@>=golden-stormlb-2d03e5032e58 sectionsystems@>=golden-sectionsystems-0fdad5fc3dd1"
+echo "@@SHIPS_WITH stormpump rustkube-node@>=golden-rustkube-node-53fe7e4a535e snapshot-controller@>=fstemplate-img-d1ab1b095eb8-root-raw fastetcd@>=golden-fastetcd-1b0d074fdf66 rustkube-apiserver@>=golden-rustkube-apiserver-5992946eb088 rustkube-controller-manager@>=golden-rustkube-controller-manager-1b0d074fdf66 rustkube-scheduler@>=golden-rustkube-scheduler-1b0d074fdf66 rustkube-node@>=golden-rustkube-node-1b0d074fdf66 passt@>=golden-passt-9e2de31d398a stormbootx-stick@>=golden-stormbootx-stick-6c4b7eb7a196 stormblock@>=golden-stormblock-9e36b0662d66 registry@>=golden-registry-8ba6d9542049 stormvm@>=golden-stormvm-0c64dda8e77b stormlb@>=golden-stormlb-2d03e5032e58 sectionsystems@>=golden-sectionsystems-0fdad5fc3dd1"
 # The node keeps its stormbootx boot stick current (#589, owner 2026-10-14):
 # a host task from the stormbootx-stick image member, once the network is up
 # and then daily. deploy/node/stormbootx-stick.sh says what it does and why;
@@ -3399,6 +3599,7 @@ volume  kapi      /pallets/rustkube-apiserver
 # /p, the real path: /pallets is a link, and a propagating bind needs the real one (#814).
 volume  apipallets /p
 volume  kapilogs  /logs/rustkube-apiserver
+volume  stormcertcfg /usr/share/stormcos/stormcert
 volume  stormcertsys /run/stormblock/system-data
 spec    stormcert
   domain    container
@@ -3453,8 +3654,10 @@ spec    stormcert
   # there is none, and forge-enroll keeps its key in /run and says so.
   mount     stormcertsys /system-data optional
   logs      combined
-  # The golden's stormcert-only config: config.toml less the apiserver, which
-  # is a static pod (gen-stormcert-config.py).
+  # This root's own config (#1665), over the image's /etc/stormd: stormcert.toml
+  # (every mint, no apiserver, which is a static pod) and stormcert-server.toml.
+  # The binaries are still the apiserver image's.
+  mount     stormcertcfg /etc/stormd ro
   mount     stormdbin /.stormd ro optional
   argv      /stormd --config /etc/stormd/stormcert.toml
 
@@ -5607,97 +5810,6 @@ stormd_applets() {
     printf '%s\n' "$list"
 }
 
-# TLS and client certificates on a stormd's process API (#371, stormd#32, #59).
-# The pair is the node's one stormd pair, minted by stormcert-serving-stormd
-# under stormcert's own stormd, so it is absent when these start on a first
-# boot: stormd >= 64c7080 (stormd#71) starts anyway, fails handshakes until the
-# pair loads, and never answers in the clear. A forge CA that isn't there is
-# skipped and taken up when it appears (stormd#59).
-#
-# Off until the console reads over TLS: a stormd on TLS is invisible to a console
-# without [node_tls] (the registry's, then a console golden), and #200's rule is
-# no blind window. Turned on with that golden named in @@SHIPS_WITH; service
-# goldens follow stormcentral's [build] stormd_api_tls (stormcentral#670), the
-# same paths. fastetcd, the controller-manager and the scheduler have no stormd
-# on a node since #559, so nothing to set in theirs.
-# The API VIP in the apiserver's certificate (#362, stormcluster#10): a master's
-# stormcluster writes CLUSTER_VIP to env.d/stormcert, PID 1 restarts the spec, and
-# stormcert-init re-issues the pair with it. Only with a stormd that fills a
-# declared variable in `args` (stormd#72, 5cfd412): an older one would hand the
-# agent the literal text, the agent refuses it, and the node has no control plane.
-# So this asks the stormd being staged, by running it, and leaves the line alone
-# if not, as env_default_flag does.
-cluster_vip_san() { # <config.toml>
-    local t rc=0; t=$(mktemp -d)
-    cat > "$t/c.toml" << PROBE
-[general]
-name = "probe"
-log_dir = "$t"
-
-[api]
-bind = "127.0.0.1:0"
-
-[[process]]
-name = "probe"
-command = "/bin/sh"
-args = ["-c", "printf %s \"\$1\" > $t/out", "x", "[\${V}]"]
-env_default = { V = "" }
-on_failure = "ignore"
-on_exit = "stop"
-PROBE
-    "$STORMD_STATIC" --config "$t/c.toml" > "$t/log" 2>&1 & local p=$!
-    for _ in $(seq 40); do [ -e "$t/out" ] && break; sleep 0.25; done
-    kill "$p" 2>/dev/null; wait "$p" 2>/dev/null
-    if [ "$(cat "$t/out" 2>/dev/null)" != "[]" ]; then
-        echo "   stormcert-init: no \${CLUSTER_VIP}: this stormd does not fill it in args (stormd#72)"
-        rm -rf "$t"; return 0
-    fi
-    rm -rf "$t"
-    python3 - "$1" << 'PY' || rc=1
-import sys
-path = sys.argv[1]
-s = open(path).read()
-old = '  "--ip", "10.96.0.1,${NODE_IP},127.0.0.1",\n'
-if s.count(old) != 1:
-    sys.exit("stormcert-init's --ip line is not as expected")
-s = s.replace(old, '  "--ip", "10.96.0.1,${NODE_IP},127.0.0.1,${CLUSTER_VIP}",\n')
-head = 'name = "stormcert-init"\n'
-i = s.index(head)
-j = s.index("on_failure", i)
-s = s[:j] + 'env_default = { CLUSTER_VIP = "" }\n' + s[j:]
-open(path, "w").write(s)
-PY
-    echo "   stormcert-init: --ip takes \${CLUSTER_VIP}, empty until a master's env.d sets it"
-    return $rc
-}
-# cadvisor TLS + review auth (#143 step 2, cadvisor#27), off until one release
-# turns it on everywhere at once: cadvisor's own argv (registry, the master's:
-# --tls-cert-file/--tls-key-file /data/stormcert/cadvisor.{crt,key}, --auth-mode
-# review, --kube-* with cadvisor.token) and its readers, here: the apiserver's
-# metrics.k8s.io scrape (rustkube --cadvisor-*), and the router. An https reader
-# against a plain cadvisor, or the other way round, leaves `kubectl top` empty.
-# On by default (#143): cadvisor serves :9096 over TLS with review auth
-# (cadvisor#27, its registry argv), so the apiserver reads it over https.
-CADVISOR_TLS="${CADVISOR_TLS:-1}"
-cadvisor_tls_apiserver() { # <config.toml>
-    [ "$CADVISOR_TLS" = 1 ] || return 0
-    local old='  "--manifest-dir", "/etc/kubernetes/manifests.d"'
-    # A prefix: on sno the line goes on with --dev-anonymous-admin (APISERVER_EXTRA).
-    [ "$(grep -c "^$old" "$1")" = 1 ] || { echo "cadvisor_tls_apiserver: the apiserver's --manifest-dir line is not as expected" >&2; return 1; }
-    sed -i 's|^  "--manifest-dir", "/etc/kubernetes/manifests.d"|  "--cadvisor-scheme", "https",\n  "--cadvisor-ca-file", "/data/stormcert/ca.crt",\n  "--cadvisor-token-file", "/data/stormcert/cadvisor-scraper.token",\n&|' "$1"
-    echo "   cadvisor (#143): the apiserver reads cadvisor over https as storm-cadvisor/cadvisor-scraper"
-}
-STORMD_API_TLS="${STORMD_API_TLS:-0}"
-stormd_api_tls() { # <config.toml>
-    [ "$STORMD_API_TLS" = 1 ] || return 0
-    sed -i '/^\[api\]/,/^bind = /{/^bind = /a\
-tls_cert_file = "/data/stormcert/stormd.crt"\
-tls_key_file = "/data/stormcert/stormd.key"\
-client_ca_file = ["/data/stormcert/ca.crt", "/run/stormblock/forge/ca.crt"]
-}' "$1"
-    grep -q '^tls_cert_file = "/data/stormcert/stormd.crt"$' "$1" || { echo "stormd_api_tls: no [api] bind in $1" >&2; return 1; }
-}
-
 # Move one of a process's flags into `env_default` (#282), so stormcluster's
 # /state/config/env.d/<spec> can override it: stormd sets an env_default key
 # only when it did not inherit it, and stormpump passes env.d in. Args always
@@ -5738,31 +5850,6 @@ lines.insert(at, f'env_default = {{ {var} = "{value}" }}')
 open(path, "w").write("\n".join(lines))
 print(f"   {proc}: {flag} {value} -> env_default {var} (env.d may override it)")
 PY
-}
-
-# stormd's defaults (rotate at 100 MiB, keep 10 rotations and 10 finished runs)
-# are per process and never rotate within a 64 MiB log volume: they fill it.
-# 8 MiB a file, 3 rotations, the last 3 finished runs (#1842).
-#
-# **Every stormd config in the image, not only config.toml.** stormcert.toml is
-# made from config.toml before this runs, so it had no limits: stormcert's ~60
-# one-shots kept 10 runs each and filled forge1's volume (#1842).
-#
-# The limits count files per process, not bytes. The directory's cap in bytes is
-# the kubelet's (--node-log-max-size, rustkube-node#493), and stormd's own once
-# stormd#121 is done.
-stormd_log_limits() {
-    local conf
-    for conf in "$1"/etc/stormd/*.toml; do
-        grep -q '^\[stormlog\.file\]' "$conf" && continue
-        cat >> "$conf" << 'CONF'
-
-[stormlog.file]
-max_size_bytes = 8388608
-max_files = 3
-max_runs = 3
-CONF
-    done
 }
 
 # Stage a stormdbase root at $1. The caller adds the component binary and the
@@ -7133,1630 +7220,9 @@ elif [ -d "$RUSTKUBE_SRC" ]; then
         cp "$bin" "$stage/usr/bin/kube-apiserver"; chmod 755 "$stage/usr/bin/kube-apiserver"
         # The stormcert server's config (#286): the external CSR signer. Flags
         # given beside --config (tier, data dir, tier-0, listen) override it.
-        cat > "$stage/etc/stormcert-server.toml" << 'CONF'
-# stormcert server (the apiserver golden's `stormcert` process), stormcos#286.
-# Both required in a config file whatever the flags say; the values are what
-# the server ran with before it had one (--tier cluster, the default domain).
-tier = "cluster"
-trust-domain = "localdomain"
-
-[kubernetes]
-server = "https://127.0.0.1:6443"
-ca-file = "/data/stormcert/ca.crt"
-cert-file = "/data/stormcert/stormcert-signer.crt"
-key-file = "/data/stormcert/stormcert-signer.key"
-
-[csr-signer]
-interval = "5s"
-[csr-signer.signers]
-# The test runner's client pairs (stormcentral#464), approved by the runner.
-"kubernetes.io/kube-apiserver-client" = "root"
-# Kubelet pairs, for when a kubelet files CSRs: today its client and serving
-# pairs are minted into tier-0 (#76, #81), so none come. No Policy approves
-# them, so a kubelet CSR stays Pending for a person.
-"kubernetes.io/kube-apiserver-client-kubelet" = "root"
-"kubernetes.io/kubelet-serving" = "root"
-# SQLair's serving pairs (#1764, sqlair-operator#2), signed by the node CA, which
-# every pod trusts as its ServiceAccount ca.crt (kube-root-ca.crt). Only the
-# policy sqlair-operator-serving below approves them.
-"storm.io/sqlair-serving" = "root"
-
-[revocation]
-# The apiserver loads crl/root.crl (#481), so a revocation (stormcluster's
-# split, POST /api/v1/revocations) is really enforced: answer 201, not 501.
-apiserver-enforces = true
-
-
-[forge]
-# Every SNO is a forge (stormblock#287), #490, stormcert#78/#81: it mints the
-# forge CA, approves and signs storm.io/forge-node and forge-client CSRs, and
-# gives its engine the CA and a bootstrap token, which the engine hands to every
-# node booting from it. Its start needs no apiserver, so the CRL the apiserver
-# waits for is written first (stormcert#135). The engine is plain on loopback
-# over https against the node CA (#374); the engine also answers plain while
-# tls_mode is optional. The bearer is kube-system/stormcert-forge (84-forge-signer.yaml),
-# read on every call. apiserver-ca-file: this apiserver's certificate is from the
-# node CA, not the forge CA, so a booting node is told both, apart (stormcert#136).
-signer = "forge"
-engine-url = "https://127.0.0.1:9090"
-engine-ca-file = "/data/stormcert/ca.crt"
-engine-token-file = "/data/stormcert/stormcert-forge.token"
-apiserver-ca-file = "/data/stormcert/ca.crt"
-
-# Zero-touch forge onboarding (#1553, stormcentral#1676, stormcert#171): stormcentral
-# gets `CN=stormcentral, O=stormcentral:forge` from this node's CA with nobody
-# approving. The first certificate is filed through the install's bootstrap
-# token (group system:bootstrappers:stormcentral, stormpump#320); renewals are
-# filed over mTLS with the one it holds (99-stormcentral-forge.yaml lets that
-# group create and get CSRs).
-# - Nothing else is signed: exactly that CN and O, no SANs, 720 h at most.
-# - Any other requester waits for a person.
-# Seeded at every start (stormcert#129): the file wins for these names, and a
-# bad entry stops the server rather than signing with a looser one.
-[[policy]]
-name = "stormcentral-forge-first"
-signer = "kubernetes.io/kube-apiserver-client"
-matches = { requesterGroups = ["system:bootstrappers:stormcentral"], usages = ["clientAuth"] }
-allow = { subjectPattern = "^stormcentral$", organizations = ["stormcentral:forge"], noSans = true, maxDuration = "720h" }
-
-[[policy]]
-name = "stormcentral-forge-renew"
-signer = "kubernetes.io/kube-apiserver-client"
-matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"], subjectPattern = "^stormcentral$" }
-allow = { subjectPattern = "^stormcentral$", organizations = ["stormcentral:forge"], noSans = true, maxDuration = "720h" }
-
-# A named client is issued by stormcentral's enrolled identity only (#1709,
-# stormcert#188). The client key stays with the CLI or browser. Each requested O
-# is one scope; it never carries stormcentral:forge, whose binding is admin.
-# stormcert refuses a wider CN, O, SAN or lifetime (refuseOverMaxDuration: a
-# longer expirationSeconds is denied, not capped).
-#
-# matches.subjectPattern on this policy and on stormcentral-forge-renew (#1712):
-# both match the same requester group, and a matching policy's deny wins, so
-# without it each denied the other's subjects, stormcentral's own renewal
-# included. Each now matches only its own CNs.
-#
-# delegate.revoke: stormcentral (O=stormcentral:forge, its node-CA client pair)
-# lists and revokes what *this policy* approved, at :9098
-# /api/v1/delegations/stormcentral-forge-named-client, and nothing else: not its
-# own certificate, not POST /api/v1/revocations, policies or signers. A revoked
-# name is retired until an admin releases it. The node CA's CRL carries it.
-[[policy]]
-name = "stormcentral-forge-named-client"
-signer = "kubernetes.io/kube-apiserver-client"
-matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"], subjectPattern = "^forge-client:" }
-allow = { subjectPattern = "^forge-client:[a-z0-9][a-z0-9-]{0,62}$", organizations = ["stormcentral:forge-client:read", "stormcentral:forge-client:map", "stormcentral:forge-client:seal"], noSans = true, maxDuration = "720h", refuseOverMaxDuration = true }
-delegate = { revoke = true }
-
-# SQLair's serving certificates (#1764, sqlair-operator#2, stormcert#220). The
-# operator files a CSR per SqlAirInstance for `<instance>.<namespace>.svc` and
-# `.svc.cluster.local`, CN the first, with serverAuth, and mounts the pair in
-# the instance's pods. Clients verify it with the root every pod already has.
-# - Only ServiceAccount kube-system/sqlair-operator: requesterUsernames. Its
-#   group is every kube-system ServiceAccount's, so another one in it is denied.
-# - Only `<name>.<namespace>.svc[.cluster.local]`, for the CN and every DNS SAN:
-#   dnsPattern, matched whole, so a deeper name (`a.b.ns.svc`) is denied.
-# - Never the apiserver's names: the root signs both, and a pod would take one
-#   for the apiserver. No IP SANs (none is the operator's own address).
-# - serverAuth only (`digital signature` and `key encipherment` are not
-#   usages here); 720 h at most, the operator's 30 days.
-[[policy]]
-name = "sqlair-operator-serving"
-signer = "storm.io/sqlair-serving"
-matches = { requesterGroups = ["system:serviceaccounts:kube-system"], requesterUsernames = ["system:serviceaccount:kube-system:sqlair-operator"], usages = ["serverAuth"] }
-allow = { dnsPattern = '[a-z0-9]([-a-z0-9]*[a-z0-9])?\.[a-z0-9]([-a-z0-9]*[a-z0-9])?\.svc(\.cluster\.local)?', dnsExclude = ["kubernetes.default.svc", "kubernetes.default.svc.cluster.local"], dnsSuffixes = ["svc", "svc.cluster.local"], maxDuration = "720h" }
-
-# ktest's fleet issuer (#1826, stormcert#223, ktest#48). ktest's coordinator
-# holds one client pair from this node's CA (CN ktest-fleet-issuer, O
-# ktest:fleet-issuer) and signs its nodes' CSRs with it at :9098
-# /api/v1/delegations/ktest-fleet/certificates: a forge client `ktest:<node>`,
-# or a serving pair for `<node>.g16.lo` and ktest.g8.lo. It lists and revokes
-# what it issued, and does nothing else.
-# - `.g16.lo` only (owner, 2026-12): `.g8.lo` would cover stormcentral and
-#   every other host on the main LAN.
-# - On every node, and inert there: it answers only a certificate from that
-#   node's own CA, which is minted by an admin, on forge1 alone (docs/FORGE.md).
-# - delegate.issue is an endpoint's permission: ordinary CSRs skip this policy.
-[[policy]]
-name = "ktest-fleet"
-signer = "root"
-matches = { requesterGroups = ["ktest:fleet-issuer"], requesterUsernames = ["ktest-fleet-issuer"] }
-allow = { dnsSuffixes = [".g16.lo"], maxDuration = "720h" }
-delegate = { issue = true, revoke = true }
-
-# The issuer's own pair: filed and renewed by a stormcert admin, for 30 days
-# (an admin's request no policy matches gets a day). matches.subjectPattern is
-# what keeps this off everything else: a matching policy's deny wins, so without
-# it every other client certificate an admin files on `root` would be refused
-# (as #1712).
-[[policy]]
-name = "ktest-fleet-issuer-bootstrap"
-signer = "root"
-matches = { requesterGroups = ["stormcert:admins"], usages = ["clientAuth"], subjectPattern = "^ktest-fleet-issuer$" }
-allow = { subjectPattern = "^ktest-fleet-issuer$", organizations = ["ktest:fleet-issuer"], noSans = true, maxDuration = "720h" }
-CONF
-        cat > "$stage/etc/stormd/config.toml" << 'CONF'
-[general]
-name = "rustkube-apiserver"
-log_dir = "/var/log/stormd"
-
-[api_health]
-# This container's API health for PID 1's node summary (#458, stormd#52):
-# stormd writes its probes' states here, and the unit binds health.d in.
-state_file = "/run/stormpump/health.d/rustkube-apiserver.json"
-
-[api]
-bind = "0.0.0.0:9082"
-
-# Mint this node's own certificate authority and the apiserver's serving
-# certificate, once, before anything can use them.
-#
-# `stormcert-agent init` is idempotent: a node that already has tier-0 keeps
-# it, so this runs on every boot and issues on the first. The key is generated
-# here and never leaves — that is the whole point of tier-0, and why the
-# certificate cannot be built into the image.
-#
-# The SANs are what make it usable rather than merely valid. `10.96.0.1` is the
-# `kubernetes` Service address that client-go dials from inside a pod, and it
-# is an *IP* SAN: a certificate with DNS names alone fails hostname
-# verification for every in-cluster caller, and reports a TLS error rather than
-# a missing name.
-#
-# on_exit = "stop" because this is a task, not a service. The apiserver waits
-# for it by name.
-[[process]]
-name = "stormcert-init"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "apiserver",
-  "--dns", "kubernetes,kubernetes.default,kubernetes.default.svc,kubernetes.default.svc.cluster.local,localhost",
-  "--ip", "10.96.0.1,${NODE_IP},127.0.0.1",
-  "--node-names",
-  "--out-dir", "/data/stormcert",
-]
-# `fail` rather than `restart`: if the node cannot mint its own certificate,
-# the apiserver must not start. Serving without TLS is the thing this replaces,
-# and retrying a deterministic failure forever only hides it.
-on_failure = "fail"
-on_exit = "stop"
-
-# The ServiceAccount token signing key.
-#
-# Without a durable one the apiserver mints an ephemeral per-process key, so
-# every token in the cluster stops validating the moment it restarts — and the
-# pods holding them fail authentication against a control plane that looks
-# healthy. A key, not a certificate: nothing here has an identity to prove.
-[[process]]
-name = "stormcert-sa"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "keypair",
-  "--name", "sa-token",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "fail"
-on_exit = "stop"
-# No depends_on (#270): its RSA key is made under a tier-0 lock and written by
-# rename (stormcert 32b8255), so it overlaps stormcert-init instead of following it.
-
-# A token for kube-system/node-admin (cluster-admin, bootstrapped by rustkube),
-# signed with the key above, for `sc` in the node's ssh login (stormcos#60).
-# The fedora container reads it read-only and /etc/profile.d/sc.sh puts it in
-# ~/.sc/config.toml. It never leaves the node.
-#
-# Idempotent (stormcert#5): a token that still verifies is kept; it is
-# re-minted only when the SA key changed or it has used 80% of its ten-year
-# life, and written 0600 by rename, so a login never reads half of one.
-# `stormcertctl node-admin-token --tier0 /data/stormcert --write` rotates it.
-#
-# `ignore`, not `fail`: failing here would fail this container, and an
-# apiserver refused because a login convenience could not be minted is the
-# wrong trade. The failure is in this container's log, and the login simply
-# gets no config.
-[[process]]
-name = "stormcert-node-admin"
-command = "/usr/bin/stormcert-agent"
-args = ["--tier0", "/data/stormcert", "node-admin-token"]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# The RDP gateway's token (#69): kube-system/stormrdp, which RBAC lets do one
-# thing, `create tokenreviews`, so stormrdp can ask who a login's token
-# belongs to. Written to tier-0 (0600), where stormrdp reads it read-only.
-# `ignore`, like node-admin: an apiserver refused over a gateway's token is
-# the wrong trade, and a missing token makes a cluster login answer 502.
-[[process]]
-name = "stormcert-sa-stormrdp"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-rdp/stormrdp",
-  "--out", "/data/stormcert/stormrdp.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormcluster's token (#278): kube-system/stormcluster, bound to
-# stormcos:stormcluster (87-stormcluster.yaml): the cluster.storm.io objects,
-# their CRDs, and cordon/evict/delete of Nodes and Pods for drain and split.
-# stormcluster reads it read-only as kube.token_file. `ignore`, like stormrdp.
-[[process]]
-name = "stormcert-sa-stormcluster"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-cluster/stormcluster",
-  "--out", "/data/stormcert/stormcluster.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormlb's token (#395, 85-stormlb.yaml): storm-lb/stormlb, the router's own
-# identity for HTTPRoutes and their backends ([router] token_file, stormlb#33).
-# `ignore`, like stormcluster's: a router with no token routes what it routed.
-[[process]]
-name = "stormcert-sa-stormlb"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-lb/stormlb",
-  "--out", "/data/stormcert/stormlb.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormipmi's token (#380, 86-stormipmi.yaml): storm-ipmi/stormipmi, the
-# BareMetalHost controller's own identity ([kube] tokenFile, the stormipmi
-# side). `ignore`, like stormlb's: until its config names the file it calls
-# as it did before.
-[[process]]
-name = "stormcert-sa-stormipmi"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-ipmi/stormipmi",
-  "--out", "/data/stormcert/stormipmi.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormfn's token (#636, 98-stormfn.yaml): kube-system/stormfn, the functions
-# controller's (stormfn.toml token_file). `ignore`, like stormrdp: a function
-# platform nobody uses yet is no reason to hold the apiserver back.
-[[process]]
-# The forge server's bearer for its engine (#490, 84-forge-signer.yaml).
-name = "stormcert-sa-stormcert-forge"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-cert/stormcert-forge",
-  "--out", "/data/stormcert/stormcert-forge.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-[[process]]
-name = "stormcert-sa-stormfn"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-fn/stormfn",
-  "--out", "/data/stormcert/stormfn.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormblock's token (#296, 88-storage-identities.yaml): the engine's own, for its TokenReview and SubjectAccessReview of bearers.
-[[process]]
-name = "stormcert-sa-stormblock"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-block/stormblock",
-  "--out", "/data/stormcert/stormblock.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormdrive's token (#296, 88-storage-identities.yaml): slab format and drive close on the engine, as storage-admin.
-[[process]]
-name = "stormcert-sa-stormdrive"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-drive/stormdrive",
-  "--out", "/data/stormcert/stormdrive.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormstorage's token (#296, 88-storage-identities.yaml): arrays and members on the engine, as storage-admin.
-[[process]]
-name = "stormcert-sa-stormstorage"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-storage/stormstorage",
-  "--out", "/data/stormcert/stormstorage.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormimds's token (#330, 93-stormimds.yaml): the kubelet's
-# GET /vmInstance/{address}, which answers guests' metadata. The kubelet
-# authenticates it by TokenReview and does not authorise (rustkube-node#180).
-[[process]]
-name = "stormcert-sa-stormimds"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-imds/stormimds",
-  "--out", "/data/stormcert/stormimds.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# vmimages' token (#241, 98-vmimages.yaml): its own identity, for other
-# nodes' engines (storage-user) and, once its registry config names it, the
-# apiserver in place of anonymous admin (#76).
-[[process]]
-name = "stormcert-sa-vmimages"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-vmimages/vmimages",
-  "--out", "/data/stormcert/vmimages.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormraid's token (#293, 94-stormraid.yaml): the RaidSet controller
-# (`stormraid daemon --kube`) reads and keeps status on storage.storm.io's
-# RaidSet/RaidPool/RaidSpare as kube-system/stormraid.
-[[process]]
-name = "stormcert-sa-stormraid"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-raid/stormraid",
-  "--out", "/data/stormcert/stormraid.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormport's token (#960, 99-stormport.yaml): each node's NetworkPort
-# controller (stormpump#236) as kube-system/stormport.
-[[process]]
-name = "stormcert-sa-stormport"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-port/stormport",
-  "--out", "/data/stormcert/stormport.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# The node registry's token (#1043, 95-registry.yaml): every node's registry is
-# the registry.storm.io Image controller (stormblock-registry#187), as
-# kube-system/registry. 10-registry reads it from /etc/stormcert at each request.
-[[process]]
-name = "stormcert-sa-registry"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-registry/registry",
-  "--out", "/data/stormcert/registry.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# Live migration's credential for the cluster stormstorage (#682,
-# stormstorage#117, 88-storage-identities.yaml): kube-system/vm-migration, which
-# may only create and update vmmigrations. The kubelet sends it as its
-# --stormstorage-token-file; the leader reviews it at the apiserver. A worker
-# gets the cluster's token for it from its join (stormcluster service_tokens).
-[[process]]
-name = "stormcert-sa-vm-migration"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/vm-migration",
-  "--out", "/data/stormcert/vm-migration.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# The console's own apiserver identity (#802, #76 step 2, 89-stormconsole.yaml):
-# kube-system/stormconsole, with the rights stormconsole names (its watches and
-# listed writes, and signing users in from storm-users). The console reads it as
-# `[kubernetes] token_file`; until its registry config names the file (with #200)
-# nothing presents it. Not console-admin.token, which is :9094's bearer and is
-# bound to nothing. `ignore`, like the others.
-[[process]]
-name = "stormcert-sa-stormconsole"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-console/stormconsole",
-  "--out", "/data/stormcert/stormconsole.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# The node scraper's token (#384, 95-ironprom.yaml): kube-system/ironprom, bound
-# to system:monitoring, for the control plane's /metrics (rustkube#90).
-[[process]]
-name = "stormcert-sa-ironprom"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-ironprom/ironprom",
-  "--out", "/data/stormcert/ironprom.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# cadvisor's own token (#143, cadvisor#27, 96-cadvisor.yaml): it reviews each
-# caller's bearer (TokenReview + SubjectAccessReview, system:auth-delegator).
-# Nothing reads it until cadvisor's argv turns review on (step 2 on #143).
-[[process]]
-name = "stormcert-sa-cadvisor"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-cadvisor/cadvisor",
-  "--out", "/data/stormcert/cadvisor.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# The apiserver's token for scraping each node's cadvisor (metrics.k8s.io,
-# rustkube --cadvisor-token-file; #143): get nodes/metrics only.
-[[process]]
-name = "stormcert-sa-cadvisor-scraper"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-cadvisor/cadvisor-scraper",
-  "--out", "/data/stormcert/cadvisor-scraper.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormfw's token (#877, 95-stormfw.yaml): the node host firewall's controller
-# (HostFirewallPolicies to the backend's cluster-wide policy). Its image's
-# kubeconfig names it as a tokenFile.
-[[process]]
-name = "stormcert-sa-stormfw"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-fw/stormfw",
-  "--out", "/data/stormcert/stormfw.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# sectionsystems' token (#227, 96-sectionsystems.yaml): the Event on its Node
-# after each verification pass (get nodes, create events in default).
-[[process]]
-name = "stormcert-sa-sectionsystems"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-sectionsystems/sectionsystems",
-  "--out", "/data/stormcert/sectionsystems.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# The console's own bearer (#200): the node's admin credential for :9094, one
-# per node, minted here rather than written into the console's golden, which
-# every node shares and forge publishes. The console reads it from tier-0
-# (`[api] auth_token_file`, stormconsole#102), and an admin reads it over ssh
-# from the login container, which mounts tier-0 read-only. A ServiceAccount
-# token, because that is what stormcert mints offline; nothing binds
-# kube-system/stormconsole-admin, so it opens nothing at the apiserver.
-# `ignore`, like the others: a missing token leaves the console closed, not open.
-[[process]]
-name = "stormcert-console-admin"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-console/stormconsole-admin",
-  "--out", "/data/stormcert/console-admin.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# Client identities for the control plane (#76, stormcert#27). Without them
-# the controller-manager, scheduler and kubelet reach the apiserver as
-# system:anonymous, which only works because sno makes anonymous
-# cluster-admin. Each is a client certificate signed by the node CA, 0600 in
-# tier-0's directory; the consumers mount it read-only and read as root.
-#
-# Idempotent: a pair is kept while it verifies against the CA, names the same
-# subject, matches its key and is short of 80% of its 365 days, and is
-# re-issued otherwise, so a renamed node gets a new system:node: certificate
-# at its next boot, and renewed while the node runs by `stormcert-renew`
-# below (`stormcert-agent renew`, stormcert#14, #119).
-#
-# `ignore`, and nothing here depends on them: a one-shot that fails under
-# ignore never satisfies a depends_on (stormd), so an apiserver waiting on one
-# would never start. They run beside it and finish long before it answers
-# /healthz, which is what every consumer waits for. A consumer whose pair is
-# missing fails loudly and is restarted (the kubelet instead falls back to
-# anonymous, rustkube-node#69).
-#
-# ${NODE_NAME} is the hostname, and the kubelet's container shares this one's
-# UTS namespace, so the certificate names the node the kubelet registers.
-# The stormcert server's identity on the apiserver as its CSR signer (#286):
-# CN stormcert:csr-signer, which 84-csr-signer.yaml lets read Nodes, list CSRs
-# and write their approval and status for the three signerNames it signs.
-[[process]]
-name = "stormcert-client-stormcert-signer"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "stormcert-signer", "--cn", "stormcert:csr-signer",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on, as the other client pairs (#270).
-
-[[process]]
-name = "stormcert-client-kube-controller-manager"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "kube-controller-manager", "--cn", "system:kube-controller-manager",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-[[process]]
-name = "stormcert-client-kube-scheduler"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "kube-scheduler", "--cn", "system:kube-scheduler",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-[[process]]
-name = "stormcert-client-kubelet"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "kubelet", "--cn", "system:node:${NODE_NAME}",
-  "--org", "system:nodes",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-# fastetcd's mutual TLS (#146): its serving pair, named for what clients dial
-# (the node's name and address, and loopback), and a client pair for each
-# process that talks to it: the apiserver, the console's datastore page, and
-# stormcluster (member add/remove on join and release). fastetcd starts once
-# its pair exists (it exits on a missing file and stormd restarts it).
-[[process]]
-name = "stormcert-serving-fastetcd"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "fastetcd",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-[[process]]
-name = "stormcert-client-apiserver-etcd"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "apiserver-etcd-client", "--cn", "kube-apiserver-etcd-client",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-# stormstorage's pair for fastetcd, its store on more than one node (#354,
-# stormstorage#56). fastetcd has no auth on, so a pair from the CA is all it takes.
-[[process]]
-name = "stormcert-client-stormstorage-etcd"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "stormstorage-etcd", "--cn", "stormstorage-etcd",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-[[process]]
-name = "stormcert-client-stormconsole-etcd"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "stormconsole-etcd", "--cn", "stormconsole-etcd",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-# The console's pair for stormcluster's :9102 (#294, stormcluster#5,
-# stormconsole#89). stormcluster lets any certificate from the node CA read
-# its feed; writing the record needs the group stormcluster:nodes, so this
-# pair has no organisation. Its own pair, not stormconsole-etcd's: one
-# credential per server it is for.
-[[process]]
-name = "stormcert-client-stormconsole"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "stormconsole-client", "--cn", "stormconsole",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-[[process]]
-name = "stormcert-client-stormcluster-etcd"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "stormcluster-etcd", "--cn", "stormcluster-etcd",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-# stormcluster's own pairs for :9102 (#279, stormcluster#5): TLS only there,
-# plain HTTP answers /healthz alone. The serving pair names the node's name and
-# address; the client pair (O stormcluster:nodes) is what it presents when it
-# pushes its record to another node's stormcluster. Both at the paths
-# stormcluster reads by default, and it picks the serving pair up when it
-# appears, so the order against stormcluster's own start does not matter.
-# The console's :9094 serving pair (#200, stormconsole#48): sign-in sends a
-# password, so the console serves TLS once its registry config names this pair
-# ([api] tls_cert_file/tls_key_file). The node's name and address, and
-# 127.0.0.1 (stormconsole#104: the console calls itself and the registry on
-# loopback). The console unit binds tier-0 read-only already. Minted now, used
-# when the config turns sign-in on; until then nothing reads it.
-[[process]]
-name = "stormcert-serving-stormconsole"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "stormconsole-serving",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-[[process]]
-name = "stormcert-serving-stormcluster"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "stormcluster-serving",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-[[process]]
-name = "stormcert-client-stormcluster"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "stormcluster-client", "--cn", "stormcluster:${NODE_NAME}",
-  "--org", "stormcluster:nodes",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-# The kubelet's serving certificate (#81). Without it the kubelet serves
-# :10250 with a self-signed pair it makes at start (rcgen), which nothing can
-# verify, so the apiserver and every scraper either skip verification or fail.
-# From the node CA like every other listener here, named for what callers dial:
-# the node's address and name. `kubelet-serving`, not `kubelet`: a serving pair
-# is written under its CN, and kubelet.crt is already the kubelet's client pair.
-[[process]]
-name = "stormcert-serving-kubelet"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "kubelet-serving",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-# vmimages' serving pair for :9099 (#320, vmcloud-image-operator#16): TLS from
-# the node CA, at the paths vmimages reads by default (api.certFile/keyFile),
-# for the node's name and address and loopback. Re-read when it changes.
-
-# kube-controller-manager's and kube-scheduler's serving pairs for :10257 and
-# :10259 (#384, rustkube#90): with --tls-cert-file those ports speak HTTPS
-# only, and rustkube follows the pair on disk for renewal.
-[[process]]
-name = "stormcert-serving-kube-controller-manager"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "kube-controller-manager-serving",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-[[process]]
-name = "stormcert-serving-kube-scheduler"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "kube-scheduler-serving",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# cadvisor's :9096 serving pair (#143, cadvisor#27): the node CA, for the
-# node's name and address and loopback. Unused until its argv names it.
-[[process]]
-name = "stormcert-serving-cadvisor"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "cadvisor",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--node-names",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-[[process]]
-name = "stormcert-serving-registry"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "registry",
-  # And the name the apiserver's aggregator verifies it by (#1557): it dials
-  # the storm-registry/registry Service's ClusterIP for image.openshift.io and
-  # checks <name>.<namespace>.svc. The pair is kept only for exactly these
-  # names, so a node's existing pair is re-issued with it.
-  # `--node-names` (#1740, stormcert#218): the node's FQDN, every global
-  # address and what DNS calls each (stormcert >= ded09cf), so
-  # https://forge1-p2.g16.lo:5100 and https://forge1.g16.lo:5100 verify; the
-  # short name alone failed TLS. vmimages, cadvisor and the router, also dialled
-  # from off the node, carry it too.
-  "--dns", "${NODE_NAME},localhost,registry.storm-registry.svc",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--node-names",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# The node registry's serving pair for :5100 (#355, stormblock-registry#55):
-# the node CA, the node's name and address and loopback, as vmimages' below.
-[[process]]
-name = "stormcert-serving-vmimages"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "vmimages",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--node-names",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-# The storage engine's serving pair for :9090 (#374, stormblock#203): the node
-# CA, for the node's name and address and loopback. The stormblock golden's config
-# names it. The engine starts long before this unit and picks the pair up when it
-# appears (stormblock#483). Its unit binds tier-0 read-only at /etc/stormcert.
-# `--node-names` (#1553, stormcert#173, stormblock#662): the pair also names the
-# hostname, its FQDN and every global address, found again at each renew, so a
-# caller on a second uplink (forge1's .203, server8's .114) or by FQDN
-# (stormcentral: forge1.g16.lo) passes the name check. The same on the other
-# pairs stormcentral dials from off the node: the apiserver, stormdrive, stormd.
-[[process]]
-name = "stormcert-serving-stormblock"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "stormblock",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--node-names",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-# stormdrive's serving pair for :9092 (#352, stormdrive#19): TLS from the node
-# CA at its default paths, for the node's name and address and loopback (the
-# router dials it on 127.0.0.1 and verifies that IP).
-[[process]]
-name = "stormcert-serving-stormdrive"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "stormdrive",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--node-names",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-# The router's certificate (#363, stormlb#14): *.storm1.<zone>, the wildcard
-# the routes in 85-routes.yaml use, plus the node's name and address. stormlb
-# picks it by SNI once [router.tls] is on (stormlb#21) and re-reads it when it
-# changes. The zone is the one the shipped routes hard-code (g8.lo); making it
-# the site's own, for the routes and this name together, is #379.
-[[process]]
-name = "stormcert-serving-router"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "router",
-  "--dns", "*.storm1.g8.lo,${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--node-names",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-# Hubble's server on :4244 (mutual TLS since #482, stormcos-cilium#10). Hubble clients verify the wildcard name (`default` is the cluster name).
-# The pair reaches Cilium as a kube-system Secret (#327: stormcert#89 writes it).
-[[process]]
-name = "stormcert-serving-hubble-server"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "hubble-server",
-  "--dns", "*.default.hubble-grpc.cilium.io,${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-# Hubble's metrics on :9965 (mutual TLS since #482); the node scraper reads it over loopback.
-# The pair reaches Cilium as a kube-system Secret (#327: stormcert#89 writes it).
-[[process]]
-name = "stormcert-serving-hubble-metrics"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "hubble-metrics",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-# cilium-operator's metrics on :9963 (mutual TLS since #482); read over loopback.
-# The pair reaches Cilium as a kube-system Secret (#327: stormcert#89 writes it).
-[[process]]
-name = "stormcert-serving-cilium-operator-metrics"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "cilium-operator-metrics",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-# hubble-relay's client pair (#327): it dials every agent's :4244, which
-# refuses a client without a node-CA certificate since #482.
-[[process]]
-name = "stormcert-client-hubble-relay"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "hubble-relay-client", "--cn", "hubble-relay",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-# Cilium reads its TLS material only from kube-system Secrets (#327): the four
-# pairs above, written there by stormcert-agent k8s-secret (stormcert#89) as
-# kube-system/cilium-certs (59-cilium-certs.yaml: get/create/update on
-# Secrets in kube-system). Recorded, so stormcert-renew refreshes each Secret
-# after it re-issues the pair. Only where Cilium is the network (the same gate
-# as its manifests: its golden at /pallets/cilium); on flowsdn each exits 0.
-# Retried until the apiserver answers (on_failure restart), then done.
-[[process]]
-name = "stormcert-sa-cilium-certs"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/cilium-certs",
-  "--out", "/data/stormcert/cilium-certs.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# Every stormd's process API (#371, stormd#32): one serving pair per node,
-# since every stormd on the node listens on the host network at the node's
-# address (9081-9085, port + 100). Each golden's [api] tls_cert_file /
-# tls_key_file names it once its clients present certificates (the console's
-# fleet view, the node scraper, stormcentral); until then the APIs stay as
-# they are (stormcos#200's rule: no blind window).
-[[process]]
-name = "stormcert-serving-stormd"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "stormd",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--node-names",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-# stormoptions' token (#346, 98-stormoptions.yaml): the options operator's
-# identity on the apiserver, in place of sno's anonymous admin.
-[[process]]
-name = "stormcert-sa-stormoptions"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-options/stormoptions",
-  "--out", "/data/stormcert/stormoptions.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# The ssh-keys reporter's token (#521, 98-ssh-keys.yaml): config maps in
-# kube-system, to publish which keys this node lets in.
-[[process]]
-name = "stormcert-sa-ssh-keys"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-control/ssh-keys",
-  "--out", "/data/stormcert/ssh-keys.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormupdate's token (#208, 99-stormupdate.yaml): the cluster updater's own
-# identity, for the apiserver and for the engine's release verbs (stage,
-# activate, discard, rollback), which the engine reviews (stormupdate#12).
-[[process]]
-name = "stormcert-sa-stormupdate"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-update/stormupdate",
-  "--out", "/data/stormcert/stormupdate.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# stormupdate's aggregated listener (#1637, stormupdate#80): update.storm.io
-# Releases through the apiserver. Its [aggregated] cert_file/key_file, read in
-# its container through the read-only tier-0 bind. The aggregator verifies it
-# as stormupdate.storm-update.svc (the Service in 99-stormupdate-api.yaml).
-# stormupdate re-reads the pair when it changes and serves nothing until it
-# exists.
-[[process]]
-name = "stormcert-serving-stormupdate"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "stormupdate",
-  "--dns", "${NODE_NAME},localhost,stormupdate.storm-update.svc",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-# stormgit's HTTPS (#1542, stormgit#80): stormfn reaches
-# https://stormgit.stormgit.svc trusting only the cluster CA, and stormgit
-# serves the pair from the Secret stormgit/stormgit-tls, which stormgit-secret
-# below writes. Server names only: a pod reaches it by the Service's name.
-[[process]]
-name = "stormcert-serving-stormgit"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "serving",
-  "--cn", "stormgit",
-  "--dns", "stormgit.stormgit.svc,stormgit.stormgit.svc.cluster.local",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-# The stormgit-tls writer's token (#1542): kube-system/stormgit-certs, whose
-# rights in `stormgit` come with the option's own manifest (stormgit's
-# deploy/stormgit.yaml, Role stormgit-certs), so it has none where the option
-# is off.
-[[process]]
-name = "stormcert-sa-stormgit-certs"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "kube-system/stormgit-certs",
-  "--out", "/data/stormcert/stormgit-certs.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# The caBundle injector's token (#1637, #1557, stormcert#178): may get and
-# patch only the aggregated APIServices it keeps (95-apiservice-cabundle.yaml).
-[[process]]
-name = "stormcert-sa-stormcert-cabundle"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "sa-token", "--serviceaccount", "storm-cert/stormcert-cabundle",
-  "--out", "/data/stormcert/stormcert-cabundle.token",
-]
-on_failure = "ignore"
-on_exit = "stop"
-depends_on = ["stormcert-sa"]
-
-# fastetcd's peer pair (#350, stormcert#70): serverAuth + clientAuth with the
-# node's names, for raft between members. Before a join it is issued from the
-# node CA; on a joined node it is the adopted cluster certificate and ca.crt
-# the cluster's anchors. Recorded, so renew keeps it.
-[[process]]
-name = "stormcert-peer-etcd"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "peer",
-  "--name", "etcd-peer",
-  "--cn", "${NODE_NAME}",
-  "--dns", "${NODE_NAME},localhost",
-  "--ip", "${NODE_IP},127.0.0.1",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-# The node scraper's client pair (#352, #64): ironprom reads stormdrive's
-# :9092 with it (deploy/metrics/ironprom-node.yml). stormdrive serves reads to
-# any node-CA client certificate; no group, so it is no one's admin.
-[[process]]
-name = "stormcert-client-ironprom"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "ironprom-client", "--cn", "ironprom",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-# No depends_on: the agent creates tier-0 under its own lock if init has not
-# yet (stormcert 32b8255), so this runs beside stormcert-init (#270).
-
-# The apiserver's front-proxy identity (#1557, rustkube#83): the client pair
-# it presents to aggregated API servers (the node registry's image.openshift.io,
-# stormblock-registry#235) when it says who asked in X-Remote-User/-Group.
-# From the node CA, as every client pair here: that adds no trust, since the
-# apiserver already takes any node-CA client certificate as its CN
-# (--client-ca-file). What makes it the front proxy is its CN, which both the
-# apiserver's --requestheader-allowed-names and the registry's
-# SBREGISTRY_REQUESTHEADER_ALLOWED_NAMES name. No group: it is no one's admin.
-[[process]]
-name = "stormcert-client-front-proxy"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "client", "--name", "front-proxy-client", "--cn", "front-proxy-client",
-  "--out-dir", "/data/stormcert",
-]
-on_failure = "ignore"
-on_exit = "stop"
-
-# The certificate plane, running.
-#
-# Everything above this is a one-shot: `stormcert-agent` mints what the
-# apiserver needs and exits, which is right for a task and leaves nobody
-# minding the result. A certificate issued at first boot with a year's
-# validity is fine on day one and a silent outage on day three hundred and
-# sixty six, and the count of certificates on a node only goes up — every
-# service that gains an identity gains one of these.
-#
-# So the server runs: it holds the cluster CA and exposes the API the rest of
-# the platform asks through. It does **not** renew this node's certificates:
-# that is `stormcert-agent renew` (stormcert#14), the `stormcert-renew`
-# process below (#119). The node CA lasts 3650 days. `--tier cluster`
-# because a node is not the site: the site tier signs intermediates rarely and
-# sits on no critical path, and putting it here would make every node a root.
-#
-# It shares `/data/stormcert` with the agent deliberately — that is tier-0,
-# the release-independent volume opened before the network, holding the key
-# that never leaves this node. The agent creates it on first boot; this keeps
-# it current afterwards.
-#
-# `restart` rather than `fail`: unlike the initial mint, a renewal plane that
-# is briefly down is not a reason to refuse to serve. What is already issued
-# stays valid, and the node keeps working while this comes back.
-[[process]]
-name = "stormcert"
-command = "/usr/bin/stormcert"
-# `--tier0` too (#289, stormcert#49): the server's bootstrap signer is then
-# the agent's node CA (`node-ca.{crt,key}.pem` in tier-0, read on every load,
-# never minted or copied), so its API and admin certificates and everything it
-# signs chain to /data/stormcert/ca.crt, the CA every consumer on the node
-# already trusts. One CA per node. On a node that has joined a cluster
-# (`enrollment.json`) it refuses to start and refuses to sign.
-#
-# HTTPS since stormcert#9, with a serving certificate from its own CA that
-# covers localhost, loopback and the host name. `--tls-name ${NODE_IP}` adds
-# the node's address, which is how other nodes dial it: stormcluster's
-# coordinator creates join Enrollments at https://<seed-ip>:9098
-# (stormcluster#6), and without the address in the certificate that
-# handshake fails (#148).
-#
-# And the apiserver's external CSR signer (#286, stormcert#51): with
-# /etc/stormcert-server.toml's [csr-signer] it signs the cluster apiserver's
-# CSRs for kube-apiserver-client, kube-apiserver-client-kubelet and
-# kubelet-serving with `root`, the node CA (#289), which the apiserver trusts
-# as its client CA. The controller-manager leaves those three alone
-# (--csr-external-signer-names, rustkube#199). Its [kubernetes] identity is
-# the stormcert-signer pair minted below, which it reads once at start, so it
-# waits for that mint. HOSTNAME: stormcert's identity and [forge]'s own node
-# name default to it (#490), and a container's environment needn't carry it.
-env = { HOSTNAME = "${NODE_NAME}" }
-args = [
-  "--config", "/etc/stormcert-server.toml",
-  "--tier", "cluster",
-  "--data-dir", "/data/stormcert",
-  "--tier0", "/data/stormcert",
-  "--listen", "0.0.0.0:9098",
-  "--tls-name", "${NODE_IP}",
-]
-on_failure = "restart"
-on_exit = "restart"
-depends_on = ["stormcert-init", "stormcert-client-stormcert-signer"]
-
-# API health (#458): /readyz answers only if its store does.
-[[process.api]]
-name = "readyz"
-url = "https://127.0.0.1:9098/readyz"
-p99_ms = 200
-timeout_secs = 10
-restart_after_stalled_secs = 600
-
-# The apiserver's client trust (#572, stormcert#118): forge's CA beside the
-# node CA, so stormcentral's forge-CA certificate (CN stormcentral, O
-# stormcentral:checks, stormcert#117) authenticates and 99-stormcentral-checks
-# authorizes it. `forge-trust` keeps forge's CA in tier-0 (seeded from
-# /run/stormblock/forge/ca.crt on a boot that claimed from a forge, kept for
-# local boots) and writes `client-ca.crt` (node CA and anchors, plus forge's
-# CA only while a current forge CRL is held) and `client.crl` (forge's CRL,
-# else an empty one from the node CA). Both always exist, which matters:
-# rustkube's apiserver waits for every --client-crl-file at start (#260).
-#
-# No --crl-url: forge moves (#187), so forge-trust derives it from the claim's url
-# (https://<forge>:9098/api/v1/crl/forge, stormcert#124) and keeps it for local
-# boots, checking the TLS against the claim's apiserver-ca.crt (stormcert#136).
-# Without a CRL forge's CA stays out, failing closed for forge's certificates and
-# never for the node's own. Long-running: it re-signs the node's empty CRL at half
-# its week and picks up forge's when it has one.
-[[process]]
-name = "stormcert-forge-trust"
-command = "/usr/bin/stormcert-agent"
-# --node-crl (#481, stormcert fa95bf2): while forge's CRL is not in use,
-# client.crl is a checked copy of the server's node-CA CRL, not an empty one.
-# webpki checks a certificate against only the first CRL of its issuer, so an
-# empty node-CA client.crl ahead of crl/root.crl would hide every revocation.
-args = ["--tier0", "/data/stormcert", "forge-trust", "--node-crl", "/data/stormcert/crl/root.crl"]
-on_failure = "restart"
-on_exit = "restart"
-depends_on = ["stormcert-init"]
-
-# This node's certificate from the forge it booted from (#486, stormcert#79/#128).
-# Long-running, on every node: it reads /run/stormblock/forge at each step and
-# idles (status.json `no-forge`) while there is none, so nothing is wrong on a
-# node with no forge. It sends nothing to an apiserver that does not verify
-# against forge's CA. Serial and MACs come from /sys. --release is left out: argv
-# can't read /etc/stormcos/release and it only fills an annotation.
-[[process]]
-name = "stormcert-forge-enroll"
-command = "/usr/bin/stormcert-agent"
-args = ["--tier0", "/data/stormcert", "forge-enroll", "--state-dir", "/system-data/identity", "--node-name", "${NODE_NAME}"]
-on_failure = "restart"
-on_exit = "restart"
-depends_on = ["stormcert-init"]
-
-[[process]]
-name = "apiserver"
-command = "/usr/bin/kube-apiserver"
-# The node's own address, not loopback.
-#
-# --advertise-address is what the apiserver registers as the endpoint of the
-# default/kubernetes Service, and it is what every other component reads to
-# find it. Advertise 127.0.0.1 and each node hands out its own loopback: a
-# peer that reads the endpoint talks to itself, and a leader election run
-# against a loopback apiserver elects one leader per machine — so three
-# masters are three leaders and none of them is wrong from where it stands.
-# The apiserver says so itself if you leave it out, which is how this was
-# caught: "no --advertise-address (and --bind-addr is a wildcard): this
-# apiserver will not register itself".
-#
-# ${NODE_IP} is filled in by stormd at spawn (see its `nodevars`), because an
-# image built once and run on every node cannot contain the address of any of
-# them.
-#
-# TLS, from the certificate this node minted for itself at first boot.
-#
-# **Plain HTTP is not a smaller version of this; it is a different contract.**
-# client-go builds https://$KUBERNETES_SERVICE_HOST from the ServiceAccount
-# environment unconditionally, so every in-cluster workload failed with "server
-# gave HTTP response to HTTPS client" and each one needed a bespoke override —
-# Cilium's k8s-api-server, CoreDNS's endpoint. Two workarounds for one missing
-# thing, and the next workload would have needed a third.
-args = [
-  # fastetcd over mutual TLS (#146): the node CA, and the apiserver's own
-  # client pair (minted below).
-  "--etcd-servers", "https://127.0.0.1:2379",
-  "--etcd-cacert", "/data/stormcert/ca.crt",
-  "--etcd-cert", "/data/stormcert/apiserver-etcd-client.crt",
-  "--etcd-key", "/data/stormcert/apiserver-etcd-client.key",
-  "--bind-addr", "0.0.0.0",
-  "--advertise-address", "${NODE_IP}",
-  "--tls-cert-file", "/data/stormcert/apiserver.crt",
-  "--tls-private-key-file", "/data/stormcert/apiserver.key",
-  # install-config's apiToken (#256, #82): stormpump writes it at first boot
-  # as /state/config/token-auth.csv (`<token>,system:admin,system:admin,
-  # "system:masters"`), the admin bearer storminstall hands to sc and the
-  # console. The file may be absent; rustkube re-reads it every 5 s, so a
-  # first-boot write, a rotation or a removal applies without a restart
-  # (rustkube#188). /state is mounted read-only in this container.
-  "--token-auth-file", "/state/config/token-auth.csv",
-  "--service-account-signing-key-file", "/data/stormcert/sa-token.key",
-  "--service-account-key-file", "/data/stormcert/sa-token.pub",
-  # Ask for a client certificate and verify it against the node CA (#76),
-  # plus forge's CA while forge-trust holds its current CRL (#572): both
-  # files are stormcert-forge-trust's, above, and always exist. Optional at
-  # the TLS layer, so token and anonymous callers are unchanged; without it
-  # the server never asks, and every client certificate is ignored.
-  "--client-ca-file", "/data/stormcert/client-ca.crt",
-  # And the node CA's revocations (#481, stormcert#61): the server's CRL,
-  # re-signed on each revocation and read again every 30 s. The apiserver
-  # waits up to 120 s at start for each file; the server writes root.crl at
-  # its own start, minutes ahead of that (stage check).
-  "--client-crl-file", "/data/stormcert/client.crl,/data/stormcert/crl/root.crl",
-  # API aggregation's front proxy (#1557, rustkube#83): the pair it presents
-  # to an aggregated API server, and what it publishes for them in
-  # kube-system/extension-apiserver-authentication: the CA that signed it and
-  # the one CN a backend may believe X-Remote-User from. rustkube reads the
-  # pair at start and follows it on disk, so the apiserver waits for it.
-  "--proxy-client-cert-file", "/data/stormcert/front-proxy-client.crt",
-  "--proxy-client-key-file", "/data/stormcert/front-proxy-client.key",
-  "--requestheader-client-ca-file", "/data/stormcert/ca.crt",
-  "--requestheader-allowed-names", "front-proxy-client",
-  "--manifest-dir", "/etc/kubernetes/manifests.d"APISERVER_EXTRA
-]
-on_failure = "restart"
-on_exit = "restart"
-depends_on = ["stormcert-init", "stormcert-sa", "stormcert-client-front-proxy"]
-
-# Waits for the datastore rather than crash-looping against it. The apiserver
-# exits when etcd is unreachable, and a restart loop in the first seconds of a
-# boot is indistinguishable in the log from one that will never succeed.
-ready_probe = { type = "tcp", port = 2379, interval_secs = 1 }
-
-# No liveness here (owner 2026-10-10, #523): "liveness should be done by
-# kubernetes; liveness from stormd is obsolete". stormd has ignored the old
-# liveness table since stormd#48, and this runs as a stormd process in one of
-# PID 1's containers, not a kubelet pod, so nothing kills it for being slow to
-# answer: a large store takes as long to open as it takes.
-
-# API health (#458): /healthz answers while a read behind the store hangs.
-# This is a real read, through authentication, authorization and fastetcd,
-# as the node's admin (its token is in tier-0, which this container writes).
-# Restarted after 10 minutes stalled, through stormd's restart policy.
-[[process.api]]
-name = "namespace-default"
-url = "https://127.0.0.1:6443/api/v1/namespaces/default"
-p99_ms = 200
-timeout_secs = 10
-token_file = "/data/stormcert/node-admin.token"
-restart_after_stalled_secs = 600
-
-# Renewal (#119, stormcert#14): every pair the one-shots above issued is in
-# /data/stormcert/issued.json, and `renew` re-runs those records hourly,
-# re-issuing what is past 80% of its life, no longer chains to the node CA, or
-# no longer matches its key. The apiserver re-reads its serving pair every
-# 30 s, and the controller-manager and scheduler their client pairs
-# (rustkube#105); the kubelet picks up a renewed pair at its next restart
-# (rustkube-node#77). The node CA itself is not renewed (ten years, stormcert#16);
-# renew warns when it is past 80%.
-#
-# After every mint, waiting only on the two one-shots that `fail` the
-# golden (only the Cilium Secret writers follow it, #582): a one-shot that failed under `ignore` never satisfies a dependency,
-# and every later process would wait behind it (stormd README). renew running
-# beside a one-shot that is still minting is safe (stormcert concurrent_boot).
-[[process]]
-name = "stormcert-renew"
-command = "/usr/bin/stormcert-agent"
-args = ["--tier0", "/data/stormcert", "renew"]
-on_failure = "restart"
-on_exit = "restart"
-depends_on = ["stormcert-init", "stormcert-sa"]
-# A helper (#1483, stormd#80): a long-running loop beside the service's work,
-# so the mirror pod shows it as its own container with its own status
-# (rustkube-node#378). The one-shots above stay unmarked: stormd refuses
-# `helper` on a process that exits. An older stormd ignores the key.
-helper = true
-
-# Cilium's four TLS Secrets (#327), written by stormcert-agent k8s-secret as
-# kube-system/cilium-certs. **No shell** (#579): they first used /bin/sh,
-# which this golden does not have, and stormd's start failed there (os error
-# 2), so every process after them never ran. Only where Cilium is the network:
-# --only-if-exists /pallets/cilium/usr (stormcert 3a6fc7a; the gate its
-# manifests use) exits 0 with nothing written where Cilium's golden is not
-# mounted, and renew keeps that condition.
-#
-# **After renew, and after the apiserver listens** (#582): started at once,
-# each failed three to six times on every boot ("Connection refused" on
-# :6443, 12.27, up to 172 console lines on server1) before the apiserver was
-# up. stormd starts this list in order and a process waiting on `depends_on`
-# holds back every one after it, so they come last, where waiting holds back
-# nothing, and wait on `apiserver-listening`: stormd's own `sleep` applet,
-# whose ready_probe is the apiserver's port. Waiting there also keeps a
-# writer whose pair failed to mint (an ignored one-shot never satisfies a
-# dependency) from ever holding back renew.
-#
-# stormd's sleep applet stops at 60 s whatever it is asked (stormd#67), so
-# this exits cleanly once a minute and is restarted. Counted against the
-# default 10 restarts an hour, it was stopped after ten minutes ("max restarts
-# exceeded … apiserver-listening"), which read as the apiserver failing when it
-# had been up for ten minutes (#904). A 30 s window never holds two of its
-# restarts, so it is never stopped; drop this once stormd#67 lifts the cap.
-[[process]]
-name = "apiserver-listening"
-command = "/usr/bin/sleep"
-args = ["2147483647"]
-on_failure = "restart"
-on_exit = "restart"
-restart_window_secs = 30
-ready_probe = { type = "tcp", port = 6443, interval_secs = 2 }
-
-# The aggregated APIServices' spec.caBundle (#1637, #1557, stormcert#178), as
-# OpenShift's service-ca operator keeps it: the node CA's whole bundle (old and
-# new during a rotation, the cluster's on a joined member), which a manifest
-# can't carry. Long-lived: every 30 s it reads ca.crt and the token afresh,
-# waits for an APIService that isn't there yet, and merge-patches only
-# spec.caBundle when it differs, so a re-apply that cleared it is put back.
-[[process]]
-name = "apiservice-cabundle"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "k8s-cabundle",
-  "--apiservice", "v1alpha1.update.storm.io",
-  "--apiservice", "v1.image.openshift.io",
-  "--ca", "/data/stormcert/ca.crt",
-  "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
-  "--token-file", "/data/stormcert/stormcert-cabundle.token",
-]
-on_failure = "restart"
-on_exit = "restart"
-depends_on = ["stormcert-sa-stormcert-cabundle", "apiserver-listening"]
-
-# stormgit/stormgit-tls (#1542, stormgit#80), as the Cilium Secrets below.
-# stormgit is an option: its golden is on every node but its namespace and
-# this identity's Role exist only once it is enabled, at any time after boot.
-# So the writer waits for them (--wait-for-namespace, stormcert#179) and exits
-# once the Secret is written; renew refreshes it with the pair and skips it
-# where the namespace is absent. The kubelet writes a Secret volume at pod
-# start only (rustkube-node#471): a renewed pair reaches stormgit at its next
-# restart.
-[[process]]
-name = "stormgit-secret"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "k8s-secret", "--wait-for-namespace",
-  "--name", "stormgit-tls", "--namespace", "stormgit",
-  "--cert", "/data/stormcert/stormgit.crt", "--key", "/data/stormcert/stormgit.key",
-  "--ca", "/data/stormcert/ca.crt",
-  "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
-  "--token-file", "/data/stormcert/stormgit-certs.token",
-]
-on_failure = "restart"
-on_exit = "stop"
-depends_on = ["stormcert-serving-stormgit", "stormcert-sa-stormgit-certs", "apiserver-listening"]
-
-[[process]]
-name = "cilium-secret-hubble-server"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "k8s-secret", "--only-if-exists", "/pallets/cilium/usr",
-  "--name", "hubble-server-certs", "--namespace", "kube-system",
-  "--cert", "/data/stormcert/hubble-server.crt", "--key", "/data/stormcert/hubble-server.key",
-  "--ca", "/data/stormcert/ca.crt",
-  "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
-  "--token-file", "/data/stormcert/cilium-certs.token",
-]
-on_failure = "restart"
-on_exit = "stop"
-depends_on = ["stormcert-serving-hubble-server", "stormcert-sa-cilium-certs", "apiserver-listening"]
-
-[[process]]
-name = "cilium-secret-hubble-metrics"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "k8s-secret", "--only-if-exists", "/pallets/cilium/usr",
-  "--name", "hubble-metrics-server-certs", "--namespace", "kube-system",
-  "--cert", "/data/stormcert/hubble-metrics.crt", "--key", "/data/stormcert/hubble-metrics.key",
-  "--ca", "/data/stormcert/ca.crt",
-  "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
-  "--token-file", "/data/stormcert/cilium-certs.token",
-]
-on_failure = "restart"
-on_exit = "stop"
-depends_on = ["stormcert-serving-hubble-metrics", "stormcert-sa-cilium-certs", "apiserver-listening"]
-
-[[process]]
-name = "cilium-secret-cilium-operator-metrics"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "k8s-secret", "--only-if-exists", "/pallets/cilium/usr",
-  "--name", "cilium-operator-metrics-certs", "--namespace", "kube-system",
-  "--cert", "/data/stormcert/cilium-operator-metrics.crt", "--key", "/data/stormcert/cilium-operator-metrics.key",
-  "--ca", "/data/stormcert/ca.crt",
-  "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
-  "--token-file", "/data/stormcert/cilium-certs.token",
-]
-on_failure = "restart"
-on_exit = "stop"
-depends_on = ["stormcert-serving-cilium-operator-metrics", "stormcert-sa-cilium-certs", "apiserver-listening"]
-
-[[process]]
-name = "cilium-secret-hubble-relay-client"
-command = "/usr/bin/stormcert-agent"
-args = [
-  "--tier0", "/data/stormcert",
-  "k8s-secret", "--only-if-exists", "/pallets/cilium/usr",
-  "--name", "hubble-relay-client-certs", "--namespace", "kube-system",
-  "--cert", "/data/stormcert/hubble-relay-client.crt", "--key", "/data/stormcert/hubble-relay-client.key",
-  "--ca", "/data/stormcert/ca.crt",
-  "--kube-api", "https://127.0.0.1:6443", "--kube-ca", "/data/stormcert/ca.crt",
-  "--token-file", "/data/stormcert/cilium-certs.token",
-]
-on_failure = "restart"
-on_exit = "stop"
-depends_on = ["stormcert-client-hubble-relay", "stormcert-sa-cilium-certs", "apiserver-listening"]
-CONF
-        # sno is a test rig, and a test rig nobody can point kubectl at is not
-        # one. The flag says DEV ONLY in rustkube's own help and it means it:
-        # it binds anonymous requests to cluster-admin. It goes in this image
-        # and no other, which is why it is here rather than in the config
-        # heredoc above.
-        # stormipmi and the console have no identity of their own yet (#76
-        # step 2); this is what lets them read a BareMetalHost meanwhile.
-        if [ "$PROFILE" = sno ]; then
-            sed -i 's|APISERVER_EXTRA|, "--dev-anonymous-admin", "true"|' \
-                "$stage/etc/stormd/config.toml"
-            echo "   sno: anonymous requests are cluster-admin (test images only)"
-        else
-            sed -i 's|APISERVER_EXTRA||' "$stage/etc/stormd/config.toml"
-        fi
-        cadvisor_tls_apiserver "$stage/etc/stormd/config.toml" || exit 1
+        # stormcert-server.toml, config.toml and stormcert.toml, from deploy/stormcert/
+        # (#1665): the stormpump root carries the last two's stormcert half too.
+        lay_cert_plane "$stage" "$(cd "$(dirname "$0")" && pwd)/stormcert" || exit 1
         # The cluster manifests the apiserver applies at startup.
         #
         # **They ship inside the apiserver's own golden**, not beside it. The
@@ -8879,10 +7345,7 @@ CONF
         # writers) runs as boot.d's `stormcert` unit from stormcert.toml, the
         # same config less the apiserver. config.toml stays whole for a
         # stormpump from before the switch.
-        cluster_vip_san "$stage/etc/stormd/config.toml" || exit 1
-        stormd_api_tls "$stage/etc/stormd/config.toml" || exit 1
         python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-static-pod.py" "$stage" apiserver "$(cd "$(dirname "$0")" && pwd)/static-pods/kube-apiserver.yaml" || exit 1
-        python3 "$(cd "$(dirname "$0")" && pwd)/static-pods/gen-stormcert-config.py" "$stage" || exit 1
 
         # 46.5 MB of content (with the stormcert binaries): 48M left no room
         # and the first write at attach hit ENOSPC (#75). 80M is stormcentral's

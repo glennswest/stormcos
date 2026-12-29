@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- **feat:** the certificate plane's config is the stormpump root's (#1665 step 2). boot.d's `stormcert` runs `stormcert.toml` and `stormcert-server.toml` from `/usr/share/stormcos/stormcert`, bound read-only over the apiserver image's `/etc/stormd`. A new mint now rebuilds the root, not only the apiserver. The source moved out of `build-goldens.sh` into `deploy/stormcert/`; the apiserver image's own copy is unchanged, byte for byte.
+- **feat:** the stormpump stage makes the kube-apiserver, controller-manager and scheduler pods from `$STAGE_IN/rustkube-*` when they are mounted (#1665 step 4, stormcentral#1859), from this recipe's images or rustkube's own, with the profile's flags (anonymous admin on sno, cadvisor over TLS) put on here.
 - **fix:** stormcert's logs no longer fill their volume (#1842). forge1's `/var/log/stormd` was full, and stormcert lost its log lines for hours.
   - `stormcert.toml` had no log limits: it is made from `config.toml` before they were added. Every stormd config in an image now has them, and keeps the last 3 finished runs per process (was 5).
   - `rustkube-apiserver-logs` (stormcert's too) and `rustkube-node-logs` are 1 GiB. Every other `-logs` volume stays 64 MiB, with a policy to grow to 1 GiB in place once stormblock#883 is fixed.

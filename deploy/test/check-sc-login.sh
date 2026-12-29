@@ -67,13 +67,9 @@ printf '%s\n' "$TOKEN" > "$T/cert/node-admin.token"
 login
 grep -qxF "token = \"$TOKEN2\"" "$CFG" || fail "rewrote a config whose marker was removed (#968)"
 
-# And the token is minted: the apiserver golden's stormd config runs
+# And the token is minted: the certificate plane's config (#1665) runs
 # stormcert's one-shot after the SA key, without failing the container.
-awk "/<< 'CONF'/{f=1;next} /^CONF\$/{f=0} f" deploy/build-goldens.sh \
-    | grep -q stormcert-node-admin || fail "no stormcert-node-admin in any stormd config"
-awk "/<< 'CONF'/{n++} n && /stormcert-node-admin/{print n; exit}" deploy/build-goldens.sh > "$T/n"
-awk -v want="$(cat "$T/n")" "/<< 'CONF'/{n++; f=(n==want); next} /^CONF\$/{f=0} f" deploy/build-goldens.sh \
-    | sed 's/APISERVER_EXTRA//' | python3 -c '
+sed 's/APISERVER_EXTRA//' deploy/stormcert/config.toml | python3 -c '
 import sys, tomllib
 p = {x["name"]: x for x in tomllib.loads(sys.stdin.read())["process"]}
 na = p["stormcert-node-admin"]

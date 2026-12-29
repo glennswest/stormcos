@@ -368,6 +368,13 @@ case " $ONLY " in *" stormpump "*)
             || fail "stormpump: usr/libexec/stormcos/${sc%%:*} is not deploy/node/${sc#*:}"
     done
     BB="$GBB" SCRIPT_PATH="$RP" deploy/test/static-pod-placer.sh || fail "static-pod under the golden's own busybox and PATH (#587)"
+    # The certificate plane's config in this root (#1665), bound over the
+    # apiserver image's /etc/stormd by the stormcert unit.
+    [ -f "$OUT/stormpump/usr/share/stormcos/stormcert/stormcert.toml" ] || fail "stormpump: no certificate plane in the root (#1665)"
+    grep -qx '  mount     stormcertcfg /etc/stormd ro' <<< "$_scu" || fail "stormpump: the stormcert unit does not run the root's config (#1665)"
+    if [ -d "$OUT/rustkube-apiserver" ]; then
+        bash deploy/test/cert-plane.sh "$OUT" || fail "the certificate plane or the static pods for the root (#1665)"
+    fi
     # The cluster manifests in this root (#1665): every manifest, or a link
     # into the root's own network/ for the pod networks (a directory, which
     # the applier never reads as a manifest).

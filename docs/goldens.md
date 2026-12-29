@@ -195,8 +195,14 @@ inputs are mounted at `$STAGE_IN`. So a stormcos-only commit rebuilds this one
 golden and no member. Done so far: fastetcd's `etcd.json`/`.env`, generated
 from `$STAGE_IN/fastetcd` (`gen-static-pod.py … <out dir>`). The node's
 `static-pod` takes the root's `/etc/kubernetes/static/<pod>.json` first and the
-member golden's copy after it. Next: #1665 (the kube-* pods, manifests and
-cert plane), #1666 (mirror namespaces) and #1667 (stormpump-bin).
+member golden's copy after it. The control plane's (#1665): the cluster
+manifests (`/usr/share/stormcos/kubernetes/manifests.d`), the certificate
+plane's config (`/usr/share/stormcos/stormcert`, from `deploy/stormcert/`,
+bound over the apiserver image's `/etc/stormd` by boot.d's `stormcert`), and
+the kube-* pods from `$STAGE_IN/rustkube-*` once stormcentral mounts them
+(stormcentral#1859). stormcert's binaries are still the apiserver image's until
+a `stormcert` image exists (stormcentral#1846). Next: #1666 (mirror namespaces)
+and #1667 (stormpump-bin).
 
 ### 4. Compose
 

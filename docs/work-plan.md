@@ -3848,3 +3848,10 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 - registry-data's and ironprom-data's policies taken off main (added by #1842's 236d3b0): they would promise the pool away. The logs policies stay (cap 1 GiB, rule 8).
 - Branch `wip/1049-data-grow`: policies for every service's data volume, and the check that each has one. Merge when a release's stormblock has #883; then the proof: a 64M data volume filled past 80 % on a pve install has a larger **filesystem** after.
 - #1842's by-hand PATCH for forge1 withdrawn on the issue: it would not make room.
+
+### 2026-12-29 — #1665 (P1): the control plane's content into the root, steps 2 and 4
+
+- Step 2: `deploy/stormcert/{config,stormcert-server}.toml` (out of the heredocs), `lay_cert_plane` for the apiserver image (old and new recipe output identical), `lay_root_cert_plane` for the root; the stormcert unit binds it over `/etc/stormd`. A flag stormcert needs newly must raise the root's ships-with on rustkube-apiserver.
+- Step 4: `lay_control_plane_pods`, inert until stormcentral#1859 mounts the rustkube images for the stormpump stage.
+- Test: `deploy/test/cert-plane.sh` (also run by stage-build.sh on the staged images).
+- Left: step 3, stormcert's binaries from its own image (none built: its row is `special` with no golden; stormcentral#1846), then a release on pve, the master's flip of the rustkube row, and the deletion of the rustkube section.

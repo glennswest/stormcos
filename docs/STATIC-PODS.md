@@ -40,6 +40,10 @@ stormpump (PID 1), boot.d 30-kube
   it runs any pod, so the mints cannot be a pod it starts. The apiserver
   golden carries `etc/stormd/stormcert.toml`, its config.toml less the
   `apiserver` process (`gen-stormcert-config.py`); config.toml stays whole.
+  Since #1665 the unit reads it from the stormpump root
+  (`/usr/share/stormcos/stormcert`, bound read-only over `/etc/stormd`), with
+  `stormcert-server.toml` beside it. The source is `deploy/stormcert/`; the
+  apiserver image keeps the same copy until its recipe is rustkube's own.
 - **Roles and env.d keep working.** The four specs keep their names and their
   `roles=sno,master` start lines: on a worker none runs, and when stormcluster
   changes the role, stormpump stops or starts the task, which removes or

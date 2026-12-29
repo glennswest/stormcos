@@ -1,0 +1,140 @@
+# stormcert server (the apiserver golden's `stormcert` process), stormcos#286.
+# Both required in a config file whatever the flags say; the values are what
+# the server ran with before it had one (--tier cluster, the default domain).
+tier = "cluster"
+trust-domain = "localdomain"
+
+[kubernetes]
+server = "https://127.0.0.1:6443"
+ca-file = "/data/stormcert/ca.crt"
+cert-file = "/data/stormcert/stormcert-signer.crt"
+key-file = "/data/stormcert/stormcert-signer.key"
+
+[csr-signer]
+interval = "5s"
+[csr-signer.signers]
+# The test runner's client pairs (stormcentral#464), approved by the runner.
+"kubernetes.io/kube-apiserver-client" = "root"
+# Kubelet pairs, for when a kubelet files CSRs: today its client and serving
+# pairs are minted into tier-0 (#76, #81), so none come. No Policy approves
+# them, so a kubelet CSR stays Pending for a person.
+"kubernetes.io/kube-apiserver-client-kubelet" = "root"
+"kubernetes.io/kubelet-serving" = "root"
+# SQLair's serving pairs (#1764, sqlair-operator#2), signed by the node CA, which
+# every pod trusts as its ServiceAccount ca.crt (kube-root-ca.crt). Only the
+# policy sqlair-operator-serving below approves them.
+"storm.io/sqlair-serving" = "root"
+
+[revocation]
+# The apiserver loads crl/root.crl (#481), so a revocation (stormcluster's
+# split, POST /api/v1/revocations) is really enforced: answer 201, not 501.
+apiserver-enforces = true
+
+
+[forge]
+# Every SNO is a forge (stormblock#287), #490, stormcert#78/#81: it mints the
+# forge CA, approves and signs storm.io/forge-node and forge-client CSRs, and
+# gives its engine the CA and a bootstrap token, which the engine hands to every
+# node booting from it. Its start needs no apiserver, so the CRL the apiserver
+# waits for is written first (stormcert#135). The engine is plain on loopback
+# over https against the node CA (#374); the engine also answers plain while
+# tls_mode is optional. The bearer is kube-system/stormcert-forge (84-forge-signer.yaml),
+# read on every call. apiserver-ca-file: this apiserver's certificate is from the
+# node CA, not the forge CA, so a booting node is told both, apart (stormcert#136).
+signer = "forge"
+engine-url = "https://127.0.0.1:9090"
+engine-ca-file = "/data/stormcert/ca.crt"
+engine-token-file = "/data/stormcert/stormcert-forge.token"
+apiserver-ca-file = "/data/stormcert/ca.crt"
+
+# Zero-touch forge onboarding (#1553, stormcentral#1676, stormcert#171): stormcentral
+# gets `CN=stormcentral, O=stormcentral:forge` from this node's CA with nobody
+# approving. The first certificate is filed through the install's bootstrap
+# token (group system:bootstrappers:stormcentral, stormpump#320); renewals are
+# filed over mTLS with the one it holds (99-stormcentral-forge.yaml lets that
+# group create and get CSRs).
+# - Nothing else is signed: exactly that CN and O, no SANs, 720 h at most.
+# - Any other requester waits for a person.
+# Seeded at every start (stormcert#129): the file wins for these names, and a
+# bad entry stops the server rather than signing with a looser one.
+[[policy]]
+name = "stormcentral-forge-first"
+signer = "kubernetes.io/kube-apiserver-client"
+matches = { requesterGroups = ["system:bootstrappers:stormcentral"], usages = ["clientAuth"] }
+allow = { subjectPattern = "^stormcentral$", organizations = ["stormcentral:forge"], noSans = true, maxDuration = "720h" }
+
+[[policy]]
+name = "stormcentral-forge-renew"
+signer = "kubernetes.io/kube-apiserver-client"
+matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"], subjectPattern = "^stormcentral$" }
+allow = { subjectPattern = "^stormcentral$", organizations = ["stormcentral:forge"], noSans = true, maxDuration = "720h" }
+
+# A named client is issued by stormcentral's enrolled identity only (#1709,
+# stormcert#188). The client key stays with the CLI or browser. Each requested O
+# is one scope; it never carries stormcentral:forge, whose binding is admin.
+# stormcert refuses a wider CN, O, SAN or lifetime (refuseOverMaxDuration: a
+# longer expirationSeconds is denied, not capped).
+#
+# matches.subjectPattern on this policy and on stormcentral-forge-renew (#1712):
+# both match the same requester group, and a matching policy's deny wins, so
+# without it each denied the other's subjects, stormcentral's own renewal
+# included. Each now matches only its own CNs.
+#
+# delegate.revoke: stormcentral (O=stormcentral:forge, its node-CA client pair)
+# lists and revokes what *this policy* approved, at :9098
+# /api/v1/delegations/stormcentral-forge-named-client, and nothing else: not its
+# own certificate, not POST /api/v1/revocations, policies or signers. A revoked
+# name is retired until an admin releases it. The node CA's CRL carries it.
+[[policy]]
+name = "stormcentral-forge-named-client"
+signer = "kubernetes.io/kube-apiserver-client"
+matches = { requesterGroups = ["stormcentral:forge"], usages = ["clientAuth"], subjectPattern = "^forge-client:" }
+allow = { subjectPattern = "^forge-client:[a-z0-9][a-z0-9-]{0,62}$", organizations = ["stormcentral:forge-client:read", "stormcentral:forge-client:map", "stormcentral:forge-client:seal"], noSans = true, maxDuration = "720h", refuseOverMaxDuration = true }
+delegate = { revoke = true }
+
+# SQLair's serving certificates (#1764, sqlair-operator#2, stormcert#220). The
+# operator files a CSR per SqlAirInstance for `<instance>.<namespace>.svc` and
+# `.svc.cluster.local`, CN the first, with serverAuth, and mounts the pair in
+# the instance's pods. Clients verify it with the root every pod already has.
+# - Only ServiceAccount kube-system/sqlair-operator: requesterUsernames. Its
+#   group is every kube-system ServiceAccount's, so another one in it is denied.
+# - Only `<name>.<namespace>.svc[.cluster.local]`, for the CN and every DNS SAN:
+#   dnsPattern, matched whole, so a deeper name (`a.b.ns.svc`) is denied.
+# - Never the apiserver's names: the root signs both, and a pod would take one
+#   for the apiserver. No IP SANs (none is the operator's own address).
+# - serverAuth only (`digital signature` and `key encipherment` are not
+#   usages here); 720 h at most, the operator's 30 days.
+[[policy]]
+name = "sqlair-operator-serving"
+signer = "storm.io/sqlair-serving"
+matches = { requesterGroups = ["system:serviceaccounts:kube-system"], requesterUsernames = ["system:serviceaccount:kube-system:sqlair-operator"], usages = ["serverAuth"] }
+allow = { dnsPattern = '[a-z0-9]([-a-z0-9]*[a-z0-9])?\.[a-z0-9]([-a-z0-9]*[a-z0-9])?\.svc(\.cluster\.local)?', dnsExclude = ["kubernetes.default.svc", "kubernetes.default.svc.cluster.local"], dnsSuffixes = ["svc", "svc.cluster.local"], maxDuration = "720h" }
+
+# ktest's fleet issuer (#1826, stormcert#223, ktest#48). ktest's coordinator
+# holds one client pair from this node's CA (CN ktest-fleet-issuer, O
+# ktest:fleet-issuer) and signs its nodes' CSRs with it at :9098
+# /api/v1/delegations/ktest-fleet/certificates: a forge client `ktest:<node>`,
+# or a serving pair for `<node>.g16.lo` and ktest.g8.lo. It lists and revokes
+# what it issued, and does nothing else.
+# - `.g16.lo` only (owner, 2026-12): `.g8.lo` would cover stormcentral and
+#   every other host on the main LAN.
+# - On every node, and inert there: it answers only a certificate from that
+#   node's own CA, which is minted by an admin, on forge1 alone (docs/FORGE.md).
+# - delegate.issue is an endpoint's permission: ordinary CSRs skip this policy.
+[[policy]]
+name = "ktest-fleet"
+signer = "root"
+matches = { requesterGroups = ["ktest:fleet-issuer"], requesterUsernames = ["ktest-fleet-issuer"] }
+allow = { dnsSuffixes = [".g16.lo"], maxDuration = "720h" }
+delegate = { issue = true, revoke = true }
+
+# The issuer's own pair: filed and renewed by a stormcert admin, for 30 days
+# (an admin's request no policy matches gets a day). matches.subjectPattern is
+# what keeps this off everything else: a matching policy's deny wins, so without
+# it every other client certificate an admin files on `root` would be refused
+# (as #1712).
+[[policy]]
+name = "ktest-fleet-issuer-bootstrap"
+signer = "root"
+matches = { requesterGroups = ["stormcert:admins"], usages = ["clientAuth"], subjectPattern = "^ktest-fleet-issuer$" }
+allow = { subjectPattern = "^ktest-fleet-issuer$", organizations = ["ktest:fleet-issuer"], noSans = true, maxDuration = "720h" }

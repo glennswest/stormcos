@@ -4,7 +4,7 @@
     python3 -I deploy/test/kube-system-identities.py
 
 Every ServiceAccount the manifests make in kube-system, every `sa-token` mint
-of build-goldens.sh that names kube-system, and every binding subject in
+of deploy/stormcert/config.toml that names kube-system, and every binding subject in
 kube-system must be one of:
 
   - the control plane's and the network's own (CONTROL), which stay;
@@ -50,10 +50,13 @@ for f in sorted(glob.glob(os.path.join(ROOT, "deploy/manifests/*.yaml"))):
             if s.get("kind") == "ServiceAccount" and s.get("namespace") == "kube-system" and s["name"] not in ALLOWED:
                 bad.append(f"{name}: {d['kind']} {m.get('name')} names kube-system/{s['name']}")
 
-goldens = open(os.path.join(ROOT, "deploy/build-goldens.sh")).read()
+# The mints are deploy/stormcert/config.toml's since #1665.
+goldens = "".join(open(os.path.join(ROOT, f)).read() for f in ("deploy/build-goldens.sh", "deploy/stormcert/config.toml"))
+if '"--serviceaccount", "' not in goldens:
+    sys.exit("FAIL: kube-system-identities: no sa-token mint found: the certificate plane's config moved again")
 for sa in sorted(set(re.findall(r'"--serviceaccount", "kube-system/([\w-]+)"', goldens))):
     if sa not in ALLOWED:
-        bad.append(f"build-goldens.sh: a token minted for kube-system/{sa}")
+        bad.append(f"deploy/stormcert/config.toml: a token minted for kube-system/{sa}")
 
 for sa, project in HANDOVER.items():
     if project not in sas.get(sa, set()):
