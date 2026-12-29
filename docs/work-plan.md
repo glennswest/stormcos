@@ -3878,3 +3878,8 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
 - Main d028e4a: `lay_stormpump_bin` copies the checked tree; mounted at `$STAGE_IN/stormpump-bin`, else made by stormpump's own `deploy/build-image.sh`. Key = its content. The glibc build, both ldd loops and /lib64's content are gone: PID 1 and stormport are static musl on x86_64 too.
 - PASS sc-build-53f1dc2383 (`stormpump-bin.sh`, `only-guards.sh`): same 285 paths both ways, booted in KVM as PID 1. Not yet on a node.
 - Left: the `stormpump-bin` row (tree) and `stage_inputs("stormpump")` in stormcentral#1859; then one stage from the mounted golden, and a node's boot of a release with it; then close.
+
+### 2026-12-29 — #1666 (P2): the mirror-namespace map into the root
+- The root carries the map; boot.d's rustkube-node binds it ro at /etc/kubernetes. The image's own copy stays until the flip (harmless: bound over).
+- The flip waits on stormcentral#1846, and on rustkube-node#480: its recipe lacks `--node-log-max-size 768Mi` (#1842) and a `@@SHIPS_WITH rustkube-node stormpump@>=<the first root with the map>`.
+- After the flip: delete the rustkube-node section, its `golden_needs` line, `RUSTKUBE_NODE_SRC`, the preflight row, and the stage test's rustkube-node block.

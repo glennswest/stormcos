@@ -379,6 +379,30 @@ case " $ONLY " in *" stormpump "*)
     if [ -d "$OUT/rustkube-apiserver" ]; then
         bash deploy/test/cert-plane.sh "$OUT" || fail "the certificate plane or the static pods for the root (#1665)"
     fi
+    # The kubelet's mirror-namespace map (#1020), this root's (#1666), and the
+    # unit binds it, read-only, where the kubelet reads it.
+    python3 -I - "$OUT/stormpump" << 'PY' || fail "stormpump: the kubelet's mirror-namespace map (#1666)"
+import json, os, re, subprocess, sys
+root = sys.argv[1]
+d = root + "/usr/share/stormcos/kubelet"
+assert os.listdir(d) == ["mirror-namespaces.json"], os.listdir(d)
+f = d + "/mirror-namespaces.json"
+assert os.stat(f).st_mode & 0o777 == 0o644 and os.stat(d).st_mode & 0o555 == 0o555, "not readable by all"
+m = json.load(open(f))
+assert m == json.loads(subprocess.check_output([sys.executable, "-I", "deploy/node/projects.py", "map"])), "not projects.toml's map"
+assert m["stormblock"] == "storm-block" and m["rustkube-apiserver"] == "kube-system" and len(m) > 20, m
+text = open(root + "/etc/stormpump/boot.d/30-kube").read()
+assert re.search(r"(?m)^volume +kubeletcfg +/usr/share/stormcos/kubelet$", text), "no kubeletcfg volume"
+unit = re.search(r"(?ms)^spec +rustkube-node\n(.*?)^  argv ", text).group(1)
+at = [l.split()[1:] for l in unit.splitlines() if l.split()[:1] == ["mount"] and l.split()[2] == "/etc/kubernetes"]
+assert at == [["kubeletcfg", "/etc/kubernetes", "ro"]], at
+# Every service this root runs has its project: a new spec cannot be left out.
+specs = set()
+for n in os.listdir(root + "/etc/stormpump/boot.d"):
+    specs |= set(re.findall(r"(?m)^spec +(\S+)", open(f"{root}/etc/stormpump/boot.d/{n}").read()))
+assert specs <= set(m), f"no project for {sorted(specs - set(m))}"
+print(f"   stormpump: the kubelet's mirror-namespace map ({len(m)} services, all {len(specs)} this root runs), read-only at /etc/kubernetes (#1666)")
+PY
     # The cluster manifests in this root (#1665): every manifest, or a link
     # into the root's own network/ for the pod networks (a directory, which
     # the applier never reads as a manifest).

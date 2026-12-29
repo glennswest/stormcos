@@ -22,8 +22,10 @@ that `08-projects.yaml` holds exactly the Namespaces that table gives.
 ## Phase 1: the projects, and each service's pod shown in its own
 
 - `08-projects.yaml`: the 23 Namespaces, labelled `storm.io/system: "true"`.
-- The kubelet's golden carries `/etc/kubernetes/mirror-namespaces.json`, which
-  maps each PID 1 asset to its project. The kubelet puts each mirror pod there,
+- The stormpump root carries `/usr/share/stormcos/kubelet/mirror-namespaces.json`,
+  which maps each PID 1 asset to its project. boot.d's `rustkube-node` binds it
+  read-only at `/etc/kubernetes` (#1666), so a new service's project is a
+  stormcos build, not a kubelet one. The kubelet puts each mirror pod there,
   so `sc get pods -n storm-block` shows stormblock (rustkube-node#418 reads it).
   Seen on pvetest2, 12.97-flowsdn: stormblock's pod is in `storm-block`.
 - The console lists `storm-*` as system projects. An admin sees them with their

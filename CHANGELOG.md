@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- **feat:** the kubelet's mirror-namespace map is the stormpump root's (#1666): `/usr/share/stormcos/kubelet/mirror-namespaces.json`, bound read-only at `/etc/kubernetes`. rustkube-node's image can then be built in its own repo without it (rustkube-node#480).
 - **build:** the stormpump root takes PID 1 and stormport from the `stormpump-bin` golden (#1667, stormpump#330) instead of compiling them. Where it is not mounted yet, stormpump's own recipe makes the same tree, so there is one recipe. Its key is their content, so a stormpump commit that changes neither program is not a new root.
   - Both are now static musl on x86_64 too (they were glibc). The root carries no libc, loader or library.
 - **test:** `stormpump-bin.sh`: bad trees refused, the same root both ways, and that root booted in KVM as PID 1 (#1667).

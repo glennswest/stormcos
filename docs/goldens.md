@@ -204,7 +204,9 @@ plane's config (`/usr/share/stormcos/stormcert`, from `deploy/stormcert/`,
 bound over the apiserver image's `/etc/stormd` by boot.d's `stormcert`), and
 the kube-* pods from `$STAGE_IN/rustkube-*` once stormcentral mounts them
 (stormcentral#1859). stormcert's binaries are still the apiserver image's until
-a `stormcert` image exists (stormcentral#1846). Next: #1666 (mirror namespaces).
+a `stormcert` image exists (stormcentral#1846). The kubelet's
+mirror-namespace map (#1666) is `/usr/share/stormcos/kubelet`, bound at the
+rustkube-node image's `/etc/kubernetes`.
 
 ### 4. Compose
 

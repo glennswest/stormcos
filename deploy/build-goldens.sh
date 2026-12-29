@@ -2297,7 +2297,7 @@ record_asset binary stormport "$SPBIN/usr/lib/stormport/usr/bin/stormport" "${SP
 # deploy/node/*.sh are installed into this golden (boot-ok, timesync,
 # stormraid's wrapper), so a change to one is a new stormpump (#381: a
 # boot-ok fix came back "unchanged").
-GOLDEN_KEY="stormpump-bin@$SPBIN_SUM@32M@ro@mounts:$(python3 -c 'import sys,tomllib,hashlib; print(hashlib.sha256("\n".join(tomllib.load(open(sys.argv[1],"rb"))["mounts"]["list"]).encode()).hexdigest()[:16])' "$(cd "$(dirname "$0")" && pwd)/image.toml")@node:$(cat "$(cd "$(dirname "$0")" && pwd)"/node/*.sh | sha256sum | cut -c1-16)@manifests:$(cd "$MANIFESTS_DIR/.." && find manifests cadvisor-tls stormcert static-pods -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
+GOLDEN_KEY="stormpump-bin@$SPBIN_SUM@32M@ro@mounts:$(python3 -c 'import sys,tomllib,hashlib; print(hashlib.sha256("\n".join(tomllib.load(open(sys.argv[1],"rb"))["mounts"]["list"]).encode()).hexdigest()[:16])' "$(cd "$(dirname "$0")" && pwd)/image.toml")@node:$(cat "$(cd "$(dirname "$0")" && pwd)"/node/{*.sh,projects.toml,projects.py} | sha256sum | cut -c1-16)@manifests:$(cd "$MANIFESTS_DIR/.." && find manifests cadvisor-tls stormcert static-pods -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
 if ! golden_unchanged stormpump "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden stormpump 32M ro)
 mkdir -p "$MNT"/{sbin,lib64,dev,proc,sys,run,tmp,var/log,p,d,l}
@@ -2749,6 +2749,14 @@ lay_control_plane_pods "${STAGE_IN:-/nonexistent}" "$(cd "$(dirname "$0")" && pw
 STORMD_STATIC="${STORMD_STATIC:-$(musl_bin "$STORMD_SRC" stormd)}"
 [ -x "$STORMD_STATIC" ] || { echo "stormpump: no stormd at $STORMD_STATIC: the certificate plane's config needs it (#1665)" >&2; exit 1; }
 lay_root_cert_plane "$MNT/usr/share/stormcos/stormcert" "$(cd "$(dirname "$0")" && pwd)/stormcert" || exit 1
+# The kubelet's map from a node service to its project (#1020, #1666), from
+# deploy/node/projects.toml, as 08-projects.yaml. The rustkube-node unit binds
+# this directory at /etc/kubernetes. Without it every service's mirror pod and
+# system claim is in kube-system.
+mkdir -p "$MNT/usr/share/stormcos/kubelet"
+python3 "$(cd "$(dirname "$0")" && pwd)/node/projects.py" map > "$MNT/usr/share/stormcos/kubelet/mirror-namespaces.json" \
+    || { echo "   ERROR: deploy/node/projects.py could not make the mirror-pod namespace map (#1020)" >&2; exit 1; }
+chmod 644 "$MNT/usr/share/stormcos/kubelet/mirror-namespaces.json"
 # And so it ships with goldens that carry the manifests: stormcentral reads
 # this line from the build log and compose refuses a release that splits them
 # (stormcentral#668). The first goldens with them: stormcos@d89245f. And with
@@ -3765,6 +3773,10 @@ volume  hostroot   /
 # names /etc/stormcos/backup/<store>.token. Read-only, and optional: a node
 # with no store has no directory.
 volume  kbackup    /state/config/backup
+# The mirror-namespace map (#1020), this root's own (#1666): which project each
+# node service's pod is shown in. One read-only file, mirror-namespaces.json,
+# over the image's /etc/kubernetes, whose own copy rustkube-node#480 drops.
+volume  kubeletcfg /usr/share/stormcos/kubelet
 spec    rustkube-node
   domain    container
   root      nodeagent
@@ -3800,6 +3812,7 @@ spec    rustkube-node
   mount     hostrun /run
   mount     stormcertdata /data/stormcert ro
   mount     kbackup /etc/stormcos/backup ro optional
+  mount     kubeletcfg /etc/kubernetes ro
   # The engine's token, through the host's /run above (#104). The kubelet
   # provisions claims and VM disks through the engine and must present it
   # (rustkube-node#66).
@@ -8109,6 +8122,9 @@ CONF
         # mirror pod in the namespace this map names (rustkube-node reads
         # /etc/kubernetes/mirror-namespaces.json when it is there; before that,
         # kube-system for all). From deploy/node/projects.toml, as 08-projects.yaml.
+        # The stormpump root's copy is bound over this one (#1666); it stays for
+        # a release whose root is older, until rustkube-node's own recipe builds
+        # this image (rustkube-node#480) and this section goes.
         mkdir -p "$stage/etc/kubernetes"
         python3 "$(cd "$(dirname "$0")" && pwd)/node/projects.py" map > "$stage/etc/kubernetes/mirror-namespaces.json" \
             || { echo "   ERROR: deploy/node/projects.py could not make the mirror-pod namespace map (#1020)" >&2; exit 1; }
