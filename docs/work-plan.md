@@ -3854,4 +3854,6 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 - Step 2: `deploy/stormcert/{config,stormcert-server}.toml` (out of the heredocs), `lay_cert_plane` for the apiserver image (old and new recipe output identical), `lay_root_cert_plane` for the root; the stormcert unit binds it over `/etc/stormd`. A flag stormcert needs newly must raise the root's ships-with on rustkube-apiserver.
 - Step 4: `lay_control_plane_pods`, inert until stormcentral#1859 mounts the rustkube images for the stormpump stage.
 - Test: `deploy/test/cert-plane.sh` (also run by stage-build.sh on the staged images).
-- Left: step 3, stormcert's binaries from its own image (none built: its row is `special` with no golden; stormcentral#1846), then a release on pve, the master's flip of the rustkube row, and the deletion of the rustkube section.
+- Merged 99132c9; full stage PASS; staged golden-stormpump-e2a126f80f24, rustkube-apiserver unchanged (5992946eb088: the same content).
+- Step 3 on `wip/1665-stormcert-image` (PASS): a `stormcert` release member at /pallets/stormcert. Merge once stormcert's image exists, with a ships-with on it. Its recipe needs no stormd, so it does not wait on stormcentral#1846; the master builds it (asked on stormcentral#1836).
+- Left: stormcentral#1859 (the rustkube inputs), a release on pve, the master's flip of the rustkube row (needs stormcentral#1846), then delete the rustkube section and its golden_needs/RUSTKUBE_SRC lines.
