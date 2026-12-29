@@ -3793,3 +3793,10 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 - Order for forge1's next install: the release must carry stormblock#880's fix and registry >= b3be212 (0.102.0). 14.30 has neither (registry 5b9963a). The 12-29 upgrade to 14.30 failed (stormcentral#2550, #2551), and its record says boothost/forge1 stays at 14.30-flowsdn with the intent unchanged. Asked the master on #187 to disarm it. stormblock#880 has no priority and my token is refused there (403).
 - #2550/#2551 cover the upgrade path; #1842 (P0) the full log volume on forge1.
 - Closes when: forge1 takes N -> N+1 with "data half kept" passing, and every sealed image and registry blob from before still served. FORGE.md and BOOT.md refreshed.
+
+### 2026-12-29 — #802 (P0): admin login (waits on the master; nothing to build in stormcos)
+
+- Live: sign-in + TLS on nodes since 14.06 (stormconsole#372's proof on pvetest1; forge1's :9094 answers 401 over https on 12-29).
+- Missing: the `admin` password on test installs, stormcentral#1222. stormcentral 271edeb4 mints only its viewer, plus stormcentral-check for paired cluster tests (#1809, the same code path to reuse).
+- Deadlock still there since 11-26: stormcentral#1222 is held --after stormcos#802. My token is refused there (403). To-do card for the master: clear that wait; set stormdrive admin_gate = "enforce" (its condition is met).
+- Then: one passed install that prints the password; sign in as admin, format a drive, make a storage-admin user; close.

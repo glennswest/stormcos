@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- **docs:** ADMIN-LOGIN.md: sign-in is on nodes since 14.06; what is left is the `admin` password on test installs (stormcentral#1222) and stormdrive's `admin_gate` (#802).
 - **docs:** FORGE.md and BOOT.md: forge1 is the forge and the old VM is gone; what is left of #187, and what a release must carry before forge1 takes it (stormblock#880, registry 0.102.0).
 
 ### 2026-12-20
