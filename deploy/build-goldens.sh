@@ -2756,7 +2756,8 @@ lay_root_cert_plane "$MNT/usr/share/stormcos/stormcert" "$(cd "$(dirname "$0")" 
 mkdir -p "$MNT/usr/share/stormcos/kubelet"
 python3 "$(cd "$(dirname "$0")" && pwd)/node/projects.py" map > "$MNT/usr/share/stormcos/kubelet/mirror-namespaces.json" \
     || { echo "   ERROR: deploy/node/projects.py could not make the mirror-pod namespace map (#1020)" >&2; exit 1; }
-chmod 644 "$MNT/usr/share/stormcos/kubelet/mirror-namespaces.json"
+# Stated: a build VM's umask is 077.
+chmod 755 "$MNT/usr/share/stormcos/kubelet" && chmod 644 "$MNT/usr/share/stormcos/kubelet/mirror-namespaces.json"
 # And so it ships with goldens that carry the manifests: stormcentral reads
 # this line from the build log and compose refuses a release that splits them
 # (stormcentral#668). The first goldens with them: stormcos@d89245f. And with
