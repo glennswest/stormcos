@@ -178,7 +178,9 @@ wanted_any() {
 # A golden not listed here needs no component (blanks, qemu, the hypervisor).
 golden_needs() {
     case "$1" in
-        stormpump) echo "stormpump stormd" ;;
+        # Its binaries come from the stormpump-bin golden when the platform
+        # mounts it, and then no stormpump source is needed (#1667).
+        stormpump) if [ -x "${STAGE_IN:-/nonexistent}/stormpump-bin/sbin/init" ]; then echo stormd; else echo "stormpump stormd"; fi ;;
         stormblock|registry|flowsdn) echo "$1" ;;
         stormbox)  echo "sc?" ;;
         fastetcd)  echo "stormd fastetcd" ;;
@@ -2238,40 +2240,64 @@ stage_record() {
     printf '%s\t%s\n' "$sum" 0 > "$GOLDEN_STATE/$name.done"
 }
 
+# Copy a stormpump-bin tree over the root $2, checked first (#1667): every file
+# matches SHA256SUMS, no file is missing from it, and there is nothing this
+# recipe does not place. A mounted golden may hold ext4's lost+found.
+lay_stormpump_bin() {
+    local tree="$1" mnt="$2" f listed found
+    for f in SHA256SUMS sbin/init sbin/modprobe usr/sbin/modprobe usr/lib/stormport/usr/bin/stormport; do
+        [ -e "$tree/$f" ] || { echo "   stormpump-bin: no $f in $tree" >&2; return 1; }
+    done
+    ( cd "$tree" && sha256sum -c --quiet --strict SHA256SUMS ) >&2 || {
+        echo "   stormpump-bin: $tree does not match its SHA256SUMS" >&2; return 1; }
+    listed=$(sed 's/^[0-9a-f]* [ *]//' "$tree/SHA256SUMS" | LC_ALL=C sort)
+    found=$(cd "$tree" && find . -path ./lost+found -prune -o -type f ! -path ./SHA256SUMS -printf '%P\n' | LC_ALL=C sort)
+    [ "$listed" = "$found" ] || { echo "   stormpump-bin: its files are not the ones SHA256SUMS lists:" $found >&2; return 1; }
+    found=$(cd "$tree" && find . -mindepth 1 -maxdepth 1 ! -name lost+found ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | tr '\n' ' ')
+    [ "$found" = "sbin usr " ] || { echo "   stormpump-bin: '$found' at its top, expected 'sbin usr '" >&2; return 1; }
+    cp -a --no-preserve=ownership "$tree/sbin" "$tree/usr" "$mnt/" || return 1
+}
+
 # ---------------------------------------------------------------- stormpump
 #
 # The root filesystem, and the smallest of the four: one binary, its
 # libraries, and the boot manifest that starts everything else.
 if wanted stormpump; then
 echo "== stormpump — PID 1 =="
-if [ "$KARCH" = aarch64 ]; then
-    # aarch64 (#1489): static musl, cross-linked by rust-lld (stormpump's own
-    # .cargo/config.toml, its `make linux-arm`), so PID 1 and stormport need no
-    # libraries from this x86_64 box.
-    # ring's build script compiles C: zig's cross compiler when the box has
-    # cargo-zigbuild (as stormblock's aarch64 build does), else clang for the
-    # target (ring's C is freestanding) with llvm-ar.
-    if command -v cargo-zigbuild > /dev/null; then
-        ( cd "$STORMPUMP_SRC" && cargo zigbuild $(profile_flag "$STORMPUMP_SRC") --quiet --locked \
-              --target aarch64-unknown-linux-musl -p stormpump -p stormport )
-    else
-        ( cd "$STORMPUMP_SRC" && CC_aarch64_unknown_linux_musl=clang CFLAGS_aarch64_unknown_linux_musl=--target=aarch64-linux-musl \
-              AR_aarch64_unknown_linux_musl="$(command -v llvm-ar || command -v aarch64-linux-gnu-ar)" \
-              cargo build $(profile_flag "$STORMPUMP_SRC") --quiet --locked --target aarch64-unknown-linux-musl -p stormpump -p stormport )
-    fi
-    STORMPUMP_BIN="$(target_dir "$STORMPUMP_SRC")/aarch64-unknown-linux-musl/$(cargo_profile "$STORMPUMP_SRC")/stormpump"
+# Its own programs, PID 1 and stormport, are the `stormpump-bin` golden, which
+# stormpump's repo builds (#1667, stormpump#330): static musl on both
+# architectures, so this root carries no libc. The platform mounts it at
+# $STAGE_IN/stormpump-bin. Until it does (stormcentral#1859), and in a full
+# build, stormpump's own recipe makes the same tree from $STORMPUMP_SRC. There
+# is no second recipe here.
+if [ -x "${STAGE_IN:-/nonexistent}/stormpump-bin/sbin/init" ]; then
+    SPBIN="$STAGE_IN/stormpump-bin"; SPBIN_PROV=
+    echo "   stormpump: its programs from \$STAGE_IN/stormpump-bin (#1667)"
 else
-( cd "$STORMPUMP_SRC" && cargo build $(profile_flag "$STORMPUMP_SRC") --quiet --locked )
-# Where cargo put it, asked rather than assumed: a builder's CARGO_TARGET_DIR
-# is not the tree's own target/.
-STORMPUMP_BIN="$(target_dir "$STORMPUMP_SRC")/$(cargo_profile "$STORMPUMP_SRC")/stormpump"
+    [ -x "$STORMPUMP_SRC/deploy/build-image.sh" ] || {
+        echo "   stormpump: no \$STAGE_IN/stormpump-bin, and no deploy/build-image.sh in $STORMPUMP_SRC (#1667)" >&2; exit 1; }
+    SPBIN="$TMPDIR/stormpump-bin"; rm -rf "${SPBIN:?}"
+    GOLDEN_ARCH="$KARCH" CARGO_TARGET_DIR="$(target_dir "$STORMPUMP_SRC")" \
+        "$STORMPUMP_SRC/deploy/build-image.sh" stormpump-bin "$SPBIN" > "$TMPDIR/build-stormpump-bin.log" 2>&1 || {
+        echo "   stormpump: stormpump-bin did not build:" >&2; tail -n 20 "$TMPDIR/build-stormpump-bin.log" | sed 's/^/     /' >&2; exit 1; }
+    SPBIN_PROV="stormpump@$(SRCKEY_PREFIX=SRCPROV_ srckey stormpump | tr -d ' ')"
+    echo "   stormpump: no \$STAGE_IN/stormpump-bin; made by stormpump's own recipe (#1667)"
 fi
+# What it is, by content: the same programs are the same root, whichever way
+# they came and whatever stormpump commit they were built at.
+SPBIN_SUM=$(sha256sum < "$SPBIN/SHA256SUMS" | cut -c1-16) && [ -s "$SPBIN/SHA256SUMS" ] || {
+    echo "   stormpump: $SPBIN has no SHA256SUMS" >&2; exit 1; }
+# The manifest's rows are the programs this root carries, not what preflight
+# compiled on the way.
+sed -i '/^binary\tstormpump\t/d' "$MANIFEST"
+record_asset binary stormpump "$SPBIN/sbin/init" "${SPBIN_PROV:-stormpump-bin@$SPBIN_SUM}"
+record_asset binary stormport "$SPBIN/usr/lib/stormport/usr/bin/stormport" "${SPBIN_PROV:-stormpump-bin@$SPBIN_SUM}"
 # The mount list it carries (#259) is part of its key: a volume added to
 # image.toml's [mounts] is a different stormpump golden.
 # deploy/node/*.sh are installed into this golden (boot-ok, timesync,
 # stormraid's wrapper), so a change to one is a new stormpump (#381: a
 # boot-ok fix came back "unchanged").
-GOLDEN_KEY="$(srckey stormpump)@32M@ro@mounts:$(python3 -c 'import sys,tomllib,hashlib; print(hashlib.sha256("\n".join(tomllib.load(open(sys.argv[1],"rb"))["mounts"]["list"]).encode()).hexdigest()[:16])' "$(cd "$(dirname "$0")" && pwd)/image.toml")@node:$(cat "$(cd "$(dirname "$0")" && pwd)"/node/*.sh | sha256sum | cut -c1-16)@manifests:$(cd "$MANIFESTS_DIR/.." && find manifests cadvisor-tls stormcert static-pods -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
+GOLDEN_KEY="stormpump-bin@$SPBIN_SUM@32M@ro@mounts:$(python3 -c 'import sys,tomllib,hashlib; print(hashlib.sha256("\n".join(tomllib.load(open(sys.argv[1],"rb"))["mounts"]["list"]).encode()).hexdigest()[:16])' "$(cd "$(dirname "$0")" && pwd)/image.toml")@node:$(cat "$(cd "$(dirname "$0")" && pwd)"/node/*.sh | sha256sum | cut -c1-16)@manifests:$(cd "$MANIFESTS_DIR/.." && find manifests cadvisor-tls stormcert static-pods -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16)@$(recipe_at $LINENO)"
 if ! golden_unchanged stormpump "$GOLDEN_KEY"; then
 MNT=$(mkfs_golden stormpump 32M ro)
 mkdir -p "$MNT"/{sbin,lib64,dev,proc,sys,run,tmp,var/log,p,d,l}
@@ -2557,7 +2583,6 @@ ln -sfn ../run "$MNT/var/run"
 mkdir -p "$MNT/lib"
 ln -sfn ../usr/lib/kernel/lib/modules "$MNT/lib/modules"
 mkdir -p "$MNT"/etc/stormpump/boot.d
-cp "$STORMPUMP_BIN" "$MNT/sbin/init"
 # The kernel's module auto-loader.
 #
 # `request_module()` execs whatever /proc/sys/kernel/modprobe names —
@@ -2575,15 +2600,9 @@ cp "$STORMPUMP_BIN" "$MNT/sbin/init"
 # elsewhere, and /proc/sys/kernel/modprobe on this node reads
 # /usr/sbin/modprobe. A link at only one of them is a modprobe the kernel
 # never calls, which is indistinguishable from having none.
-mkdir -p "$MNT/usr/sbin"
-ln -sf init "$MNT/sbin/modprobe"
-ln -sf ../../sbin/init "$MNT/usr/sbin/modprobe"
-if [ "$KARCH" != aarch64 ]; then
-for lib in $(ldd "$STORMPUMP_BIN" | grep -o '/[^ ]*\.so[^ ]*'); do
-    cp -L "$lib" "$MNT/lib64/" 2>/dev/null || true
-done
-cp -L /lib64/ld-linux-x86-64.so.2 "$MNT/lib64/" 2>/dev/null || true
-fi
+#
+# Both links, /sbin/init and stormport (below) are in the stormpump-bin tree.
+lay_stormpump_bin "$SPBIN" "$MNT" || exit 1
 
 # busybox, for the handful of things PID 1's own root needs to be able to do
 # without a container. Static, so it depends on nothing here.
@@ -2761,25 +2780,15 @@ start   stormraid runs-from=/p/stormraid
 UNIT
 
 # stormport (#960, stormpump#236, #959): each host port's NetworkPort object and
-# its metrics. Built with stormpump (the workspace's `cargo build` above), so it
-# ships in this golden, paired with the PID 1 that writes ports.json and reads
-# ports.d. PID 1 stays every port's one writer (#958): stormport only hands a
-# NetworkPort's spec to /run/stormpump/ports.d/<ifname> and reports status.
-# A root of its own here, /usr/lib/stormport: the binary, the libraries it
-# links (from this build box, as for /sbin/init) and the directories its binds
-# land on, so its container sees only what it is given.
-STORMPORT_BIN="$(dirname "$STORMPUMP_BIN")/stormport"
-[ -x "$STORMPORT_BIN" ] || { echo "stormport: not built at $STORMPORT_BIN (stormpump >= #236 needed)" >&2; exit 1; }
+# its metrics. It comes with PID 1 in stormpump-bin (#1667), so it is paired
+# with the stormpump that writes ports.json and reads ports.d. PID 1 stays every
+# port's one writer (#958): stormport only hands a NetworkPort's spec to
+# /run/stormpump/ports.d/<ifname> and reports status.
+# A root of its own here, /usr/lib/stormport: the static binary and the
+# directories its binds land on, so its container sees only what it is given.
 SPR="$MNT/usr/lib/stormport"
-mkdir -p "$SPR/usr/bin" "$SPR/lib64" "$SPR/proc" "$SPR/sys" "$SPR/dev" "$SPR/tmp" \
+mkdir -p "$SPR/proc" "$SPR/sys" "$SPR/dev" "$SPR/tmp" \
     "$SPR/run/stormpump" "$SPR/data/stormcert" "$SPR/etc" "$SPR/var/log/stormd"
-install -m 755 "$STORMPORT_BIN" "$SPR/usr/bin/stormport"
-if [ "$KARCH" != aarch64 ]; then   # aarch64's is static (#1489)
-for lib in $(ldd "$STORMPORT_BIN" | grep -o '/[^ ]*\.so[^ ]*'); do
-    cp -L "$lib" "$SPR/lib64/" 2>/dev/null || true
-done
-cp -L /lib64/ld-linux-x86-64.so.2 "$SPR/lib64/" 2>/dev/null || true
-fi
 cat > "$MNT/etc/stormpump/boot.d/62-stormport" << 'UNIT'
 # stormport (#960, stormpump#236): one NetworkPort per host port, its spec
 # handed to PID 1, its status and the ports' metrics. Its own volume names:
@@ -4699,7 +4708,7 @@ fi
 mkdir -p "$MNT/etc/stormcos"
 cp "$MANIFEST" "$MNT/etc/stormcos/build-manifest.tsv" 2>/dev/null || true
 seal "$MNT"
-stamp_golden stormpump "$GOLDEN_KEY" "stormpump@$(SRCKEY_PREFIX=SRCPROV_ srckey stormpump | tr -d ' ')"
+stamp_golden stormpump "$GOLDEN_KEY" "${SPBIN_PROV:-stormpump-bin@$SPBIN_SUM}"
 report stormpump
 fi
 fi   # wanted stormpump

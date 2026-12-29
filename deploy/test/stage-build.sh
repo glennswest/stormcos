@@ -8,6 +8,7 @@
 #   WORK=<dir> INPUTS=sc ONLY="fedora-base fedora" …   # sc/bin/sc placed in <dir>/out first (#823)
 #   ONLY="modules gpu misc" KERNEL=7.2.8-200.fc44 deploy/test/stage-build.sh   # kernel goldens (#199)
 #   ONLY=kernel-rpms KERNEL=<nvr> KRPMS_KEEP=<dir> …; STAGE_IN=<dir holding kernel-rpms/> ONLY=modules …   # (#578)
+#   ONLY=stormpump STORMPUMP_KEEP=<dir> …; STAGE_IN=<dir holding stormpump-bin/> ONLY=stormpump …   # (#1667, stormpump-bin.sh)
 #
 # Every component is fetched at one commit into a scratch tree (never /root),
 # built as the calling user, and written into goldens under $WORK/out; the
@@ -110,6 +111,8 @@ j = json.loads(sys.argv[1]); print(j["name"], j["kind"], j.get("from", "-"))' "$
 # The platform's input goldens: those staged earlier in this run, unless the
 # caller names a directory of them.
 export STAGE_IN="${STAGE_IN:-$OUT}"
+# A mounted stormpump-bin (#1667): the root is made with no stormpump source.
+if [ -x "$STAGE_IN/stormpump-bin/sbin/init" ]; then export STORMPUMP_SRC="$WORK/no-stormpump-source"; fi
 mkfifo "$WORK/stderr"
 platform < "$WORK/stderr" &
 PLATFORM=$!
@@ -887,19 +890,34 @@ TIERS
     grep -qE '^  argv +/usr/bin/stormport .*--token-file /data/stormcert/stormport.token .*--listen 127.0.0.1:9112$' <<< "$spu" \
         || fail "stormport: argv lacks its token or the loopback listener (#960)"
     SPR="$OUT/stormpump/usr/lib/stormport"
-    # aarch64 (#1489): static musl, so no loader; run through qemu-user when
-    # this box is not aarch64.
-    SPRUN=("$SPR/lib64/ld-linux-x86-64.so.2" --library-path "$SPR/lib64" "$SPR/usr/bin/stormport")
+    # Static musl on both architectures (#1489, #1667): no loader and no
+    # library anywhere in this root. aarch64 runs through qemu-user when this
+    # box is not aarch64.
+    SPRUN=("$SPR/usr/bin/stormport")
+    sparch='x86-64'
     if [ "${GOLDEN_ARCH:-x86_64}" = aarch64 ]; then
-        for b in "$OUT/stormpump/sbin/init" "$SPR/usr/bin/stormport" "$OUT/stormpump/usr/bin/busybox"; do
-            file -L "$b" | grep -q 'ARM aarch64.*statically linked' || fail "aarch64: $b is not a static aarch64 binary: $(file -L "$b") (#1489)"
-        done
-        echo "   aarch64: sbin/init, stormport and busybox are static aarch64 ELF (#1489)"
-        SPRUN=("$SPR/usr/bin/stormport")
+        sparch='ARM aarch64'
         [ "$(uname -m)" = aarch64 ] || SPRUN=(qemu-aarch64-static "$SPR/usr/bin/stormport")
-        [ -x "$SPR/usr/bin/stormport" ] || fail "stormport: no binary in its root (#960)"
-    else
-    [ -x "$SPR/usr/bin/stormport" ] && [ -e "$SPR/lib64/ld-linux-x86-64.so.2" ] || fail "stormport: no binary or loader in its root (#960)"
+    fi
+    for b in "$OUT/stormpump/sbin/init" "$SPR/usr/bin/stormport" "$OUT/stormpump/usr/bin/busybox"; do
+        [ -x "$b" ] || fail "stormpump: no $b"
+        file -L "$b" | grep -Eq "$sparch.*(statically linked|static-pie linked)" || fail "stormpump: $b is not a static $sparch binary: $(file -L "$b") (#1489, #1667)"
+    done
+    dyn=$(find "$OUT/stormpump" -xdev -type f -size +1k -exec sh -c 'for f; do readelf -lW "$f" 2>/dev/null | grep -q INTERP && echo "$f"; done; :' sh {} +)
+    [ -z "$dyn" ] || fail "stormpump: needs a loader this root does not carry (#1667): $dyn"
+    [ -z "$(ls -A "$OUT/stormpump/lib64")" ] && [ ! -e "$SPR/lib64" ] || fail "stormpump: libraries in a root of static programs (#1667)"
+    for l in sbin/modprobe usr/sbin/modprobe; do
+        [ -L "$OUT/stormpump/$l" ] && [ "$(readlink -f "$OUT/stormpump/$l")" = "$(readlink -f "$OUT/stormpump/sbin/init")" ] || fail "stormpump: /$l is not a link to /sbin/init"
+    done
+    [ ! -e "$OUT/stormpump/SHA256SUMS" ] || fail "stormpump: stormpump-bin's SHA256SUMS in the root (#1667)"
+    for kv in stormpump=sbin/init stormport=usr/lib/stormport/usr/bin/stormport; do
+        r=$(awk -F'\t' -v n="${kv%%=*}" '$1=="binary" && $2==n {print $3}' "$OUT/stormpump/etc/stormcos/build-manifest.tsv")
+        [ "$r" = "$(sha256sum < "$OUT/stormpump/${kv#*=}" | cut -d' ' -f1)" ] || fail "stormpump: build-manifest.tsv's ${kv%%=*} row is not the program shipped (#1667)"
+    done
+    echo "   stormpump: init, stormport and busybox are static $sparch; no loader or library in the root; the manifest names them (#1667)"
+    if [ -n "${STORMPUMP_KEEP:-}" ]; then
+        mkdir -p "$STORMPUMP_KEEP"; cp -a "$OUT/stormpump" "$STORMPUMP_KEEP/root"
+        cp -a "$STAGE/tmp/stormpump-bin" "$STORMPUMP_KEEP/" 2>/dev/null || true
     fi
     for d in proc sys dev tmp run/stormpump data/stormcert; do [ -d "$SPR/$d" ] || fail "stormport: its root has no /$d to bind on (#960)"; done
     spw=$(mktemp -d "${TMPDIR:-/tmp}/sport.XXXXXX"); mkdir -p "$spw/ports.d"
