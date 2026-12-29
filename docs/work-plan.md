@@ -3813,3 +3813,8 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 
 - No code left. 14.30's apiserver image (2fa3522) has 4eac8d8. pvetest1 on 14.30: the engine read the list after the install and after the reboot. forge1 still answers 403 (old release).
 - The owner's "upgrade forge1 to 14.30" (13:26Z) predates stormblock#880 (15:24Z, P0). Recommended on the issue: a forge1 admin applies the four RBAC objects now, no upgrade. Shipped with proof `on forge1 syslog:revoked clients: the list read`; the named client itself is stormblock#856.
+
+### 2026-12-29 — #1828 (P0): closed, resolved by stormcentral#2327
+
+- 14.30 and 14.30-flowsdn composed 12-22 with stormipmi-data 8250493b5330 (f77591d), the same image as 14.19, chosen by the wave without a pick. fedora went forward (4589bd1 → 4b05db5). No code change.
+- #1827 (fedora) stays open: its later refusals are another cause. fedora db283b788489 was made from registry 48bd5f102d54, and 14.30 composed by picking both. The registry has moved on since, so the next wave has to rebuild fedora or pick the pair again.
