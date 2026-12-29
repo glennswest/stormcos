@@ -553,6 +553,7 @@ tier = "hot"
   [[data_slab.golden]]
   name = "stormcert-data"
   from = "pallet:data1/stormcert-data"
+  grow = { max = "4G" }
 
   # Its escrow (#1726): its own volume, so erasing tier-0 leaves it. On a
   # system pair (stormblock#350) every data volume is mirror:2 across the two
@@ -584,37 +585,46 @@ tier = "hot"
   [[data_slab.golden]]
   name = "stormblock-data"
   from = "pallet:data1/stormblock-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "registry-data"
   from = "pallet:data1/registry-data"
-  # No `grow` on any -data volume yet: the engine grows a node's volume but not
-  # the ext4 on it (stormblock#883), so a policy only promises the pool away, a
-  # step every 5 minutes up to max. They wait on branch wip/1049-data-grow.
+  # Grown by the engine at 80 % used, a step at a time up to max, within the
+  # pool's room (#1049; compose sets it, stormcentral#1510). A forge-role node
+  # syncs tens of GB (#1042).
+  grow = { max = "1T", step = "8G" }
 
   [[data_slab.golden]]
   name = "stormdrive-data"
   from = "pallet:data1/stormdrive-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormstorage-data"
   from = "pallet:data1/stormstorage-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormconsole-data"
   from = "pallet:data1/stormconsole-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "cadvisor-data"
   from = "pallet:data1/cadvisor-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "ironprom-data"
   from = "pallet:data1/ironprom-data"
+  # 90 days of a node's series is 8-18 GB measured (#1021).
+  grow = { max = "32G", step = "2G" }
 
   [[data_slab.golden]]
   name = "stormlb-data"
   from = "pallet:data1/stormlb-data"
+  grow = { max = "4G" }
 
   # The blank PVC goldens, and their clones, in the same partition a claim
   # will grow into.
@@ -661,42 +671,52 @@ tier = "hot"
   [[data_slab.golden]]
   name = "vmimages-data"
   from = "pallet:data1/vmimages-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormvm-data"
   from = "pallet:data1/stormvm-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormimds-data"
   from = "pallet:data1/stormimds-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormipmi-data"
   from = "pallet:data1/stormipmi-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormrdp-data"
   from = "pallet:data1/stormrdp-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormcluster-data"
   from = "pallet:data1/stormcluster-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormupdate-data"
   from = "pallet:data1/stormupdate-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormoptions-data"
   from = "pallet:data1/stormoptions-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "minismbd-data"
   from = "pallet:data1/minismbd-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "sectionsystems-data"
   from = "pallet:data1/sectionsystems-data"
+  grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "kubelet-data"
