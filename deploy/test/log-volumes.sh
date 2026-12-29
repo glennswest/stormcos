@@ -74,9 +74,9 @@ say() { echo "GROW $*"; }
 mount -t ext4 /dev/vda /m || { say FAIL mount; poweroff -f; }
 dd if=/dev/urandom of=/m/old.log bs=1M count=44 2>/dev/null; sync
 a=$(sha256sum < /m/old.log)
-say used "$(df -m /m | tail -1 | tr -s ' ' | cut -d' ' -f5 | tr -d %)"
+set -- $(df -k /m | tail -1); say used "${5%\%}"
 resize2fs /dev/vda || say FAIL resize
-say size "$(df -m /m | tail -1 | tr -s ' ' | cut -d' ' -f2)"
+set -- $(df -k /m | tail -1); say size "$(($2 / 1024))"
 dd if=/dev/zero of=/m/new.log bs=1M count=200 2>/dev/null || say FAIL no room after the grow
 sync; echo 3 > /proc/sys/vm/drop_caches
 [ "$(sha256sum < /m/old.log)" = "$a" ] && say same || say FAIL old.log changed
@@ -91,7 +91,7 @@ timeout 300 qemu-system-x86_64 -accel "$accel" -m 1024 -nographic -no-reboot -ni
     -drive "file=$W/disk,format=raw,if=none,id=d" -device virtio-blk-pci,drive=d < /dev/null > "$W/console" 2>&1 || true
 tr -d '\r' < "$W/console" | grep '^GROW ' > "$W/grow" || true
 get() { awk -v k="$1" '$2 == k {print $3}' "$W/grow"; }
-if grep -q FAIL "$W/grow" || ! grep -qx 'GROW same' "$W/grow" || ! grep -qx 'GROW done' "$W/grow"; then
+if grep -q FAIL "$W/grow" || ! [[ "$(get used) $(get size)" =~ ^[0-9]+\ [0-9]+$ ]] || ! grep -qx 'GROW same' "$W/grow" || ! grep -qx 'GROW done' "$W/grow"; then
     tail -40 "$W/console" >&2; fail "the grow in the guest"
 fi
 used=$(get used); size=$(get size)
