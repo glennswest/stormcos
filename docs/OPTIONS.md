@@ -52,6 +52,7 @@ registry marks them `start = false` (stormcentral#81), and image.toml's
 `[mounts] optional` makes their mounts `?vol:path`, so a release that carries no
 golden for one still boots and stormoptions reports the option `Unavailable`.
 nextnfs, nfsop (#140), rocketsmbd, smbop (#390), stormgit (#638), network-operator for the VLAN option (#1475) and stormblock-csi with its operator and sidecars (#820) are carried this way, listed in `/etc/stormblock/carried` and not mounted at boot (#826; the kubelet clones the sealed golden, needs rustkube-node >= cfb9471);
+cloudid (#1841) is carried the same way but is no Option: a person applies its own `deploy/cloudid.yaml`, on forge1 only;
 irondirectory and dirop (#922) were carried the same way and are left out for now (#1724).
 
 ## The contract every optional service follows

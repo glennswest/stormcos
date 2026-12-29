@@ -331,6 +331,12 @@ members = [
   # the stormgit option is enabled (stormcos-options); the kubelet roots it at
   # /pallets/stormgit. Registry `start = false`.
   { name = "stormgit", role = "service", kind = "raw", file = "build/goldens/stormgit.img" },
+  # CloudID (#1841, cloudid#5): tells the hosts of every network who they are and
+  # whose SSH keys they take. Carried, not started, the same way; not an Option:
+  # on forge1 a person applies cloudid's deploy/cloudid.yaml (`image: cloudid`,
+  # /usr/sbin/cloudid, port 8090 on the host network, a 1Gi claim).
+  # Registry `start = false`.
+  { name = "cloudid", role = "service", kind = "raw", file = "build/goldens/cloudid.img" },
   # irondirectory and dirop (the optional AD add-on, #922) are left out until
   # irondirectory#90 is fixed (#1724, owner 2026-12-04): its image is made from
   # fastetcd's and does not rebuild, which held every wave's fastetcd back
@@ -1056,6 +1062,10 @@ tier = "hot"
   from = "pallet:system1/stormgit"
 
   [[slab.golden]]
+  name = "cloudid"
+  from = "pallet:system1/cloudid"
+
+  [[slab.golden]]
   name = "stormblock-csi"
   from = "pallet:system1/stormblock-csi"
 
@@ -1212,6 +1222,7 @@ carried = [
   "rocketsmbd:/p/rocketsmbd",
   "smbop:/p/smbop",
   "stormgit:/p/stormgit",
+  "cloudid:/p/cloudid",
   "stormblock-csi:/p/stormblock-csi",
   "stormblock-operator:/p/stormblock-operator",
   "csi-provisioner:/p/csi-provisioner",
