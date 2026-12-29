@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- **docs:** SPEED.md has the SMR machines after stormblock#723 (#942): the Dell's flow-over is three times as fast, its install is not shorter, and it loses 90 s of every boot before the kernel (stormcentral#2609).
 - **test:** `scripts/check-registry-names.sh` checks that a node's registry verifies on `:5100` under each of its DNS names against the node's CA (#1740).
 - **fix:** the snapshot-controller runs one replica with a longer lease (#1687). Two on one node both led under the node's name (rustkube-node#320) and ended each other: on the Dell each exited every one to three minutes, on installs that passed. The crash loop that failed 14.09 and 14.13 was stormblock#760 on top: the restart could not clone the image (fixed in the engine since 14.16).
 - **feat:** the certificate plane's config is the stormpump root's (#1665 step 2). boot.d's `stormcert` runs `stormcert.toml` and `stormcert-server.toml` from `/usr/share/stormcos/stormcert`, bound read-only over the apiserver image's `/etc/stormd`. A new mint now rebuilds the root, not only the apiserver. The source moved out of `build-goldens.sh` into `deploy/stormcert/`; the apiserver image's own copy is unchanged, byte for byte.

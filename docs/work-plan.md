@@ -3865,3 +3865,10 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
 - `wip/1841-cloudid` (fb4cf64): image.toml member, slab golden and `carried` line, stage-build's carried list, OPTIONS.md, SECURITY.md (8090), CHANGELOG. VM PASS sc-build-692cfd6bcb (slab-fits, cmdline-fits, derived-volumes, ONLY=stormpump stage). No stormfw change: no rule names 8090.
 - NOT merged: compose refuses every release for a member that has no golden and no `start = false` row. The registration is the master's: stormcentral#2607.
 - Then: merge, stage stormpump, `shipped`. The pod on forge1 is cloudid#5's (apply its deploy/cloudid.yaml after the release).
+
+### 2026-12-29 — #942 (P2): SMR speed, measured after stormblock#723
+
+- Table in docs/SPEED.md. Dell flow-over 14 → 40 MB/s, install 500 → 539 s; X9 (one sample, 14.13) 15 → 12 MB/s, 483 → 849 s. n is small on the old side (Dell 1) and on the new X9 side (1).
+- Dell: ~90 s lost per boot between loader and kernel, ends with the 90 s console watchdog. Filed stormcentral#2609 (is it our SOL capture? one reboot without it decides).
+- Not measured: the carry (needs a keep-data install on an SMR machine; stormblock#723's proof waits for that line on an X9).
+- Next: after stormcentral#2609, correct the Dell's times or move it to stormuefi; X9's 307 s workloads phase and slow flow-over need a second sample.

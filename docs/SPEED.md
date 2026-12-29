@@ -218,12 +218,32 @@ pve install fell from 136 s to 91-93 s (its flow-over waits 20 s for the boot, n
 90 s): the same grace does not account for hardware's 370-500 s, where fixes 3 and
 5 are the rest.
 
-The X9s' SMR drive is the limit behind fixes 5 and 7, and against it a new SATA
-SSD or a CMR disk would do more than any of them. That is a hardware decision, not
-in this list.
+The X9s' SMR drive is the limit behind fixes 5 and 7. The owner decided on
+2026-11-20 against new drives: the speed comes from software (#942).
 
 Measuring gaps, also filed: phase stamps on hardware (stormcentral#1231),
 stormcentral#1182, #1183, #1081.
+
+## The SMR machines since (#942, read 2026-12-29)
+
+Installs of 14.13 to 14.17, whose engines have the sequential writes of
+stormblock#723. The same measures as the tables above.
+
+| machine | n | installed s | flow-over MB/s | validation MB/s | first boot to Ready s | reboot to Ready s |
+|---|---:|---:|---:|---:|---:|---:|
+| Dell R230, 12.58 | 1 | 500 | 14 | 32 | 244 | 193 |
+| Dell R230, 14.13-14.17 (median) | 6 | 539 | 40 (28-105) | 48 | 419 | 285 |
+| X9, 12.58-12.61 (median) | 5 | 483 | 15 | 34 | 252 | 225 |
+| X9 server7, 14.13 | 1 | 849 | 12 | 10 | 198 | 179 |
+
+- The Dell's flow-over is about three times as fast. Its install is not shorter.
+- One X9 sample: its boots are faster, its install and flow-over are not. Its
+  workloads phase took 307 s of that boot; the cause is not known.
+- The Dell loses about 90 s of every boot, reboots included, between the
+  bootloader and the kernel. It is not the disk (stormcentral#2609).
+- The carry of a node's containers, #723's own case, is not in these numbers:
+  the three installs whose logs are kept wiped the drive first
+  (stormcentral#1823), so there was nothing to carry.
 
 ## Targets
 
