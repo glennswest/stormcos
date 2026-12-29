@@ -588,11 +588,9 @@ tier = "hot"
   [[data_slab.golden]]
   name = "registry-data"
   from = "pallet:data1/registry-data"
-  # Grown by the engine at 80 % used, a step at a time up to max, within the
-  # pool's room (#1049, stormblock#690/#691; compose sets it, stormcentral#1510).
-  # A forge-role node syncs tens of GB (#1042); the registry also grows it ahead
-  # of a sync (stormblock-registry#194).
-  grow = { max = "1T", step = "8G" }
+  # No `grow` on any -data volume yet: the engine grows a node's volume but not
+  # the ext4 on it (stormblock#883), so a policy only promises the pool away, a
+  # step every 5 minutes up to max. They wait on branch wip/1049-data-grow.
 
   [[data_slab.golden]]
   name = "stormdrive-data"
@@ -613,9 +611,6 @@ tier = "hot"
   [[data_slab.golden]]
   name = "ironprom-data"
   from = "pallet:data1/ironprom-data"
-  # As registry-data (#1049): 90 days of the node's series is 8-18 GB measured
-  # (#1021); ironprom also sizes it itself (ironprom#64).
-  grow = { max = "32G", step = "2G" }
 
   [[data_slab.golden]]
   name = "stormlb-data"
@@ -737,7 +732,9 @@ tier = "hot"
 # two that filled are 1 GiB (rustkube-apiserver-logs, which is stormcert's too,
 # and rustkube-node-logs). 14.30 mapped 6.5 GiB with both at 64 MiB; with them
 # about 8.4 GiB. Every other `-logs` stays 64 MiB with `grow = { max = "1G" }`:
-# the engine grows it in place at 80 % used, within the slab's room.
+# the engine grows it in place at 80 % used, within the slab's room, once
+# stormblock#883 is fixed (until then its ext4 stays 64 MiB; the cap is 1 GiB,
+# so the policy costs one step at most).
 [slab]
 size = "10G"
 tier = "hot"

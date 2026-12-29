@@ -3841,3 +3841,10 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 - Round at 5b2f9c2 passed. Staged: rustkube-apiserver 5992946eb088, rustkube-node 399b54ba2b74. The two 1 GiB blanks were built and dropped as "unchanged" (one digest for every blank): stage_record now adds a blank's size; stormcentral#2596 for its side.
 - Round at bf760d5 passed; both logs blanks sealed at 1 GiB (700ad3ad31a8). Marked shipped, proof on forge1's syslog (`adopting … rustkube-apiserver-logs (1.0 GB)`). The master's: a release with the four images picked together, and growing forge1's two volumes by PATCH until then.
 - Not ours: a byte and age cap in stormd (stormd#121), the 80 % alert to the master (stormcentral#2575), the 13:28Z thin leg, which failed during the engine's stop (stormblock#881).
+
+### 2026-12-29 — #1049 again: a grow never reaches a node's own filesystem
+
+- Read from forge1's syslog: 2,622 grows in 30 days, `no ublk device here; … not mounted where the engine sees it`; ironprom-data over 24 TB with a 451 MiB ext4. `grow_volume` reads `exports`; image volumes are in `adopted`. Filed stormblock#883.
+- registry-data's and ironprom-data's policies taken off main (added by #1842's 236d3b0): they would promise the pool away. The logs policies stay (cap 1 GiB, rule 8).
+- Branch `wip/1049-data-grow`: policies for every service's data volume, and the check that each has one. Merge when a release's stormblock has #883; then the proof: a 64M data volume filled past 80 % on a pve install has a larger **filesystem** after.
+- #1842's by-hand PATCH for forge1 withdrawn on the issue: it would not make room.

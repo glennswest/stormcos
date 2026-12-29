@@ -5,10 +5,10 @@
 ### 2026-12-29
 - **fix:** stormcert's logs no longer fill their volume (#1842). forge1's `/var/log/stormd` was full, and stormcert lost its log lines for hours.
   - `stormcert.toml` had no log limits: it is made from `config.toml` before they were added. Every stormd config in an image now has them, and keeps the last 3 finished runs per process (was 5).
-  - `rustkube-apiserver-logs` (stormcert's too) and `rustkube-node-logs` are 1 GiB. Every other `-logs` volume stays 64 MiB and may grow to 1 GiB in place.
+  - `rustkube-apiserver-logs` (stormcert's too) and `rustkube-node-logs` are 1 GiB. Every other `-logs` volume stays 64 MiB, with a policy to grow to 1 GiB in place once stormblock#883 is fixed.
   - The kubelet's cap on one service's logs is 768 MiB (was 40), and never over 75 % of the volume.
   - A blank image's digest carries its size. Every blank had the same one, so stormcentral called the 1 GiB volumes unchanged and kept the 64 MiB images (stormcentral#2596).
-- **feat:** grow policies in `image.toml` for `registry-data` (to 1T) and `ironprom-data` (to 32G) (#1049), held until forge1's engine could take them.
+- **docs:** a grow does not reach the ext4 of a node's own volumes (stormblock#883), so no `-data` volume has a grow policy yet (#1049); STORAGE.md says so. The policies are on `wip/1049-data-grow`.
 - **check:** `check-image-spec.py` rule 8 refuses a broken grow policy, or a log volume with none.
 - **feat:** ktest's fleet issuer (#1826, stormcert#223, ktest#48). The apiserver golden's `stormcert-server.toml` seeds `ktest-fleet` (nodes under `.g16.lo` only, 30 days, issue and revoke) and `ktest-fleet-issuer-bootstrap` (an admin files the issuer's own pair). Making that pair on forge1 is an admin's step (FORGE.md).
 - **test:** `deploy/test/ktest-fleet-policy.sh` runs both on the golden's stormcert; the stage pins their exact scope. `named-client-policies.sh` now runs beside them (`stormcert-policies.lib.sh`).

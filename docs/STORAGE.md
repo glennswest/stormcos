@@ -230,7 +230,7 @@ size in slots, not what it occupies, so the size must hold them all;
 | `pod-logs` | 2 GiB | `/var/log/pods` | system |
 | `cni-bin` | 256 MiB | `/opt/cni/bin` | system; disposable: stormblock reseeds it from its golden at boot when it differs (`rd.stormblock.derived=cni-bin`, #1766) |
 | `rustkube-apiserver-logs` (stormcert's too), `rustkube-node-logs` | 1 GiB (#1842) | `/l/<service>` | system |
-| every other service's `-logs` | 64 MiB, grown in place to 1 GiB when it fills (#1842) | `/l/<service>` | system |
+| every other service's `-logs` | 64 MiB, to grow in place to 1 GiB when it fills (#1842; not until stormblock#883) | `/l/<service>` | system |
 | `node-logs` (recipe only, #647) | 2 GiB | `/l`, a directory per service | system. Built by `build-goldens.sh` (`ONLY=node-logs`) but not in the release: the switch from 19 `-logs` to this one volume waits on its registry entry (branch `wip/647-node-logs`) |
 
 All are thin: the size costs nothing until written. On an installed node the
@@ -248,10 +248,15 @@ filled on 2026-12-29 and stayed full. Now, in order:
    768 MiB, deleting the oldest files first (`--node-log-max-size`,
    rustkube-node#493).
 3. If one still reaches 80 %, the engine grows it to 1 GiB in place
-   (`grow = { max = "1G" }` in `image.toml`) and logs `VolumeFilling`.
+   (`grow = { max = "1G" }` in `image.toml`) and logs `VolumeFilling`. **Not
+   working yet:** the volume grows, its ext4 does not (stormblock#883).
 
-The grow policy comes with a new system half. A running node's volume, or one
-without a policy, is grown by hand with the PATCH below: no reinstall, no restart.
+The grow policy comes with a new system half.
+
+**A grow does not reach a node's own volumes yet (stormblock#883).** The engine
+tells only devices it attached, not the ones adopted at boot, which is every
+volume in this table. The PATCH below makes such a volume larger and leaves its
+filesystem as it was: on forge1 `ironprom-data` was over 24 TB with a 451 MiB ext4.
 
 **A blank's size is the image's share, not the node's** (#1042). A node that
 needs more grows the volume in place on day 2, through the engine's Volume
