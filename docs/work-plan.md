@@ -3829,3 +3829,7 @@ Read only, nothing changed or built. The cause of the 14.09 install's crash loop
 - All four had images for 7.3.10-300.fc45; no code needed. gpu and misc bf6e47a85821 (12-22; the kernel is in their provenance), qemu 6ec954c3a7b7 and passt 9970ff956538 (same bytes, "fits" 7.3.10). 14.30 carries modules, qemu and passt on 7.3.10, and pvetest1 booted it. No node carries gpu or misc.
 - It did not close itself: a stage asked for `modules` seals gpu and misc without `kernel:nvr`, and qemu/passt's `also_kernels` is not counted. Both on stormcentral#1878. #1000 and #1004 are stuck for the same reasons.
 - The set moved to 7.3.11 on 12-25; all four have images for it too (gpu, misc 23f7a3fd0182; the same qemu and passt). #1837 is its issue.
+
+### 2026-12-29 — #1837 (P0): closed, qemu and passt fit kernel 7.3.11
+
+- qemu 6ec954c3a7b7 and passt 9970ff956538 were restaged for 7.3.11-300.fc45: the same bytes, recorded in `also_kernels`, which compose accepts (14.30 took qemu that way). modules, vmlinuz, gpu, misc and an initramfs exist for it too. No code, no build. No release carries 7.3.11 yet, so nothing has run on it. It did not close itself for stormcentral#1878.
