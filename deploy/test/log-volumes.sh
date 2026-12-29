@@ -7,14 +7,13 @@
 #    `-logs` in image.toml has a grow policy (check-image-spec.py rule 8).
 # 2. The spec check refuses a log volume with no policy, and a broken one.
 # 3. A 64 MiB ext4 made as the build makes a blank, mounted and past 80 % used,
-#    grows online to 1 GiB with the call the engine uses (EXT4_IOC_RESIZE_FS,
-#    stormblock src/fs/grow.rs), its files unharmed. This is the kernel's half;
+#    grows online to 1 GiB, its files unharmed: resize2fs in a guest, the call the
+#    engine makes (EXT4_IOC_RESIZE_FS, stormblock src/fs/grow.rs). This is the kernel's half;
 #    the engine's own trigger is stormblock's to test (stormblock-test#8).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 W=$(mktemp -d "${TMPDIR:-/tmp}/logvol.XXXXXX")
-dev=
-trap 'umount "$W/m" 2>/dev/null || true; [ -n "$dev" ] && losetup -d "$dev" 2>/dev/null; rm -rf "${W:?}"' EXIT
+trap 'rm -rf "${W:?}"' EXIT
 fail() { echo "FAIL: log-volumes: $*" >&2; exit 1; }
 
 python3 - "$W" << 'PY' || fail "the sizes or the grow policies"
@@ -44,27 +43,60 @@ for what, new, want in (
     print(f"   [ok] refused: {what}")
 PY
 
-truncate -s 64M "$W/img"
-mkfs.ext4 -q -F -b 4096 -L stormlb-logs "$W/img"
-dev=$(losetup -f --show "$W/img") || fail "no loop device: needs root on the build VM"
-mkdir "$W/m"; mount "$dev" "$W/m"
-head -c 44M /dev/urandom > "$W/m/old.log"
-sum=$(sha256sum < "$W/m/old.log")
-sync
-used=$(df --output=pcent "$W/m" | tail -1 | tr -dc 0-9)
+# A guest of this VM's own kernel: a build job has no root here, so no mount.
+K="/lib/modules/$(uname -r)/vmlinuz"
+for t in qemu-system-x86_64 busybox cpio mkfs.ext4 resize2fs e2fsck; do command -v "$t" > /dev/null || fail "no $t on the build VM"; done
+[ -r "$K" ] || fail "no $K"
+truncate -s 1G "$W/disk"
+mkfs.ext4 -q -F -b 4096 -L stormlb-logs "$W/disk" 64M
+I="$W/initrd"; mkdir -p "$I"/{bin,dev,proc,sys,m,mods}
+cp -L "$(command -v busybox)" "$I/bin/busybox"
+cp -L "$(command -v resize2fs)" "$I/bin/resize2fs"
+for b in busybox resize2fs; do
+    { ldd "$I/bin/$b" 2>/dev/null || true; } | { grep -o '/[^ ]*' || true; } | while read -r l; do
+        mkdir -p "$I$(dirname "$l")"; cp -L "$l" "$I$l"; done
+done
+n=10
+for m in virtio_pci virtio_blk; do
+    for ko in $(/usr/sbin/modprobe --show-depends "$m" 2>/dev/null | awk '$1=="insmod"{print $2}'); do
+        d="$I/mods/$n-$(basename "${ko%.xz}")"; n=$((n + 1))
+        case "$ko" in *.xz) xz -dc "$ko" > "$d" ;; *) cp "$ko" "$d" ;; esac
+    done
+done
+cat > "$I/init" << 'INIT'
+#!/bin/busybox sh
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev
+for m in /mods/*.ko; do insmod "$m" 2>/dev/null; done
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -b /dev/vda ] && break; sleep 1; done
+say() { echo "GROW $*"; }
+mount -t ext4 /dev/vda /m || { say FAIL mount; poweroff -f; }
+dd if=/dev/urandom of=/m/old.log bs=1M count=44 2>/dev/null; sync
+a=$(sha256sum < /m/old.log)
+say used "$(df -m /m | tail -1 | tr -s ' ' | cut -d' ' -f5 | tr -d %)"
+resize2fs /dev/vda || say FAIL resize
+say size "$(df -m /m | tail -1 | tr -s ' ' | cut -d' ' -f2)"
+dd if=/dev/zero of=/m/new.log bs=1M count=200 2>/dev/null || say FAIL no room after the grow
+sync; echo 3 > /proc/sys/vm/drop_caches
+[ "$(sha256sum < /m/old.log)" = "$a" ] && say same || say FAIL old.log changed
+umount /m && say done
+poweroff -f
+INIT
+chmod +x "$I/init"
+(cd "$I" && find . | cpio -o -H newc --quiet) > "$W/initrd.img"
+accel=tcg; [ -w /dev/kvm ] && accel=kvm
+timeout 300 qemu-system-x86_64 -accel "$accel" -m 1024 -nographic -no-reboot -nic none \
+    -kernel "$K" -initrd "$W/initrd.img" -append "console=ttyS0 panic=-1 quiet" \
+    -drive "file=$W/disk,format=raw,if=none,id=d" -device virtio-blk-pci,drive=d < /dev/null > "$W/console" 2>&1 || true
+tr -d '\r' < "$W/console" | grep '^GROW ' > "$W/grow" || true
+get() { awk -v k="$1" '$2 == k {print $3}' "$W/grow"; }
+if grep -q FAIL "$W/grow" || ! grep -qx 'GROW same' "$W/grow" || ! grep -qx 'GROW done' "$W/grow"; then
+    tail -40 "$W/console" >&2; fail "the grow in the guest"
+fi
+used=$(get used); size=$(get size)
 [ "$used" -ge 80 ] || fail "only $used % used before the grow"
-truncate -s 1G "$W/img"; losetup -c "$dev"
-python3 - "$W/m" << 'PY' || fail "EXT4_IOC_RESIZE_FS"
-import fcntl, os, struct, sys
-fd = os.open(sys.argv[1], os.O_RDONLY)
-fcntl.ioctl(fd, 0x40086610, struct.pack("Q", (1 << 30) // 4096))
-PY
-size=$(df -BM --output=size "$W/m" | tail -1 | tr -dc 0-9)
 [ "$size" -ge 900 ] || fail "$size MiB after the grow"
-head -c 200M /dev/zero > "$W/m/new.log" || fail "no room after the grow"
-echo 3 > /proc/sys/vm/drop_caches || true
-[ "$(sha256sum < "$W/m/old.log")" = "$sum" ] || fail "old.log changed"
-umount "$W/m"
-e2fsck -fn "$dev" > "$W/fsck" 2>&1 || { cat "$W/fsck" >&2; fail "e2fsck after the grow"; }
-echo "   [ok] 64 MiB ext4, $used % used and mounted, grown to $size MiB; files and fsck clean"
+e2fsck -fn "$W/disk" > "$W/fsck" 2>&1 || { cat "$W/fsck" >&2; fail "e2fsck after the grow"; }
+echo "   [ok] 64 MiB ext4, $used % used and mounted, grown to $size MiB on $(uname -r); files and fsck clean"
 echo "PASS: log-volumes"
