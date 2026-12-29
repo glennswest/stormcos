@@ -175,6 +175,9 @@ members = [
   # compose like any member. Mounted at /pallets/stormd; every stormd-based
   # container binds it read-only at /.stormd.
   { name = "stormd",     role = "system",   kind = "raw", file = "build/goldens/stormd.img" },
+  # stormcert, stormcert-agent and stormcertctl, built by stormcert's own repo
+  # (stormcert#185, #1665): boot.d's stormcert runs them from /pallets/stormcert.
+  { name = "stormcert",  role = "system",   kind = "raw", file = "build/goldens/stormcert.img" },
   { name = "stormblock", role = "storage",  kind = "raw", file = "build/goldens/stormblock.img" },
   { name = "registry", role = "registry", kind = "raw", file = "build/goldens/registry.img" },
   { name = "fedora",     role = "system",   kind = "raw", file = "build/goldens/fedora.img" },
@@ -756,6 +759,10 @@ tier = "hot"
   from = "pallet:system1/stormd"
 
   [[slab.golden]]
+  name = "stormcert"
+  from = "pallet:system1/stormcert"
+
+  [[slab.golden]]
   name = "coredns"
   from = "pallet:system1/coredns"
 
@@ -1105,6 +1112,7 @@ tier = "hot"
 [mounts]
 list = [
   "stormd:/p/stormd",
+  "stormcert:/p/stormcert",
   "stormblock:/p/stormblock",
   "registry:/p/registry",
   "fedora:/p/fedora",

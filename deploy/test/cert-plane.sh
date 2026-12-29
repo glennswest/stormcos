@@ -6,7 +6,7 @@
 # build-goldens.sh's own functions, run on their own (stage-build.sh runs them
 # in a real stage):
 #   1. the root's stormcert.toml is the apiserver image's, but for the path of
-#      the server's config, and stormcert-server.toml is the same bytes;
+#      the server's config and stormcert's own image for the programs, and stormcert-server.toml is the same bytes;
 #   2. the kube-apiserver pod is the same from an apiserver image of this recipe
 #      and from rustkube's own (rustkube#403: no policy flags in it), and has
 #      each policy flag once; the others are what gen-static-pod.py makes;
@@ -44,7 +44,9 @@ grep -q 'CLUSTER_VIP' "$A/etc/stormd/stormcert.toml" || fail "no CLUSTER_VIP in 
 stormd_log_limits "$A"
 lay_root_cert_plane "$W/root/usr/share/stormcos/stormcert" "$SRC" >> "$W/log"
 R="$W/root/usr/share/stormcos/stormcert"
-diff <(sed 's|"/etc/stormcert-server.toml"|"/etc/stormd/stormcert-server.toml"|' "$A/etc/stormd/stormcert.toml") "$R/stormcert.toml" \
+root_form() { sed -e 's|"/etc/stormcert-server.toml"|"/etc/stormd/stormcert-server.toml"|' \
+    -e 's|^command = "/usr/bin/stormcert|command = "/pallets/stormcert/usr/bin/stormcert|' "$1"; }
+diff <(root_form "$A/etc/stormd/stormcert.toml") "$R/stormcert.toml" \
     || fail "the root's stormcert.toml is not the apiserver image's"
 cmp "$A/etc/stormcert-server.toml" "$R/stormcert-server.toml" || fail "stormcert-server.toml differs"
 [ "$(ls "$R" | tr '\n' ' ')" = "stormcert-server.toml stormcert.toml " ] || fail "the root carries $(ls "$R")"
@@ -88,7 +90,7 @@ grep -qx '  mount     stormcertcfg /etc/stormd ro' "$W/unit" && grep -qx '  argv
 if [ -n "${1:-}" ]; then
     A=$1/rustkube-apiserver; R=$1/stormpump/usr/share/stormcos/stormcert
     if [ -d "$R" ] && [ -d "$A" ]; then
-        diff <(sed 's|"/etc/stormcert-server.toml"|"/etc/stormd/stormcert-server.toml"|' "$A/etc/stormd/stormcert.toml") "$R/stormcert.toml" \
+        diff <(root_form "$A/etc/stormd/stormcert.toml") "$R/stormcert.toml" \
             || fail "the staged root's stormcert.toml is not the staged apiserver's"
         cmp "$A/etc/stormcert-server.toml" "$R/stormcert-server.toml" || fail "the staged stormcert-server.toml differ"
         echo "   [ok] staged: the root's cert plane is the apiserver golden's"

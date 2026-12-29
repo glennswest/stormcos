@@ -604,7 +604,7 @@ PY
         grep -q '^  mount     sbrun /run/stormblock ro$' <<< "$sc" || fail "stormcluster: no engine token (#283)"
         grep -q '^  mount     stcreq /run/stormpump/requests$' <<< "$sc" \
             || fail "stormcluster: no PID 1 request dir, so a release cannot reboot into its ticket (#659)"
-        grep -q '^  mount     kapi /opt/rustkube-apiserver ro$' <<< "$sc" || fail "stormcluster: no stormcert-agent in reach (#282)"
+        grep -q '^  mount     stormcertbin /opt/rustkube-apiserver ro$' <<< "$sc" || fail "stormcluster: no stormcert-agent in reach (#282)"
         grep -q '^  mount     stormcosrel /etc/stormcos/release ro rslave$' <<< "$sc" || fail "stormcluster: no release manifest (#210)"
         grep -q '^  profile   host$' <<< "$sc" || fail "stormcluster: not on the host network (#210)"
         grep -qE '^start   stormcluster( |$)' <<< "$svc40" || fail "stormcluster: not started (#210)" ;;

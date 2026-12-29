@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-29
+- **feat:** stormcert's programs come from its own image (#1665 step 3, stormcert#185): a release member `stormcert`, mounted at `/pallets/stormcert`, which boot.d's `stormcert` and stormcluster run. The apiserver image still carries a copy until its recipe is rustkube's.
 - **feat:** the certificate plane's config is the stormpump root's (#1665 step 2). boot.d's `stormcert` runs `stormcert.toml` and `stormcert-server.toml` from `/usr/share/stormcos/stormcert`, bound read-only over the apiserver image's `/etc/stormd`. A new mint now rebuilds the root, not only the apiserver. The source moved out of `build-goldens.sh` into `deploy/stormcert/`; the apiserver image's own copy is unchanged, byte for byte.
 - **feat:** the stormpump stage makes the kube-apiserver, controller-manager and scheduler pods from `$STAGE_IN/rustkube-*` when they are mounted (#1665 step 4, stormcentral#1859), from this recipe's images or rustkube's own, with the profile's flags (anonymous admin on sno, cadvisor over TLS) put on here.
 - **fix:** stormcert's logs no longer fill their volume (#1842). forge1's `/var/log/stormd` was full, and stormcert lost its log lines for hours.

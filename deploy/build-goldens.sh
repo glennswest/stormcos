@@ -544,6 +544,11 @@ lay_root_cert_plane() {
     [ "$(grep -c '"/etc/stormcert-server.toml"' "$t/etc/stormd/stormcert.toml")" = 1 ] \
         || { echo "lay_root_cert_plane: stormcert.toml does not name /etc/stormcert-server.toml once" >&2; rm -rf "$t"; return 1; }
     sed -i 's|"/etc/stormcert-server.toml"|"/etc/stormd/stormcert-server.toml"|' "$t/etc/stormd/stormcert.toml"
+    # stormcert's programs are its own image's (stormcert#185): the unit sees
+    # every image at /pallets.
+    sed -i 's|^command = "/usr/bin/stormcert|command = "/pallets/stormcert/usr/bin/stormcert|' "$t/etc/stormd/stormcert.toml"
+    ! grep -q '^command = "/usr/bin/stormcert' "$t/etc/stormd/stormcert.toml" && grep -q '^command = "/pallets/stormcert/usr/bin/stormcert"' "$t/etc/stormd/stormcert.toml" \
+        || { echo "lay_root_cert_plane: a process does not run stormcert's own image" >&2; rm -rf "$t"; return 1; }
     mkdir -p "$dest"
     install -m 644 "$t/etc/stormd/stormcert.toml" "$t/etc/stormcert-server.toml" "$dest/" || { rm -rf "$t"; return 1; }
     rm -rf "$t"
@@ -3600,6 +3605,9 @@ volume  kapi      /pallets/rustkube-apiserver
 volume  apipallets /p
 volume  kapilogs  /logs/rustkube-apiserver
 volume  stormcertcfg /usr/share/stormcos/stormcert
+# stormcert's own image, laid out as the apiserver's (usr/bin/stormcert-agent):
+# stormcluster finds it at the path it has always used (40-services).
+volume  stormcertbin /pallets/stormcert
 volume  stormcertsys /run/stormblock/system-data
 spec    stormcert
   domain    container
@@ -3656,7 +3664,7 @@ spec    stormcert
   logs      combined
   # This root's own config (#1665), over the image's /etc/stormd: stormcert.toml
   # (every mint, no apiserver, which is a static pod) and stormcert-server.toml.
-  # The binaries are still the apiserver image's.
+  # stormcert's programs are its own image's, at /pallets/stormcert.
   mount     stormcertcfg /etc/stormd ro
   mount     stormdbin /.stormd ro optional
   argv      /stormd --config /etc/stormd/stormcert.toml
@@ -4380,9 +4388,9 @@ spec    stormcluster
   # a join runs `stormcert-agent csr`/`adopt` into tier-0, and a release runs
   # `leave` + `init` on it.
   mount     stormcertdata /data/stormcert
-  # stormcert-agent itself, from the apiserver golden where it ships:
+  # stormcert-agent itself, from its own image (#1665), at the path stormcluster has:
   # /opt/rustkube-apiserver/usr/bin/stormcert-agent (stormcluster#21).
-  mount     kapi /opt/rustkube-apiserver ro
+  mount     stormcertbin /opt/rustkube-apiserver ro
   # The node's own declaration, read-write: stormcluster writes `[cluster]
   # role` (and env.d/<spec>) there, atomically, and stormpump follows it
   # (stormpump#88).
