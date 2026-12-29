@@ -3728,6 +3728,7 @@ Build: one sc-build, ONLY=stormpump stage plus cni-dhcp.sh, then stage stormpump
 
 - Build 1 (sc-build-a085a27870) failed in stormpump itself: main e734c3a does not compile since c227195 (exec.rs:2896-2897 calls as_bytes() on &CStr). Filed stormpump#350; my P0 prioritize was refused (token). #913 is re-queued `--after stormpump#350`.
 - Build 2 VM PASS sc-build-28a9932016 (44649d0, PIN=stormpump=9c27fd9, ONLY=stormpump): cni-dhcp.sh PASS on the image's busybox (waits once, serves, serves after kill -9); start tiers 18 early incl. cni-dhcp; `ok 64-cni-dhcp: start cni-dhcp`. Left: stage golden-stormpump once #350 lands (stage builds stormpump main), then a release; node proof = a dhcp lease in network-operator#32's live VLAN run.
+- 12-29: on nodes with 14.30 (stormpump ffc6522345eb): pvetest1 and pvetest3 log `cni-dhcp: serving dhcp IPAM on /run/cni/dhcp.sock` on both boots of the install. New `cni-dhcp-lease.sh` (KVM guest, root): PASS ae19aac, sc-build-8cfbc0921d: ADD without the daemon fails on the socket; with it a lease on tagged VLAN 10 with network-operator's config, renewed, DEL, and a new pod after kill -9. Closed. The live `vlan` run through the kubelet is network-operator#32's.
 
 ### 2026-12-18 — #1739 (P2): build-VM ssh host key on nodes (forge1)
 
