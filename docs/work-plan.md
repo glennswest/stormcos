@@ -3859,3 +3859,9 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
 - Merged 99132c9; full stage PASS; staged golden-stormpump-e2a126f80f24, rustkube-apiserver unchanged (5992946eb088: the same content).
 - Step 3 on `wip/1665-stormcert-image` (PASS): a `stormcert` release member at /pallets/stormcert. Merge once stormcert's image exists, with a ships-with on it. Its recipe needs no stormd, so it does not wait on stormcentral#1846; the master builds it (asked on stormcentral#1836).
 - Left: stormcentral#1859 (the rustkube inputs), a release on pve, the master's flip of the rustkube row (needs stormcentral#1846), then delete the rustkube section and its golden_needs/RUSTKUBE_SRC lines.
+
+### 2026-12-29 — #1841 (P1): carry the cloudid golden, not started (cloudid#5)
+
+- `wip/1841-cloudid` (fb4cf64): image.toml member, slab golden and `carried` line, stage-build's carried list, OPTIONS.md, SECURITY.md (8090), CHANGELOG. VM PASS sc-build-692cfd6bcb (slab-fits, cmdline-fits, derived-volumes, ONLY=stormpump stage). No stormfw change: no rule names 8090.
+- NOT merged: compose refuses every release for a member that has no golden and no `start = false` row. The registration is the master's: stormcentral#2607.
+- Then: merge, stage stormpump, `shipped`. The pod on forge1 is cloudid#5's (apply its deploy/cloudid.yaml after the release).
