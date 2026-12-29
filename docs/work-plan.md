@@ -3784,7 +3784,8 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
   1. Both replicas lead as `pvetest3` (rustkube-node#320); one lost the lease at 04:18:18 and exited.
   2. Every recreate failed: stormblock 409, "279 extent(s) map slots its slab records as another volume's" (stormblock#760). 14.13 the same (#1706). Fixed in 428cae44, in the engine of 14.16 and later; no such line in the kept logs of 14.14 to 14.30.
 - Fault 1 is still live: the Dell's two replicas exited 10 and 8 times on 14.16 and 14.17, both passed. Its lease writes are slow as well (one timed out).
-- Doing: `replicas: 1` and lease 137/107/26 s in 93-snapshot-controller.yaml; leader-replicas.py. Back to two after rustkube-node#320.
+- Done 0ad8531: `replicas: 1` and lease 137/107/26 s in 93-snapshot-controller.yaml; leader-replicas.py; staged golden-stormpump-d19fba3e88be. Shipped; proof on the Dell: restartCount 0. Back to two replicas after rustkube-node#320.
+- Filed: rustkube-node#497 (create error lost from the status), stormcentral#2603 (check prints only the reason).
 
 ### 2026-12-29 — #187 (P0): the new forge (held; nothing to build in stormcos)
 
