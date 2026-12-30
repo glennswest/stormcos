@@ -3881,5 +3881,6 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
 
 ### 2026-12-29 — #1666 (P2): the mirror-namespace map into the root
 - The root carries the map; boot.d's rustkube-node binds it ro at /etc/kubernetes. The image's own copy stays until the flip (harmless: bound over).
-- The flip waits on stormcentral#1846, and on rustkube-node#480: its recipe lacks `--node-log-max-size 768Mi` (#1842) and a `@@SHIPS_WITH rustkube-node stormpump@>=<the first root with the map>`.
+- The flip waits on stormcentral#1846, and on rustkube-node#480: its recipe lacks `--node-log-max-size 768Mi` (#1842) and a `@@SHIPS_WITH rustkube-node stormpump@>=golden-stormpump-159a75737f51`. Both asked there.
+- PASS sc-build-05607c5bff at 1b62be0 (both stages, projects.sh, root-writes.sh). It found cni-dhcp (#913) mapped to a project nobody ships: now storm-node, and every stormpump stage runs projects.sh. Not yet on a node.
 - After the flip: delete the rustkube-node section, its `golden_needs` line, `RUSTKUBE_NODE_SRC`, the preflight row, and the stage test's rustkube-node block.
