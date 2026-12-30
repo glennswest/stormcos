@@ -23,12 +23,20 @@ serve() { # <mtu of eth0, or "none">
           echo "machine_nic_mtu_bytes{boot_id=\"b\",device=\"stormbr0\",mac=\"bc:24:11:00:39:05\",machine_id=\"m\",system_uuid=\"u\"} $1"
           echo "machine_nic_speed_mbps{boot_id=\"b\",device=\"eth0\",mac=\"bc:24:11:00:39:05\",machine_id=\"m\",system_uuid=\"u\"} -1"
       fi; } > "$W/root/metrics"
-    python3 -I -m http.server 9096 --bind 127.0.0.1 --directory "$W/root" > "$W/http.log" 2>&1 &
+    # TLS, as a node's cadvisor since #143.
+    [ -s "$W/tls.pem" ] || openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 \
+        -subj /CN=127.0.0.1 -keyout "$W/key.pem" -out "$W/tls.pem" 2> /dev/null || fail "no certificate"
+    python3 -I -c '
+import functools, http.server, ssl, sys
+h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1] + "/root")
+s = http.server.ThreadingHTTPServer(("127.0.0.1", 9096), h)
+c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(sys.argv[1] + "/tls.pem", sys.argv[1] + "/key.pem")
+s.socket = c.wrap_socket(s.socket, server_side=True); s.serve_forever()' "$W" > "$W/http.log" 2>&1 &
     pid=$!
-    for _ in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:9096/metrics && return 0; sleep 0.1; done
+    for _ in $(seq 50); do curl -skf -o /dev/null https://127.0.0.1:9096/metrics && return 0; sleep 0.1; done
     fail "the stand-in did not answer"
 }
-run() { NODE=127.0.0.1 LEVELS='^workloads per container$' deploy/test/check-metrics.sh > "$W/out" 2>&1; }
+run() { NODE=127.0.0.1 FLAVOUR=flowsdn LEVELS='^workloads per container$' deploy/test/check-metrics.sh > "$W/out" 2>&1; }
 
 serve 9000
 EXPECT_MTU=9000 run || fail "a 9000 uplink failed: $(cat "$W/out")"
