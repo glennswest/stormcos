@@ -3885,3 +3885,8 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
 - The flip waits on stormcentral#1846, and on rustkube-node#480: its recipe lacks `--node-log-max-size 768Mi` (#1842) and a `@@SHIPS_WITH rustkube-node stormpump@>=golden-stormpump-159a75737f51`. Both asked there.
 - PASS sc-build-05607c5bff at 1b62be0 (both stages, projects.sh, root-writes.sh). It found cni-dhcp (#913) mapped to a project nobody ships: now storm-node, and every stormpump stage runs projects.sh. Not yet on a node.
 - After the flip: delete the rustkube-node section, its `golden_needs` line, `RUSTKUBE_NODE_SRC`, the preflight row, and the stage test's rustkube-node block.
+
+### 2026-12-30 — #1049 (P1): the data volumes' grow policies, on main
+- stormblock#883 is fixed (4d2a65d). Merged wip/1049-data-grow: 64 MiB service data volumes to 4G by 1G, ironprom-data 32G by 2G, registry-data 1T by 8G; the check refuses a service data volume with none. The stormpump golden needs `stormblock@>=golden-stormblock-e4da8f916d11`, the first engine with #883.
+- log-volumes.sh grows a mounted 64 MiB ext4 to 1 GiB, then 4 GiB.
+- Left: a release with both (blocked by stormuefi#99), then the proof on a pve install: a 64 MiB data volume filled past 80 % shows `VolumeFilling` and its **mounted ext4** is larger after. Columns in `sc get volumes`: sc#34.

@@ -60,7 +60,7 @@ echo "   [ok] a blank's digest follows its size"
 K="/lib/modules/$(uname -r)/vmlinuz"
 for t in qemu-system-x86_64 busybox cpio mkfs.ext4 resize2fs e2fsck; do command -v "$t" > /dev/null || fail "no $t on the build VM"; done
 [ -r "$K" ] || fail "no $K"
-truncate -s 1G "$W/disk"
+truncate -s 4G "$W/disk"
 mkfs.ext4 -q -F -b 4096 -L stormlb-logs "$W/disk" 64M
 I="$W/initrd"; mkdir -p "$I"/{bin,dev,proc,sys,m,mods}
 cp -L "$(command -v busybox)" "$I/bin/busybox"
@@ -88,11 +88,14 @@ mount -t ext4 /dev/vda /m || { say FAIL mount; poweroff -f; }
 dd if=/dev/urandom of=/m/old.log bs=1M count=44 2>/dev/null; sync
 a=$(sha256sum < /m/old.log)
 set -- $(df -k /m | tail -1); say used "${5%\%}"
-resize2fs /dev/vda || say FAIL resize
+resize2fs /dev/vda 1G || say FAIL resize
 set -- $(df -k /m | tail -1); say size "$(($2 / 1024))"
 dd if=/dev/zero of=/m/new.log bs=1M count=200 2>/dev/null || say FAIL no room after the grow
 sync; echo 3 > /proc/sys/vm/drop_caches
 [ "$(sha256sum < /m/old.log)" = "$a" ] && say same || say FAIL old.log changed
+# On to a service data volume's max (#1049), still mounted.
+resize2fs /dev/vda || say FAIL resize to 4G
+set -- $(df -k /m | tail -1); say data "$(($2 / 1024))"
 umount /m && say done
 poweroff -f
 INIT
@@ -110,6 +113,7 @@ fi
 used=$(get used); size=$(get size)
 [ "$used" -ge 80 ] || fail "only $used % used before the grow"
 [ "$size" -ge 900 ] || fail "$size MiB after the grow"
+[[ "$(get data)" =~ ^[0-9]+$ ]] && [ "$(get data)" -ge 3800 ] || fail "'$(get data)' MiB after the grow to 4 GiB"
 e2fsck -fn "$W/disk" > "$W/fsck" 2>&1 || { cat "$W/fsck" >&2; fail "e2fsck after the grow"; }
-echo "   [ok] 64 MiB ext4, $used % used and mounted, grown to $size MiB on $(uname -r); files and fsck clean"
+echo "   [ok] 64 MiB ext4, $used % used and mounted, grown to $size and then $(get data) MiB on $(uname -r); files and fsck clean"
 echo "PASS: log-volumes"

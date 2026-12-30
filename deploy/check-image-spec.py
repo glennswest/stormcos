@@ -82,6 +82,11 @@ KNOWN_SLAB = {"size", "tier", "slot_size", "name", "meta_size", "golden"}
 LOGS_FULL_SIZE = {"pod-logs", "rustkube-apiserver-logs", "rustkube-node-logs"}
 
 
+# Data volumes with no grow policy, and why (#1049): the datastore's size is an
+# owner's decision (#523); pod volumes and the control plane's are sized whole.
+DATA_NO_GROW = {"fastetcd-data", "kubelet-data", "control-data"}
+
+
 def size_bytes(v):
     """A size as the engine reads it: bytes, or 64G / 64Gi (base 1024). None if neither."""
     if isinstance(v, bool):
@@ -99,6 +104,8 @@ def grow_problem(which, g):
     if gr is None:
         if logs and name not in LOGS_FULL_SIZE:
             return "a log volume with no grow policy fills at 64 MiB and stays full (#1842)"
+        if which == "data_slab" and name.endswith("-data") and name not in DATA_NO_GROW:
+            return "a service's data volume with no grow policy fills at 64 MiB and stays full (#1049)"
         return None
     if not isinstance(gr, dict) or set(gr) - {"max", "step"} or "max" not in gr:
         return f"grow must be {{max, step}} with max given, not {gr!r}"

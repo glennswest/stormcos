@@ -223,14 +223,14 @@ size in slots, not what it occupies, so the size must hold them all;
 | `fastetcd-data` | 2 GiB (#523; 1 GiB capped the store at ~240 MiB in use) | `/d/fastetcd` | data |
 | `fastetcd-backup` | 6 GiB | `/d/fe-backup` (fastetcd's backups, #132; 2 kept, 3 at the peak, a store up to its 2 GiB data volume, #648, #523) | data |
 | `pvc-ext4j-1m` … `-1024m` | 1 MiB – 1 GiB | (claims clone them) | data |
-| `stormblock-data`, `stormcert-data`, each service's `-data` | 64 MiB | `/d/<service>` | data |
+| `stormblock-data`, `stormcert-data`, each service's `-data` | 64 MiB, grown in place to 4 GiB as it fills (#1049; `ironprom-data` to 32 GiB, `registry-data` to 1 TiB) | `/d/<service>` | data |
 | `stormcert-escrow` (CA escrow, #1726; never erased) | 16 MiB | `/d/stormcert-escrow` | data |
 | `stormcos-state` | 64 MiB | `/state` (with `/config`) | data |
 | `stormblock-state` | 64 MiB | not mounted (the engine reads it itself) | data |
 | `pod-logs` | 2 GiB | `/var/log/pods` | system |
 | `cni-bin` | 256 MiB | `/opt/cni/bin` | system; disposable: stormblock reseeds it from its golden at boot when it differs (`rd.stormblock.derived=cni-bin`, #1766) |
 | `rustkube-apiserver-logs` (stormcert's too), `rustkube-node-logs` | 1 GiB (#1842) | `/l/<service>` | system |
-| every other service's `-logs` | 64 MiB, to grow in place to 1 GiB when it fills (#1842; not until stormblock#883) | `/l/<service>` | system |
+| every other service's `-logs` | 64 MiB, grown in place to 1 GiB when it fills (#1842) | `/l/<service>` | system |
 | `node-logs` (recipe only, #647) | 2 GiB | `/l`, a directory per service | system. Built by `build-goldens.sh` (`ONLY=node-logs`) but not in the release: the switch from 19 `-logs` to this one volume waits on its registry entry (branch `wip/647-node-logs`) |
 
 All are thin: the size costs nothing until written. On an installed node the
@@ -248,15 +248,26 @@ filled on 2026-12-29 and stayed full. Now, in order:
    768 MiB, deleting the oldest files first (`--node-log-max-size`,
    rustkube-node#493).
 3. If one still reaches 80 %, the engine grows it to 1 GiB in place
-   (`grow = { max = "1G" }` in `image.toml`) and logs `VolumeFilling`. **Not
-   working yet:** the volume grows, its ext4 does not (stormblock#883).
+   (`grow = { max = "1G" }` in `image.toml`) and sets `VolumeFilling`.
 
 The grow policy comes with a new system half.
 
-**A grow does not reach a node's own volumes yet (stormblock#883).** The engine
-tells only devices it attached, not the ones adopted at boot, which is every
-volume in this table. The PATCH below makes such a volume larger and leaves its
-filesystem as it was: on forge1 `ironprom-data` was over 24 TB with a 451 MiB ext4.
+**A service's data volume grows itself (#1049).** `grow = { max, step }` on its
+golden in `image.toml`: at 80 % used the engine adds a step (1 GiB unless it
+says), at most once in 5 minutes, up to `max` and never into the pool's margin.
+It grows the volume and the mounted ext4. The Volume object says it:
+`VolumeFilling` (80 %), `VolumeFull` (95 %), `status.filesystem`,
+`status.grown`, and `status.growBlocked` when it could not. An install puts the
+release's policy on the volumes a node keeps. `check-image-spec.py` refuses a
+service data volume with none; `fastetcd-data` (#523), `kubelet-data` and
+`control-data` are sized whole.
+
+**This needs an engine with stormblock#883.** An older one grows the volume but
+not the ext4 of a volume the node booted with: forge1's `ironprom-data` was over
+24 TB with a 451 MiB ext4. The stormpump golden requires such an engine
+(`@@SHIPS_WITH`). A volume that ran ahead like that gets its ext4 grown a step
+at a time, up to `max`, and is not grown itself; the space it was promised is
+not taken back.
 
 **A blank's size is the image's share, not the node's** (#1042). A node that
 needs more grows the volume in place on day 2, through the engine's Volume
