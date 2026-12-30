@@ -3900,3 +3900,4 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
 - Cause was stormcentral#2397 + stormpump#351 (five leftover collectors, killed 12-21). Here: node-cpu.sh, check-metrics CPU lines, node-cpu-view.sh.
 - Filed: ironprom#96 (alerts), stormcentral#2617 (read ironprom), stormconsole#414 (charts), stormblock-registry#320 (catalog cache), stormblock#886 (publisher pages only 500: 17 failed creates/s on forge1). Existing: rustkube-node#407 (names), rustkube#408 (the 401 loop), stormblock#329 (who polls volumes, about 2.3/s, still unknown).
 - Left: those shipping, then node-cpu.sh and check-metrics on a node.
+- PASS sc-build-e3298ed5d6 at 962d499 (check-metrics-nic.sh was stale since #143 and #64, fixed).
