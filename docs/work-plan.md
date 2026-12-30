@@ -3889,4 +3889,5 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
 ### 2026-12-30 — #1049 (P1): the data volumes' grow policies, on main
 - stormblock#883 is fixed (4d2a65d). Merged wip/1049-data-grow: 64 MiB service data volumes to 4G by 1G, ironprom-data 32G by 2G, registry-data 1T by 8G; the check refuses a service data volume with none. The stormpump golden needs `stormblock@>=golden-stormblock-e4da8f916d11`, the first engine with #883.
 - log-volumes.sh grows a mounted 64 MiB ext4 to 1 GiB, then 4 GiB.
-- Left: a release with both (blocked by stormuefi#99), then the proof on a pve install: a 64 MiB data volume filled past 80 % shows `VolumeFilling` and its **mounted ext4** is larger after. Columns in `sc get volumes`: sc#34.
+- PASS sc-build-4515b3637a at 05c1344. Staged golden-stormpump-af24378faab7. Shipped; the proof is forge1's ironprom-data (451 MiB ext4, 86 % full) reading 2 GB or more after its next install.
+- Left: a release with both (blocked by stormuefi#99). The fill test on a pve install is stormblock-test#8: a 64 MiB data volume filled past 80 % shows `VolumeFilling` and its **mounted ext4** is larger after. Columns in `sc get volumes`: sc#34.
