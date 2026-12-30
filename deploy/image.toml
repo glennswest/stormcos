@@ -545,6 +545,11 @@ members = [
 # 748 left of 8189"). deploy/test/slab-fits.sh adds them up at every push. On
 # an installed node this slab grows to the rest of the disk, so this is only
 # the image's share.
+# `owner` on a golden entry (#1455, stormblock#670, engine >= 24.39.0): the
+# clone is born claimed by its service, `{kind = "Service", namespace = <its
+# project, deploy/node/projects.toml>, name = <service>}`, never the golden.
+# Shared goldens (fedora, the PVC blanks, modules, cni-bin, pod-logs, the pinned
+# images) name none. A node's kept, unclaimed volume of that name takes it.
 [data_slab]
 size = "21G"
 tier = "hot"
@@ -552,6 +557,7 @@ tier = "hot"
   # Tier-0, first, because it is the reason this partition exists.
   [[data_slab.golden]]
   name = "stormcert-data"
+  owner = { kind = "Service", namespace = "storm-cert", name = "stormcert" }
   from = "pallet:data1/stormcert-data"
   grow = { max = "4G" }
 
@@ -562,10 +568,12 @@ tier = "hot"
   # state yet (stormblock#803).
   [[data_slab.golden]]
   name = "stormcert-escrow"
+  owner = { kind = "Service", namespace = "storm-cert", name = "stormcert" }
   from = "pallet:data1/stormcert-escrow"
 
   [[data_slab.golden]]
   name = "stormblock-state"
+  owner = { kind = "Service", namespace = "storm-block", name = "stormblock" }
   from = "pallet:data1/stormblock-state"
 
   [[data_slab.golden]]
@@ -575,20 +583,24 @@ tier = "hot"
   # The datastore: the cluster's own record, not this node's.
   [[data_slab.golden]]
   name = "fastetcd-data"
+  owner = { kind = "Service", namespace = "kube-system", name = "fastetcd" }
   from = "pallet:data1/fastetcd-data"
 
   [[data_slab.golden]]
   name = "fastetcd-backup"
+  owner = { kind = "Service", namespace = "kube-system", name = "fastetcd" }
   from = "pallet:data1/fastetcd-backup"
 
   # What each service keeps. `-logs` deliberately stays in the system slab.
   [[data_slab.golden]]
   name = "stormblock-data"
+  owner = { kind = "Service", namespace = "storm-block", name = "stormblock" }
   from = "pallet:data1/stormblock-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "registry-data"
+  owner = { kind = "Service", namespace = "storm-registry", name = "registry" }
   from = "pallet:data1/registry-data"
   # Grown by the engine at 80 % used, a step at a time up to max, within the
   # pool's room (#1049; compose sets it, stormcentral#1510). A forge-role node
@@ -597,32 +609,38 @@ tier = "hot"
 
   [[data_slab.golden]]
   name = "stormdrive-data"
+  owner = { kind = "Service", namespace = "storm-drive", name = "stormdrive" }
   from = "pallet:data1/stormdrive-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormstorage-data"
+  owner = { kind = "Service", namespace = "storm-storage", name = "stormstorage" }
   from = "pallet:data1/stormstorage-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormconsole-data"
+  owner = { kind = "Service", namespace = "storm-console", name = "stormconsole" }
   from = "pallet:data1/stormconsole-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "cadvisor-data"
+  owner = { kind = "Service", namespace = "storm-cadvisor", name = "cadvisor" }
   from = "pallet:data1/cadvisor-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "ironprom-data"
+  owner = { kind = "Service", namespace = "storm-ironprom", name = "ironprom" }
   from = "pallet:data1/ironprom-data"
   # 90 days of a node's series is 8-18 GB measured (#1021).
   grow = { max = "32G", step = "2G" }
 
   [[data_slab.golden]]
   name = "stormlb-data"
+  owner = { kind = "Service", namespace = "storm-lb", name = "stormlb" }
   from = "pallet:data1/stormlb-data"
   grow = { max = "4G" }
 
@@ -670,60 +688,72 @@ tier = "hot"
 
   [[data_slab.golden]]
   name = "vmimages-data"
+  owner = { kind = "Service", namespace = "storm-vmimages", name = "vmimages" }
   from = "pallet:data1/vmimages-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormvm-data"
+  owner = { kind = "Service", namespace = "storm-vm", name = "stormvm" }
   from = "pallet:data1/stormvm-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormimds-data"
+  owner = { kind = "Service", namespace = "storm-imds", name = "stormimds" }
   from = "pallet:data1/stormimds-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormipmi-data"
+  owner = { kind = "Service", namespace = "storm-ipmi", name = "stormipmi" }
   from = "pallet:data1/stormipmi-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormrdp-data"
+  owner = { kind = "Service", namespace = "storm-rdp", name = "stormrdp" }
   from = "pallet:data1/stormrdp-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormcluster-data"
+  owner = { kind = "Service", namespace = "storm-cluster", name = "stormcluster" }
   from = "pallet:data1/stormcluster-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormupdate-data"
+  owner = { kind = "Service", namespace = "storm-update", name = "stormupdate" }
   from = "pallet:data1/stormupdate-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "stormoptions-data"
+  owner = { kind = "Service", namespace = "storm-options", name = "stormoptions" }
   from = "pallet:data1/stormoptions-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "minismbd-data"
+  owner = { kind = "Service", namespace = "storm-minismbd", name = "minismbd" }
   from = "pallet:data1/minismbd-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "sectionsystems-data"
+  owner = { kind = "Service", namespace = "storm-sectionsystems", name = "sectionsystems" }
   from = "pallet:data1/sectionsystems-data"
   grow = { max = "4G" }
 
   [[data_slab.golden]]
   name = "kubelet-data"
+  owner = { kind = "Service", namespace = "kube-system", name = "rustkube-node" }
   from = "pallet:data1/kubelet-data"
 
   [[data_slab.golden]]
   name = "control-data"
+  owner = { kind = "Service", namespace = "storm-control", name = "fedora" }
   from = "pallet:data1/control-data"
 
 # The half an install replaces: the goldens the node is made of, a clone of
@@ -799,10 +829,12 @@ tier = "hot"
 
   [[slab.golden]]
   name = "stormblock"
+  owner = { kind = "Service", namespace = "storm-block", name = "stormblock" }
   from = "pallet:system1/stormblock"
 
   [[slab.golden]]
   name = "registry"
+  owner = { kind = "Service", namespace = "storm-registry", name = "registry" }
   from = "pallet:system1/registry"
 
   [[slab.golden]]
@@ -841,15 +873,18 @@ tier = "hot"
   # to; what they keep is a `-data` clone in the data slab.
   [[slab.golden]]
   name = "stormdrive"
+  owner = { kind = "Service", namespace = "storm-drive", name = "stormdrive" }
   from = "pallet:system1/stormdrive"
 
   [[slab.golden]]
   name = "stormdrive-logs"
+  owner = { kind = "Service", namespace = "storm-drive", name = "stormdrive" }
   from = "pallet:system1/stormdrive-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "cadvisor"
+  owner = { kind = "Service", namespace = "storm-cadvisor", name = "cadvisor" }
   from = "pallet:system1/cadvisor"
 
   [[slab.golden]]
@@ -866,46 +901,56 @@ tier = "hot"
 
   [[slab.golden]]
   name = "stormbootx-stick"
+  owner = { kind = "Service", namespace = "storm-node", name = "stormbootx-stick" }
   from = "pallet:system1/stormbootx-stick"
 
   [[slab.golden]]
   name = "cadvisor-logs"
+  owner = { kind = "Service", namespace = "storm-cadvisor", name = "cadvisor" }
   from = "pallet:system1/cadvisor-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "ironprom"
+  owner = { kind = "Service", namespace = "storm-ironprom", name = "ironprom" }
   from = "pallet:system1/ironprom"
 
   [[slab.golden]]
   name = "ironprom-logs"
+  owner = { kind = "Service", namespace = "storm-ironprom", name = "ironprom" }
   from = "pallet:system1/ironprom-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormconsole"
+  owner = { kind = "Service", namespace = "storm-console", name = "stormconsole" }
   from = "pallet:system1/stormconsole"
 
   [[slab.golden]]
   name = "stormconsole-logs"
+  owner = { kind = "Service", namespace = "storm-console", name = "stormconsole" }
   from = "pallet:system1/stormconsole-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormstorage"
+  owner = { kind = "Service", namespace = "storm-storage", name = "stormstorage" }
   from = "pallet:system1/stormstorage"
 
   [[slab.golden]]
   name = "stormstorage-logs"
+  owner = { kind = "Service", namespace = "storm-storage", name = "stormstorage" }
   from = "pallet:system1/stormstorage-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormlb"
+  owner = { kind = "Service", namespace = "storm-lb", name = "stormlb" }
   from = "pallet:system1/stormlb"
 
   [[slab.golden]]
   name = "stormlb-logs"
+  owner = { kind = "Service", namespace = "storm-lb", name = "stormlb" }
   from = "pallet:system1/stormlb-logs"
   grow = { max = "1G" }
 
@@ -913,139 +958,170 @@ tier = "hot"
   # promoted. The datastore's own volume is in the data slab, not here.
   [[slab.golden]]
   name = "fastetcd"
+  owner = { kind = "Service", namespace = "kube-system", name = "fastetcd" }
   from = "pallet:kube1/fastetcd"
 
   [[slab.golden]]
   name = "rustkube-apiserver"
+  owner = { kind = "Service", namespace = "kube-system", name = "rustkube-apiserver" }
   from = "pallet:kube1/rustkube-apiserver"
 
   [[slab.golden]]
   name = "rustkube-controller-manager"
+  owner = { kind = "Service", namespace = "kube-system", name = "rustkube-controller-manager" }
   from = "pallet:kube1/rustkube-controller-manager"
 
   [[slab.golden]]
   name = "rustkube-scheduler"
+  owner = { kind = "Service", namespace = "kube-system", name = "rustkube-scheduler" }
   from = "pallet:kube1/rustkube-scheduler"
 
   [[slab.golden]]
   name = "fastetcd-logs"
+  owner = { kind = "Service", namespace = "kube-system", name = "fastetcd" }
   from = "pallet:kube1/fastetcd-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "rustkube-apiserver-logs"
+  owner = { kind = "Service", namespace = "kube-system", name = "rustkube-apiserver" }
   from = "pallet:kube1/rustkube-apiserver-logs"
 
   [[slab.golden]]
   name = "rustkube-controller-manager-logs"
+  owner = { kind = "Service", namespace = "kube-system", name = "rustkube-controller-manager" }
   from = "pallet:kube1/rustkube-controller-manager-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "rustkube-scheduler-logs"
+  owner = { kind = "Service", namespace = "kube-system", name = "rustkube-scheduler" }
   from = "pallet:kube1/rustkube-scheduler-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "rustkube-node"
+  owner = { kind = "Service", namespace = "kube-system", name = "rustkube-node" }
   from = "pallet:kube1/rustkube-node"
 
   [[slab.golden]]
   name = "rustkube-node-logs"
+  owner = { kind = "Service", namespace = "kube-system", name = "rustkube-node" }
   from = "pallet:kube1/rustkube-node-logs"
 
   [[slab.golden]]
   name = "vmimages"
+  owner = { kind = "Service", namespace = "storm-vmimages", name = "vmimages" }
   from = "pallet:system1/vmimages"
 
   [[slab.golden]]
   name = "vmimages-logs"
+  owner = { kind = "Service", namespace = "storm-vmimages", name = "vmimages" }
   from = "pallet:system1/vmimages-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormvm"
+  owner = { kind = "Service", namespace = "storm-vm", name = "stormvm" }
   from = "pallet:system1/stormvm"
 
   [[slab.golden]]
   name = "stormvm-logs"
+  owner = { kind = "Service", namespace = "storm-vm", name = "stormvm" }
   from = "pallet:system1/stormvm-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormimds"
+  owner = { kind = "Service", namespace = "storm-imds", name = "stormimds" }
   from = "pallet:system1/stormimds"
 
   [[slab.golden]]
   name = "stormimds-logs"
+  owner = { kind = "Service", namespace = "storm-imds", name = "stormimds" }
   from = "pallet:system1/stormimds-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormipmi"
+  owner = { kind = "Service", namespace = "storm-ipmi", name = "stormipmi" }
   from = "pallet:system1/stormipmi"
 
   [[slab.golden]]
   name = "stormipmi-logs"
+  owner = { kind = "Service", namespace = "storm-ipmi", name = "stormipmi" }
   from = "pallet:system1/stormipmi-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormrdp"
+  owner = { kind = "Service", namespace = "storm-rdp", name = "stormrdp" }
   from = "pallet:system1/stormrdp"
 
   [[slab.golden]]
   name = "stormrdp-logs"
+  owner = { kind = "Service", namespace = "storm-rdp", name = "stormrdp" }
   from = "pallet:system1/stormrdp-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormcluster"
+  owner = { kind = "Service", namespace = "storm-cluster", name = "stormcluster" }
   from = "pallet:system1/stormcluster"
 
   [[slab.golden]]
   name = "stormcluster-logs"
+  owner = { kind = "Service", namespace = "storm-cluster", name = "stormcluster" }
   from = "pallet:system1/stormcluster-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormupdate"
+  owner = { kind = "Service", namespace = "storm-update", name = "stormupdate" }
   from = "pallet:system1/stormupdate"
 
   [[slab.golden]]
   name = "stormupdate-logs"
+  owner = { kind = "Service", namespace = "storm-update", name = "stormupdate" }
   from = "pallet:system1/stormupdate-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormoptions"
+  owner = { kind = "Service", namespace = "storm-options", name = "stormoptions" }
   from = "pallet:system1/stormoptions"
 
   [[slab.golden]]
   name = "stormoptions-logs"
+  owner = { kind = "Service", namespace = "storm-options", name = "stormoptions" }
   from = "pallet:system1/stormoptions-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "minismbd"
+  owner = { kind = "Service", namespace = "storm-minismbd", name = "minismbd" }
   from = "pallet:system1/minismbd"
 
   [[slab.golden]]
   name = "minismbd-logs"
+  owner = { kind = "Service", namespace = "storm-minismbd", name = "minismbd" }
   from = "pallet:system1/minismbd-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "sectionsystems"
+  owner = { kind = "Service", namespace = "storm-sectionsystems", name = "sectionsystems" }
   from = "pallet:system1/sectionsystems"
 
   [[slab.golden]]
   name = "sectionsystems-logs"
+  owner = { kind = "Service", namespace = "storm-sectionsystems", name = "sectionsystems" }
   from = "pallet:system1/sectionsystems-logs"
   grow = { max = "1G" }
 
   [[slab.golden]]
   name = "stormpanel"
+  owner = { kind = "Service", namespace = "storm-panel", name = "stormpanel" }
   from = "pallet:system1/stormpanel"
 
   [[slab.golden]]
@@ -1110,10 +1186,12 @@ tier = "hot"
 
   [[slab.golden]]
   name = "stormraid"
+  owner = { kind = "Service", namespace = "storm-raid", name = "stormraid" }
   from = "pallet:system1/stormraid"
 
   [[slab.golden]]
   name = "stormfw"
+  owner = { kind = "Service", namespace = "storm-fw", name = "stormfw" }
   from = "pallet:system1/stormfw"
 
 # The volumes the initramfs exports and mounts at boot (#259, stormblock#262):

@@ -26,6 +26,7 @@ See `docs/ADDING-A-COMPONENT.md` for what each edit means.
 
 import argparse
 import difflib
+import importlib.util
 import os
 import re
 import subprocess
@@ -220,9 +221,20 @@ def edit_build_goldens_rest(t, c):
 
 # ------------------------------------------------------------- image.toml
 
+def owner_line(name):
+    """The `owner` of a service's volumes (#1455): its project by
+    deploy/node/projects.py's rule, which check-image-spec.py holds it to."""
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "deploy", "node", "projects.py")
+    spec = importlib.util.spec_from_file_location("projects", f)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return f'  owner = {{ kind = "Service", namespace = "{mod.project_of(name, {})}", name = "{name}" }}\n'
+
+
 def edit_image_toml(src_text, c):
     t = src_text
     name = c["name"]
+    owner = owner_line(name)
 
     # 8, 9 — the code and its logs, in the system pallet.
     i, k = insert_before_closing_bracket(t, 'name          = "system1"', "system1")
@@ -245,17 +257,22 @@ def edit_image_toml(src_text, c):
     t = insert_after_last_block(t, "[slab]", "[[slab.golden]]", (
         f'  [[slab.golden]]\n'
         f'  name = "{name}"\n'
+        f'{owner}'
         f'  from = "pallet:system1/{name}"\n\n'
         f'  [[slab.golden]]\n'
         f'  name = "{name}-logs"\n'
+        f'{owner}'
         f'  from = "pallet:system1/{name}-logs"\n'
+        f'  grow = {{ max = "1G" }}\n'
     ), "slab.golden")
 
     # 12 — the DATA slab. Separately spelled, same reason as the pallet split.
     t = insert_after_last_block(t, "[data_slab]", "[[data_slab.golden]]", (
         f'  [[data_slab.golden]]\n'
         f'  name = "{name}-data"\n'
+        f'{owner}'
         f'  from = "pallet:data1/{name}-data"\n'
+        f'  grow = {{ max = "4G" }}\n'
     ), "data_slab.golden")
 
     # 13 — the three mounts in `[mounts] list` (#259: the kernel command line

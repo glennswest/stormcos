@@ -3891,3 +3891,7 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
 - log-volumes.sh grows a mounted 64 MiB ext4 to 1 GiB, then 4 GiB.
 - PASS sc-build-4515b3637a at 05c1344. Staged golden-stormpump-af24378faab7. Shipped; the proof is forge1's ironprom-data (451 MiB ext4, 86 % full) reading 2 GB or more after its next install.
 - Left: a release with both (blocked by stormuefi#99). The fill test on a pve install is stormblock-test#8: a 64 MiB data volume filled past 80 % shows `VolumeFilling` and its **mounted ext4** is larger after. Columns in `sc get volumes`: sc#34.
+
+### 2026-12-30 — #1455 (P2): service volumes born claimed
+- Its holds are gone: stormcentral#1540 passes owners, forge1's engine is 24.47.0 (>= 24.39.0). Merged wip/1455-owner, plus sectionsystems (3), stormfw, stormcert-escrow, control-data. Rule 9 of check-image-spec.py derives every owner from projects.py; add-component.py writes owner and grow.
+- Left: a release (blocked by stormuefi#99), then a node's Volume objects show it.

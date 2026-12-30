@@ -29,7 +29,7 @@ def check(body):
 rc, out = check(spec)
 assert rc == 0, out
 print("   [ok] two log volumes built at 1 GiB; every other one may grow to it")
-entry = '  name = "stormlb-logs"\n  from = "pallet:system1/stormlb-logs"\n'
+entry = re.search(r'  name = "stormlb-logs"\n(?:  owner = .*\n)?  from = "pallet:system1/stormlb-logs"\n', spec).group(0)
 grow = '  grow = { max = "1G" }\n'
 assert spec.count(entry + grow) == 1
 for what, new, want in (

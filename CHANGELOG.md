@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 2026-12-30
+- **feat:** a service's volumes are born claimed (#1455, stormblock#670): each service's own clone, `-data`, `-logs`, `-backup`, `-state` and `-escrow` in `image.toml` names its service and project as `owner`, so the Volumes view no longer reads `unclaimed` for them. Shared goldens and pinned images name none. `check-image-spec.py` rule 9 derives each owner from `projects.toml`, so a new service cannot be missed.
+
 ### 2026-12-29
 - **fix:** the CNI dhcp daemon's pod is in `storm-node` (#913, #1020). It was mapped to `storm-cni-dhcp`, a project no release creates. Every stormpump stage now runs `projects.sh`, which catches it.
 - **feat:** the kubelet's mirror-namespace map is the stormpump root's (#1666): `/usr/share/stormcos/kubelet/mirror-namespaces.json`, bound read-only at `/etc/kubernetes`. rustkube-node's image can then be built in its own repo without it (rustkube-node#480).

@@ -53,12 +53,20 @@ The checks:
     `[data_slab]` `-data` volume or a `[slab]` `-logs` one. A `-logs` volume with
     none has to be in LOGS_FULL_SIZE, the ones built at 1 GiB.
 
+9.  **Every service's volumes name it as their owner** (#1455, stormblock#670).
+    A golden called after a service of deploy/node/projects.py (its own, its
+    `-data`, `-logs`, …) has `owner = {kind = "Service", namespace, name}` with
+    that service and its project, so a node's volumes are born claimed. Any
+    other golden is shared or a pinned image, and names none.
+
 Run: check-image-spec.py deploy/image.toml
 """
 
+import importlib.util
 import re
 import sys
 import tomllib
+from pathlib import Path
 
 
 # `mounts` is not the engine's: build-goldens writes its list into the stormpump
@@ -85,6 +93,35 @@ LOGS_FULL_SIZE = {"pod-logs", "rustkube-apiserver-logs", "rustkube-node-logs"}
 # Data volumes with no grow policy, and why (#1049): the datastore's size is an
 # owner's decision (#523); pod volumes and the control plane's are sized whole.
 DATA_NO_GROW = {"fastetcd-data", "kubelet-data", "control-data"}
+
+
+# Volumes whose name is not their service's (#1455), and the service root many use.
+OWNER_OF = {"kubelet-data": "rustkube-node", "control-data": "fedora"}
+SHARED = {"fedora"}
+
+
+def service_projects():
+    """{service: project}, as node/projects.py gives the kubelet (#1020)."""
+    f = Path(__file__).resolve().parent / "node" / "projects.py"
+    loader = importlib.util.spec_from_file_location("projects", f)
+    mod = importlib.util.module_from_spec(loader)
+    loader.loader.exec_module(mod)
+    cfg = tomllib.loads((f.parent / "projects.toml").read_text())
+    return {a: mod.project_of(a, cfg) for a in mod.assets()}
+
+
+def owner_problem(name, owner, projects):
+    """What is wrong with a golden's owner, or None."""
+    svc = OWNER_OF.get(name)
+    if svc is None and name not in SHARED:
+        svc = next((s for s in (name, re.sub(r"-(data|logs|backup|state|escrow)$", "", name)) if s in projects), None)
+    want = svc and {"kind": "Service", "namespace": projects[svc], "name": svc}
+    if owner == want:
+        return None
+    if want is None:
+        return f"it belongs to no one service of node/projects.py, so it names no owner, not {owner!r} (#1455)"
+    return (f'owner must be {{ kind = "Service", namespace = "{want["namespace"]}", name = "{svc}" }}'
+            f", not {owner!r} (#1455)")
 
 
 def size_bytes(v):
@@ -129,6 +166,7 @@ def fail(problems):
 
 
 def main(path):
+    projects = service_projects()
     with open(path, "rb") as fh:
         spec = tomllib.load(fh)
     problems = []
@@ -170,6 +208,10 @@ def main(path):
                 golden_of.setdefault(n, (which, g))
             have |= names
             in_slab[which] |= names
+
+            # 9. Owners.
+            if why := owner_problem(g["name"], g.get("owner"), projects):
+                problems.append(f"{which} golden {g['name']!r}: {why}")
 
             # 8. Grow policies.
             if why := grow_problem(which, g):

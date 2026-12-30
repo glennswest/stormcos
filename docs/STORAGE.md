@@ -262,7 +262,14 @@ release's policy on the volumes a node keeps. `check-image-spec.py` refuses a
 service data volume with none; `fastetcd-data` (#523), `kubelet-data` and
 `control-data` are sized whole.
 
-**This needs an engine with stormblock#883.** An older one grows the volume but
+**A service's volumes name it as their owner (#1455).** `owner = { kind =
+"Service", namespace = <its project>, name }` on its goldens in `image.toml`, so
+a node's `Volume` objects carry `storm.io/owner-kind=Service` from birth, and
+an unclaimed volume a node keeps takes the release's. It is a label: the engine
+deletes nothing by it. Shared volumes (`fedora`, `modules`, `cni-bin`,
+`pod-logs`, `stormcos-state`, the PVC blanks) and pinned images have none.
+
+**The grow policies need an engine with stormblock#883.** An older one grows the volume but
 not the ext4 of a volume the node booted with: forge1's `ironprom-data` was over
 24 TB with a 451 MiB ext4. The stormpump golden requires such an engine
 (`@@SHIPS_WITH`). A volume that ran ahead like that gets its ext4 grown a step
