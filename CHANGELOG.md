@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-30
+- **test:** `deploy/test/node-cpu.sh` says from off a node what uses its CPU (#1834): the node's total, each pod and service, leftovers of deleted pods, and refused API calls that loop. `check-metrics.sh` reports node CPU, unnamed node services and a missing CPU alert.
 - **feat:** a service's volumes are born claimed (#1455, stormblock#670): each service's own clone, `-data`, `-logs`, `-backup`, `-state` and `-escrow` in `image.toml` names its service and project as `owner`, so the Volumes view no longer reads `unclaimed` for them. Shared goldens and pinned images name none. `check-image-spec.py` rule 9 derives each owner from `projects.toml`, so a new service cannot be missed.
 
 ### 2026-12-29

@@ -236,5 +236,33 @@ except Exception: print("no answer")')
         missing=$((missing + 1))
     fi
 done <<< "$VALUES"
+
+# Whether a node that burns its CPU can be read from outside (#1834): the whole
+# node's CPU, a name on every node service's cgroup, and an alert for it.
+# node-cpu.sh shows who uses it. A count that must be 0, or must not be.
+CPU="
+node CPU              | count(container_cpu_usage_seconds_total{job=\"cadvisor\",id=\"/\"}) | some | cadvisor#3
+node services named   | count(container_cpu_usage_seconds_total{job=\"cadvisor\",id=~\"/stormpump/w.+\",name=\"\"}) | none | rustkube-node#407
+"
+while IFS='|' read -r what query want owner; do
+    what=$(echo $what); query=$(echo $query); want=$(echo $want); owner=$(echo $owner)
+    [ -n "$query" ] || continue
+    [ -z "${LEVELS:-}" ] || [[ "$what" =~ $LEVELS ]] || continue
+    n=$(node_query "$query") || n="no answer"
+    if { [ "$want" = none ] && [ -z "$n" ]; } || { [ "$want" = some ] && [ -n "$n" ] && [ "$n" != "no answer" ]; }; then
+        printf 'ok       %-32s %-42s\n' "$what" "node scraper"
+    else
+        printf 'MISSING  %-32s %-42s %s  [%s]\n' "$what" "node scraper" "${n:-absent}$([ "$want" = none ] && [ "$n" != "no answer" ] && echo " without a name")" "$owner"
+        missing=$((missing + 1))
+    fi
+done <<< "$CPU"
+if [ -z "${LEVELS:-}" ] || [[ "node CPU alert" =~ $LEVELS ]]; then
+    if curl -s -m 10 "http://$NODE:9091/api/v1/rules" 2>/dev/null | grep -q '"StormNodeCpuBusy"'; then
+        printf 'ok       %-32s %-42s\n' "node CPU alert" "rule StormNodeCpuBusy"
+    else
+        printf 'MISSING  %-32s %-42s %s  [%s]\n' "node CPU alert" "rule StormNodeCpuBusy" "not loaded" "ironprom#96"
+        missing=$((missing + 1))
+    fi
+fi
 echo "== $missing missing"
 [ "$missing" -eq 0 ]

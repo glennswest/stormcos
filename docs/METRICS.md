@@ -39,6 +39,22 @@ job up, `flowsdn_build_info` present, and `flowsdn_controllers_failing` and
 the scraper's 29 targets up, controllers failing 0, unreachable nodes 0.
 pvetest2 (flowsdn): 1 missing, flowsdn#420.
 
+## What uses a node's CPU (#1834)
+
+```bash
+NODE=192.168.31.203 deploy/test/node-cpu.sh      # WINDOW=1h TOP=20 to look wider
+```
+
+It reads only the node's ironprom: the node's CPU, each cgroup with its pod,
+the services stormd runs, and refused API calls that loop. It exits 1 when the
+node was over 90% busy for 30 min, or when a cgroup under `/stormpump/pods` that
+no pod claims uses CPU: a deleted pod's surviving process (stormpump#351), five
+of which pegged pvetest1 for days in December 2026.
+
+Still missing, and `check-metrics.sh` says so: names on node services' cgroups
+(rustkube-node#407) and an alert (ironprom#96). stormcentral does not read any of
+it yet (stormcentral#2617), nor does the console chart it (stormconsole#414).
+
 ## The map, measured on 11.50 (C2NR0Q2, 2026-09-27)
 
 | level | endpoint | state | owner |
