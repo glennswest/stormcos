@@ -3894,4 +3894,4 @@ Round: one sc-build `ONLY=rustkube-apiserver` (the stormd config + agent checks)
 
 ### 2026-12-30 — #1455 (P2): service volumes born claimed
 - Its holds are gone: stormcentral#1540 passes owners, forge1's engine is 24.47.0 (>= 24.39.0). Merged wip/1455-owner, plus sectionsystems (3), stormfw, stormcert-escrow, control-data. Rule 9 of check-image-spec.py derives every owner from projects.py; add-component.py writes owner and grow.
-- Left: a release (blocked by stormuefi#99), then a node's Volume objects show it.
+- PASS sc-build-be248246b3 at 00c64c4. Shipped; the proof is any pve node's cadvisor-logs carrying `storm.io/owner-kind=Service`. Releases are blocked by stormuefi#99.
