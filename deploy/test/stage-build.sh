@@ -379,6 +379,9 @@ case " $ONLY " in *" stormpump "*)
     if [ -d "$OUT/rustkube-apiserver" ]; then
         bash deploy/test/cert-plane.sh "$OUT" || fail "the certificate plane or the static pods for the root (#1665)"
     fi
+    # Every project that map names is a Namespace this release ships (cni-dhcp's
+    # was not, #913): run here, so a new service cannot miss it.
+    bash deploy/test/projects.sh || fail "stormpump: a service with no project (#1020)"
     # The kubelet's mirror-namespace map (#1020), this root's (#1666), and the
     # unit binds it, read-only, where the kubelet reads it.
     python3 -I - "$OUT/stormpump" << 'PY' || fail "stormpump: the kubelet's mirror-namespace map (#1666)"

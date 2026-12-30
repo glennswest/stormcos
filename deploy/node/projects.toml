@@ -35,6 +35,7 @@ registry-auth = "storm-registry"
 # The node's own plumbing: one-shots and small daemons that belong to no
 # service of their own.
 boot-ok = "storm-node"
+cni-dhcp = "storm-node"
 console-tty1 = "storm-node"
 console-tty2 = "storm-node"
 console-tty3 = "storm-node"
